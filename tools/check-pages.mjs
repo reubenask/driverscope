@@ -23,6 +23,13 @@ try{
  const response=await page.goto(url,{timeout:60000});
  assert.equal(response.status(),200);
  await page.waitForSelector('body[data-ready=yes]',{timeout:60000});
+ assert.ok(await page.getByRole('img',{name:'DriverScope',exact:true}).isVisible());
+ assert.ok(await page.evaluate(async()=>{
+   await document.fonts.ready;
+   return [...document.fonts].some(f=>f.family==='Roboto'&&f.status==='loaded') &&
+    ['#viewButton','#signals h1','#wheelAngle','#clock','#chapters button'].every(
+     s=>getComputedStyle(document.querySelector(s)).fontFamily.startsWith('Roboto'));
+ }), 'Roboto must load and apply to controls and readouts');
  assert.equal(files.filter(url=>url.endsWith('.glb')).length,2);
  assert.ok(!files.some(url=>url.endsWith('.png')));
  mkdirSync('tools/.checks',{recursive:true});
@@ -60,6 +67,11 @@ try{
      return {width:r.width,height:r.height,over:[...document.querySelectorAll('#partList button')].filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)};
    });
    console.log(width,height,metrics);
+   assert.ok(await page.evaluate(()=>{
+     const mark=document.querySelector('.wordmark').getBoundingClientRect();
+     const controls=document.querySelector('.header-right').getBoundingClientRect();
+     return mark.width>100&&mark.right<controls.left&&controls.right<=innerWidth;
+   }), 'Wordmark and controls must fit the header at '+width+'px');
    assert.deepEqual(metrics.over,[]);
    if(width>=1100)assert.ok(metrics.width<=112);
    if(width===1258||width===844||width===320)await shot(width);

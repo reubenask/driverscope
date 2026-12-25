@@ -7,8 +7,7 @@
     "build:pages": "node tools/pack.mjs --pages"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.2",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource-variable/roboto": "^6.0.0",
     "three": "0.184.0"
   },
   "devDependencies": {

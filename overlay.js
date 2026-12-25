@@ -79,7 +79,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
    dot(c,p,r,color,null);
    if(label){
     c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle';
-    c.font='750 '+(compact?10:12)+'px Inter,sans-serif';
+    c.font='750 '+(compact?10:12)+'px Roboto,sans-serif';
     c.fillText(side==='left'?'L':'R',p[0],p[1]+.4);
    }
   }
@@ -94,7 +94,7 @@ function arrow(c,a,b,col,width,dash=[]){
  c.save();c.translate(b[0],b[1]);c.rotate(angle);c.beginPath();c.moveTo(1,0);c.lineTo(-11,4.8);c.lineTo(-8,0);c.lineTo(-11,-4.8);c.closePath();c.fillStyle=col;c.fill();c.restore();
 }
 function tag(c,pt,label,col,w,h){
- c.save();c.font=c.canvas.width===2688?'600 16px Inter, sans-serif':'560 12px Inter, sans-serif';const width=c.measureText(label).width+30;
+ c.save();c.font=c.canvas.width===2688?'600 16px Roboto, sans-serif':'560 12px Roboto, sans-serif';const width=c.measureText(label).width+30;
  const x=Math.min(w-width-9,Math.max(9,pt[0]-width/2)),y=pt[1]<48?pt[1]+17:pt[1]-44;
  if(y+27>h){c.restore();return}
  c.fillStyle='#ffffffef';c.shadowColor='#12304620';c.shadowBlur=8;c.shadowOffsetY=3;
@@ -196,7 +196,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
      const col=sample.feet.right.state===o.name?o.color:'#566c7b';
      const count=footViews.has(view)&&w>570?' · '+o.count+(o.count===1?' touch':' touches'):'';
      const label=o.name+' '+Math.round(100*o.travel)+'%'+count;
-     ctx.save();ctx.font=output?'600 16px Inter, sans-serif':'570 12px Inter, sans-serif';
+     ctx.save();ctx.font=output?'600 16px Roboto, sans-serif':'570 12px Roboto, sans-serif';
      const span=ctx.measureText(label).width+28;
      const aboveShoes=detail&&!i&&x>w*.45&&w>520;
      const destX=T.MathUtils.clamp(x+(aboveShoes?.66:sign)*shift,39+span/2,w-span/2-10);

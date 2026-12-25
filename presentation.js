@@ -9,6 +9,10 @@ export const eyes={x:925,y:90,width:302,height:110};
 const ink='#122e40',muted='#456173',teal='#007a6b',red='#b84822',rule='#d5e1e7';
 export function presenter(screen,source){
  const c=screen.getContext('2d',{alpha:false});
+ // Draw the header's vector outline at full export resolution.
+ const mark=document.querySelector('.wordmark');
+ const outline=new Path2D(mark.querySelector('path').getAttribute('d'));
+ const markScale=116/mark.viewBox.baseVal.width;
  const graphics=document.createElement('canvas'),irises=document.createElement('canvas');
  const layers={graphics,irises,scale,width:frame.width,height:frame.height,eyes};
  function box(x,y,w,h,r,fill,stroke){
@@ -16,7 +20,7 @@ export function presenter(screen,source){
   if(stroke){c.lineWidth=1;c.strokeStyle=stroke;c.stroke()}
  }
  function label(txt,x,y,sz,color=ink,bold=550,align='left'){
-  c.fillStyle=color;c.textAlign=align;c.font=bold+' '+sz+'px Inter, sans-serif';
+  c.fillStyle=color;c.textAlign=align;c.font=bold+' '+sz+'px Roboto, sans-serif';
   c.fillText(txt,x,y);
  }
  function lamp(x,y,r,color){
@@ -38,7 +42,10 @@ export function presenter(screen,source){
    c.drawImage(source,0,top*scale,w*scale,h*scale,0,top,w,h);
    c.drawImage(graphics,0,top,w,h);
    // Scenario remains visible while camera and eye movements change.
-   label('DriverScope',42,25,19,teal,730);
+   c.save();
+   c.translate(42,16);c.scale(markScale,markScale);
+   c.fillStyle=teal;c.fill(outline,'evenodd');
+   c.restore();
    label(' /   SIMULATION',167,26,14,muted,630);
    const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):view==='hands'?'Steering correction':chapters[s.chapter][0];
    label(s.t>=30?s.action:title,40,63,38,ink,680);

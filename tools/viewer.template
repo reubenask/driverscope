@@ -2,7 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore an interactive 3D driving simulation with synchronized gaze, steering, hand contact and pedal movement."><meta name="theme-color" content="#ffffff"><title>DriverScope · E-Class sedan study</title><!--css--></head>
 <body>
 <header>
- <div class="identity"><svg class="logo" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 21Q21 -4 38 21Q21 46 4 21Z" fill="none" stroke="currentColor" stroke-width="3.3"/><circle cx="21" cy="21" r="5.5" fill="currentColor"/><path d="M3 12V8Q3 4 7 4H12M30 38H35Q39 38 39 34V30" stroke="#009c8c" fill="none" stroke-linecap="round" stroke-width="3.2"/></svg><strong>DriverScope</strong><span class="subtitle">E-Class sedan study</span></div>
+ <div class="identity">
+  <svg class="logo" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 21Q21 -4 38 21Q21 46 4 21Z" fill="none" stroke="currentColor" stroke-width="3.3"/><circle cx="21" cy="21" r="5.5" fill="currentColor"/><path d="M3 12V8Q3 4 7 4H12M30 38H35Q39 38 39 34V30" stroke="#009c8c" fill="none" stroke-linecap="round" stroke-width="3.2"/></svg>
+  <strong><!--wordmark--></strong>
+  <span class="subtitle">E-Class sedan study</span>
+ </div>
  <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
    <button id="autoCamera" title="Follow the active scenario. Drag to take control." aria-label="Auto camera" aria-pressed="false"><i data-icon="camera"></i><span>Auto camera</span></button>
    <button id="snapshot" title="Save this frame in 3840 × 2160" aria-label="Save 4K PNG"><i data-icon="save"></i><span>Save </span>4K<span> PNG</span></button>
