@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore an interactive 3D driving simulation with synchronized gaze, steering, hand contact and pedal movement."><meta name="theme-color" content="#ffffff"><title>DriverScope · E-Class sedan study</title><!--css--></head>
+<body>
+<header>
+ <div class="identity"><svg class="logo" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 21Q21 -4 38 21Q21 46 4 21Z" fill="none" stroke="currentColor" stroke-width="3.3"/><circle cx="21" cy="21" r="5.5" fill="currentColor"/><path d="M3 12V8Q3 4 7 4H12M30 38H35Q39 38 39 34V30" stroke="#009c8c" fill="none" stroke-linecap="round" stroke-width="3.2"/></svg><strong>DriverScope</strong><span class="subtitle">E-Class sedan study</span></div>
+ <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
+   <button id="autoCamera" title="Follow the active scenario. Drag to take control." aria-label="Auto camera" aria-pressed="false"><i data-icon="camera"></i><span>Auto camera</span></button>
+   <button id="snapshot" title="Save this frame in 3840 × 2160" aria-label="Save 4K PNG"><i data-icon="save"></i><span>Save </span>4K<span> PNG</span></button>
+   <button id="leaveShow" title="Exit 4K presentation (P)" aria-label="Exit 4K presentation"><i data-icon="close"></i>Exit 4K</button>
+  </div><button id="vehicle" aria-haspopup="dialog" aria-label="Vehicle concept" title="View the full sedan"><svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 15H2v-4l2-1 3-4h8.5l5.25 4 4.2 1.2L26 15h-2.5m-6 0H10M5 10h15m-8-4v4"/><circle cx="7" cy="15" r="2.7"/><circle cx="20.5" cy="15" r="2.7"/></svg><span>Vehicle</span></button><button id="help" aria-label="How to use the simulator" title="How to use" data-icon="help"></button><button id="full" title="Full screen" aria-label="Toggle full screen" data-icon="full"></button></div>
+</header>
+<main>
+ <canvas id="projector" aria-label="4K presentation of simulated driver signals" hidden></canvas>
+ <canvas aria-label="Animated three-dimensional driver" id="webgl"></canvas>
+ <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
+  <canvas id="graphics"></canvas>
+ </div>
+ <div id="toolbar">
+  <div class="tool-box">
+   <button class="pill" id="viewButton" aria-expanded="false" aria-controls="viewMenu"><i data-icon="cube"></i><span>Orbit view</span><i data-icon="down"></i></button>
+   <div class="menu" id="viewMenu" hidden></div>
+  </div>
+  <div class="tool-box">
+   <button class="pill" id="layerButton" aria-expanded="false" aria-controls="layerMenu"><i data-icon="layers"></i><span>Layers</span><i data-icon="down"></i></button>
+   <div class="menu" id="layerMenu" hidden>
+    <label for="tracking" title="Show or hide tracking overlays (T)">Tracking overlays <kbd>T</kbd><input id="tracking" type="checkbox" checked></label>
+    <div id="layerOptions"></div><div class="opacity"><label for="opacity">Cockpit opacity <output id="alpha">32%</output></label><input id="opacity" type="range" min="0" max="100" value="32" step="1"></div>
+   </div>
+  </div>
+  <button class="pill" id="spin" aria-label="Automatic 360 degree orbit" aria-pressed="false" title="Rotate continuously around the driver"><i data-icon="spin"></i><span>360°</span></button>
+  <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="signals" aria-expanded="true" title="Enlarge the driver and hide signals (D)"><i data-icon="expand"></i><span>Expand driver</span></button>
+  <div class="tool-box" id="gripBox">
+   <button class="pill" id="gripButton" aria-label="Wheel contact controls" title="Choose hands on the wheel (H)" aria-expanded="false" aria-controls="gripMenu">
+    <i data-icon="wheel"></i><span id="gripLabel">Both on</span><i data-icon="down"></i>
+   </button>
+   <section class="menu" id="gripMenu" aria-label="Wheel contact controls" hidden>
+    <div class="grip-title"><h2>Wheel contact</h2><button id="closeGrip" data-icon="close" title="Close hand controls" aria-label="Close hand controls"></button></div>
+    <div id="gripChoices" role="group" aria-label="Hand positions"></div>
+    <button id="followGrip" aria-pressed="true" data-grip="timeline"><i data-icon="reset"></i>Follow timeline</button>
+    <p>Manual positions stay selected until you choose Follow timeline.</p>
+   </section>
+  </div>
+ </div>
+ <section class="parts" aria-label="Body parts">
+  <button id="foldParts" aria-expanded="true" aria-controls="partList" title="Collapse body parts"><span>Inspect</span><i data-icon="fold"></i></button>
+  <div id="partList"></div>
+ </section>
+ <div class="orbit-tools">
+  <button aria-label="Zoom in" title="Zoom in" id="zoomIn" data-icon="plus"></button><button aria-label="Zoom out" title="Zoom out" id="zoomOut" data-icon="minus"></button><button aria-label="Reset view" title="Reset view (R)" id="home" data-icon="reset"></button>
+ </div>
+ <div class="drag-hint"><i data-icon="drag"></i>Click to inspect <b></b> Drag to orbit <b></b> Scroll to zoom</div>
+ <aside id="signals">
+   <div class="signals-title"><h1>Driver signals</h1><button id="foldSignals" data-icon="panel" title="Collapse driver signals" aria-label="Collapse driver signals" aria-controls="signals"></button></div>
+   <button class="eye-frame" id="eyeFrame" data-focus="eyes" title="Inspect eyes" aria-label="Inspect eyes"><canvas id="irises"></canvas></button>
+   <div class="readouts">
+    <div class="row emphasis"><i data-icon="focus"></i>Gaze<span id="gaze">Road ahead</span></div>
+    <div class="row"><i data-icon="eye"></i>Eyes<span id="eyes">Open</span></div>
+    <div class="row"><i data-icon="yaw"></i>Head yaw<span id="yaw">0°</span></div>
+    <div class="row"><i data-icon="pitch"></i>Head pitch<span id="pitch">0°</span></div>
+    <div class="row"><i data-icon="face"></i>Mouth<span id="mouth">Closed</span></div>
+    <button class="steer" data-focus="hands" title="Inspect hands and steering wheel angle"><i data-icon="wheel"></i>Wheel contact<i data-icon="focus"></i><span id="wheelAngle">0°</span></button>
+    <div class="phone-motion"><span>Wheel</span><b id="phoneAngle">0°</b><b id="phoneSpeed">36 km/h</b></div>
+    <div class="hands" role="group" aria-label="Toggle hands on wheel">
+     <button id="handLeft" data-hand="left" aria-pressed="true" aria-label="Left hand on wheel"><small>Left hand</small><strong id="left">On wheel</strong></button>
+     <button id="handRight" data-hand="right" aria-pressed="true" aria-label="Right hand on wheel"><small>Right hand</small><strong id="right">On wheel</strong></button>
+    </div>
+    <div id="pedalSignals">
+     <div class="pedal-title"><button data-focus="pedals" title="Inspect feet and pedals"><i data-icon="pedal"></i>Pedal travel<i data-icon="focus"></i></button><output><b id="velocity">36</b> km/h</output></div>
+     <div class="meter"><span>Accelerator</span><div><b id="gasBar"></b></div><output id="gas">28%</output></div>
+     <div class="meter stop"><span>Brake</span><div><b id="brakeBar"></b></div><output id="brake">0%</output></div>
+    </div>
+   </div>
+   <button id="footSignals" data-focus="legs" title="Inspect lower body and pedal contacts" aria-label="Inspect lower body" aria-describedby="leftStatus rightStatus">
+    <span id="leftStatus"><b aria-label="Left foot">L</b><strong id="leftFoot">Footrest</strong><span id="leftCount">0 contacts</span></span>
+    <span id="rightStatus"><b aria-label="Right foot">R</b><strong id="rightFoot">Accelerator</strong><span id="rightCount">1 contact</span></span>
+   </button>
+ </aside>
+ <section id="stopPanel" hidden aria-label="Simulated brake sequence">
+   <div class="stop-row"><div class="stop-caption"><i data-icon="brake"></i><b id="action">Cruising</b></div><span id="stopSpeed">36 km/h</span></div>
+   <div class="stages" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+   <div class="stop-row"><button id="replay" title="Play from the approach" aria-label="Replay braking"><i data-icon="reset"></i>Replay</button><button id="inspect"><i data-icon="torso"></i><span>Whole driver</span></button></div>
+ </section>
+ <div class="legend" role="group" aria-label="Tracking lines">
+  <button data-track="gaze"><em class="teal"></em>Gaze</button>
+  <button data-track="head" aria-label="Head direction"><em class="amber"></em><span>Head<span class="suffix"> direction</span></span></button>
+  <button data-track="arms" aria-label="Arm tracking"><em class="joint"></em><span>Arm<span class="suffix"> tracking</span></span></button>
+  <button data-track="legs" aria-label="Leg tracking"><em class="leg"></em><span>Leg<span class="suffix"> tracking</span></span></button>
+  <button data-track="hands" aria-label="Wheel contact markers" hidden><em class="held"></em>On wheel <em class="free"></em>Off wheel</button>
+ </div>
+ <div id="loading"><div></div><span>Preparing the driver…</span></div>
+</main>
+<footer>
+ <div class="play-row">
+  <button data-icon="prev" id="prev" title="Previous scenario" aria-label="Previous scenario"></button>
+  <button data-icon="play" id="play" aria-label="Play" title="Play or pause (Space)"></button>
+  <button data-icon="next" id="next" title="Next scenario" aria-label="Next scenario"></button>
+  <div class="clock"><output id="clock">00:00</output> <span>/ 00:38</span></div>
+  <div class="track"><div id="ticks"></div><input type="range" aria-label="Simulation time" min="0" max="38" step=".01" value="0" id="time"></div>
+  <button class="speed" id="speed" title="Change playback speed" aria-label="Playback speed">1×</button>
+  <button data-icon="repeat" id="loop" title="Repeat simulation" aria-label="Repeat simulation" aria-pressed="false"></button>
+  <button id="foldChapters" aria-controls="chapters" aria-expanded="true" title="Fold scenarios" aria-label="Fold scenarios"><span>Road ahead</span><i data-icon="down"></i></button>
+ </div>
+ <nav id="chapters" aria-label="Scenarios"></nav>
+</footer>
+<dialog id="concept" aria-labelledby="carTitle">
+ <div class="signals-title"><h1 id="carTitle">E-Class seating concept</h1><button data-icon="close" aria-label="Close vehicle concept" id="closeVehicle"></button></div>
+ <img id="vehicleImage" alt="Side view of a silver sedan with the door cut away to reveal the seated driver, his reach to the wheel and the footwell." <!--concept-->>
+ <img id="portraitReference" alt="Driver portrait" <!--reference--> hidden>
+ <div class="compare"><p id="carCaption">The same 3D driver is shown here in a full sedan at rest. Switch to the interactive side view to inspect the current pose.</p><button id="referenceSwitch">Driver reference</button><button id="compare">View in 3D<i data-icon="right"></i></button></div>
+</dialog>
+<dialog id="guide">
+ <div class="signals-title"><h1>Explore the driver</h1><button data-icon="close" aria-label="Close" id="close"></button></div>
+ <p>Click the driver or choose an icon under <b>Inspect</b> to focus on the head, eyes, arms, hands, upper body, legs or feet. This works while playing and while paused. Use <b>Expand driver</b> to hide the signals or <b>Show signals</b> to bring them back. Fold the labels with the arrow by Inspect. The arrow beside Repeat folds the scenarios while keeping the timeline visible.</p>
+ <p>Press <kbd>P</kbd> for interactive 4K presentation. Choose <b>Auto camera</b> for guided camera cuts. Drag or select a body part to take control again. <b>Save 4K PNG</b> captures your angle with the signal panel. Press P again to exit.</p>
+ <p>Drag the scene to look around the driver. Scroll or pinch to zoom. Choose 360° for an automatic orbit. Drag to stop it. The seat fades as you move behind the driver. Pick a fixed view to inspect wheel alignment or see the dashboard camera’s perspective.</p>
+ <p>The angle beside <b>Wheel contact</b> shows the steering wheel turn from the driver’s perspective. Select <b>Hand off</b> for an example, or press <kbd>H</kbd> at any time. Choose <b>Both on</b>, <b>Left off</b>, <b>Right off</b> or <b>Both off</b>. Click a hand in Driver signals to switch just that hand. Manual positions remain selected until you choose <b>Follow timeline</b>.</p>
+ <p>Choose a scenario to jump to its key moment. Use ↑ or ↓ to switch scenarios. Braking plays an eight-second stop. Follow the right foot from the accelerator to the brake, then switch between Footwell and Whole driver. The bars show pedal travel. The simulated speed decreases from 36 km/h to zero. Press <kbd>Space</kbd> to play, use <kbd>←</kbd> and <kbd>→</kbd> to step through time, or press <kbd>R</kbd> to reset the view.</p>
+ <p>Click a <b>legend item</b> to hide its line. Click the crossed-out item to bring it back. The teal ray follows the gaze target and the dashed amber arrow follows the head. Use <b>Layers → Tracking overlays</b> or press <kbd>T</kbd> to hide all marks and restore your previous selection.</p>
+ <p>The dashed yellow lines follow both legs. Select <b>Lower body</b> or <b>Feet &amp; pedals</b> to identify each ankle. The left foot rests on a fixed support. The right foot varies accelerator pressure, taps the brake near 9 and 21 seconds, and returns to the accelerator each time. The final stop starts at 30 seconds. Each new pedal touch counts once, including the initial contact. Holding a pedal adds no touches. Counts follow the timeline as you rewind or replay.</p>
+ <p class="note">This E-Class-inspired study uses scripted motion and contact states. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
+ <details><summary>Model credits and licenses</summary><p>Driver adapted from Microsoft Rocketbox via <a href="https://github.com/memoriesrohit/avatar-studio" target="_blank" rel="noopener">Avatar Studio</a>. User-supplied portrait with landmarks from <a href="https://github.com/directed-games/charbaby" target="_blank" rel="noopener">CharBaby</a>. Seat adapted from the supplied Blender scene. Passenger compartment inspired by the Mercedes-Benz E-Class sedan. Dimensions and controls are illustrative. Visualization built with Three.js.</p><pre></pre></details>
+</dialog>
+<!--notice--><!--js-->
+</body></html>

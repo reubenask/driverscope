@@ -1,0 +1,499 @@
+import {presenter,frame,eyes,follow} from './presentation.js';
+import {buildStage} from './stage.js';
+import {chapters,duration,sample} from './motion.js';
+import {draw,trackingForView} from './overlay.js';
+import {icon} from './icons.js';
+import {pickPart} from './picking.js';
+import {grips,gripName,gripControl,gripId,handOff} from './grip.js';
+const $=id=>document.getElementById(id),text=(id,txt)=>{if($(id).textContent!==txt)$(id).textContent=txt};
+const layers={gaze:true,head:true,face:true,arms:true,legs:true,hands:true,labels:true,belt:true,camera:true,seat:true};
+const layerNames=['Gaze ray','Head direction','Eye markers','Arm tracking','Leg tracking','Wheel contact','Target label','Seat belt','Dashboard camera','Driver seat'];
+const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','down'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs']};
+const parts=[
+ ['orbit','Whole driver','body'],['face','Head','head'],['eyes','Eyes','eye'],['torso','Upper body','torso'],
+ ['arms','Arms','arms'],['hands','Hands','hand'],['legs','Lower body','legs'],['pedals','Feet & pedals','pedal']
+];
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+const guide=$('guide'),concept=$('concept');
+const vehicleCaption=$('carCaption').textContent;
+const portraitTitle=$('portraitReference').hasAttribute('data-rendered')?'Driver portrait':'Driver reference';
+const portraitCaption=$('portraitReference').hasAttribute('data-rendered')?'A close-up of the 3D driver used in the simulation.':'The original front and profile portraits used to fit the animated head.';
+function reference(show){
+ const image=$(show?'portraitReference':'vehicleImage');
+ if(image.dataset.src&&!image.hasAttribute('src'))image.src=image.dataset.src;
+ $('vehicleImage').hidden=show;$('portraitReference').hidden=!show;
+ text('carTitle',show?portraitTitle:'E-Class seating concept');
+ text('referenceSwitch',show?'Vehicle':portraitTitle);
+ text('carCaption',show?portraitCaption:vehicleCaption);
+}
+$('referenceSwitch').onclick=()=>reference($('portraitReference').hidden);
+$('vehicle').onclick=()=>{
+ reference(false);
+ playing=false;syncPlay();closeMenus();if(stage)spin(false);
+ concept.showModal();
+};
+$('closeVehicle').onclick=()=>concept.close();
+$('compare').onclick=()=>{concept.close();view('side')};
+concept.onclick=e=>{
+ const r=concept.getBoundingClientRect();
+ if(e.target===concept&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))concept.close();
+};
+guide.querySelector('pre').textContent=$('licenses').content.textContent;
+$('close').onclick=()=>guide.close();
+$('help').onclick=()=>{playing=false;syncPlay();guide.showModal()};
+guide.onclick=e=>{if(e.target===guide&&e.offsetX<0)guide.close()};
+$('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else document.documentElement.webkitRequestFullscreen?.()};
+document.addEventListener('fullscreenchange',()=>{$('full').title=document.fullscreenElement?'Exit full screen':'Full screen'});
+let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
+const grip=gripControl();
+let handPreview=false;
+let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
+function direct(on){
+ automatic=on;
+ if(on){handPreview=false;spin(false);stage.zoom(1)}
+ $('autoCamera').setAttribute('aria-pressed',String(on));
+ dirty=true;
+}
+$('autoCamera').onclick=()=>direct(!automatic);
+const output=presenter($('projector'),$('webgl'));
+function presentation(enabled){
+ if(!stage||enabled===showing)return;
+ showing=enabled;closeMenus();
+ direct(enabled&&!manualAngle&&!stage.controls.autoRotate&&currentView==='orbit');
+ document.body.classList.toggle('show',showing);
+ $('projectionTools').hidden=!showing;
+ if(showing&&exporting)output.begin();
+ if(!showing)$('present').focus({preventScroll:true});
+ resize();
+}
+$('present').onclick=()=>presentation(true);
+$('leaveShow').onclick=()=>presentation(false);
+// Temporarily use the print layout with the same camera and pose. Never
+// replace the live view with a flat frame or reset the playback position.
+$('snapshot').onclick=()=>{
+ if(!stage||!lastPose)return;
+ const filename='DriverScope 4K - '+chapters[index][0]+' - '+time.toFixed(2)+'s.png';
+ try{
+  output.begin();
+  stage.resize({...frame,capture:true});
+  stage.render(lastPose,eyes);
+  draw(stage,lastPose,lastState,layers,currentView,output.layers);
+  output.compose(lastState,layers,currentView);
+ }finally{
+  resize(true);
+  stage.render(lastPose,eyeBox);
+ }
+ $('projector').toBlob(blob=>{
+   if(!blob)return;
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ },'image/png');
+};
+function setTime(t){time=Math.max(0,Math.min(duration,t));dirty=true}
+function syncPlay(){
+ $('play').innerHTML=icon(playing?'pause':'play');
+ $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
+}
+function toggle(){
+ if(time===duration){
+  if(singleStop){setTime(30);playing=true;syncPlay();return}
+  setTime(0);
+ }
+ playing=!playing;syncPlay();
+}
+function braking(){
+ singleStop=true;if(!automatic)view('pedals');setTime(30);playing=true;syncPlay();
+}
+$('replay').onclick=braking;
+$('inspect').onclick=()=>view(currentView==='pedals'?'orbit':'pedals');
+function seek(t){
+ if(t<30)singleStop=false;
+ playing=false;syncPlay();setTime(t)
+}
+function choose(i){
+ const dest=(i+chapters.length)%chapters.length;
+ closeMenus();
+ if(dest===chapters.length-1){braking();return}
+ if(singleStop&&currentView==='pedals'&&!automatic)view('orbit');
+ singleStop=false;
+ setTime(chapters[dest][3]);
+ if(chapters[dest][2]==='hand'){
+  if(!automatic&&!manualAngle){view('hands');handPreview=true}
+  $('gripButton').click();
+ }
+ // Keep a running demonstration running, and a paused inspection paused.
+ syncPlay();
+}
+$('play').onclick=toggle;
+$('time').oninput=e=>seek(+e.target.value);
+// Consecutive key presses can arrive before the next scene repaint.
+function stepScenario(step){choose(chapters.findLastIndex(c=>time>=c[1])+step)}
+$('prev').onclick=()=>stepScenario(-1);
+$('next').onclick=()=>stepScenario(1);
+$('foldChapters').onclick=()=>{
+ const b=$('foldChapters'),hidden=$('chapters').hidden=!$('chapters').hidden;
+ b.setAttribute('aria-expanded',!hidden);
+ b.title=hidden?'Show all scenarios':'Fold scenarios';
+ b.setAttribute('aria-label',b.title);
+ doResize=true;
+};
+$('speed').onclick=()=>{const speeds=[1,1.5,2,.25,.5,.75];rate=speeds[(speeds.indexOf(rate)+1)%speeds.length];text('speed',rate+'×')};
+$('loop').onclick=()=>{$('loop').setAttribute('aria-pressed',loop=!loop)};
+chapters.forEach(([name,t,key],i)=>{
+ const b=document.createElement('button');b.innerHTML=icon(key==='down'?'lower':key)+name;b.onclick=()=>choose(i);b.setAttribute('aria-current',i===0);
+ $('chapters').append(b);
+ if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
+});
+function closeMenus(){
+ for(const t of ['view','layer','grip']){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
+}
+for(const t of ['view','layer','grip'])$(t+'Button').onclick=()=>{
+ let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
+};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar'))closeMenus()});
+// The contact indicator describes the pose on screen. Buttons in the
+// menu show the requested target, which may still be in transition.
+function selectGrip(id,instant=false){
+ if(matchMedia('(max-width:1120px),(max-height:580px)').matches)closeMenus();
+ grip.select(id,lastState||sample(time),performance.now(),instant||matchMedia('(prefers-reduced-motion: reduce)').matches?0:720);
+ for(const b of document.querySelectorAll('[data-grip]'))b.setAttribute('aria-pressed',String(b.dataset.grip===id));
+ $('gripButton').classList.toggle('manual',id!=='timeline');
+ dirty=true;
+}
+for(const [id,position] of Object.entries(grips)){
+ const b=document.createElement('button');
+ b.dataset.grip=id;b.setAttribute('aria-pressed','false');
+ const wheel=icon('wheel').replace('</svg>', ['left','right'].map((side,i)=>{
+  const released=handOff(position,side);
+  return '<circle cx="'+(i?20:4)+'" cy="'+(released?19:10)+'" r="3.4" fill="'+(released?'#dc872a':'#008f81')+'" stroke="white" stroke-width="1.2"/>';
+ }).join('')+'</svg>');
+ b.innerHTML=wheel+position.name;
+ b.onclick=()=>selectGrip(id);
+ $('gripChoices').append(b);
+}
+$('followGrip').onclick=()=>selectGrip('timeline');
+$('closeGrip').onclick=()=>{closeMenus();$('gripButton').focus({preventScroll:true})};
+const handCards=document.querySelectorAll('[data-hand]');
+for(const b of handCards)b.onclick=()=>{
+ // Toggle the intended target, so rapid clicks can reverse a movement or
+ // release the second hand before the first one has reached the lap.
+ const from=grips[grip.mode]||lastState||sample(time);
+ const side=b.dataset.hand;
+ selectGrip(gripId({...from,[side+'Release']:handOff(from,side)?0:1}));
+};
+function updateGrip(s){
+ const name=gripName(s);
+ text('gripLabel',name);
+ $('gripButton').classList.toggle('released',gripId(s)!=='on');
+ $('gripButton').title=name+' · '+(grip.mode==='timeline'?'Following timeline':'Manual')+' · Choose wheel contact (H)';
+ for(const b of handCards){
+  const side=b.dataset.hand,off=handOff(s,side);
+  text(side,off?'Off wheel':'On wheel');
+  $(side).classList.toggle('off',off);
+  const held=String(!off);
+  if(b.getAttribute('aria-pressed')!==held)b.setAttribute('aria-pressed',held);
+  b.title=off?'Return '+side+' hand to the wheel':'Take '+side+' hand off the wheel';
+ }
+}
+function spin(on){
+ stage.controls.autoRotate=on;
+ $('spin').setAttribute('aria-pressed',on);$('spin').title=on?'Stop the automatic orbit':'Rotate continuously around the driver';
+ dirty=true;
+}
+$('spin').onclick=()=>{
+ if(!stage)return;
+ closeMenus();
+ if(stage.controls.autoRotate){spin(false);return}
+ direct(false);handPreview=false;manualAngle=true;
+ spin(true);
+};
+function view(id){
+ if(!stage)return;
+ handPreview=false;
+ direct(false);spin(false);manualAngle=id!=='orbit';
+ stage.setup(id,matchMedia('(prefers-reduced-motion: reduce)').matches);
+ syncView(id);closeMenus();dirty=true;
+}
+const legend=document.querySelector('.legend');
+const legendButtons=legend.querySelectorAll('button[data-track]');
+// Short landscape screens have no space beside the brake controls.
+const dockLegend=matchMedia('(orientation:landscape) and (max-width:800px), (orientation:landscape) and (max-height:580px)');
+function placeLegend(){
+ if(dockLegend.matches)document.querySelector('footer').prepend(legend);
+ else $('stopPanel').after(legend);
+}
+dockLegend.addEventListener('change',placeLegend);
+placeLegend();
+function syncLegend(){
+ const available=trackingForView(currentView);
+ legend.hidden=!$('tracking').checked;
+ for(const button of legendButtons){
+  const key=button.dataset.track;
+  button.hidden=!available[key];
+  button.setAttribute('aria-pressed',layers[key]);
+  const name=button.getAttribute('aria-label')||button.textContent;
+  button.title=(layers[key]?'Hide ':'Show ')+name.toLowerCase();
+ }
+}
+// Use the same checkboxes as Layers so the master switch remembers the selection.
+for(const button of legendButtons){
+ button.onclick=()=>$('toggle-'+button.dataset.track).click();
+}
+function syncView(id){
+ currentView=id;
+ syncLegend();
+ for(const el of $('partList').children)el.setAttribute('aria-pressed',el.dataset.part===id);
+ $('inspect').querySelector('span').textContent=id==='pedals'?'Whole driver':'Footwell';
+ $('inspect').querySelector('i').innerHTML=icon(id==='pedals'?'torso':'pedal');
+ for(let el of $('viewMenu').children)el.setAttribute('aria-pressed',el.dataset.view===id);
+ $('viewButton').querySelector('span').textContent=views[id][0];$('viewButton').querySelector('i').innerHTML=icon(views[id][1]);
+}
+Object.entries(views).forEach(([id,[name,key]],i)=>{
+ const b=document.createElement('button');b.innerHTML=icon(key)+name;b.onclick=()=>view(id);b.dataset.view=id;if(i<8)b.dataset.key=i+1;b.setAttribute('aria-pressed',i===0);$('viewMenu').append(b);
+});
+for(const [id,name,key] of parts){
+ const b=document.createElement('button');
+ b.innerHTML=icon(key)+'<span>'+name+'</span>';
+ b.title=name;b.dataset.part=id;b.setAttribute('aria-label',name);
+ b.onclick=()=>view(id);
+ $('partList').append(b);
+}
+syncView('orbit');
+document.querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>view(b.dataset.focus));
+const compact=matchMedia('(max-width: 1120px), (max-height: 665px)');
+function foldParts(fold){
+ document.body.classList.toggle('folded',fold);
+ $('foldParts').setAttribute('aria-expanded',!fold);
+ const label=fold?'Expand body parts':'Collapse body parts';
+ $('foldParts').setAttribute('aria-label',label);$('foldParts').title=label;
+}
+compact.addEventListener('change',()=>foldParts(compact.matches));
+foldParts(compact.matches);
+$('foldParts').onclick=()=>foldParts(!document.body.classList.contains('folded'));
+function togglePanel(){
+ if(!stage)return;
+ const solo=document.body.classList.toggle('solo');
+ $('signals').hidden=solo;
+ const button=$('expandDriver');
+ button.setAttribute('aria-expanded',!solo);
+ const title=solo?'Show signals':'Expand driver';
+ button.querySelector('span').textContent=title;
+ button.setAttribute('aria-label',title);
+ button.querySelector('i').innerHTML=icon(solo?'panel':'expand');
+ button.title=title+' (D)';
+ closeMenus();
+ resize();
+}
+$('expandDriver').onclick=$('foldSignals').onclick=togglePanel;
+Object.keys(layers).forEach((key,i)=>{
+ let label=document.createElement('label');label.textContent=layerNames[i];let check=document.createElement('input');check.type='checkbox';check.checked=true;
+ check.onchange=()=>{layers[key]=check.checked;syncLegend();dirty=true};check.id='toggle-'+key;
+ label.append(check);$('layerOptions').append(label)
+});
+const trackingKeys=['gaze','head','face','arms','legs','hands','labels'];
+function showTracking(on){
+ $('tracking').checked=on;
+ for(const key of trackingKeys){
+  const option=$('toggle-'+key);
+  option.disabled=!on;
+  layers[key]=on&&option.checked;
+ }
+ syncLegend();
+ dirty=true;
+}
+$('tracking').onchange=e=>showTracking(e.target.checked);
+const alpha=$('opacity');
+function opacity(){alpha.style.setProperty('--fill',alpha.value+'%');text('alpha',alpha.value+'%');stage?.cabin.setOpacity(+alpha.value/100);dirty=true}
+alpha.oninput=opacity;
+$('home').onclick=()=>view('orbit');
+function zoom(amount){
+ if(!stage)return;
+ direct(false);handPreview=false;manualAngle=true;stage.zoom(amount);dirty=true;
+}
+$('zoomIn').onclick=()=>zoom(.83);
+$('zoomOut').onclick=()=>zoom(1.2);
+window.addEventListener('keydown',e=>{
+ if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='Escape'){
+  if(!$('viewMenu').hidden||!$('layerMenu').hidden||!$('gripMenu').hidden)closeMenus();
+  else if(showing)presentation(false);
+  return;
+ }
+ if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();$('gripButton').click();return}
+ if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();showTracking(!$('tracking').checked);return}
+ if(e.key.toLowerCase()==='d'&&!e.repeat){e.preventDefault();togglePanel();return}
+ if(e.target.tagName==='INPUT'&&e.target.id!=='time')return;
+ if(e.key.toLowerCase()==='p'&&!e.repeat){e.preventDefault();presentation(!showing);return}
+ if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();stepScenario(e.key==='ArrowUp'?-1:1);return}
+ if(e.code==='Space'&&!e.target.closest('.legend button')){e.preventDefault();toggle()}
+ if(e.key==='r'||e.key==='R')view('orbit');
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(time+(e.key==='ArrowLeft'?-.1:.1))}
+ if(/^[1-8]$/.test(e.key))view(Object.keys(views)[+e.key-1]);
+});
+function ui(s){
+ const foot=currentView==='pedals';
+ const brakingNow=s.t>=30;
+ document.body.classList.toggle('footwell',foot);
+ document.body.classList.toggle('braking',brakingNow);
+ $('stopPanel').hidden=!(foot||brakingNow);
+ const speed=s.speed>0?Math.ceil(s.speed):0;
+ text('velocity',speed);text('stopSpeed',speed+' km/h');
+ text('phoneSpeed',speed+' km/h');
+ for(const side of ['left','right']){
+  const {state,contacts}=s.feet[side];
+  text(side+'Foot',state);
+  text(side+'Count',contacts+' contact'+(contacts===1?'':'s'));
+  $(side+'Count').dataset.count=contacts;
+ }
+ $('footSignals').dataset.position=s.feet.right.state;
+ for(const [id,k] of [['gas',s.throttle],['brake',s.brake]]){
+  const percentage=Math.round(k*100)+'%'; text(id,percentage);
+  $(id+'Bar').style.width=percentage;
+ }
+ text('action',s.action);
+ document.querySelectorAll('.stages i').forEach((el,i)=>el.classList.toggle('on',s.t>=[30.6,31,32,35.6][i]));
+ let sec=Math.floor(time);
+ text('clock','00:'+String(sec).padStart(2,'0'));
+ $('time').value=String(time);$('time').style.setProperty('--fill',(100*time/duration)+'%');
+ if(index!==s.chapter){
+  index=s.chapter;
+  $('foldChapters').querySelector('span').textContent=chapters[index][0];
+  Array.from($('chapters').children).forEach((b,i)=>b.setAttribute('aria-current',i===index));
+  const el=$('chapters').children[index];
+  if(el)$('chapters').scrollLeft=el.offsetLeft-$('chapters').offsetLeft-($('chapters').clientWidth-el.offsetWidth)/2;
+ }
+ const fmt=(angle,a,b)=>{const value=Math.round(angle*180/Math.PI);return Math.abs(value)+'°'+(value>0?' '+a:value<0?' '+b:'')};
+ text('gaze',s.zone);text('eyes',s.blink>.65?'Closed':s.blink>.2?'Blinking':'Open');
+ text('mouth',s.jaw>.15?'Open':'Closed');
+ text('yaw',fmt(s.yaw,'left','right'));text('pitch',fmt(s.pitch,'up','down'));
+ text('wheelAngle',fmt(s.steer,'right','left'));
+ text('phoneAngle',$('wheelAngle').textContent);
+ document.querySelector('.steer i').style.transform='rotate('+s.steer+'rad)';
+ updateGrip(s);
+ $('eyes').classList.toggle('off',s.blink>.65);$('gaze').classList.toggle('off',s.blink>.65||s.zone==='Instruments');
+}
+function resize(capture=false){
+ if(exporting){
+  stage.resize(frame);eyeBox=eyes;
+ }else{
+  const canvas=$('webgl'),v=$('viewer');
+  const zoom=canvas.getBoundingClientRect().width/canvas.clientWidth;
+  liveScale=showing?Math.min(3840/canvas.clientWidth,2160/canvas.clientHeight):Math.min(devicePixelRatio*zoom,4);
+  // Expand the subject on wide displays even if height limits the fit.
+  stage.camera.zoom=$('signals').hidden?1.13:1;
+  stage.resize({scale:liveScale,top:v.offsetTop,capture});
+  measureEye();
+ }
+ dirty=true;doResize=false;
+}
+function measureEye(){
+ if(exporting)return;
+ const r=$('eyeFrame').getBoundingClientRect(),base=$('webgl').getBoundingClientRect();
+ const factor=$('webgl').clientWidth/base.width;
+ eyeBox={x:(r.left-base.left)*factor,y:(r.top-base.top)*factor,width:r.width*factor,height:r.height*factor};dirty=true;
+}
+function tick(now){
+ if(doResize)resize();
+ if(playing){
+  if(!document.hidden)setTime(time+Math.max(0,Math.min((now-last)/1000,.25))*rate);
+  if(time>=duration){
+   if(loop){
+    if(singleStop)setTime(30);
+    else setTime(0)
+   }else{playing=false;syncPlay()}
+  }
+ }
+ last=now;
+ if(handPreview&&(time<20||time>=25))view('orbit');
+ if(grip.moving)dirty=true;
+ const moved=stage.update(now);
+ if(moved||dirty){
+  if(!lastState||lastState.t!==time||grip.moving){
+   lastState=grip.apply(sample(time),now);
+   lastPose=stage.driver.pose(lastState);
+   stage.pedals.setPose(lastState);
+  }
+  const shot=automatic?follow(stage,time):currentView;
+  if(automatic&&shot!==currentView)syncView(shot);
+  if(dirty)ui(lastState);
+  stage.belt.visible=layers.belt;stage.seat.visible=layers.seat;
+  // Hide the physical housing when it would obscure the driver's face.
+  const cameraPos=stage.camera.position,boom=stage.camModel.position;
+  const face=lastPose.center.clone();face.y-=.045;
+  const sightline=face.clone().sub(cameraPos).normalize();
+  const centerline=boom.clone().sub(cameraPos);
+  const blocksFace=centerline.dot(sightline)>0&&centerline.length()<face.distanceTo(cameraPos)&&
+    centerline.clone().cross(sightline).length()<.125;
+  stage.camModel.visible=layers.camera&&!blocksFace&&centerline.length()>.085;
+  stage.render(lastPose,eyeBox);
+  draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
+  if(exporting)output.compose(lastState,layers,currentView);
+  dirty=false;
+ }
+ requestAnimationFrame(tick)
+}
+async function run(){
+ await document.fonts.ready;
+ stage=await buildStage($('webgl'),$('viewer'));
+ resize();opacity();$('signals').addEventListener('scroll',measureEye);stage.controls.addEventListener('start',()=>{direct(false);spin(false);manualAngle=true});stage.controls.addEventListener('change',()=>{dirty=true});
+ const observer=new ResizeObserver(()=>{if(!exporting)doResize=true});
+ observer.observe($('webgl'));observer.observe($('viewer'));observer.observe($('eyeFrame'));
+ installPicking($('viewer'));
+ const params=new URLSearchParams(location.search),preset=params.get('hands'),focus=params.get('view');
+ if(params.get('tracking')==='off')showTracking(false);
+ if(Object.hasOwn(grips,preset)){
+  choose(chapters.findIndex(c=>c[2]==='hand'));
+  stage.setup('hands',true);selectGrip(preset,true);
+ }
+ if(Object.hasOwn(views,focus)){
+  view(focus);stage.setup(focus,true);
+  const at=Number(params.get('time'));
+  if(params.has('time')&&Number.isFinite(at))setTime(at);
+ }
+ tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
+}
+run().catch(err=>{
+ console.error(err);
+ $('loading').innerHTML='<p>The 3D scene could not load. Check your connection or open the link in Safari or Chrome with WebGL enabled.</p><button class="pill">Try again</button>';
+ $('loading').querySelector('button').onclick=()=>location.reload();
+});
+
+// OrbitControls owns the pointer while dragging. Only a single stationary
+// tap selects a part, including on a paused frame. A pinch never selects.
+function installPicking(viewer){
+ let tap,hover,nextCheck=0;
+ const hit=(x,y)=>{
+  const r=viewer.getBoundingClientRect(),u=(x-r.left)/r.width,v=(y-r.top)/r.height;
+  if(u<0||u>1||v<0||v>1)return null;
+  return pickPart(stage,u,v);
+ };
+ function clearHover(){
+  delete viewer.dataset.hit;
+  viewer.removeAttribute('title');
+  cancelAnimationFrame(hover);hover=null;
+ }
+ viewer.addEventListener('pointerdown',e=>{
+  clearHover();
+  tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
+ },true);
+ viewer.addEventListener('pointermove',e=>{
+  if(tap&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)tap=null;
+  if(e.buttons||e.pointerType!=='mouse'||hover||performance.now()<nextCheck)return;
+  hover=requestAnimationFrame(()=>{
+   hover=null;nextCheck=performance.now()+65;
+   const id=hit(e.clientX,e.clientY);
+   if(!id){clearHover();return}
+   viewer.dataset.hit=id;viewer.title='Inspect '+views[id][0].toLowerCase();
+  });
+ });
+ viewer.addEventListener('pointerleave',clearHover);
+ viewer.addEventListener('pointercancel',()=>{tap=null;clearHover()});
+ viewer.addEventListener('pointerup',e=>{
+  if(!tap||tap.id!==e.pointerId)return;
+  const moved=Math.hypot(tap.x-e.clientX,tap.y-e.clientY);
+  tap=null;
+  if(moved>5)return;
+  const id=hit(e.clientX,e.clientY);
+  if(id)view(id);
+ });
+}

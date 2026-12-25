@@ -1,0 +1,72 @@
+import {studioBrowser} from './studio.mjs';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {mkdirSync,readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+
+const server=createServer((req,res)=>{
+ const resource=decodeURIComponent(req.url.split('?')[0]).replace(/^\/driverscope\//,'')||'index.html';
+ if(!['index.html','assets/driver.glb','assets/seat.glb','assets/driver-portrait.png','DriverScope vehicle concept.png'].includes(resource)){
+  res.writeHead(404).end();return;
+ }
+ res.writeHead(200,{'Content-Type':resource.endsWith('html')?'text/html; charset=utf-8':resource.endsWith('glb')?'model/gltf-binary':'image/png'}).end(readFileSync(resource));
+});
+const live=process.argv.includes('--live');
+if(!live){server.listen(0,'127.0.0.1');await once(server,'listening')}
+const url=live?'https://reubenask.github.io/driverscope/':'http://127.0.0.1:'+server.address().port+'/driverscope/';
+const browser=await studioBrowser();
+try{
+ const errors=[],files=[];
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:2});
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('response',r=>{if(r.url().startsWith('blob:'))return;files.push(r.url());console.log(r.status(),r.url().slice(0,100))});
+ const response=await page.goto(url,{timeout:60000});
+ assert.equal(response.status(),200);
+ await page.waitForSelector('body[data-ready=yes]',{timeout:60000});
+ assert.equal(files.filter(url=>url.endsWith('.glb')).length,2);
+ assert.ok(!files.some(url=>url.endsWith('.png')));
+ mkdirSync('tools/.checks',{recursive:true});
+ const shot=name=>page.screenshot({path:'tools/.checks/'+(live?'live':'web')+'-'+name+'.png',scale:'css'});
+ const parts=page.locator('#partList button');
+ assert.equal(await parts.count(),8);
+ await shot('phone');
+ for(const part of await parts.all()){
+   await part.tap();
+   assert.equal(await part.getAttribute('aria-pressed'),'true');
+ }
+ await parts.first().tap();
+ assert.ok(await page.isVisible('#phoneAngle'));
+ await page.locator('#time').fill('33.4');
+ await page.waitForFunction(()=>document.getElementById('brake').textContent==='68%');
+ await shot('phone-braking');
+ await page.locator('#time').fill('0');
+ await page.tap('#play');
+ await page.waitForFunction(()=>Number(document.querySelector('#time').value)>1);
+ await page.tap('#play');
+ await page.tap('.legend [data-track=legs]');
+ assert.ok(!await page.isChecked('#toggle-legs'));
+ await page.tap('.legend [data-track=legs]');
+ await page.tap('#vehicle');
+ await page.waitForFunction(()=>document.querySelector('#vehicleImage').naturalWidth>0);
+ await page.tap('#referenceSwitch');
+ await page.waitForFunction(()=>document.querySelector('#portraitReference').naturalWidth>0);
+ await page.tap('#closeVehicle');
+ for(const [width,height] of [[320,690],[375,812],[430,932],[844,390],[1024,768],[1258,1165],[1440,900]]){
+   await page.setViewportSize({width,height});
+   if(await page.getAttribute('#foldParts','aria-expanded')==='false'&&await page.isVisible('#foldParts'))await page.tap('#foldParts');
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+   const metrics=await page.evaluate(()=>{
+     const panel=document.querySelector('.parts'),r=panel.getBoundingClientRect();
+     return {width:r.width,height:r.height,over:[...document.querySelectorAll('#partList button')].filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)};
+   });
+   console.log(width,height,metrics);
+   assert.deepEqual(metrics.over,[]);
+   if(width>=1100)assert.ok(metrics.width<=112);
+   if(width===1258||width===844||width===320)await shot(width);
+ }
+ assert.deepEqual(errors,[]);
+ console.log('Passed playback, Inspect, tracking, images and screen checks for',url);
+}finally{
+ await browser.close();
+ if(server.listening)server.close();
+}

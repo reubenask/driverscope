@@ -1,0 +1,54 @@
+import {studioBrowser} from './studio.mjs';
+import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+fs.mkdirSync('tools/.checks',{recursive:true});
+const browser=await studioBrowser(),errors=[];
+try{
+const page=await browser.newPage({viewport:{width:1280,height:720}});
+page.on('pageerror',e=>{console.log(e);errors.push(e)});
+page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')console.log(msg.text().slice(0,250))});
+await page.goto(pathToFileURL(process.cwd()+'/DriverScope.html').href);
+await page.waitForSelector('[data-ready]',{timeout:90000});
+await page.click('#present');
+await page.waitForFunction(()=>document.getElementById('webgl').width===3840,null,{timeout:10000});
+await page.mouse.move(20,8);
+await page.waitForTimeout(2500);
+async function shot(id){
+ await page.waitForTimeout(450);
+ await page.screenshot({path:'tools/.checks/screen-'+id+'.png'});
+ console.log(id,await page.evaluate(()=>['#webgl','#projector'].map(i=>{const c=document.querySelector(i);return [c.width,c.height,c.clientWidth,c.clientHeight]})));
+}
+await shot('orbit');
+assert.equal(await page.getAttribute('#autoCamera','aria-pressed'),'true');
+await page.keyboard.press('Space');
+await page.waitForFunction(()=>+document.querySelector('#time').value>.25);
+await page.keyboard.press('Space');
+await page.keyboard.press('ArrowDown');
+assert.equal(await page.getAttribute('#autoCamera','aria-pressed'),'true');
+await page.keyboard.press('ArrowUp');
+await page.keyboard.press('7');await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(800);
+await shot('mirror');
+assert.equal(await page.getAttribute('#play','aria-label'),'Play');
+assert.equal(await page.inputValue('#time'),'5.45');
+assert.equal(await page.getAttribute('#autoCamera','aria-pressed'),'false');
+await page.mouse.move(62,55);await page.click('#autoCamera');
+assert.equal(await page.getAttribute('#autoCamera','aria-pressed'),'true');
+await page.mouse.move(61,70);
+const [snap]=await Promise.all([page.waitForEvent('download'),page.click('#snapshot')]);
+const png=fs.readFileSync(await snap.path());assert.equal(png.readUInt32BE(16),3840);assert.equal(png.readUInt32BE(20),2160);
+fs.writeFileSync('tools/.checks/screen-full.png',png);
+await page.keyboard.press('5');await page.waitForTimeout(850);await shot('portrait');
+await page.keyboard.press('p');
+await page.waitForSelector('#present');
+assert.equal(await page.locator('#projector').isVisible(),false);
+await page.click('#chapters button:last-child');
+await page.locator('#time').fill('33.15');
+await page.keyboard.press('p');await page.waitForTimeout(2400);await shot('braking');
+await page.keyboard.press('Escape');
+await page.waitForSelector('#present');
+assert.ok(await page.locator('#viewer').isVisible());
+assert.ok(!errors.length);
+console.log('UHD mode and still export passed');
+}finally{await browser.close()}

@@ -1,0 +1,114 @@
+# DriverScope 360° · E-Class sedan study · v4
+
+[Open DriverScope](https://reubenask.github.io/driverscope/) on a phone, tablet or computer with a WebGL 2 browser. Press **Play** to begin. The viewer is a scripted demonstration and uses no webcam or live driver data.
+
+The public web edition loads the models from this repository. Its **Vehicle** panel includes a rendered portrait. The original reference photograph, studio files and video exports stay in the local project.
+
+For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html**. If you have the studio ZIP, extract it first. To update the Pages site, run `npm run build:pages` and commit the regenerated **index.html** alongside your source changes. Pages serves the root of the main branch.
+
+## Inspect the driver
+
+1. Open **DriverScope.html** in a browser and press **Play**. Drag anywhere on the model to look around. Scroll or pinch to zoom. Press **360°** to orbit the current selection. Drag to take over.
+2. Click the driver or use the **Inspect** icons to focus on the head, eyes, upper body, arms, hands, lower body or feet and pedals. Click **Whole driver** to return. The left arrow in Inspect folds the labels away. Click it again to expand them.
+3. Select **Expand driver** or press **D** to hide the signal panel. **Show signals** restores it. The eye image, Wheel contact and Pedal travel headings also select close-ups.
+4. Choose a scenario along the bottom. While playing, the simulation continues from that moment. While paused, it holds the pose so you can examine it from every angle. Dragging the timeline pauses the driver. **Braking** starts the eight-second stopping sequence. Use the arrow beside Repeat to fold or restore the scenario row while keeping the play button and timeline.
+5. Click a name or symbol in the legend to hide its line. Click the crossed-out item to show it again, even during playback. **Layers** mirrors your choices and also controls the belt, dashboard camera, seat and cockpit transparency.
+6. Press **T** or switch off **Layers → Tracking overlays** for a clean look at the model. Switch it on again to restore your previous choices. The belt and seat stay visible. You can press **D** to enlarge the model, then zoom and rotate it while playing or paused.
+
+## Watch the steering and pedals together
+
+Press **Play** from **Road ahead**. The driver makes small steering corrections in both directions while checking the mirrors and instruments. The angle beside **Wheel contact** is the rotation of the steering wheel from the driver's perspective. The right mirror target sits outside the driver-side cutaway.
+
+- Select **Hands** to see how the fingers follow the rim and the elbows adjust. With one hand off, the other stays on the turning wheel. When both hands are off, the simulated wheel eases to centre.
+- Choose **Feet & pedals** to watch the right foot move to the brake and back during two gentle slowdowns. The accelerator and brake bars follow pedal position. The modeled speed varies with both inputs.
+- In **4K presentation**, **Auto camera** gives an over-the-shoulder view of the steering correction around 15 seconds. The final eight seconds still show the full stop.
+
+## Change wheel contact
+
+Select **Hand off** for the demonstration. From the default view the camera moves above the driver so you can see both hands and the rim. To keep your own angle, rotate or choose a view first.
+
+Press **H** or click the wheel icon at any point to choose **Both on**, **Left off**, **Right off** or **Both off**. The two hand cards in Driver signals also work as independent switches. A teal marker follows a grip, and an amber marker follows an open hand. Left and right refer to the driver.
+
+Your choice persists during playback, camera changes, scrubbing and braking. Select **Follow timeline** to restore the original right-hand example between 20 and 25 seconds. Changing the hands while paused animates only the reach and keeps the scenario clock fixed.
+
+## Present on a large screen
+
+Select **4K presentation** or press **P** in the live viewer. Playback, camera angles, layers and body controls remain available. Starting from the default Orbit view starts a guided camera sequence. Drag, zoom or choose a body part for manual control. Choose **Auto camera** to rejoin the sequence. The live 3D surface fits the available window within a 3840 × 2160 pixel budget. Playback speed depends on graphics hardware.
+
+**Save 4K PNG** captures your current angle and the signals in a clean 3840 × 2160 layout. The exported framing can differ on a wide or narrow display. The separate **DriverScope 4K.mp4** is a recording with preselected angles for video playback. Only the HTML file supports interaction.
+
+| Action | Key or control |
+| --- | --- |
+| Start or pause playback | Space |
+| Next or previous scenario | Down or Up arrow |
+| Step by 0.1 s | Right or Left arrow |
+| Change angle manually | 1–8, or drag the view |
+| Toggle the signals panel | D |
+| Hide or restore all tracking overlays | T |
+| Open or close wheel contact controls | H |
+| Exit presentation | P or Escape |
+| Show the driver portrait | Vehicle, then Driver portrait or Driver reference in the standard viewer |
+
+## Compare the seating position
+
+The **Vehicle** view places the same 3D driver at rest in a full-car side illustration. Choose **View in 3D** to inspect the current pose in the interactive driver-side cutaway. The exterior and seating geometry are illustrative estimates inspired by the [Mercedes-Benz E-Class sedan](https://www.mbusa.com/en/vehicles/class/e-class/sedan). The project uses no factory CAD or measured seat calibration.
+
+In this model, the hip joint is 291 mm above the floor mat. The revised upper arms measure 312 mm between joint centres, up from 286 mm in v3. Each active grip stays in place during head turns. With the right foot on the accelerator the right elbow measures about 112° and the knee about 128°. The smallest sampled gap between the trousers and the wheel during transfer is about 40 mm. These values describe the example.
+
+## Show the braking example
+
+Select **Lower body** or click the L and R rows in Driver signals. Each dashed yellow line starts on its own thigh and follows the knee, ankle and shoe. Select **Overhead** to compare both legs. From directly beside the driver the far line fades behind the nearer leg. **Layers → Leg tracking** controls only those lines.
+
+**L** and **R** refer to the driver's left and right. Each row pairs the current foot position with its cumulative number of pedal contacts. At the start the accelerator is already held and counts once. The footrest never counts as a pedal. The right foot touches the brake at 8.86 and 20.76 seconds, with peak travel of 14% and 11%. It returns to the accelerator at 10.90 and 22.93 seconds. It lands on the brake again at 31.98 seconds, bringing the running total to six contacts. Travel changes during a hold count as part of the same contact. Rewinding restores the count for that moment. This is a scripted demonstration.
+
+Select **Braking** in the bottom row. The eight-second sequence starts in the footwell. Click **Whole driver** to see the same instant in the cabin. Click **Footwell** to return or **Replay** to start the approach again. A fixed footrest supports the left foot. The two moving pedals are the accelerator and brake. The automatic layout has no gear lever or clutch.
+
+| Simulation time | What to watch |
+| --- | --- |
+| 30.0–31.0 s | The right foot releases the accelerator. The speed display starts at 36 km/h. |
+| 31.0–32.0 s | The heel lifts and the shoe moves across. Both pedal readings reach zero. |
+| 32.0–35.6 s | The shoe depresses the brake. Travel reaches 68% and eases as speed falls. |
+| 35.6–38.0 s | Speed reaches zero. The right foot holds the brake at 32% travel. |
+
+The percentages are fractions of the modeled pedal travel. The speed curve is scripted for this illustration. It cannot be used to infer braking force, stopping distance or regulatory compliance.
+
+## Discuss attention and control
+
+- Choose **Upper body** from the view menu, then **Mirror check**. Compare the solid teal gaze arrow to the dashed amber head direction. The close-up follows the face as the eyes turn.
+- Select **Hand off** and compare **Left off**, **Right off** and **Both off**. Select **Both on** to return both hands to the rim. Select **Eyes closed** to see when gaze becomes unavailable.
+- Use **360°** to inspect a paused or moving pose. Drag to stop rotation. Scroll or pinch to zoom. The seat fades when the viewing angle moves behind the driver. The **Layers** menu controls the overlays and cockpit opacity.
+- Space toggles playback. Left and right arrows step by 0.1 seconds. Keys 1–8 select Orbit, Front, Side, Overhead, Face close-up, Dash camera, Upper body and Footwell. R resets the camera.
+
+Every signal comes from the scripted movement. The dashboard camera is a virtual viewpoint. A real system would need separate measurements, calibration and validation. The driver is an animated character and remains stylized, particularly the hairline, facial expressions and fingers.
+
+## Additional files in the local studio package
+
+The interactive viewer, 4K movie and Blender scene share the same 38-second driving sequence. The separate vehicle concept is a static illustration.
+
+- **DriverScope.blend** contains the editable 38-second animation at 24 fps with seven cameras, eight timeline markers, packed textures and 3840 × 2160 render settings. Select the timeline and press Space. The final stop sequence begins at frame 720. Camera 05 shows the footwell. Camera 07 shows the upper body. The browser and Blender share a rig and use different lighting and hair rendering.
+- **DriverScope 4K driver.png**, **DriverScope 4K arms.png** and **DriverScope 4K portrait.png** show the web model with tracking overlays off. The other UHD stills are captured from the presenter with overlays.
+- **DriverScope vehicle concept.png** is the full-car illustration. **assets/driver-reference.png** is the exact supplied image. The 3D head is an approximation reconstructed from the front and profile. The eyes, mouth, hair and surfaces outside those views are modeled.
+
+## Development
+
+Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
+
+The HTML file opens directly. For a local browser link, run `node tools/serve.mjs` and open [the simulator](http://127.0.0.1:4186/) on the same computer. This optional server serves only DriverScope.html.
+
+Run `npm ci` and `npm run build` in the source folder to rebuild the offline viewer. The movement schedule lives in `motion.js`. The skeleton, pedal motion, materials, cabin, wheel and overlays have separate modules. After changing fitted geometry, run `node tools/occlusion.mjs` before building to refresh the local contact shading. The existing baked data is included.
+
+Run `node tools/check-contacts.mjs` for pedal counts and `node tools/foot-tracking.mjs` for the interactive overlay, views, screen sizes and PNG export. Pass `--stills` to the latter to refresh the two leg snapshots. Use `node tools/preview.mjs --stills` to refresh the guided 4K frames and `node tools/driver-views.mjs` for unmarked close-ups.
+
+Use `node tools/check-hands.mjs` for both hands and pedal transfer, `node tools/hand-controls.mjs` for the live controls, `node tools/hand-stills.mjs` for the four wheel contact exports, `node tools/pose-check.mjs` for clean camera views, `node tools/check-arms.mjs` to test contact against the rim, `node tools/proportions.mjs` to inspect the seating geometry, `node tools/measure.mjs` for the 1,141-pose grip and gaze check and `node tools/check-pedals.mjs` for contact checks across the transfer. The latter tests 303 pedal samples and 2,281 samples across the full driving scenario. Use `node tools/check-legend.mjs` for individual line visibility and playback. Run `node tools/qa.mjs stills vehicle 1 verify` with Playwright Chromium available. Run `node tools/projection-check.mjs` to check the presenter and `node tools/interaction.mjs` to check selection, rotation, the timeline and touch controls. Generate the full-car illustration with `node tools/full-car.mjs`, copy `tools/.checks/full-sedan.png` to `DriverScope vehicle concept.png` and rebuild. Use `node tools/driver-views.mjs` for the clean stills. To generate the movie, run `node tools/preview.mjs` with FFmpeg installed. Run `sh tools/qa-uhd.sh` to inspect stream metadata and decode all frames. The studio helper prefers Chromium with Metal on macOS. Set SOFTWARE_GL=1 to force software rendering.
+
+To regenerate the editable scene, run `node tools/companion.mjs`, then use Blender in background mode with `--factory-startup --disable-autoexec -P tools/companion.py -- --no-preview`. Use the same command with `-P tools/companion_verify.py -- --render --stop --side --portrait` to check the saved file and render all four stills. These scripts were tested with Blender 5.2.2.
+
+### Character source and reproduction
+
+The supplied `assets/driver.glb` already includes the fitted face. The supplied image contains a front portrait and a right-facing profile. The [CharBaby landmark detector](https://github.com/directed-games/charbaby/blob/cc93f6225e5e929a9e40f76e92c49c9fb28e04a9/src/charbaby/ingest/face_landmarks_v2.py) supplied 478 facial landmarks through its MediaPipe backend. The custom fit uses selected landmarks and manual profile points. The underlying rig retains 80 bones, separate animated eyes and 52 expression shapes. Hair is generated separately for the browser and Blender. The project uses the detector component of CharBaby. It includes no Humanoit character asset.
+
+To reproduce the face fit, run `node tools/topology.mjs`, `python3 tools/fit/shape.py` with NumPy and SciPy, and `node tools/bake.mjs` with Playwright Chromium. Rebuild the contact shading and HTML afterward. The precomputed landmarks are included. Optionally, `python3 tools/fit/detect.py /path/to/face_landmarker.task` regenerates the landmarks with MediaPipe, OpenCV and the external face landmarker model. The reference crop and custom fitting points are specific to this character.
+
+### Credits
+
+Driver adapted from [Avatar Studio](https://github.com/memoriesrohit/avatar-studio) using the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox). Seat adapted from the supplied Mixamo Driving.blend. License notices are included in the project and in the viewer under Help.

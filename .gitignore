@@ -1,0 +1,32 @@
+# Public web viewer and its reproducible sources. Keep offline and studio files local.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/README.md
+!/package.json
+!/package-lock.json
+!/*.js
+!/app.css
+!/DriverScope vehicle concept.png
+!/assets/
+/assets/*
+!/assets/driver.glb
+!/assets/seat.glb
+!/assets/driver-portrait.png
+!/assets/occlusion.json
+!/licenses/
+!/tools/
+/tools/*
+!/tools/viewer.template
+!/tools/pack.mjs
+!/tools/serve.mjs
+!/tools/studio.mjs
+!/tools/check-*.mjs
+!/tools/measure.mjs
+!/tools/proportions.mjs
+!/tools/interaction.mjs
+!/tools/hand-controls.mjs
+!/tools/foot-tracking.mjs
+!/tools/projection-check.mjs
+.DS_Store
