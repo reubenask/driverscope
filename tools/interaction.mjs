@@ -58,7 +58,7 @@ try{
  await click('#foldParts');await wait(350);
  for(const [x,y,id] of [[324,212,'face'],[297,394,'torso'],[360,372,'arms'],[438,347,'hands'],[426,463,'legs'],[532,571,'pedals']])await point(x,y,id);
  console.log('Hit testing ok');
- await point(339,226,'eyes');
+ await point(349,225,'eyes');
  await page.keyboard.press('Space');await wait(180);
  assert.equal(await active(),'Pause');
  const prior=+await value();
