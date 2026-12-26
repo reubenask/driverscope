@@ -966,3 +966,177 @@ footer .legend button{height:28px}
  #coverage.dual .covHead{gap:1px}
  #coverage.dual.enlarged .covHead h1{font-size:12px}
 }
+
+/* Experimental workspace. Keep the ordinary monitor and its layout intact. */
+#experimental{padding:0 10px;gap:6px;font-size:12px;color:#135b57;border:1px solid #badbd6;background:#f3faf8}
+#experimental:hover{background:#e1f4f0}#experimental svg{width:17px;height:17px}
+#experimental:disabled{opacity:.55}
+@media(max-width:1170px){.header-right .sim{display:none}}
+@media(max-width:1000px){header .subtitle{display:none}}
+@media(max-width:740px){#experimental span{display:none}#experimental{padding:0;height:30px;min-width:30px}}
+@media(max-width:420px){.header-right{gap:1px}.identity strong{font-size:16px}.logo{width:24px;margin-right:5px}.header-right button{min-width:28px}}
+@media(max-width:360px){header{padding:0 6px}.header-right button,#coverageToggle,#experimental{min-width:25px}.header-right{gap:1px}#present{padding:0 5px}.identity strong{font-size:15px}.logo{width:20px;margin-right:4px}}
+@media(max-width:455px){.show #experimental{display:none}}
+#experiments{padding:0;width:min(1300px,96%);height:min(830px,94%);max-width:none;max-height:none;background:#fff;line-height:1.35;font-size:13px;overflow:hidden;font-variant-numeric:tabular-nums}
+#experiments[open]{display:flex;flex-direction:column}
+#experiments::backdrop{background:#0a223663;backdrop-filter:blur(6px)}
+#experiments p{margin:0;color:#566d7e;font-size:12px;line-height:1.5}
+#experiments button{font-size:12px;gap:6px}
+#experiments button svg{width:16px;height:16px}
+.exTop,.exTabs,.exTop h1,.exRow,.exTransport,.exGroup,.exCheck,.exSlider label,.exCues{display:flex;align-items:center}
+.exRow,.exCheck,.exSlider label{justify-content:space-between;gap:6px}
+.exTop{flex:none;gap:10px;padding:13px 21px 9px}
+.exTop h1{gap:10px;font-size:18px}
+.exTop h1 svg{width:23px;height:23px;color:var(--teal)}
+.exSim{margin-right:auto;font-size:11px;background:#e4f6f2;color:#06695f;padding:4px 9px;border-radius:22px;font-weight:560}
+.exTop button{color:#3b566b;padding-inline:8px}
+#experiments #exExport{gap:0;padding:0 11px;border:1px solid #d5e1e7}
+#exExport svg{margin-right:6px}#exExport span{margin-right:3px}
+#exClose{background:#f1f5f7}
+.exTabs{flex:none;padding:0 22px;gap:12px;box-shadow:0 1px #dce6eb;z-index:1}
+#experiments .exTabs button{position:relative;padding:0 11px;height:41px;color:#4a6374;border-radius:7px 7px 0 0;font-size:13px}
+#experiments .exTabs button[aria-pressed=true]{color:#006e64;font-weight:640}
+.exTabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:5px;right:5px;height:3px;border-radius:3px;background:#008678}
+.exScroll{min-height:0;flex:1;overflow:auto;background:#f1f5f8;overscroll-behavior:contain}
+.exBody{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,27%,335px);gap:16px;height:100%;min-height:505px;padding:17px}
+.exRail,.exMain{background:white;min-width:0;border-radius:14px;border:1px solid #dbe5eb;box-shadow:0 3px 12px #23394c05}
+.exMain{display:flex;flex-direction:column;padding:22px 24px 16px;min-height:0}
+.exHeadline h2{font-size:clamp(17px,1.64vw,23px);font-weight:625;line-height:1.22;letter-spacing:-.025em;margin-bottom:5px}
+.exHeadline{margin-bottom:10px}
+#exScene{flex:1;position:relative;min-height:155px}
+#exDiagram,#exStage,#exSignals,#exPeriod{position:absolute;inset:0}
+#exDiagram{background:radial-gradient(ellipse at center,#f5fafb,white 73%)}
+#exStage{border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at center,#fcfeff,#e6eef3)}
+#experiments #exStage #viewer{position:absolute;inset:0;visibility:visible}
+#exStage #graphics{display:none}
+#exStage #exSide{position:absolute;left:8px;top:8px;z-index:3;padding:0 9px;background:#fffffff5;border:1px solid var(--line);color:#395362}
+.exMetrics{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #e1eaee;border-radius:10px;background:#f8fafb;padding:11px 0;margin-top:12px}
+.exMetrics>div{padding:0 18px;display:flex;align-items:flex-start;gap:3px;flex-direction:column}
+.exMetrics>div+div{border-left:1px solid #dbe6eb}
+.exMetrics span{font-size:11px;color:#536c7e}
+.exMetrics strong{font-size:15px;line-height:1.2;font-weight:590}
+.exTransport{gap:14px;margin:18px 0 9px}
+#exPlay{border-radius:50%;background:#102c3f;color:white;flex:none}
+#exPlay:hover{background:#006a61}
+#exTime{white-space:nowrap;font-size:13px;font-weight:600}
+#exRate{min-width:46px;border:1px solid #dbe5eb;border-radius:7px}
+.exCues{gap:5px}
+.exCues button{flex:1;background:#f2f6f8;border-radius:7px;color:#415a6e;height:32px;border:1px solid transparent}
+.exRail{overflow:auto;scrollbar-width:thin;scrollbar-color:#c7d7df transparent;padding:16px 19px}
+.exRail h2,.exSummary h3{font-size:15px;line-height:1.3;letter-spacing:-.015em;font-weight:620;margin:0}
+#exCopy{color:var(--teal);padding:0 5px}
+.exGroup{gap:3px;padding:3px;border-radius:9px;background:#eef3f6}
+.exGroup button{flex:1;color:#455d70;border:1px solid transparent;border-radius:7px;height:31px}
+#experiments .exGroup button[aria-pressed=true],#experiments .exCues button[aria-current=true]{background:#fff;color:#006b60;border-color:#b3dcd6;box-shadow:0 1px 3px #162f410e;font-weight:620}
+.exGroup:has([data-slot]){margin-top:8px;background:none;padding:0;gap:6px}
+#experiments [data-slot]{flex-direction:column;background:#f8fafb;height:61px;gap:4px;border:1px solid #dde6ec;font-size:12px}
+#experiments [data-slot][aria-pressed=true],#experiments .exCues button[aria-current=true]{color:#006c63;border-color:#89cfc5;background:#e7f7f3}
+[data-slot] b{font-size:14px;font-weight:670}
+.exField{font-weight:560;margin:16px 0 7px}
+.exCheck,.exSlider label,.exField{font-size:12px;color:#364f60}
+.exCheck{cursor:pointer;min-height:30px;margin-top:5px}
+.exSlider{margin-top:14px}.exSlider label{font-weight:500;margin-bottom:2px}
+.exSlider output{color:var(--teal);font-weight:610}
+#exHead,#exDuration,#exPerson{border-top:1px solid var(--line);margin-top:16px}
+#exHead .exField{font-weight:640}
+#exHead .exSlider{margin-top:8px}
+#exMatch{color:var(--teal);background:#eef8f6;width:100%;height:30px;margin:3px 0 0}
+#exMatch:hover{background:#def4ef}
+#experiments .exWarning{color:#97510a;font-weight:550}
+.exAverages{margin-top:6px;color:#516878}
+.exAverages b{font-size:12px;font-weight:560}
+#exDuration{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#experiments #exNote{margin-top:17px;padding-top:13px;border-top:1px solid var(--line);font-size:11.5px}
+#experiments[data-page=signals] .exBody{min-height:610px}
+#exSources h2{margin:5px 0 10px}
+#exSources div{display:flex;gap:10px;padding:16px 0;border-bottom:1px solid #e7edf0;font-size:12px;color:#51697a;line-height:1.45}
+#exSources svg{flex:none;width:18px;height:18px;color:var(--teal)}
+#exSources b{display:block;font-weight:610;color:var(--ink);margin-bottom:3px;font-size:13px}
+#exSources p:last-child{margin-top:16px}
+#exPeriod{display:grid;align-items:center;overflow:auto}
+.exSummary{padding:12px 0;color:#4d6679;font-size:12px}
+.exSummary h3{color:#1c3b50}
+.exBar{margin:26px 0 32px}
+.exBar b,.exBar strong{color:#1c3748;font-weight:600;font-size:14px}
+.exBar strong{font-size:17px}
+.exTrack{height:14px;border-radius:4px;background:#e7eff3;margin:9px 0}
+.exTrack i{height:100%;display:block;background:#007c73;border-radius:4px}
+.exBar+.exBar .exTrack i{background:#3575ad}
+.exQuestion{border-radius:9px;color:#294e5d;background:#edf6f6;padding:15px;margin-top:18px;line-height:1.5}
+.exQuestion b{display:block;color:#075e56;margin-bottom:4px}
+@media(max-width:1050px),(max-height:742px){
+ #experiments{width:98%;height:97%}
+ .exTop{padding:9px 14px 4px}
+ .exBody{gap:10px;padding:10px}.exMain,.exRail{padding:14px}
+ .exTabs{gap:4px;padding:0 12px}
+ #experiments .exTabs button{font-size:12px;padding:0 8px}
+ .exSlider{margin-top:10px}.exTransport{margin-top:10px}
+}
+@media(max-width:820px){
+ .exBody{display:flex;flex-direction:column;height:auto;min-height:0;gap:9px;padding:9px}
+ .exTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:4px 7px 7px}
+ #experiments .exTabs button{height:33px;border-radius:7px;padding:0 2px}
+ .exTabs button[aria-pressed=true]:after{display:none}
+ .exTabs button[aria-pressed=true]{background:#e1f5f1}
+ #experiments{width:100%;height:100%;border-radius:0}
+ .exRail{overflow:visible;padding:12px 16px}
+ .exMain{padding:14px;overflow:visible}
+ .exHeadline h2{font-size:17px;margin-bottom:3px}
+ #exScene{flex:auto;height:clamp(154px,47vw,340px)}
+ #exStage{inset:0}
+ #experiments[data-page=signals] #exScene{height:410px}
+ #experiments[data-page=period] #exScene{height:auto}
+ #exPeriod{position:static;overflow:visible}
+ .exBar{margin:18px 0}
+ .exMetrics{padding:8px 0;margin-top:6px}
+ .exMetrics>div{padding:0 10px}
+ .exMetrics strong{font-size:13px}
+ .exTransport{gap:11px}
+ .exGroup:has([data-slot]){margin:4px 0 0}
+ #experiments [data-slot]{height:40px;flex-direction:row}
+ .exCheck{min-height:38px}
+ .exTop{gap:4px;padding:7px 9px 4px}
+ .exTop h1{font-size:16px;gap:6px}
+ #exReset span,#exExport span{display:none}
+ #exReset{margin-left:auto}
+ .exSim{font-size:10px;padding:4px 6px}
+}
+@media(max-width:820px) and (min-height:675px){
+ #experiments:not([data-page=signals],[data-page=period]) .exMain{position:sticky;top:0;z-index:3;box-shadow:0 3px 12px #1a344718}
+ #experiments:not([data-page=signals],[data-page=period]) #exScene{height:min(44vw,30dvh)}
+ #experiments:not([data-page=signals],[data-page=period]) .exRail{padding-bottom:25px}
+}
+@media(max-width:480px){
+ .exTop h1 svg{width:18px}
+ .exHeadline h2{font-size:16px}
+ #experiments p{font-size:11.5px}
+ .exBody{padding:6px;gap:6px}
+ .exMain{padding:12px}
+ .exCues{gap:3px}
+ #experiments .exCues button{font-size:11px}
+ .exMetrics>div{padding:0 7px}
+ .exMetrics strong{font-size:12px}
+ .exBar .exRow{flex-wrap:wrap}
+}
+@media(max-width:370px){
+ .exSim{display:none}
+ #experiments .exTabs button{font-size:11px;gap:3px}
+ #experiments .exCues button{font-size:10px}
+ .exMetrics span{font-size:10px}
+ #experiments [data-slot]{font-size:11px}
+ .exMain{padding:10px}.exMetrics{margin-top:3px;padding:6px 0}
+ .exHeadline{margin-bottom:4px}
+}
+@media(max-height:550px){
+ #experiments{width:100%;height:100%;border-radius:0}
+ .exTop{padding:4px 10px 0}
+ .exTabs{display:flex;gap:4px;padding:0 8px;overflow:auto}
+ #experiments .exTabs button{flex:1;min-width:max-content;height:34px;padding:0 8px}
+ .exBody{display:grid;height:auto;min-height:475px;grid-template-columns:minmax(0,1fr) 252px}
+ .exRail{overflow:visible}
+ .exMain{align-self:start}
+ #exScene{flex:auto;height:clamp(170px,22vw,300px)}
+ #exPeriod{position:static;overflow:visible}
+ #experiments[data-page=period] #exScene{height:auto}
+ #experiments[data-page=signals] #exScene{height:410px}
+}

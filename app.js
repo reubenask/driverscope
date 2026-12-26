@@ -1,6 +1,7 @@
 import {presenter,frame,eyes,follow} from './presentation.js';
 import {buildStage} from './stage.js';
 import {createCoverage} from './coverage.js';
+import {createExperiments} from './experiments.js';
 import {chapters,duration,sample,pedalsAt} from './motion.js';
 import {draw,trackingForView} from './overlay.js';
 import {icon} from './icons.js';
@@ -47,6 +48,7 @@ $('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFul
 document.addEventListener('fullscreenchange',()=>{$('full').title=document.fullscreenElement?'Exit full screen':'Full screen'});
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
+let experiments;
 let handPreview=false;
 let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
 let coverage=null,lab=null,wasSolo=false;
@@ -383,6 +385,9 @@ $('zoomIn').onclick=()=>zoom(.83);
 $('zoomOut').onclick=()=>zoom(1.2);
 window.addEventListener('keydown',e=>{
  if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(experiments?.active){experiments.key(e);return}
+ if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
+ if(e.code==='Space'&&e.target.closest('#experimental'))return;
  if(e.key==='Escape'){
   if(!$('viewMenu').hidden||!$('layerMenu').hidden||!$('gripMenu').hidden)closeMenus();
   else if(coverage?.expanded)coverage.expand(false);
@@ -493,6 +498,9 @@ function measureEye(){
  dirty=true;
 }
 function tick(now){
+ if(experiments?.active){
+  experiments.tick(now);last=now;requestAnimationFrame(tick);return;
+ }
  if(doResize)resize();
  if(playing){
   if(!document.hidden)setTime(time+Math.max(0,Math.min((now-last)/1000,.25))*rate);
@@ -537,7 +545,7 @@ function tick(now){
 async function run(){
  await document.fonts.ready;
  stage=await buildStage($('webgl'),$('viewer'));
- resize();opacity();$('signals').addEventListener('scroll',measureEye);stage.controls.addEventListener('start',()=>{direct(false);spin(false);manualAngle=true});stage.controls.addEventListener('change',()=>{dirty=true});
+ resize();opacity();$('signals').addEventListener('scroll',measureEye);stage.controls.addEventListener('start',()=>{if(!experiments?.active){direct(false);spin(false);manualAngle=true}});stage.controls.addEventListener('change',()=>{dirty=true});
  const observer=new ResizeObserver(()=>{if(!exporting)doResize=true});
  observer.observe($('webgl'));observer.observe($('viewer'));observer.observe($('eyeFrame'));
  observer.observe($('sensorMarks'));observer.observe($('coverage'));
@@ -563,7 +571,15 @@ async function run(){
   const at=Number(params.get('time'));
   if(params.has('time')&&Number.isFinite(at))setTime(at);
  }
+ experiments=createExperiments(stage,()=>{
+  closeMenus();return currentView;
+ },()=>{
+  last=performance.now();lastState=null;dirty=true;resize();
+ });
+ $('experimental').disabled=false;
+ $('experimental').onclick=()=>experiments.open('posture');
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
+ if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'));
 }
 run().catch(err=>{
  console.error(err);
@@ -587,9 +603,11 @@ function installPicking(viewer){
  }
  viewer.addEventListener('pointerdown',e=>{
   clearHover();
+  if(experiments?.active){tap=null;return}
   tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
  },true);
  viewer.addEventListener('pointermove',e=>{
+  if(experiments?.active)return;
   if(tap&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)tap=null;
   if(e.buttons||e.pointerType!=='mouse'||hover||performance.now()<nextCheck)return;
   hover=requestAnimationFrame(()=>{

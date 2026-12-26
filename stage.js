@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {prepSeat,seatbelt} from './seat.js';
+import {createSeatFit} from './seat-fit.js';
 export {prepSeat,seatbelt};
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {shadeContacts,faceFinish,groundShadow} from './finish.js';
@@ -70,6 +71,7 @@ export async function buildStage(canvas,viewer){
  const driver=dress(model);
  driver.pose(sample(0));
  const seat=prepSeat(seatModel),belt=seatbelt(model);
+ const updateSeat=createSeatFit(seat,belt);
  // Only the backrest should dissolve as the viewer reaches the rear.
  // The horizontal seat cushion and rail assembly support the driver at
  // every angle. Apply the opacity gradient in vehicle coordinates.
@@ -199,6 +201,7 @@ export async function buildStage(canvas,viewer){
  }
  let shadowPose,shadowKey;
  function render(pose,eyeBox,coverage=null){
+  updateSeat(pose.fit);
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
   cabin.focus(span,controls.target.y);
   wheel.setSteer(pose.steer);

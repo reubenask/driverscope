@@ -7,7 +7,7 @@
   <strong><!--wordmark--></strong>
   <span class="subtitle">E-Class sedan study</span>
  </div>
- <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
+ <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="experimental" aria-label="Experimental" aria-haspopup="dialog" aria-controls="experiments" title="Experimental (E)" disabled><i data-icon="flask"></i><span>Experimental</span></button><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
    <button id="autoCamera" title="Follow the active scenario. Drag to take control." aria-label="Auto camera" aria-pressed="false"><i data-icon="camera"></i><span>Auto camera</span></button>
    <button id="snapshot" title="Save this frame in 3840 × 2160" aria-label="Save 4K PNG"><i data-icon="save"></i><span>Save </span>4K<span> PNG</span></button>
    <button id="leaveShow" title="Exit 4K presentation (P)" aria-label="Exit 4K presentation"><i data-icon="close"></i>Exit 4K</button>
@@ -188,6 +188,7 @@
  </div>
  <nav id="chapters" aria-label="Scenarios"></nav>
 </footer>
+<dialog id="experiments" aria-labelledby="exTitle"></dialog>
 <dialog id="concept" aria-labelledby="carTitle">
  <div class="signals-title"><h1 id="carTitle">E-Class seating concept</h1><button data-icon="close" aria-label="Close vehicle concept" id="closeVehicle"></button></div>
  <img id="vehicleImage" alt="Side view of a silver sedan with the door cut away to reveal the seated driver, his reach to the wheel and the footwell." <!--concept-->>
@@ -196,6 +197,7 @@
 </dialog>
 <dialog id="guide">
  <div class="signals-title"><h1>Explore the driver</h1><button data-icon="close" aria-label="Close" id="close"></button></div>
+ <p><b>Experimental (E)</b> opens the posture lab. Compare two seat setups at the same instant, adjust driver height and head restraint in the diagram, inspect the reference driver in 3D or explore a longer hypothetical session. The sensor experiment illustrates timing and missing data. Escape returns to your original simulation.</p>
  <p>Click the driver or choose an icon under <b>Inspect</b> to focus on the head, eyes, arms, hands, upper body, legs or feet. This works while playing and while paused. Use <b>Expand driver</b> to hide the signals or <b>Show signals</b> to bring them back. Fold the labels with the arrow by Inspect. The arrow beside Repeat folds the scenarios while keeping the timeline visible.</p>
  <p>Press <kbd>P</kbd> for interactive 4K presentation. Choose <b>Auto camera</b> for guided camera cuts. Drag or select a body part to take control again. <b>Save 4K PNG</b> captures your angle with the signal panel. Press P again to exit.</p>
  <p>Drag the scene to look around the driver. Scroll or pinch to zoom. Choose 360° for an automatic orbit. Drag to stop it. The seat fades as you move behind the driver. Pick a fixed view to inspect wheel alignment or see the dashboard camera’s perspective.</p>

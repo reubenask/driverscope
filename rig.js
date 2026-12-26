@@ -2,6 +2,7 @@ import * as T from 'three';
 import {shapeArms,cupPalms} from './armshape.js';
 import {styleAvatar} from './appearance.js';
 import {createLegPose} from './pedals.js';
+import {postureFit} from './seat-fit.js';
 const V=(...p)=>new T.Vector3(...p),Q=()=>new T.Quaternion(),X=V(1,0,0),Y=V(0,1,0),Z=V(0,0,1);
 const pos=b=>b.getWorldPosition(V()), orient=b=>b.getWorldQuaternion(Q());
 const rot=(axis,angle)=>Q().setFromAxisAngle(axis,angle);
@@ -133,8 +134,14 @@ export function dress(model){
   arm('Left',1,0);arm('Right',-1,0);
   const shapeGrip=cupPalms(model,wheelOrigin,tilt,radius);
   const base=pos(b.LeftEye).lerp(pos(b.RightEye),.5);
+  const seatOrigin=model.position.z, thorax=b.Spine1.position.clone();
   function pose(scenario){
     const {yaw,pitch,target,blink,leftRelease,rightRelease,jaw,brow,throttle,transfer,brake,lift,steer=0}=scenario;
+    const fit=scenario.posture?postureFit(scenario.posture):null;
+    // Translate the hips first. The independent leg solver then recovers the
+    // same heel and shoe contact points in the fixed vehicle frame.
+    model.position.z=seatOrigin+(fit?.slide||0);
+    b.Spine1.position.copy(thorax);
     legPose(scenario);
     shapeGrip(leftRelease,rightRelease);
     rests.forEach((q,o)=>o.quaternion.copy(q));
@@ -144,7 +151,14 @@ export function dress(model){
     const t=scenario.t??0;
     const breath=.0048*Math.sin(1.43*t)+.0014*Math.sin(2.86*t);
     const load=.015*brake*(1-T.MathUtils.smoothstep(t,34.8,36.25));
-    const chest=Q().setFromEuler(new T.Euler(breath+load,.024*yaw+.045*steer,.067*steer,'YXZ'));
+    // Pivot the thorax about the lumbar joint. The leg roots are children of
+    // Spine on this rig, so rotate its upper branch alone.
+    if(fit?.tilt){
+      const lumbar=pos(b.Spine);
+      const upper=pos(b.Spine1).sub(lumbar).applyAxisAngle(X,fit.tilt).add(lumbar);
+      b.Spine1.position.copy(b.Spine.worldToLocal(upper));
+    }
+    const chest=Q().setFromEuler(new T.Euler(breath+load+(fit?.tilt||0),.024*yaw+.045*steer,.067*steer,'YXZ'));
     turn(b.Spine1,chest);
     const shoulders={Left:pos(b.LeftShoulder),Right:pos(b.RightShoulder)};
     for(const [side,k,fraction] of [['Left',1,leftRelease],['Right',-1,rightRelease]]){
@@ -154,7 +168,10 @@ export function dress(model){
     }
     const left=arm('Left',1,leftRelease,steer),right=arm('Right',-1,rightRelease,steer,lift,transfer,brake,throttle);
     const q=Q().setFromEuler(new T.Euler(-pitch,yaw,0,'YXZ'));
-    const n=Q().slerp(q,.29),neckTurn=n.clone().multiply(chest.clone().invert());
+    const n=Q().slerp(q,.29);
+    // The head translates with the neck but retains the scripted gaze.
+    if(fit?.neck)n.premultiply(rot(X,fit.neck));
+    const neckTurn=n.clone().multiply(chest.clone().invert());
     turn(b.Neck,neckTurn);turn(b.Head,q.clone().multiply(n.clone().invert()));
     // This skeleton parents both clavicles to the neck. Counter-rotate
     // the shoulder chains so a glance cannot displace either grip.
@@ -196,7 +213,7 @@ export function dress(model){
       return [thigh,knee,ankle,toe];
     };
     const legs={left:chain('Left'),right:chain('Right')};
-    return {steer,throttle,transfer,brake,lift,left,right,legs,center,eyes,faceDir,direction,q,target,blink,leftRelease,rightRelease};
+    return {steer,throttle,transfer,brake,lift,left,right,legs,center,eyes,faceDir,direction,q,target,blink,leftRelease,rightRelease,fit};
   }
   return {model,pose,bones,base,pivot};
 }

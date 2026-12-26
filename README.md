@@ -6,6 +6,21 @@ The public web edition loads the models from this repository. Its **Vehicle** pa
 
 For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html**. If you have the studio ZIP, extract it first. To update the Pages site, run `npm run build:pages` and commit the regenerated **index.html** alongside your source changes. Pages serves the root of the main branch.
 
+## Experimental
+
+Open the flask in the header or press **E**. The main viewer pauses while the experiments use their own copy of the final eight seconds of the stop. Close with **Esc** or the × to return to the original view and playback position.
+
+- [Posture](https://reubenask.github.io/driverscope/?experiment=posture&time=32.52) switches between two editable setups at the same instant. Copy the current setup into the other slot to vary a single setting. Adjust the backrest and forward lean independently, hold the lean or use it only during braking, and select no added pad, lumbar or full back support. The backrest and wheel cues illustrate a possible response to a lean of at least 5°. No forces are measured.
+- [Seat fit](https://reubenask.github.io/driverscope/?experiment=fit) scales the torso and limbs of a schematic driver from 155 to 195 cm. Adjust the head restraint vertically and horizontally or move the head back. The pad offset is positive when the center is higher than the modeled head center. The head gap is the estimated horizontal clearance. **Match pedal reach** shifts the seat to keep the same modeled spare leg reach as the 175 cm reference. It does not recommend a driving position. A shortfall means that the diagram cannot reach the nominal brake position, although the pedal animation still runs.
+- [3D driver](https://reubenask.github.io/driverscope/?experiment=driver) lets you orbit the fixed reference mannequin. The rig supports seat travel from 20 mm back to 35 mm forward. Larger diagram offsets are limited to this range in 3D. Arm and leg solvers keep contact with the controls.
+- [Over time](https://reubenask.github.io/driverscope/?experiment=period) compares time leaning at least 5° from the backrest, mean torso tilt and mean head gap across a hypothetical session. Each interval uses one eight-second stop with the initial pose for the remaining seconds. Lean is a chosen input. Changing a pad alone does not predict a health or comfort outcome.
+- [Cameras](https://reubenask.github.io/driverscope/?experiment=cameras) illustrates four possible camera positions. Use **Coverage** outside Experimental to test 3D sightlines.
+- [Twin signals](https://reubenask.github.io/driverscope/?experiment=signals) simulates a delayed camera, pedal position, speed and deceleration. Toggle channels or align by capture time. This is a separate timing example with the scripted foot path and no connected devices.
+
+The **Posture CSV** export contains both setups, their session summaries and the scripted 30–38 s clip sampled at 100 Hz including both endpoints. The time samples describe the animation. The diagram uses simplified geometry and has no validated force, pressure, safety or clinical model. Edits stay in the current tab until reset or reload. The app does not read sensors or upload session data.
+
+After building, run `node tools/check-seat-fit.mjs` and `node tools/check-experiments.mjs` to verify the rig and the interactive experiments. The second check uses Playwright and also accepts `--live` for the Pages deployment.
+
 ## Inspect the driver
 
 1. Open **DriverScope.html** in a browser and press **Play**. Drag anywhere on the model to look around. Scroll or pinch to zoom. Press **360°** to orbit the current selection. Drag to take over.
