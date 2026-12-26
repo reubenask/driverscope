@@ -1,6 +1,6 @@
 import {presenter,frame,eyes,follow} from './presentation.js';
 import {buildStage} from './stage.js';
-import {chapters,duration,sample} from './motion.js';
+import {chapters,duration,sample,pedalsAt} from './motion.js';
 import {draw,trackingForView} from './overlay.js';
 import {icon} from './icons.js';
 import {pickPart} from './picking.js';
@@ -126,6 +126,39 @@ function choose(i){
 }
 $('play').onclick=toggle;
 $('time').oninput=e=>seek(+e.target.value);
+// Both seek controls sample the same clock as the exported frames. Plot the
+// entire exercise once and move just the two cursor elements during playback.
+const trace=$('traceTime');
+const pedalColors={throttle:'#008c7c',brake:'#d96032'};
+for(const [key,color] of Object.entries(pedalColors)){
+ const travel=Array.from({length:381},(_,i)=>pedalsAt(i/10)[key]);
+ const points=travel.map((v,i)=>(i*.6).toFixed(1)+' '+(41-v*39).toFixed(2));
+ const fill='M0 41L'+points.join('L')+'V41Z';
+ const curve=points.map((p,i)=>{
+  if(travel[i-1]||travel[i]&&i>0)return 'L'+p;
+  return travel[i]||travel[i+1]?'M'+p:'';
+ }).join('');
+ $('traces').insertAdjacentHTML('beforeend','<path d="'+fill+'" fill="'+color+'" fill-opacity=".12"/><path d="'+curve+'" fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="1.65"/>');
+}
+trace.oninput=e=>seek(+e.target.value);
+const tip=$('seekTip');
+function hint(e){
+ const input=e.currentTarget,rect=input.getBoundingClientRect(),inset=input===trace?0:7;
+ const portion=Math.max(0,Math.min(1,(e.clientX-rect.left-inset)/(rect.width-2*inset)));
+ const t=portion*duration,stamp='00:'+t.toFixed(1).padStart(4,'0');
+ const p=pedalsAt(t);
+ const detail=input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':p.feet.right.state):chapters.findLast(c=>c[1]<=t)[0];
+ tip.textContent=stamp+'  ·  '+detail;
+ tip.hidden=false;
+ const zoom=document.body.getBoundingClientRect().width/document.body.clientWidth;
+ const half=tip.getBoundingClientRect().width/2+8;
+ tip.style.left=Math.max(half,Math.min(innerWidth-half,e.clientX))/zoom+'px';
+ tip.style.top=rect.top/zoom-8+'px';
+}
+for(const el of [trace,$('time')]){
+ el.onpointermove=el.onpointerdown=hint;
+ el.onpointerleave=el.onpointerup=el.onpointercancel=el.onblur=()=>tip.hidden=true;
+}
 // Consecutive key presses can arrive before the next scene repaint.
 function stepScenario(step){choose(chapters.findLastIndex(c=>time>=c[1])+step)}
 $('prev').onclick=()=>stepScenario(-1);
@@ -241,6 +274,7 @@ for(const button of legendButtons){
 }
 function syncView(id){
  currentView=id;
+ document.body.dataset.view=id;
  syncLegend();
  for(const el of $('partList').children)el.setAttribute('aria-pressed',el.dataset.part===id);
  $('inspect').querySelector('span').textContent=id==='pedals'?'Whole driver':'Footwell';
@@ -264,6 +298,7 @@ const compact=matchMedia('(max-width: 1120px), (max-height: 665px)');
 function foldParts(fold){
  document.body.classList.toggle('folded',fold);
  $('foldParts').setAttribute('aria-expanded',!fold);
+ dirty=true;
  const label=fold?'Expand body parts':'Collapse body parts';
  $('foldParts').setAttribute('aria-label',label);$('foldParts').title=label;
 }
@@ -322,7 +357,7 @@ window.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();$('gripButton').click();return}
  if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();showTracking(!$('tracking').checked);return}
  if(e.key.toLowerCase()==='d'&&!e.repeat){e.preventDefault();togglePanel();return}
- if(e.target.tagName==='INPUT'&&e.target.id!=='time')return;
+ if(e.target.tagName==='INPUT'&&e.target.id!=='time'&&e.target!==trace)return;
  if(e.key.toLowerCase()==='p'&&!e.repeat){e.preventDefault();presentation(!showing);return}
  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();stepScenario(e.key==='ArrowUp'?-1:1);return}
  if(e.code==='Space'&&!e.target.closest('.legend button')){e.preventDefault();toggle()}
@@ -336,7 +371,7 @@ function ui(s){
  document.body.classList.toggle('footwell',foot);
  document.body.classList.toggle('braking',brakingNow);
  $('stopPanel').hidden=!(foot||brakingNow);
- const speed=s.speed>0?Math.ceil(s.speed):0;
+ const speed=s.speed>0?Math.max(1,Math.round(s.speed)):0;
  text('velocity',speed);text('stopSpeed',speed+' km/h');
  text('phoneSpeed',speed+' km/h');
  for(const side of ['left','right']){
@@ -355,6 +390,13 @@ function ui(s){
  let sec=Math.floor(time);
  text('clock','00:'+String(sec).padStart(2,'0'));
  $('time').value=String(time);$('time').style.setProperty('--fill',(100*time/duration)+'%');
+ trace.value=$('time').value;
+ const x=Math.max(1,Math.min(227,time*6));
+ $('cursorLine').setAttribute('transform','translate('+x+' 0)');
+ const dot=$('travelDot');
+ dot.setAttribute('cx',x);dot.setAttribute('cy',41-Math.max(s.throttle,s.brake)*39);
+ dot.setAttribute('fill',s.brake?pedalColors.brake:s.throttle?pedalColors.throttle:'#354c61');
+ trace.setAttribute('aria-valuetext',time.toFixed(1)+' seconds, accelerator '+$('gas').textContent+', brake '+$('brake').textContent);
  if(index!==s.chapter){
   index=s.chapter;
   $('foldChapters').querySelector('span').textContent=chapters[index][0];
@@ -363,14 +405,14 @@ function ui(s){
   if(el)$('chapters').scrollLeft=el.offsetLeft-$('chapters').offsetLeft-($('chapters').clientWidth-el.offsetWidth)/2;
  }
  const fmt=(angle,a,b)=>{const value=Math.round(angle*180/Math.PI);return Math.abs(value)+'°'+(value>0?' '+a:value<0?' '+b:'')};
- text('gaze',s.zone);text('eyes',s.blink>.65?'Closed':s.blink>.2?'Blinking':'Open');
+ text('gaze',s.zone);text('eyes',s.eyeState);
  text('mouth',s.jaw>.15?'Open':'Closed');
  text('yaw',fmt(s.yaw,'left','right'));text('pitch',fmt(s.pitch,'up','down'));
  text('wheelAngle',fmt(s.steer,'right','left'));
  text('phoneAngle',$('wheelAngle').textContent);
  document.querySelector('.steer i').style.transform='rotate('+s.steer+'rad)';
  updateGrip(s);
- $('eyes').classList.toggle('off',s.blink>.65);$('gaze').classList.toggle('off',s.blink>.65||s.zone==='Instruments');
+ $('eyes').classList.toggle('off',s.eyeState==='Closed');$('gaze').classList.toggle('off',s.eyeState==='Closed'||s.zone==='Instruments');
 }
 function resize(capture=false){
  if(exporting){
@@ -422,9 +464,10 @@ function tick(now){
   const face=lastPose.center.clone();face.y-=.045;
   const sightline=face.clone().sub(cameraPos).normalize();
   const centerline=boom.clone().sub(cameraPos);
-  const blocksFace=centerline.dot(sightline)>0&&centerline.length()<face.distanceTo(cameraPos)&&
-    centerline.clone().cross(sightline).length()<.125;
-  stage.camModel.visible=layers.camera&&!blocksFace&&centerline.length()>.085;
+  const obstructs=centerline.dot(sightline)>0&&centerline.length()<face.distanceTo(cameraPos);
+  const clear=obstructs?centerline.clone().cross(sightline).length():1;
+  const visibility=Math.max(0,Math.min(1,(clear-.105)/.085,(centerline.length()-.09)/.12));
+  stage.camModel.setVisibility(layers.camera?visibility*visibility*(3-2*visibility):0);
   stage.render(lastPose,eyeBox);
   draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);

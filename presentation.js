@@ -50,7 +50,7 @@ export function presenter(screen,source){
    const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):view==='hands'?'Steering correction':chapters[s.chapter][0];
    label(s.t>=30?s.action:title,40,63,38,ink,680);
    if(s.t>=30){
-     label(Math.max(0,Math.ceil(s.speed))+' km/h',849,55,35,ink,640,'right');
+     label((s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',849,55,35,ink,640,'right');
    }else{
      label('E-Class sedan study',849,47,18,muted,530,'right');
    }
@@ -64,8 +64,8 @@ export function presenter(screen,source){
      label(name,925,y,19,muted);
      label(val,1227,y,21,color,610,'right');
    };
-   row('Gaze',s.zone,228,s.blink>.65?red:teal);
-   row('Eyes',s.blink>.65?'Closed':s.blink>.2?'Blinking':'Open',261,s.blink>.65?red:ink);
+   row('Gaze',s.zone,228,s.eyeState==='Closed'?red:teal);
+   row('Eyes',s.eyeState,261,s.eyeState==='Closed'?red:ink);
    row('Head yaw',angle(s.yaw,'left','right'),294);
    row('Head pitch',angle(s.pitch,'up','down'),327);
    box(925,350,302,1,0,rule);
@@ -79,7 +79,7 @@ export function presenter(screen,source){
      lamp(x+17,438,4.7,col);label(off?'Off wheel':'On wheel',x+30,438,20,col,660);
    });
    label('Pedal travel',925,488,22,ink,640);
-   label(Math.ceil(s.speed)+' km/h',1227,488,18,ink,580,'right');
+   label((s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',1227,488,18,ink,580,'right');
    const meter=(title,val,y,col)=>{
     row(title,Math.round(val*100)+'%',y,val>0?col:muted);
     box(925,y+14,302,7,3.5,'#e4edf1');

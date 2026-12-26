@@ -6,8 +6,8 @@ export function createCabin() {
   const group = new T.Group();
   group.name = 'Sedan  /  driver-side section';
   const materials = [];
-  const ink = '#173e5a', mid = '#4d85a6', glass = '#8ac9db', pearl = '#f4fdff';
-  const rubber='#17314a', chrome='#b7ddeb', ice='#6ac6cc';
+  const ink = '#112f47', mid = '#38789a', glass = '#68b7cf', pearl = '#f4fdff';
+  const rubber='#132a40', chrome='#b1d7e7', ice='#22c8c2';
   const mix = T.MathUtils.lerp, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   const ramp = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
   const blend = (a,b,t) => a.map((n,i)=>mix(n,b[i],t));
@@ -50,10 +50,12 @@ export function createCabin() {
   // the camera and the head, arms and moving right foot. Far surfaces
   // stay at the selected opacity. The cabin hides as the camera enters it.
   function preserveSightline(shader) {
-    const decl = 'varying vec3 bodyPanel;\n';
+    const surfaceShader=shader.vertexShader.includes('#include <beginnormal_vertex>');
+    const decl = 'varying vec3 bodyPanel;\n'+(surfaceShader?'varying vec3 panelNormal;\n':'');
     shader.vertexShader=decl+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
-      bodyPanel=position;
+      bodyPanel=(modelMatrix*vec4(position,1.)).xyz;
+      ${surfaceShader?'panelNormal=mat3(modelMatrix)*normal;':''}
     `);
     shader.fragmentShader=decl+`
       float clearSubject(vec3 centre,float radius,vec3 sight){
@@ -68,8 +70,21 @@ export function createCabin() {
       float head=clearSubject(vec3(0.,1.11,-.056),.265,sight);
       float frame=clearSubject(vec3(0.,.69,.212),.56,sight);
       float shoe=clearSubject(vec3(-.113,.201,.756),.373,sight);
-      float mask=max(head,max(.76*frame,.90*shoe));
-      diffuseColor.a*=(1.-mask*(.998-.26*opacity))*smoothstep(.15,.67,length(bodyPanel-cameraPosition));
+      float mask=max(head,max(.94*frame,.97*shoe));
+      // Use the curvature of the section for softbox highlights. Gentle rim
+      // contrast keeps the laminated glass legible against the pale stage.
+      ${surfaceShader?`
+      vec3 N=panelNormal*inversesqrt(max(.00001,dot(panelNormal,panelNormal)));
+      vec3 spec=reflect(sight,N);
+      float grazing=pow(1.-clamp(abs(dot(N,sight)),0.,1.),2.);
+      float strip=smoothstep(.62,.76,spec.y)*(1.-smoothstep(.80,.96,spec.y));
+      float fill=smoothstep(.02,.32,spec.y)*(1.-smoothstep(.37,.72,spec.y));
+      float steel=smoothstep(.026,.32,diffuseColor.g);
+      diffuseColor.rgb*=.53+.38*abs(N.y)+.13*fill;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.96,1.),(.20+.56*steel)*strip+.105*fill);
+      diffuseColor.a*=1.04+.43*grazing+.13*strip;
+      `:'diffuseColor.a*=.88;'}
+      diffuseColor.a*=(1.-mask*(.998-.14*opacity))*smoothstep(.15,.67,length(bodyPanel-cameraPosition));
     `);
   }
   // One surface and one contour draw call per assembly. Vertex gradients
@@ -85,6 +100,7 @@ export function createCabin() {
       const m = new Material({vertexColors:true, transparent:true, side:T.DoubleSide,
         depthWrite:false, forceSinglePass:true, toneMapped:false});
       m.onBeforeCompile = preserveSightline;
+      m.customProgramCacheKey=()=>edge?'cutawayContours':'cutawayPearl';
       materials.push(m);
       const obj = edge ? new T.LineSegments(g,m) : new T.Mesh(g,m);
       obj.renderOrder = order+(edge ? 1 : 0);
@@ -171,6 +187,22 @@ export function createCabin() {
   for(const k of [0,1])stripe(v=>crossMember(k,v),v=>offset(crossMember(k,v),0,0,.224),ink,.44);
   line(u=>crossMember(u,0),ink,.46);
   line(u=>crossMember(u,1),pearl,.71);
+  // Show the column support and the shelf tying the overhead pedal carrier
+  // to the cross-member. Keep the cut face open towards the observer.
+  const brace=t=>[-.25+.286*t,.59,.827];
+  stripe(brace,t=>offset(brace(t),0,.028,-.154),rubber,.68);
+  stripe(brace,t=>offset(brace(t),0,0,.10),ink,.58);
+  line(brace,ink,.95);
+  for(const k of [-1,1]){
+   const side=t=>[k*(.067+.019*t),.655-.065*t,.629+.173*t];
+   stripe(side,t=>offset(side(t),0,.059,-.006),ink,.68);
+   line(side,chrome,.89);
+   line(t=>offset(side(t),0,.059,-.006),ink,.78);
+  }
+  const shroud=(u,v)=>[cos(PI*2*u)*(.062+.057*v),.671-.035*v+sin(PI*2*u)*(.062+.019*v),.643+.104*v];
+  surface(shroud,rubber,.66,52,4);
+  line(t=>shroud(t,.12),pearl,.95);
+  line(t=>shroud(t,.25),ink,.91);
   finish('Cowl and dashboard',1);
 
   // Rounded rectangles in a local panel frame. The outline is divided into
@@ -203,7 +235,7 @@ export function createCabin() {
   // Wide driver display and the adjacent centre touchscreen in a single
   // arc. The luminous vane follows the dashboard into the door trim.
   function panel(f,shade){
-    fascia(f,shade,.72);
+    fascia(f,shade,.92);
     stripe(t=>f.rim(t),t=>f.rim(t,1.024,.012),mid,.69,64);
     line(t=>f.rim(t,1.024,.012),pearl,.95,64);
     stripe(t=>f.rim(t,1.024,.012),t=>f.rim(t,.92,.026),rubber,.58,64);
@@ -301,12 +333,12 @@ export function createCabin() {
   finish('Driver door, panoramic glass and sill',7);
 
   // Full front wheel arch. The inner body is open at the engine bay.
-  const axle=1.394,cy=.171,r=.337;
+  const axle=1.394,cy=.171,r=.344;
   const crest = t=>[.46+.044*sin(PI*t)-.074*t**8,
     .752-.081*t-.068*t**4+.018*sin(PI*t),.89+1.044*t];
   const arch=t=>{
     const a=t*PI;
-    return [.509+.006*sin(a),cy+.384*sin(a),axle-.386*cos(a)];
+    return [.509+.006*sin(a),cy+.369*sin(a),axle-.373*cos(a)];
   };
   const wing=(u,v)=>{
     const low=arch(u),top=crest((low[2]-.89)/1.044);
@@ -317,6 +349,7 @@ export function createCabin() {
   stripe(arch,archLip,chrome,.86,64);
   stripe(arch,t=>offset(arch(t),-.069,0,0),ink,.56,64);
   line(arch,ink,.95,72);line(archLip,ink,.55,72);
+  stripe(t=>offset(arch(t),-.015,0,0),t=>offset(arch(t),-.256,.015*sin(PI*t),0),ink,.38,72);
   // Sculpted bonnet starts on the exact lower perimeter of the windshield.
   const bonnet=(u,v)=>{
     const [x0,y0,z0]=shield(u,0);
@@ -338,7 +371,7 @@ export function createCabin() {
   };
   const aft=(u,v)=>blend(door(1,.257+.743*v),wing(0,v),u);
   surface(fore,mid,.37,20,12);surface(aft,mid,.32,10,8);
-  const noseFlank=t=>offset(blend([.489,-.012,axle+.39],apron(1,1),t),.043*sin(PI*t),0,.016*sin(PI*t));
+  const noseFlank=t=>offset(blend([.489,-.012,axle+.376],apron(1,1),t),.043*sin(PI*t),0,.016*sin(PI*t));
   stripe(t=>fore(t,0),noseFlank,ink,.49);
   stripe(t=>aft(t,0),t=>blend(door(1,0),[.482,-.02,axle-.379],t),ink,.4);
   line(t=>blend(arch(0),[.482,-.02,axle-.379],t),ink,.87,1);
@@ -347,8 +380,17 @@ export function createCabin() {
   const shoulder=t=>t<.2?aft(t*5,1):t<.85?wing(Math.acos(T.MathUtils.clamp(1-2*(t-.2)/.65,-1,1))/PI,1):fore((t-.85)/.15,1);
   stripe(shoulder,t=>bonnet(1,t),mid,t=>.6-.2*sin(PI*t),50);
   line(shoulder,ink,.72,50);line(t=>bonnet(1,t),pearl,.87);
-  stripe(t=>fore(.35+.65*t,.89-.009*t),t=>fore(.35+.65*t,.83-.18*t),ink,.82,28);
-  line(t=>fore(.35+.65*t,.874-.003*t),pearl,.98,24);
+  // The headlight continues around the shoulder into the front lens.
+  const lampSide=(t,v)=>fore(.08+.92*t,.89+.041*t-v*(.018+.163*t));
+  surface(lampSide,rubber,.96,32,5);
+  stripe(t=>lampSide(t,.1),t=>lampSide(t,.30),pearl,.99);
+  line(t=>lampSide(t,.98),ink,.95);
+  const intake=(t,v)=>fore(.27+.73*t,.02+.36*v+.076*t);
+  surface(intake,rubber,.79,16,6);
+  for(const v of [.14,.42,.7]){
+   stripe(t=>intake(t,v),t=>intake(t,v+.069),ink,.87);
+   line(t=>intake(t,v+.069),chrome,.96);
+  }
   surface(bonnet,(u,v)=>u>.828?glass:mid,(u,v)=>fade(u)*(.242+.19*v),52,32);
   for(let u of [.17,.762,.934])line(v=>bonnet(u,v),ink,v=>.51*ramp(v,0,.21));
   stripe(t=>bonnet(.77,t),t=>bonnet(.81,t),pearl,t=>.66*sin(PI*t)**.44);
@@ -363,8 +405,12 @@ export function createCabin() {
     const start=.09+.038*u**3,end=.723-.084*u**3;
     return offset(apron((.573-.048*v)*u,mix(start,end,v)),0,0,.002);
   };
-  surface(grille,rubber,(u,v)=>.68*fade(u),28,10);
-  for(let k=0;k<=8;k++)line(t=>grille(t,k/8),k===4?pearl:ink,k===4?.95:.46,24);
+  surface(grille,rubber,(u,v)=>.94*fade(u),36,12);
+  for(let k=0;k<=7;k++){
+    const v=(k+.5)/8;
+    stripe(t=>grille(t,v),t=>grille(t,v+.038),ink,t=>.68*fade(t),32);
+    line(t=>grille(t,v),k===3?pearl:chrome,t=>.93*fade(t),32);
+  }
   line(t=>grille(1,t),pearl,.92);
   stripe(t=>grille(.978,t),t=>grille(1,t),chrome,.95);
   for(const v of [0,1])stripe(t=>grille(t,v),t=>grille(t,.96*v+.02),chrome,.98);
@@ -373,6 +419,11 @@ export function createCabin() {
     return offset(apron(.57+.427*u,(1-v)*(.113-.036*u)+v*(.294-.047*u+arc)),0,0,.008);
   };
   surface(led,rubber,.79,36,4);
+  for(const u of [.26,.65]){
+   const projector=(t,q)=>led(u+.126*q*cos(2*PI*t),.5+.229*q*sin(2*PI*t));
+   surface((t,v)=>projector(t,v),ink,.81,24,2);
+   stripe(t=>projector(t,.78),t=>projector(t,1),pearl,.9,28);
+  }
   stripe(t=>led(t,.096),t=>led(t,.224),pearl,.99);
   stripe(t=>led(t,.846),t=>led(t,.93),ice,.99);
   for(const v of [0,1])line(t=>led(t,v),ink,.91);
@@ -403,29 +454,37 @@ export function createCabin() {
   function wheel(t,rad,x){
     return [x,cy+rad*sin(2*PI*t),axle+rad*cos(2*PI*t)];
   }
-  const sections=[[.255,.226],[.248,.267],[.254,.311],[.269,.331],[.294,r],
-    [.444,r],[.472,.328],[.484,.309],[.489,.271],[.482,.226]];
+  const sections=[[.255,.226],[.248,.267],[.254,.311],[.269,.336],[.294,r],
+    [.444,r],[.472,.334],[.484,.309],[.489,.271],[.482,.226]];
   for(let j=1;j<sections.length;j++){
     const [x0,r0]=sections[j-1],[x1,r1]=sections[j];
     stripe(t=>wheel(t,r0,x0),t=>wheel(t,r1,x1),j===5?rubber:ink,j===5?.69:.53,68);
   }
-  for(const x of [.269,.319,.371,.425,.467])line(t=>wheel(t,x<.29||x>.448?.331:r,x),rubber,.53,68);
+  for(const x of [.269,.467])line(t=>wheel(t,.336,x),rubber,.54,92);
+  for(const x of [.317,.371,.423]){
+    stripe(t=>wheel(t,r,x-.004),t=>wheel(t,r,x+.004),rubber,.64,96);
+  }
+  for(const x of [.253,.484])line(t=>wheel(t,.305,x),rubber,.32,96);
   for(const x of [.258,.48]){
     stripe(t=>wheel(t,.211,x),t=>wheel(t,.233,x),chrome,.78,68);
     line(t=>wheel(t,.233,x),rubber,.89,68);
     line(t=>wheel(t,.215,x),mid,.73,68);
   }
   stripe(t=>wheel(t,.215,.258),t=>wheel(t,.215,.48),ink,.27,68);
-  stripe(t=>wheel(t,.164,.417),t=>wheel(t,.056,.417),mid,.31,64);
-  line(t=>wheel(t,.164,.417),mid,.52,64);
+  stripe(t=>wheel(t,.177,.417),t=>wheel(t,.056,.417),mid,.57,96);
+  for(const radius of [.093,.177])line(t=>wheel(t,radius,.417),ink,.43,84);
+  stripe(t=>wheel(t,.196,.405),t=>wheel(t,.212,.405),rubber,.69,96);
+  stripe(t=>wheel(t,.066,.303),t=>wheel(t,.066,.434),ink,.42,72);
+  stripe(t=>wheel(t,.066,.303),t=>wheel(t,.015,.303),mid,.6,72);
   for(let i=0;i<5;i++){
     for(const s of [1,-1]){
       const spoke=(u,v)=>{
-        const t=i*.2+s*(.044*u**1.27+.018)+(.025-u*.016)*(v-.5)*2;
-        return wheel(t,.047+.171*u,.454+.026*u-.008*sin(v*PI));
+        const t=i*.2+s*(.049*u**1.32+.014)+(.021-u*.012)*(v-.5)*2;
+        return wheel(t,.047+.171*u,.454+.026*u-.016*sin(v*PI));
       };
-      surface(spoke,ink,.83,8,3);
-      stripe(t=>spoke(t,0),t=>spoke(t,.34),pearl,.9,8);
+      surface(spoke,ink,.96,18,5);
+      stripe(t=>spoke(t,0),t=>spoke(t,.37),pearl,.99,18);
+      stripe(t=>spoke(t,1),t=>offset(spoke(t,1),-.027,0,0),rubber,.87,18);
       line(t=>spoke(t,1),rubber,.79,8);
     }
     stripe(t=>wheel(i*.2+.019*(2*t-1),.043,.477),
@@ -461,11 +520,26 @@ export function createCabin() {
     [-.31,1.25,.592]);
   mirror('Left mirror',[.554,.97,.592],.184,.107,.034,.065,.36,-.057,
     [.438,.756,.683]);
+  let opacity=.32;
   function setOpacity(value) {
     const a=T.MathUtils.clamp(value,0,1);
+    opacity=a;
     group.visible=a>0;
     for (const m of materials) m.opacity=a;
   }
+  function focus(span,height){
+    // In a close inspection avoid projecting the road wheel and grille
+    // through the dashboard, face or pedals. Restore on a wide orbit.
+    for(const m of materials){
+      const outside=/^(Front axle|Bonnet)/.test(m.name);
+      const instruments=m.name.startsWith('Touch display');
+      const tyre=m.name.startsWith('Front axle');
+      const multiplier=tyre?(m.isLineBasicMaterial?.5:.77):1;
+      const focus=outside?ramp(span,1.25,1.95):instruments?1.29:.22+.78*ramp(span,.45,1.36);
+      const footwell=(1-ramp(height,.32,.54))*(1-ramp(span,.95,1.46));
+      m.opacity=Math.min(1,opacity*multiplier*focus*(1-footwell));
+    }
+  }
   setOpacity(.32);
-  return {group,setOpacity};
+  return {group,setOpacity,focus};
 }

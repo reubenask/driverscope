@@ -95,7 +95,9 @@ export function pedalsAt(t){
   const {value:brake,integral:brakeArea}=travelAt(brakeTrack,t);
   const speed=36+gasGain*(gasArea-.28*t)-brakeGain*brakeArea;
   const action=foot.feet.right.state==='In transit'?(foot.pedalTarget==='brake'?'Moving to brake':'Back to gas'):
-    brake>.005?'Light braking':throttle<.005?'Coasting':throttle<.25?'Easing off':throttle>.31?'Accelerating':'Cruising';
+    foot.feet.right.state==='Brake'?'Light braking':
+    (t>=7.31&&t<8.12)||(t>=19.24&&t<20)?'Easing off':
+    (t>=10.90&&t<12.42)||(t>=22.93&&t<25.02)||throttle>.34?'Accelerating':'Cruising';
   return {...foot,brake,throttle,speed,action};
  }
  const [leaveAccelerator,reachBrake]=transfers.at(-1);
@@ -116,9 +118,13 @@ export function sample(t){
  const yaw=(MathUtils.lerp(a[2],b[2],k)+.31*Math.sin(2.65*t)+.14*Math.sin(t*4.83))*rad;
  const pitch=(MathUtils.lerp(a[3],b[3],k)+.37*Math.sin(1.84*t)-1.65*pulse(t,32.1,32.66,32.7,33.64)-1.2*pulse(t,35.28,35.72,35.78,36.48))*rad;
  const leftRelease=0,rightRelease=pulse(t,20.04,21.26,23.15,24.48);
- let blink=pulse(t,26,26.43,27.66,28.07);
+ const closure=pulse(t,26,26.43,27.66,28.07);
+ let blink=closure;
  for(let x of [2.12,6.97,11.25,15.4,19.45,22.63,25.08,29.28,33.58,36.69])blink=Math.max(blink,pulse(t,x,x+.093,x+.126,x+.235));
  const jaw=.22*pulse(t,25.42,26.74,27.29,28.52),brow=.018+.14*pulse(t,4,4.53,5.88,6.4)+jaw*.45;
  const chapter=chapters.findLastIndex(c=>c[1]<=t);
- return {...pedalsAt(t),steer:steeringAt(t),yaw,pitch,target,blink,leftRelease,rightRelease,jaw,brow,chapter,zone:blink>.65?'Unavailable':(progress>.06&&progress<.94&&a[1]!==b[1]?'Scanning':(progress<.5?a[4]:b[4])),t};
+ const eyeState=closure>.65?'Closed':blink>.20?'Blinking':'Open';
+ const changing=a[1]!==b[1],settled=changing?1-pulse(progress,.002,.06,.94,.998):1;
+ const zone=closure>.65?'Unavailable':changing&&progress>.06&&progress<.94?'Scanning':progress<.5?a[4]:b[4];
+ return {...pedalsAt(t),steer:steeringAt(t),yaw,pitch,target,blink,closure,eyeState,settled,leftRelease,rightRelease,jaw,brow,chapter,zone,t};
 }

@@ -17,6 +17,8 @@ For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html*
 
 ## Watch the steering and pedals together
 
+On larger screens the graph under **Pedal travel** shows the full 38 seconds of accelerator travel in teal and braking in orange. The cursor follows the simulation. Drag across the graph to pause and inspect a moment, or hover over the main timeline to preview the upcoming scenario. Try **9.5 s** for a light brake press and **33.4 s** for the final stop in progress.
+
 Press **Play** from **Road ahead**. The driver makes small steering corrections in both directions while checking the mirrors and instruments. The angle beside **Wheel contact** is the rotation of the steering wheel from the driver's perspective. The right mirror target sits outside the driver-side cutaway.
 
 - Select **Hands** to see how the fingers follow the rim and the elbows adjust. With one hand off, the other stays on the turning wheel. When both hands are off, the simulated wheel eases to centre.
@@ -57,7 +59,7 @@ In this model, the hip joint is 291 mm above the floor mat. The revised upper ar
 
 ## Show the braking example
 
-Select **Lower body** or click the L and R rows in Driver signals. Each dashed yellow line starts on its own thigh and follows the knee, ankle and shoe. Select **Overhead** to compare both legs. From directly beside the driver the far line fades behind the nearer leg. **Layers → Leg tracking** controls only those lines.
+Select **Lower body** or click the L and R rows in Driver signals. Each dashed yellow line starts on its own thigh and follows the knee, ankle and shoe. Select **Overhead** to compare both legs. From directly beside the driver the far line fades behind the nearer leg. **Layers → Leg tracking** controls only those lines. On close approaches to the pedals the transparent bodywork fades away to keep the shoe and tread visible.
 
 **L** and **R** refer to the driver's left and right. Each row pairs the current foot position with its cumulative number of pedal contacts. At the start the accelerator is already held and counts once. The footrest never counts as a pedal. The right foot touches the brake at 8.86 and 20.76 seconds, with peak travel of 14% and 11%. It returns to the accelerator at 10.90 and 22.93 seconds. It lands on the brake again at 31.98 seconds, bringing the running total to six contacts. Travel changes during a hold count as part of the same contact. Rewinding restores the count for that moment. This is a scripted demonstration.
 
@@ -94,6 +96,8 @@ The interactive viewer, 4K movie and Blender scene share the same 38-second driv
 Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
 
 The HTML file opens directly. For a local browser link, run `node tools/serve.mjs` and open [the simulator](http://127.0.0.1:4186/) on the same computer. This optional server serves only DriverScope.html.
+
+After building, run `node tools/check-motion.mjs` with Playwright Chromium installed. It captures close-ups and adjacent 30 fps samples under `tools/.checks/motion`, checks for sudden jumps in the mirror-check gaze marker, and reports pixel changes between frames for visual review. Use `node tools/check-pages.mjs` after the Pages build to test the web controls at desktop and phone sizes.
 
 Run `npm ci` and `npm run build` in the source folder to rebuild the offline viewer. The movement schedule lives in `motion.js`. The skeleton, pedal motion, materials, cabin, wheel and overlays have separate modules. After changing fitted geometry, run `node tools/occlusion.mjs` before building to refresh the local contact shading. The existing baked data is included.
 

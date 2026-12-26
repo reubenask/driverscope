@@ -74,6 +74,17 @@ try{
    }), 'Wordmark and controls must fit the header at '+width+'px');
    assert.deepEqual(metrics.over,[]);
    if(width>=1100)assert.ok(metrics.width<=112);
+   if(width===1440){
+    const plot=page.locator('#traceTime'),box=await plot.boundingBox();
+    assert.ok(box?.width>150);
+    await page.touchscreen.tap(box.x+box.width*33.4/38,box.y+box.height/2);
+    await page.waitForFunction(()=>document.getElementById('brake').textContent==='68%');
+    assert.ok(Math.abs(Number(await page.inputValue('#time'))-33.4)<.25);
+    await page.locator('#time').fill('9.5');
+    await page.waitForFunction(()=>document.getElementById('traceTime').value==='9.5');
+    assert.equal(await page.textContent('#brake'),'14%');
+    await shot('chart');
+   }
    if(width===1258||width===844||width===320)await shot(width);
  }
  assert.deepEqual(errors,[]);

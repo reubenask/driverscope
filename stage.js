@@ -27,6 +27,13 @@ function lens(){
  add(a,new RoundedBoxGeometry(.044,.024,.034,3,.006),mat('#344b5b'),V(0,-.023,.005));
  add(a,new RoundedBoxGeometry(.018,.088,.019,3,.006),mat('#3b4e5e'),V(0,-.064,.006));
  add(a,new RoundedBoxGeometry(.064,.016,.052,3,.006),mat('#3b4e5e'),V(0,-.107,.009));
+ a.setVisibility=value=>{
+  a.visible=value>.002;
+  for(const {material:m} of a.children){
+   if(m.transparent!==(value<1)){m.transparent=value<1;m.needsUpdate=true}
+   m.opacity=value;
+  }
+ };
  return a;
 }
 export async function buildStage(canvas,viewer){
@@ -63,6 +70,24 @@ export async function buildStage(canvas,viewer){
  const driver=dress(model);
  driver.pose(sample(0));
  const seat=prepSeat(seatModel),belt=seatbelt(model);
+ // Only the backrest should dissolve as the viewer reaches the rear.
+ // The horizontal seat cushion and rail assembly support the driver at
+ // every angle. Apply the opacity gradient in vehicle coordinates.
+ const rearFade={value:0};
+ for(const obj of seat.children){
+  const m=obj.material,previous=m.onBeforeCompile;
+  const program=m.customProgramCacheKey();
+  m.onBeforeCompile=function(shader,renderer){
+   previous.call(this,shader,renderer);
+   shader.uniforms.rearFade=rearFade;
+   shader.vertexShader='varying float upholsteryY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n upholsteryY=position.y;');
+   shader.fragmentShader='uniform float rearFade; varying float upholsteryY;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    diffuseColor.a*=1.-rearFade*smoothstep(.24,.50,upholsteryY);
+    #include <opaque_fragment>
+   `);
+  };
+  m.customProgramCacheKey=()=>program+'-rear-cut';
+ }
  const wheel=createWheel();wheel.position.copy(wheelOrigin);wheel.rotation.x=tilt;
  const cabin=createCabin(),camModel=lens(),pedals=createPedals();
  pedals.setPose(sample(0));
@@ -72,7 +97,20 @@ export async function buildStage(canvas,viewer){
  // native Cycles lights, hair curves and contact shadows instead.
  let updateGroom;
  if(ao){
-  faceFinish(driver);shadeContacts(model,ao);shadeContacts(seat,ao);
+  faceFinish(driver);
+  // The seat compresses the back of the shirt. Baked seat occlusion
+  // becomes a hard ring if the transparent seat reveals the contact patch.
+  // Keep the cloth colour through that patch, with broad contact shading.
+  const shirt=model.getObjectByName('Top_tee').geometry;
+  const before=shirt.attributes.color.clone();
+  shadeContacts(model,ao);shadeContacts(seat,ao);
+  const {position,normal,color}=shirt.attributes;
+  for(let i=0;i<color.count;i++){
+   const k=T.MathUtils.smoothstep(-position.getZ(i),.012,.089)*
+    (1-T.MathUtils.smoothstep(Math.abs(position.getX(i)),.165,.258))*
+    T.MathUtils.smoothstep(-normal.getZ(i),-.27,.36);
+   for(let j=0;j<3;j++)color.setComponent(i,j,T.MathUtils.lerp(color.getComponent(i,j),before.getComponent(i,j)*.76,k));
+  }
   updateGroom=addGroom(driver,scene);groundShadow(scene);
  }
  const updateHandShadows=handContacts(driver,wheel);
@@ -85,12 +123,12 @@ export async function buildStage(canvas,viewer){
    orbit:[[-.955,.187,.55],full,2.05],
    front:[[0,.013,1],V(0,.843,.03),1.114],
    side:[[-1,.005,0],V(0,.589,.779),1.90],
-   top:[[0,1,.008],V(0,.77,.43),1.53],
+   top:[[0,1,.008],V(0,.77,.38),1.85],
    face:[[-.34,.04,1],V(0,1.091,-.075),.442],
    sensor:[[0,.98,.68],V(0,.986,0),.82],
    torso:[[-.92,.144,.6],V(0,.842,.194),1.136],
-   eyes:[[0,.005,1],V(0,1.112,-.085),.173],
-   arms:[[-1,.29,.44],V(-.049,.755,.188),.749],
+   eyes:[[0,.005,1],V(0,1.103,-.085),.156],
+   arms:[[-1,.33,.52],V(-.05,.714,.224),.623],
    hands:[[0,1,-.292],V(0,.71,.345),.705],
    legs:[[-1,.405,.174],V(0,.29,.431),.916],
    pedals:[[-.85,.83,-.36],V(-.083,.219,.745),.615],
@@ -103,17 +141,22 @@ export async function buildStage(canvas,viewer){
  function setup(id,instant=false){
   transition=null;view=id;const [dir,t,h]=views[id];
   const ratio=fit(id,width,height);
-  const previousFov=camera.fov;
-  camera.fov=id==='sensor'?55:id==='front'?22:id==='orbit'?23:id==='legs'?10:28;
-  camera.updateProjectionMatrix();
-  const d=h/(2*Math.tan(camera.fov*Math.PI/360)*ratio);
+  const fov=id==='sensor'?55:id==='front'?22:id==='orbit'?23:id==='legs'?10:28;
+  const d=h/(2*Math.tan(fov*Math.PI/360)*ratio);
   const p=id==='sensor'?V(...dir):V(...dir).setLength(d).add(t);
-  if(instant||id==='sensor'){controls.target.copy(t);camera.position.copy(p);controls.update()}
+  // Clear residual orbit inertia before starting a preset move.
+  const from=camera.position.clone(),a=controls.target.clone();
+  controls.enableDamping=false;controls.update();controls.enableDamping=true;
+  controls.target.copy(a);camera.position.copy(from);
+  if(instant){
+   camera.fov=fov;camera.updateProjectionMatrix();
+   controls.target.copy(t);camera.position.copy(p);controls.update();
+  }
   else{
-   // Preserve framing when changing lenses before easing into the new view.
-   const factor=Math.tan(previousFov*Math.PI/360)/Math.tan(camera.fov*Math.PI/360);
-   const from=camera.position.clone().sub(controls.target).multiplyScalar(factor).add(controls.target);
-   transition={start:performance.now(),from,to:p,a:controls.target.clone(),b:t.clone()};
+   // Interpolate the lens as well as position. An instant lens swap would
+   // move everything except the focal plane on the first frame.
+   transition={start:performance.now(),from,to:p,a,b:t.clone(),
+     f0:Math.tan(camera.fov*Math.PI/360),f1:Math.tan(fov*Math.PI/360)};
   }
  }
  let surfaceHeight,top=0;
@@ -141,29 +184,38 @@ export async function buildStage(canvas,viewer){
  function zoom(factor){transition=null;camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update()}
  function update(now){
   if(transition){
-   const{start,from,to,a,b}=transition,u=T.MathUtils.smootherstep((now-start)/570,0,1);
+   const{start,from,to,a,b,f0,f1}=transition,u=T.MathUtils.smootherstep((now-start)/570,0,1);
    controls.target.lerpVectors(a,b,u);
-   const f=from.clone().sub(a),e=to.clone().sub(b);
-   const d=T.MathUtils.lerp(f.length(),e.length(),u);camera.position.copy(f.normalize()).lerp(e.normalize(),u).setLength(d).add(controls.target);
+   const f=new T.Spherical().setFromVector3(from.clone().sub(a)),e=new T.Spherical().setFromVector3(to.clone().sub(b));
+   const lens=T.MathUtils.lerp(f0,f1,u);
+   camera.fov=2*Math.atan(lens)*180/Math.PI;camera.updateProjectionMatrix();
+   const d=T.MathUtils.lerp(f.radius*f0,e.radius*f1,u)/lens;
+   const delta=Math.atan2(Math.sin(e.theta-f.theta),Math.cos(e.theta-f.theta));
+   camera.position.setFromSphericalCoords(d,T.MathUtils.lerp(f.phi,e.phi,u),f.theta+delta*u).add(controls.target);
    if(u>=1)transition=null;
   }
   const moved=controls.update(Math.min(.12,(now-previous)/1000));previous=now;
   return moved||!!transition;
  }
- let shadowKey;
+ let shadowPose,shadowKey;
  function render(pose,eyeBox){
+  const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
+  cabin.focus(span,controls.target.y);
   wheel.setSteer(pose.steer);
   updateGroom?.();updateHandShadows();
   renderer.setScissorTest(false);renderer.setViewport(0,surfaceHeight-top-height,width,height);renderer.clear();
   renderer.setScissor(0,surfaceHeight-top-height,width,height);renderer.setScissorTest(true);
-  const back=T.MathUtils.smoothstep(-camera.position.z/Math.max(.01,camera.position.distanceTo(controls.target)),.03,.60);
+  const back=T.MathUtils.smoothstep((controls.target.z-camera.position.z)/Math.max(.01,camera.position.distanceTo(controls.target)),.40,.94);
+  rearFade.value=.78*back;
   for(const obj of seat.children){
-   obj.material.transparent=back>0;
-   obj.material.opacity=1-.91*back;
+   if(obj.material.transparent!==(back>0)){obj.material.transparent=back>0;obj.material.needsUpdate=true}
    obj.material.depthWrite=true;
   }
-  const nextKey=[Math.round(pose.faceDir.x*18),Math.round(pose.faceDir.y*20),Math.round(pose.center.z*500),pose.leftRelease,pose.rightRelease,Math.round(pose.steer*180),pose.transfer,pose.brake,Math.round(pose.throttle*120),pose.lift,seat.visible,belt.visible].join('/');
-  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=shadowKey!==nextKey;shadowKey=nextKey;
+  // Always refresh a moving pose, but reuse its map while orbiting a still.
+  const nextKey=Number(seat.visible)+2*Number(belt.visible);
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey;
+  shadowPose=pose;shadowKey=nextKey;
   renderer.render(scene,camera);
   if(!eyeBox||!eyeBox.width){renderer.setScissorTest(false);return}
   const left=eyeBox.x,bot=surfaceHeight-eyeBox.y-eyeBox.height;

@@ -72,6 +72,16 @@
      <div class="pedal-title"><button data-focus="pedals" title="Inspect feet and pedals"><i data-icon="pedal"></i>Pedal travel<i data-icon="focus"></i></button><output><b id="velocity">36</b> km/h</output></div>
      <div class="meter"><span>Accelerator</span><div><b id="gasBar"></b></div><output id="gas">28%</output></div>
      <div class="meter stop"><span>Brake</span><div><b id="brakeBar"></b></div><output id="brake">0%</output></div>
+     <div class="pedal-plot">
+      <svg viewBox="0 0 228 43" preserveAspectRatio="none" aria-hidden="true">
+       <path d="M0 2H228M0 21.5H228M0 41H228" stroke="#dbe5ec" stroke-dasharray="2 3"/>
+       <g id="traces"></g>
+       <line id="cursorLine" x1="0" x2="0" y1="0" y2="43" stroke="#223f54"/>
+       <circle id="travelDot" r="3.4" stroke="white" stroke-width="1.5"/>
+      </svg>
+      <input id="traceTime" type="range" min="0" max="38" step=".01" value="0" aria-label="Seek by accelerator and brake travel">
+      <span aria-hidden="true">0s</span><span aria-hidden="true">19s</span><span aria-hidden="true">38s</span>
+     </div>
     </div>
    </div>
    <button id="footSignals" data-focus="legs" title="Inspect lower body and pedal contacts" aria-label="Inspect lower body" aria-describedby="leftStatus rightStatus">
@@ -100,6 +110,7 @@
   <button data-icon="next" id="next" title="Next scenario" aria-label="Next scenario"></button>
   <div class="clock"><output id="clock">00:00</output> <span>/ 00:38</span></div>
   <div class="track"><div id="ticks"></div><input type="range" aria-label="Simulation time" min="0" max="38" step=".01" value="0" id="time"></div>
+  <div id="seekTip" aria-hidden="true" hidden></div>
   <button class="speed" id="speed" title="Change playback speed" aria-label="Playback speed">1×</button>
   <button data-icon="repeat" id="loop" title="Repeat simulation" aria-label="Repeat simulation" aria-pressed="false"></button>
   <button id="foldChapters" aria-controls="chapters" aria-expanded="true" title="Fold scenarios" aria-label="Fold scenarios"><span>Road ahead</span><i data-icon="down"></i></button>

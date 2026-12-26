@@ -110,6 +110,15 @@ export function createPedals(){
           vec3 delta=(solePoint-rightHeel)*vec3(17.0,28.0,20.0);
           vec3 fixedDelta=(solePoint-vec3(.185,.025,.656))*vec3(17.0,28.0,20.0);
           diffuseColor.rgb*=1.0-.81*exp(-dot(delta,delta))-.81*exp(-dot(fixedDelta,fixedDelta));
+          // Filter the stipple before it can shimmer at a distant angle.
+          vec3 p=solePoint*735.;
+          float detailed=1.-smoothstep(.35,1.8,length(fwidth(p)));
+          vec3 seed=fract(floor(p)*vec3(.1031,.11369,.13787));
+          seed+=dot(seed,seed.yzx+19.19);
+          float stipple=fract((seed.x+seed.z)*seed.y);
+          diffuseColor.rgb*=1.+detailed*(stipple-.5)*.34;
+          vec2 underSeat=max(abs(solePoint.xz-vec2(0.,.085))-vec2(.178,.198),0.);
+          diffuseColor.rgb*=1.-.56*exp(-dot(underSeat,underSeat)*95.)*(1.-smoothstep(.026,.08,solePoint.y));
         `);
     };
   }
@@ -152,6 +161,11 @@ export function createPedals(){
   frame.box(carcass,.635,.020,1.295,.009,V(0,-.0647,.412));
   frame.box(steel,.638,.004,1.289,.0019,V(0,-.068,.412));
   frame.box(carcass,.625,.064,1.272,.022,V(0,-.023,.412));
+  for(const s of [-1,1]){
+    frame.box(steel,.003,.007,1.185,.001,V(.312*s,-.025,.412));
+    frame.box(enamel,.015,.025,1.2,.006,V(.298*s,.006,.408));
+    frame.box(steel,.006,.003,.763,.001,V(.298*s,.019,.441));
+  }
   frame.box(piping,.604,.010,.695,.005,V(0,.012,.694));
   frame.box(carpet,.588,.011,.678,.005,V(0,.017,.694));
   frame.box(carcass,.515,.005,.248,.002,V(0,.0225,.669));

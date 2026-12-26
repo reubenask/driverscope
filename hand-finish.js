@@ -34,19 +34,23 @@ export function nailShader(shader){
    vec2 plate=abs(nailCoord.xy);
    float edge=pow(pow(plate.x,2.75)+pow(plate.y,3.1),.35);
    float dorsal=smoothstep(.12,.62,nailCoord.z);
-   float nail=dorsal*(1.-smoothstep(.87,1.02,edge));
-   float fold=dorsal*exp(-pow(abs(edge-.98)*8.,2.));
-   vec3 tint=mix(vec3(1.01,.92,.995),vec3(1.16,1.22,1.19),smoothstep(.74,.84,nailCoord.y));
-   diffuseColor.rgb*=mix(vec3(1.),tint,nail)*(1.-.22*fold);
+   float antialias=clamp(fwidth(edge),.05,.42);
+   float nail=dorsal*(1.-smoothstep(.93-antialias,.96+antialias,edge));
+   float fold=dorsal*exp(-pow(abs(edge-.99)/(.054+antialias),2.));
+   float tip=smoothstep(.67,.78+antialias,nailCoord.y+.16*plate.x*plate.x);
+   vec3 tint=mix(vec3(1.01,.96,1.06),vec3(1.25,1.42,1.41),tip);
+   diffuseColor.rgb*=mix(vec3(1.),tint,nail)*(1.-.19*fold);
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
-   roughnessFactor=mix(roughnessFactor,.38,nail);
+   // Keep grazing highlights on the moving nails broad enough to survive
+   // the fingertip rolling out of the shadow of the leather.
+   roughnessFactor=mix(max(.70,roughnessFactor),.45,nail);
   `);
 }
 
 // Approximate soft contact shadows where a finger excludes ambient light.
 // The rim uses its own local space. Thigh shading follows live finger bones.
-function contactShader(material,key,fragment,uniforms={}){
+function contactShader(material,key,fragment,uniforms={},chunk='color_fragment'){
  const original=material.onBeforeCompile;
  material.customProgramCacheKey=()=>key;
  material.onBeforeCompile=(shader,renderer)=>{
@@ -54,8 +58,9 @@ function contactShader(material,key,fragment,uniforms={}){
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader='varying vec3 surfacePoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
     'surfacePoint=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>');
-  shader.fragmentShader='varying vec3 surfacePoint;\n'+Object.keys(uniforms).map(k=>'uniform vec3 '+k+'[12];\n').join('')+
-   shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment);
+  const token='#include <'+chunk+'>';
+  shader.fragmentShader='varying vec3 surfacePoint;\n'+Object.keys(uniforms).map(k=>'uniform vec3 '+k+'['+uniforms[k].value.length+'];\n').join('')+
+   shader.fragmentShader.replace(token,chunk==='color_fragment'?token+'\n'+fragment:fragment+'\n'+token);
  };
 }
 export function handContacts(driver,wheel){
@@ -65,8 +70,14 @@ export function handContacts(driver,wheel){
  contactShader(m,'skin-contact',`
    vec3 rimLocal=(mat4(${wheelFrame.elements.map(n=>n.toFixed(8)).join(',')})*vec4(surfacePoint,1.)).xyz;
    float rimGap=length(vec2(length(rimLocal.xy)-.180,rimLocal.z));
-   diffuseColor.rgb*=1.-vec3(.29,.35,.37)*(1.-smoothstep(.018,.038,rimGap));
- `);
+   float contact=1.-smoothstep(.018,.036,rimGap);
+   // Reflections cannot see the full environment inside a grasp. Compress
+   // specular peaks here before applying the local contact shadow.
+   vec3 glare=reflectedLight.directSpecular+reflectedLight.indirectSpecular;
+   float confined=1.-smoothstep(.024,.070,rimGap);
+   outgoingLight-=confined*(glare-glare/(1.+16.*glare));
+   outgoingLight*=1.-vec3(.38,.44,.46)*contact;
+ `,{},'opaque_fragment');
  const names=['Hand','HandMiddle1','HandIndex3','HandMiddle3','HandPinky3','HandThumb3'];
  const joints=['Left','Right'].flatMap(s=>names.map(n=>driver.bones[s+n]));
  const centers=joints.map(()=>new T.Vector3());
@@ -79,5 +90,23 @@ export function handContacts(driver,wheel){
    }
    diffuseColor.rgb*=1.-occ*.52;
  `,{handCenters:{value:centers}});
- return ()=>joints.forEach((bone,i)=>centers[i].setFromMatrixPosition(bone.matrixWorld));
+ // The leather opposite the fingertips is in shadow even when the rim
+ // faces away from the key light. Sample each distal pad and the base of
+ // the grasp, including the thumb, in the actual pose on this frame.
+ const padBones=['Left','Right'].flatMap(side=>
+  ['Middle1','Thumb3','Index3','Middle3','Ring3','Pinky3'].map(n=>driver.bones[side+'Hand'+n]));
+ const pads=padBones.map(()=>new T.Vector3());
+ contactShader(wheel.gripMaterial,'leather-contact',`
+   float shade=0.;
+   for(int i=0;i<12;i++){
+     float r=(i%6==0)?.043:.014;
+     float d=distance(surfacePoint,gripPads[i]);
+     shade=max(shade,1.-smoothstep(.54*r,1.68*r,d));
+   }
+   outgoingLight*=1.-vec3(.56,.62,.65)*shade;
+ `,{gripPads:{value:pads}},'opaque_fragment');
+ return ()=>{
+  joints.forEach((bone,i)=>centers[i].setFromMatrixPosition(bone.matrixWorld));
+  padBones.forEach((bone,i)=>pads[i].set(i%6===0?0:.011,0,0).applyMatrix4(bone.matrixWorld));
+ };
 }

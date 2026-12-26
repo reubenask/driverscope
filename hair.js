@@ -5,7 +5,7 @@ import * as T from 'three';
 const V=(...a)=>new T.Vector3(...a);
 const {sin,cos,acos,atan2,abs,max,min,PI}=Math,tau=PI*2;
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
-const keys=[[0,1.074],[.24,1.065],[.47,1.087],[.66,1.125],[.82,1.218],
+const keys=[[0,1.128],[.24,1.088],[.47,1.087],[.66,1.125],[.82,1.218],
  [1.06,1.39],[1.2,1.49],[1.29,1.54],[1.36,1.568],[1.41,1.59],[1.46,1.58],
  [1.54,1.56],[1.74,1.56],[1.90,1.65],[2.08,1.95],[2.28,2.18],[2.52,2.23],[PI,2.27]];
 function edge(a){
@@ -34,7 +34,7 @@ export function addGroom(driver,scene){
    if(max(a.y,b.y,c.y)>top-.208&&max(a.z,b.z,c.z)<center.z+.146)tri.push([a,b,c]);
  }
  const W=120,H=36,grid=new Float32Array(W*(H+1)),ray=new T.Ray(),hit=V();
- const xyz=[],normals=[],colors=[],faces=[];
+ const xyz=[],normals=[],colors=[],faces=[],across=[];
  const add=(p,n,k,grey=false)=>{
    xyz.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);colors.push(k,k*(grey?.95:.80),k*(grey?.91:.73));
  };
@@ -49,10 +49,10 @@ export function addGroom(driver,scene){
      }
      const depth=density(phi,theta),side=smooth(abs(n.x),.36,.98);
      const lump=sin(14*n.x+3*n.z)*cos(18*n.z+6*n.y)+.42*sin(33*n.x+15*n.z+20*n.y);
-     const height=(.010+.0025*lump+.002*max(0,n.y)-.004*side+.0005*max(0,n.z))*depth;
+     const height=(.011+.0025*lump+.002*max(0,n.y)-.004*side+.0005*max(0,n.z))*depth;
      grid[i*(H+1)+j]=(d||.106)+height-.0028;
      const p=center.clone().addScaledVector(n,grid[i*(H+1)+j]);
-     add(p,n,.0155+.0048*lump);
+     add(p,n,.0185+.005*lump);across.push(0);
      const v=i*(H+1)+j,u=((i+1)%W)*(H+1)+j;
      if(j<H&&(depth>.035||n.z<-.27))faces.push(v,v+1,u,u,v+1,u+1);
    }
@@ -78,6 +78,7 @@ export function addGroom(driver,scene){
  }
  function ribbon(q,surf,side,width,bright,grey,bend=0){
    const v=xyz.length/3;
+   across.push(-1,1);
    add(q.clone().addScaledVector(side,-width),surf.clone().addScaledVector(side,-bend).normalize(),bright,grey);
    add(q.clone().addScaledVector(side,width),surf.clone().addScaledVector(side,bend).normalize(),bright,grey);
    return v;
@@ -108,9 +109,9 @@ export function addGroom(driver,scene){
      const grey=!base&&rand()<.016+.125*temple;
      const x0=pert()*.0045,ph=phase+pert()*(stray?.92:.29);
      const adv=reach*(1+pert()*(stray?.25:.12));
-     const w0=(base?.0014:stray?.000097:range(.00010,.000235))*(.72+.28*k);
-     const height=peak+(base?-.0014:stray?range(.0015,.005):range(-.00075,.0013));
-     const bright=(grey?range(.105,.205):base?range(.016,.030):range(.032,.081))*shade;
+     const w0=(base?.00102:stray?.000095:range(.000135,.000278))*(.72+.28*k);
+     const height=peak+(base?-.00195:stray?range(.0015,.005):range(-.00048,.0015));
+     const bright=(grey?range(.092,.173):base?range(.024,.045):range(.039,.093))*shade;
      const root=(border?.004:.34-.135*front)+.044*pert();
      for(let j=0;j<=steps;j++){
        const t=j/steps,ang=ph+period*t,arc=sin(PI*t);
@@ -135,7 +136,7 @@ export function addGroom(driver,scene){
    for(let f=0;f<33;f++){
      const spread=pert()*.074;
      const off=pert()*.026,frizz=f>29,grey=rand()<.018;
-     const w=range(.000093,.000235)*(frizz?.56:1);
+     const w=range(.000093,.000227)*(frizz?.56:1);
      const col=grey?range(.12,.19):range(.019,.083);
      const bulge=height+pert()*(frizz?.006:.002);
      const turn=bend+pert()*.055,tilt=lift+pert()*.055;
@@ -169,11 +170,25 @@ export function addGroom(driver,scene){
  }
  const g=new T.BufferGeometry();
  for(const [key,data] of [['position',xyz],['normal',normals],['color',colors]])g.setAttribute(key,new T.Float32BufferAttribute(data,3));
+ g.setAttribute('across',new T.Int8BufferAttribute(across,1));
  g.setIndex(faces);
  g.addGroup(0,scalp,0);
  g.addGroup(scalp,faces.length-scalp,1);
  const mat=[new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
-  new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x514e4b,shininess:16})];
+  new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x424142,shininess:13})];
+ // Break the wide lock highlights into finer fibres. Keep every detail
+ // fixed on its ribbon and fade it before it reaches subpixel size.
+ mat[1].onBeforeCompile=shader=>{
+   shader.vertexShader='attribute float across;varying float strand;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n strand=across;');
+   shader.fragmentShader='varying float strand;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float foot=fwidth(strand);
+     float grain=.32*cos(strand*8.6)*(1.-smoothstep(.21,.55,foot))
+                +.29*sin(strand*19.5)*(1.-smoothstep(.062,.22,foot));
+     outgoingLight*=1.+grain;
+     outgoingLight+=vec3(.0055,.0043,.0041);
+     #include <opaque_fragment>
+   `);
+ };
  const groom=new T.Mesh(g,mat);groom.name='Swept waves';groom.matrixAutoUpdate=false;
  scene.add(groom);
  function update(){
