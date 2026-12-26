@@ -1,0 +1,42 @@
+#comprehensionLab{max-width:1030px;margin:0 auto;padding-top:10px}
+.cqGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cqGrid .labCard{padding:22px;min-width:0}
+.cqSetup,.cqGuide,.cqQuestions{display:flex;flex-direction:column;gap:16px}
+.cqSetup label,.cqHistory{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#294759;font-weight:560}
+.cqHistory{padding:12px 2px;color:#546a7b}
+.cqModes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#labStudio .cqGrid button{height:auto;min-height:39px;font-size:13px;white-space:normal}
+#labStudio .cqGrid button[aria-pressed=true]{background:#126960;color:white;border-color:#126960}
+#labStudio .cqSetup select{width:59%;height:38px;font-size:13px}
+#labStudio .cqSetup option{font-size:13px}
+.cqExample{background:linear-gradient(120deg,#15364e,#0e2436);color:#f8fbfc;border-radius:11px;padding:18px 20px;display:grid;gap:8px;line-height:1.5}
+.cqExample span{color:#85e3d2;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.cqExample b{font-size:16px;line-height:1.25;font-weight:580}
+#exampleAlert,#simAlert{color:#ffe0a2;border-top:1px solid #ffffff34;padding-top:8px}
+#startTrial,#submitTrial{margin-top:auto}
+.cqQuestions fieldset{border:0;padding:0;margin:0;min-width:0}
+.cqQuestions legend{padding:0 0 9px;font-weight:600;font-size:14px}
+.cqQuestions fieldset div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cqQuestions fieldset:last-of-type div{grid-template-columns:repeat(5,1fr)}
+#labStudio .cqQuestions button{padding:6px}
+.cqScene canvas{width:100%;border-radius:10px;background:radial-gradient(ellipse,#f6fafc,#dde7ed)}
+.cqPrompt{margin:12px 0}
+#labStudio .cqPrompt p,#labStudio .cqResult p{margin:6px 0}
+.cqScore{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 20px;color:#577083}
+.cqScore b{display:block;font-size:22px;color:#116961;font-weight:610}
+.cqResult{margin-top:12px;padding:16px 20px}
+.cqTable{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;margin:10px 0;background:#f4f8fa;padding:12px;border-radius:9px}
+.cqTable b{font-weight:580}
+.cqTable [data-right=true]{color:#007567}
+.cqTable [data-right=false]{color:#a43f25}
+@media(max-width:720px){
+ #comprehensionLab{padding:0}
+ .cqGrid{grid-template-columns:1fr;gap:10px}
+ .cqGrid .labCard,.cqResult,.cqScore{padding:12px}
+ .cqSetup,.cqQuestions,.cqGuide{gap:12px}
+ .cqScore{grid-template-columns:1fr 1fr}
+ .cqScene canvas{display:block;max-width:245px;margin:auto}
+ .cqExample{padding:12px;gap:5px}
+ .cqTable{font-size:11px;gap:6px;padding:8px}
+ #labStudio .cqQuestions button{padding:4px}
+}

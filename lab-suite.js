@@ -1,10 +1,12 @@
 import {icon} from './icons.js';
 import {mountCameras} from './camera-lab.js';
 import {mountInteraction} from './interaction-lab.js';
+import {mountComprehension} from './comprehension-lab.js';
 
 const labs={
  cameras:['Camera coverage',mountCameras],
  interaction:['Interaction',mountInteraction],
+ comprehension:['Comprehension',mountComprehension],
 };
 export function download(name,text){
  const link=document.createElement('a');

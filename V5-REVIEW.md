@@ -18,6 +18,12 @@ The CSV contains metadata, full camera transforms, required flags, per-camera an
 
 [Open at the braking event](http://127.0.0.1:5195/?lab=interaction&time=33.2). Switch among Manual, Steering Support, Pedal Support and Combined Support without moving the clock. Each mode assigns one active source per axis. Compare active flags with the script, or export the selected mode at 10 Hz. Inactive contributions are zero in CSV and shown as a dash in the interface. The upper body, pedals, turning and speed remain matched so ownership is the only experimental difference. The animation shows contact independently of authority. Acceleration comes from the signed forward difference of scripted speed over 1 ms. These are illustrative allocations, with no measured effort or performance benefit inferred.
 
+## Driver comprehension
+
+[Start a session](http://127.0.0.1:5195/?lab=comprehension). Choose compact or detailed status text, with or without visual alerts. Training gives immediate feedback per scenario. Assessment withholds answers and export until all four decisions are submitted. It keeps the last completed run separate from the training history. Switching tabs or closing the lab cancels an unfinished run. Reloading clears all answers. Export each mode separately to keep its responses.
+
+Each trial records three actual choices against a fictional answer key, a separate confidence rating and elapsed browser time including reading and any interruptions. No answers are inferred from pose or gaze. The fourth scenario specifies a hypothetical handover at standstill. Its question is before standstill. These four exercises are illustrative and have no established psychometric validity.
+
 ## Proposed physical validation
 
 1. Use a parked mock-up and survey two camera locations, their orientations, intrinsics, lens distortion, seat geometry, driver pose and marker offsets in one coordinate system. Document the mismatch between the mock-up and the stylized model before comparison.
