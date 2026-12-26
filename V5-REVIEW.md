@@ -14,6 +14,10 @@ The same scripted pose feeds all lenses at each of 380 sample times. Each point 
 
 The CSV contains metadata, full camera transforms, required flags, per-camera and union summaries, and sample rows. These are geometric estimates for six individual points. They cannot measure area coverage, actual detection, regulatory compliance or safety. The model uses a stylized sedan, approximate body occluders and selected opaque equipment. Translucent exterior styling does not occlude. The placement warning estimates a mount center inside equipment at the initial pose. It does not test a full housing, moving clearances or every solid. Events shorter than one sample may be missed. When 3D fails, the 2D overview supports the script and a retry without calculating camera coverage.
 
+## Driver–system interaction
+
+[Open at the braking event](http://127.0.0.1:5195/?lab=interaction&time=33.2). Switch among Manual, Steering Support, Pedal Support and Combined Support without moving the clock. Each mode assigns one active source per axis. Compare active flags with the script, or export the selected mode at 10 Hz. Inactive contributions are zero in CSV and shown as a dash in the interface. The upper body, pedals, turning and speed remain matched so ownership is the only experimental difference. The animation shows contact independently of authority. Acceleration comes from the signed forward difference of scripted speed over 1 ms. These are illustrative allocations, with no measured effort or performance benefit inferred.
+
 ## Proposed physical validation
 
 1. Use a parked mock-up and survey two camera locations, their orientations, intrinsics, lens distortion, seat geometry, driver pose and marker offsets in one coordinate system. Document the mismatch between the mock-up and the stylized model before comparison.

@@ -1,8 +1,10 @@
 import {icon} from './icons.js';
 import {mountCameras} from './camera-lab.js';
+import {mountInteraction} from './interaction-lab.js';
 
 const labs={
  cameras:['Camera coverage',mountCameras],
+ interaction:['Interaction',mountInteraction],
 };
 export function download(name,text){
  const link=document.createElement('a');

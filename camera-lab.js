@@ -4,6 +4,7 @@ import {compare,keys,reportCSV} from './coverage-study.js';
 import {placementWarning,assessSet} from './visibility.js';
 import {duration,sample,chapters} from './motion.js';
 import {icon} from './icons.js';
+import {renderFeeds} from './lab-feeds.js';
 
 const version='sedan-v4-3c1b252/scripted-grip/geometry-v5.1',hz=10,bins=duration*hz;
 const ids=['A','B'],names=['Left eye','Right eye','Left palm','Right palm','Left instep','Right instep'];
@@ -233,17 +234,12 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
   study.style.setProperty('--at',100*bin/bins+'%');
   $('#camTime').textContent=sec(t);$('#camChapter').textContent=chapters.filter(c=>c[1]<=t).at(-1)[0];
   const pose=poseAt(bin),current=frames[bin]||observations(pose);
-  const screen=document.getElementById('webgl');
-  const width=Math.max(16,16*Math.floor(Math.min(screen.clientWidth,screen.clientHeight*16/9,640)/16));
-  const box={x:0,y:0,width,height:width*9/16};
-  const sensors=ids.map(id=>({camera:rigs[id][pair[id].view].camera,volume:{}}));
-  stage.render(pose,[box,box],{sensors,showVolume:false,onFrame(i,source,ratio){
-   const id=ids[i],q=s=>side(id).querySelector(s),canvas=q('.feed'),ctx=canvas.getContext('2d');
+  const cameras=ids.map(id=>rigs[id][pair[id].view].camera);
+  renderFeeds(stage,pose,cameras,ids.map(id=>side(id).querySelector('.feed')),(i,ctx)=>{
+   const id=ids[i],q=s=>side(id).querySelector(s);
    const view=pair[id].view,reading=current[id][view].find(r=>r.key===key);
-   ctx.clearRect(0,0,640,360);
-   ctx.drawImage(source,0,0,Math.round(width*ratio),Math.round(box.height*ratio),0,0,640,360);
    if(reading?.point&&['visible','blocked'].includes(reading.status)){
-    const v=reading.point.clone().project(sensors[i].camera);
+    const v=reading.point.clone().project(cameras[i]);
     ctx.beginPath();ctx.arc((v.x+1)*320,(1-v.y)*180,10,0,Math.PI*2);
     ctx.lineWidth=6;ctx.strokeStyle='white';ctx.stroke();
     ctx.lineWidth=3;ctx.strokeStyle=colors[reading.status];ctx.stroke();
@@ -257,7 +253,7 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
      return `L${j+1} ${r.status==='blocked'?'blocked by ':''}${r.reason}`;
     }).join('  /  ');
    }
-  }});
+  });
  }
  start();
  return {invalidate(){dirty=true},tick(now){
