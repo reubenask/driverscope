@@ -1,5 +1,6 @@
 import {presenter,frame,eyes,follow} from './presentation.js';
 import {buildStage} from './stage.js';
+import {createCoverage,sensorFrame} from './coverage.js';
 import {chapters,duration,sample,pedalsAt} from './motion.js';
 import {draw,trackingForView} from './overlay.js';
 import {icon} from './icons.js';
@@ -48,6 +49,30 @@ let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose
 const grip=gripControl();
 let handPreview=false;
 let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
+let coverage=null,lab=null,wasSolo=false;
+function coverageMode(on){
+ if(!stage||on===!!coverage)return;
+ closeMenus();
+ if(on){
+  direct(false);handPreview=false;
+  wasSolo=document.body.classList.contains('solo');
+  if(wasSolo)togglePanel();
+  lab??=createCoverage(stage,()=>{dirty=true},()=>{spin(false);direct(false);stage.zoom(1)});
+  coverage=lab;coverage.invalidate();
+ }else{
+  coverage=null;
+  $('cameraPin').hidden=true;
+ }
+ document.body.classList.toggle('covering',on);
+ $('coverageToggle').setAttribute('aria-pressed',String(on));
+ $('coverage').hidden=$('coverageTools').hidden=!on;
+ $('signals').hidden=on;
+ if(!on&&wasSolo)togglePanel();
+ if(!on)$('coverageToggle').focus({preventScroll:true});
+ resize();
+}
+$('coverageToggle').onclick=()=>coverageMode(!coverage);
+$('closeCoverage').onclick=()=>coverageMode(false);
 function direct(on){
  automatic=on;
  if(on){handPreview=false;spin(false);stage.zoom(1)}
@@ -59,7 +84,7 @@ const output=presenter($('projector'),$('webgl'));
 function presentation(enabled){
  if(!stage||enabled===showing)return;
  showing=enabled;closeMenus();
- direct(enabled&&!manualAngle&&!stage.controls.autoRotate&&currentView==='orbit');
+ direct(enabled&&!coverage&&!manualAngle&&!stage.controls.autoRotate&&currentView==='orbit');
  document.body.classList.toggle('show',showing);
  $('projectionTools').hidden=!showing;
  if(showing&&exporting)output.begin();
@@ -76,12 +101,13 @@ $('snapshot').onclick=()=>{
  try{
   output.begin();
   stage.resize({...frame,capture:true});
-  stage.render(lastPose,eyes);
-  draw(stage,lastPose,lastState,layers,currentView,output.layers);
-  output.compose(lastState,layers,currentView);
+  stage.render(lastPose,coverage?sensorFrame:eyes,coverage);
+  if(coverage)coverage.annotate(stage.camera,lastPose,lastState,frame.scale,output.layers);
+  else draw(stage,lastPose,lastState,layers,currentView,output.layers);
+  output.compose(lastState,layers,currentView,coverage);
  }finally{
   resize(true);
-  stage.render(lastPose,eyeBox);
+  stage.render(lastPose,eyeBox,coverage);
  }
  $('projector').toBlob(blob=>{
    if(!blob)return;
@@ -102,7 +128,7 @@ function toggle(){
  playing=!playing;syncPlay();
 }
 function braking(){
- singleStop=true;if(!automatic)view('pedals');setTime(30);playing=true;syncPlay();
+ singleStop=true;if(!automatic&&!coverage)view('pedals');setTime(30);playing=true;syncPlay();
 }
 $('replay').onclick=braking;
 $('inspect').onclick=()=>view(currentView==='pedals'?'orbit':'pedals');
@@ -118,7 +144,7 @@ function choose(i){
  singleStop=false;
  setTime(chapters[dest][3]);
  if(chapters[dest][2]==='hand'){
-  if(!automatic&&!manualAngle){view('hands');handPreview=true}
+  if(!automatic&&!manualAngle&&!coverage){view('hands');handPreview=true}
   $('gripButton').click();
  }
  // Keep a running demonstration running, and a paused inspection paused.
@@ -174,8 +200,9 @@ $('speed').onclick=()=>{const speeds=[1,1.5,2,.25,.5,.75];rate=speeds[(speeds.in
 $('loop').onclick=()=>{$('loop').setAttribute('aria-pressed',loop=!loop)};
 chapters.forEach(([name,t,key],i)=>{
  const b=document.createElement('button');b.innerHTML=icon(key==='down'?'lower':key)+name;b.onclick=()=>choose(i);b.setAttribute('aria-current',i===0);
+ b.title=name;b.setAttribute('aria-label',name);
  if(key==='closed'){
-   b.id='closedChapter';b.setAttribute('aria-label',name);
+   b.id='closedChapter';
    b.insertAdjacentHTML('beforeend','<small id="closedTravel" hidden></small>');
    b.setAttribute('aria-describedby','closedTravel');
  }
@@ -312,6 +339,7 @@ foldParts(compact.matches);
 $('foldParts').onclick=()=>foldParts(!document.body.classList.contains('folded'));
 function togglePanel(){
  if(!stage)return;
+ if(coverage){coverageMode(false);return}
  const solo=document.body.classList.toggle('solo');
  $('signals').hidden=solo;
  const button=$('expandDriver');
@@ -327,7 +355,7 @@ function togglePanel(){
 $('expandDriver').onclick=$('foldSignals').onclick=togglePanel;
 Object.keys(layers).forEach((key,i)=>{
  let label=document.createElement('label');label.textContent=layerNames[i];let check=document.createElement('input');check.type='checkbox';check.checked=true;
- check.onchange=()=>{layers[key]=check.checked;syncLegend();dirty=true};check.id='toggle-'+key;
+ check.onchange=()=>{layers[key]=check.checked;syncLegend();coverage?.invalidate();dirty=true};check.id='toggle-'+key;
  label.append(check);$('layerOptions').append(label)
 });
 const trackingKeys=['gaze','head','face','arms','legs','hands','labels'];
@@ -356,11 +384,18 @@ window.addEventListener('keydown',e=>{
  if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='Escape'){
   if(!$('viewMenu').hidden||!$('layerMenu').hidden||!$('gripMenu').hidden)closeMenus();
+  else if(coverage)coverageMode(false);
   else if(showing)presentation(false);
   return;
  }
+ if(e.key.toLowerCase()==='c'&&!e.repeat){e.preventDefault();coverageMode(!coverage);return}
+ if(e.code==='Space'&&e.target.closest('#coverage button,#coverageTools button,#coverageToggle,#cameraPin'))return;
  if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();$('gripButton').click();return}
- if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();showTracking(!$('tracking').checked);return}
+ if(e.key.toLowerCase()==='t'&&!e.repeat){
+  e.preventDefault();
+  if(coverage)coverage.toggleOverlays();else showTracking(!$('tracking').checked);
+  return;
+ }
  if(e.key.toLowerCase()==='d'&&!e.repeat){e.preventDefault();togglePanel();return}
  if(e.target.tagName==='INPUT'&&e.target.id!=='time'&&e.target!==trace)return;
  if(e.key.toLowerCase()==='p'&&!e.repeat){e.preventDefault();presentation(!showing);return}
@@ -438,7 +473,7 @@ function resize(capture=false){
   const zoom=canvas.getBoundingClientRect().width/canvas.clientWidth;
   liveScale=showing?Math.min(3840/canvas.clientWidth,2160/canvas.clientHeight):Math.min(devicePixelRatio*zoom,4);
   // Expand the subject on wide displays even if height limits the fit.
-  stage.camera.zoom=$('signals').hidden?1.13:1;
+  stage.camera.zoom=!coverage&&$('signals').hidden?1.13:1;
   stage.resize({scale:liveScale,top:v.offsetTop,capture});
   measureEye();
  }
@@ -446,7 +481,7 @@ function resize(capture=false){
 }
 function measureEye(){
  if(exporting)return;
- const r=$('eyeFrame').getBoundingClientRect(),base=$('webgl').getBoundingClientRect();
+ const r=$(coverage?'sensorMarks':'eyeFrame').getBoundingClientRect(),base=$('webgl').getBoundingClientRect();
  const factor=$('webgl').clientWidth/base.width;
  eyeBox={x:(r.left-base.left)*factor,y:(r.top-base.top)*factor,width:r.width*factor,height:r.height*factor};dirty=true;
 }
@@ -483,9 +518,10 @@ function tick(now){
   const obstructs=centerline.dot(sightline)>0&&centerline.length()<face.distanceTo(cameraPos);
   const clear=obstructs?centerline.clone().cross(sightline).length():1;
   const visibility=Math.max(0,Math.min(1,(clear-.105)/.085,(centerline.length()-.09)/.12));
-  stage.camModel.setVisibility(layers.camera?visibility*visibility*(3-2*visibility):0);
-  stage.render(lastPose,eyeBox);
-  draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
+  stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
+  stage.render(lastPose,eyeBox,coverage);
+  if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale);
+  else draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
   dirty=false;
  }
@@ -497,6 +533,8 @@ async function run(){
  resize();opacity();$('signals').addEventListener('scroll',measureEye);stage.controls.addEventListener('start',()=>{direct(false);spin(false);manualAngle=true});stage.controls.addEventListener('change',()=>{dirty=true});
  const observer=new ResizeObserver(()=>{if(!exporting)doResize=true});
  observer.observe($('webgl'));observer.observe($('viewer'));observer.observe($('eyeFrame'));
+ observer.observe($('sensorMarks'));observer.observe($('coverage'));
+ $('coverage').addEventListener('scroll',measureEye);
  installPicking($('viewer'));
  const params=new URLSearchParams(location.search),preset=params.get('hands'),focus=params.get('view');
  if(params.get('tracking')==='off')showTracking(false);
@@ -506,6 +544,13 @@ async function run(){
  }
  if(Object.hasOwn(views,focus)){
   view(focus);stage.setup(focus,true);
+  const at=Number(params.get('time'));
+  if(params.has('time')&&Number.isFinite(at))setTime(at);
+ }
+ if(params.has('coverage')){
+  coverageMode(true);
+  coverage.preset(params.get('coverage'));
+  coverage.trace(params.get('point'));
   const at=Number(params.get('time'));
   if(params.has('time')&&Number.isFinite(at))setTime(at);
  }

@@ -7,7 +7,7 @@
   <strong><!--wordmark--></strong>
   <span class="subtitle">E-Class sedan study</span>
  </div>
- <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
+ <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
    <button id="autoCamera" title="Follow the active scenario. Drag to take control." aria-label="Auto camera" aria-pressed="false"><i data-icon="camera"></i><span>Auto camera</span></button>
    <button id="snapshot" title="Save this frame in 3840 × 2160" aria-label="Save 4K PNG"><i data-icon="save"></i><span>Save </span>4K<span> PNG</span></button>
    <button id="leaveShow" title="Exit 4K presentation (P)" aria-label="Exit 4K presentation"><i data-icon="close"></i>Exit 4K</button>
@@ -19,6 +19,7 @@
  <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
   <canvas id="graphics"></canvas>
  </div>
+ <button id="cameraPin" hidden title="Drag to move the camera" aria-label="Move camera. Drag or use arrow keys." data-icon="camera"></button>
  <div id="toolbar">
   <div class="tool-box">
    <button class="pill" id="viewButton" aria-expanded="false" aria-controls="viewMenu"><i data-icon="cube"></i><span>Orbit view</span><i data-icon="down"></i></button>
@@ -53,6 +54,46 @@
   <button aria-label="Zoom in" title="Zoom in" id="zoomIn" data-icon="plus"></button><button aria-label="Zoom out" title="Zoom out" id="zoomOut" data-icon="minus"></button><button aria-label="Reset view" title="Reset view (R)" id="home" data-icon="reset"></button>
  </div>
  <div class="drag-hint"><i data-icon="drag"></i>Click to inspect <b></b> Drag to orbit <b></b> Scroll to zoom</div>
+ <div class="drag-hint camera-hint"><i data-icon="drag"></i>Drag camera to move <b></b> Drag scene to orbit</div>
+ <aside id="coverage" hidden aria-label="Camera coverage">
+  <div class="covHead">
+   <h1>Camera coverage</h1>
+   <button id="tuneSensor" aria-expanded="false" aria-controls="sensorSetup"><i data-icon="tune"></i>Adjust</button>
+   <button id="closeCoverage" data-icon="close" title="Back to driver signals" aria-label="Close camera coverage"></button>
+  </div>
+  <div class="mounts" role="group" aria-label="Camera mount">
+   <button data-mount="dashboard">Dash</button><button data-mount="mirror">Mirror</button>
+   <button data-mount="pillar">Pillar</button><button data-mount="footwell">Footwell</button>
+  </div>
+  <div class="covMonitor">
+   <div class="sensorWindow">
+    <canvas id="sensorMarks" aria-label="Simulated camera view with projected landmarks"></canvas>
+    <span class="feedTag" id="lensTag">55°</span>
+   </div>
+   <div class="covResults">
+    <div class="covRow covTitles"><b id="visibleCount"></b><span>Left</span><span>Right</span></div>
+    <div id="landmarkRows"></div>
+   </div>
+  </div>
+  <div id="sensorNote" role="status">Select a point to trace its sightline.</div>
+  <section id="sensorSetup" aria-label="Camera placement">
+   <div class="setupHead"><h2>Camera position</h2><button id="resetSensor" title="Restore this mount"><i data-icon="reset"></i>Reset</button></div>
+   <div class="sensorSliders">
+    <label>Height<input id="sensorY" type="range" min="15" max="140" step="1" value="98"><output for="sensorY"></output></label>
+    <label>Side offset<input id="sensorX" type="range" min="-55" max="55" step="1" value="0"><output for="sensorX"></output></label>
+    <label>Forward<input id="sensorZ" type="range" min="24" max="112" step="1" value="68"><output for="sensorZ"></output></label>
+    <label>Vertical FOV<input id="sensorFov" type="range" min="25" max="105" step="1" value="55"><output for="sensorFov"></output></label>
+   </div>
+   <div class="sensorAim" role="group" aria-label="Point the camera toward">
+    <span>Aim</span><button data-aim="face">Face</button><button data-aim="wheel">Wheel</button><button data-aim="feet">Feet</button>
+   </div>
+  </section>
+  <p class="covHelp">Simulated visibility · Transparent bodywork excluded</p>
+ </aside>
+ <div id="coverageTools" hidden>
+  <button id="coneToggle" aria-pressed="true"><i data-icon="cone"></i>Field of view</button>
+  <button id="pointsToggle" aria-pressed="true"><i data-icon="focus"></i>Landmarks</button>
+ </div>
  <aside id="signals">
    <div class="signals-title"><h1>Driver signals</h1><button id="foldSignals" data-icon="panel" title="Collapse driver signals" aria-label="Collapse driver signals" aria-controls="signals"></button></div>
    <button class="eye-frame" id="eyeFrame" data-focus="eyes" title="Inspect eyes" aria-label="Inspect eyes"><canvas id="irises"></canvas></button>
@@ -133,6 +174,8 @@
  <p>Click a <b>legend item</b> to hide its line. Click the crossed-out item to bring it back. The teal ray follows the gaze target and the dashed amber arrow follows the head. Use <b>Layers → Tracking overlays</b> or press <kbd>T</kbd> to hide all marks and restore your previous selection.</p>
  <p>The dashed yellow lines follow both legs. Select <b>Lower body</b> or <b>Feet &amp; pedals</b> to identify each ankle. The left foot rests on a fixed support. The right foot varies accelerator pressure, taps the brake near 9 and 21 seconds, and returns to the accelerator each time. The final stop starts at 30 seconds. Each new pedal touch counts once, including the initial contact. Holding a pedal adds no touches. Counts follow the timeline as you rewind or replay.</p>
  <p>The gaze target is the scripted direction of attention. The ray fades during blinks. During <b>Eyes closed</b> the scenario button shows the time and distance travelled while the lids are closed. Brief blinks are excluded. Rewind to see the values change.</p>
+ <p><b>Camera coverage (C)</b> shows a fixed 16:9 virtual camera beside the 3D model. Choose a mount, then drag the camera icon or use the position controls. The aim stays on a fixed point in the cabin. The cone illustrates the viewing angles. Its far edge is a visual guide. Select a result to inspect its sightline. Left and right follow the driver.</p>
+ <p>Coverage estimates whether six points on the eye regions, hands and shoes fit in the frame and have a clear sightline. A blink can leave the eye region in frame. The test approximates obstructions using the driver and equipment and ignores the transparent shell. Free placement can put the lens inside geometry. Use Reset to return to the selected mount.</p>
  <p class="note">This E-Class-inspired study uses scripted motion and contact states. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
  <details><summary>Model credits and licenses</summary><p>Driver adapted from Microsoft Rocketbox via <a href="https://github.com/memoriesrohit/avatar-studio" target="_blank" rel="noopener">Avatar Studio</a>. User-supplied portrait with landmarks from <a href="https://github.com/directed-games/charbaby" target="_blank" rel="noopener">CharBaby</a>. Seat adapted from the supplied Blender scene. Passenger compartment inspired by the Mercedes-Benz E-Class sedan. Dimensions and controls are illustrative. Visualization built with Three.js.</p><pre></pre></details>
 </dialog>

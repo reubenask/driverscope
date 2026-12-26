@@ -29,6 +29,20 @@ Press **Play** from **Road ahead**. The driver makes small steering corrections 
 - Choose **Feet & pedals** to watch the right foot move to the brake and back during two gentle slowdowns. The accelerator and brake bars follow pedal position. The modeled speed varies with both inputs.
 - In **4K presentation**, **Auto camera** gives an over-the-shoulder view of the steering correction around 15 seconds. The final eight seconds still show the full stop.
 
+## Compare camera coverage
+
+Select **Coverage** in the header or press **C**. Choose Dash, Mirror, Pillar or Footwell. The inset shows a simulated 16:9 camera fixed to the vehicle. Drag the main scene to orbit the driver while that camera stays in place. Playback, inspection, steering, pedal movements and hand controls remain available.
+
+- [Trace the right palm from the pillar](https://reubenask.github.io/driverscope/?coverage=pillar&point=rightHand). The wheel blocks the sampled point even though some fingers are visible. Choose **Right off** in the wheel menu to see the sightline change.
+- [Watch the right eye during a head turn](https://reubenask.github.io/driverscope/?coverage=pillar&point=rightEye&time=12.7). Press Play or step with the arrow keys. Compare with Dash at the same instant.
+- [Watch the right shoe move to the brake](https://reubenask.github.io/driverscope/?coverage=footwell&point=rightFoot&time=31.5). Choose **Feet & pedals** to compare both angles.
+
+Drag the camera icon to move it in the current viewing plane. When the icon has keyboard focus, the arrow keys move it by about 1 cm per step and Shift increases the step to 5 cm. The position sliders give precise control. On smaller screens, use **Adjust** to switch between settings and results. Set the vertical field of view and choose a fixed aim point. **Reset** restores the selected mount. The far edge of the teal cone illustrates its angle at the aim depth. Objects beyond that edge can still be in frame.
+
+Select a result to trace the line from the lens to that landmark. Left and right follow the driver. The six samples represent the eye regions, palms and insteps. A solid dot means a clear sightline, a diamond marks an obstruction and an empty circle means the point lies outside the camera frame. **Field of view** and **Landmarks** toggle the overlays individually. Press **T** to hide or restore both. In **4K presentation**, save a PNG to capture both views and the results together.
+
+These are estimates of geometric visibility. The test checks the camera projection and intersects sightlines with the equipment, a neutral head mesh and approximate body volumes. The transparent vehicle shell is excluded. A visible eye region can have closed eyelids. One visible sample cannot establish that a real sensor would reliably detect a body part. Free placement can move the camera inside an object.
+
 ## Change wheel contact
 
 Select **Hand off** for the demonstration. From the default view the camera moves above the driver so you can see both hands and the rim. To keep your own angle, rotate or choose a view first.
@@ -50,6 +64,7 @@ Select **4K presentation** or press **P** in the live viewer. Playback, camera a
 | Step by 0.1 s | Right or Left arrow |
 | Change angle manually | 1–8, or drag the view |
 | Toggle the signals panel | D |
+| Open or close camera coverage | C |
 | Hide or restore all tracking overlays | T |
 | Open or close wheel contact controls | H |
 | Exit presentation | P or Escape |
@@ -97,7 +112,7 @@ The interactive viewer, 4K movie and Blender scene share the same 38-second driv
 
 ## Development
 
-Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
+Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. Run `node tools/check-visibility.mjs` for the geometric visibility tests. After building the offline viewer, run `node tools/check-coverage.mjs` for camera placement, independent orbit, responsive controls, adjacent frames and 4K capture. Append `--live` to test the published viewer instead. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
 
 The HTML file opens directly. For a local browser link, run `node tools/serve.mjs` and open [the simulator](http://127.0.0.1:4186/) on the same computer. This optional server serves only DriverScope.html.
 

@@ -32,7 +32,7 @@ export function presenter(screen,source){
    c.setTransform(scale,0,0,scale,0,0);c.textBaseline='middle';
    c.lineCap='round';c.lineJoin='round';
  }
- function compose(s,opts,view){
+ function compose(s,opts,view,coverage=null){
    const bg=c.createRadialGradient(433,310,50,420,325,804);
    bg.addColorStop(0,'#ffffff');bg.addColorStop(.57,'#f2f4f5');bg.addColorStop(1,'#dee3e6');
    c.fillStyle=bg;c.fillRect(0,0,W,H);
@@ -58,6 +58,8 @@ export function presenter(screen,source){
      label('E-Class sedan study',849,47,18,muted,530,'right');
    }
    box(899,25,354,664,23,'#ffffff',rule);
+   if(coverage)coverage.savePanel({c,label,box,source,scale,irises});
+   else{
    label('Driver signals',924,59,26,ink,670);
    const {x,y,width,height}=eyes;
    c.save();box(x,y,width,height,12,'#e0e9ea');c.clip();
@@ -110,6 +112,7 @@ export function presenter(screen,source){
      lamp(x0+8,683,8,col);lamp(x0+8,683,6,'white');lamp(x0+8,683,4,col);
      label(name,x0+27,683,17,ink,560);x0+=145;
     }
+   }
    }
    label('00:'+String(Math.floor(s.t)).padStart(2,'0')+'   /   00:38',849,683,18,muted,600,'right');
    box(0,H-6,W,6,0,'#cbdde5');if(s.t>0)box(0,H-6,W*s.t/duration,6,0,teal);

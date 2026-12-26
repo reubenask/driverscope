@@ -198,7 +198,7 @@ export async function buildStage(canvas,viewer){
   return moved||!!transition;
  }
  let shadowPose,shadowKey;
- function render(pose,eyeBox){
+ function render(pose,eyeBox,coverage=null){
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
   cabin.focus(span,controls.target.y);
   wheel.setSteer(pose.steer);
@@ -216,11 +216,28 @@ export async function buildStage(canvas,viewer){
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey;
   shadowPose=pose;shadowKey=nextKey;
+  if(coverage)coverage.volume.visible=coverage.showVolume;
   renderer.render(scene,camera);
+  if(coverage)coverage.volume.visible=false;
   if(!eyeBox||!eyeBox.width){renderer.setScissorTest(false);return}
   const left=eyeBox.x,bot=surfaceHeight-eyeBox.y-eyeBox.height;
   renderer.setScissor(left,bot,eyeBox.width,eyeBox.height);renderer.setViewport(left,bot,eyeBox.width,eyeBox.height);
   renderer.setScissorTest(true);renderer.clear();
+  if(coverage){
+   // The instrument view shares the posed meshes and shadow map. It must
+   // never inherit the cutaway or backrest fade from the observer's orbit.
+   const showCabin=cabin.group.visible;
+   try{
+    cabin.group.visible=false;
+    rearFade.value=0;
+    renderer.render(scene,coverage.camera);
+   }finally{
+    cabin.group.visible=showCabin;
+    rearFade.value=.78*back;
+    renderer.setScissorTest(false);
+   }
+   return;
+  }
   eyeCam.aspect=eyeBox.width/eyeBox.height;
   eyeCam.fov=2*Math.atan(.137/(2*.246*eyeCam.aspect))*180/Math.PI;eyeCam.updateProjectionMatrix();
   eyeCam.position.copy(pose.center).addScaledVector(pose.faceDir,.265);eyeCam.quaternion.copy(pose.q);
