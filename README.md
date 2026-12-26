@@ -31,6 +31,16 @@ Press **Play** from **Road ahead**. The driver makes small steering corrections 
 
 ## Compare camera coverage
 
+[Open the two-camera demonstration](https://reubenask.github.io/driverscope/?coverage=dual&time=19.8) and press **Play**. At 20 seconds the right hand leaves the wheel as the right foot moves from accelerator to brake. Both camera feeds and the 3D model use the same animation frame, including during pause and scrubbing.
+
+### Watch both cameras
+
+Select **Coverage → Dual**. Camera **A** shows the driver's eyes and hands. Camera **B** shows the feet and pedals. Drag either letter on the model to move that camera independently. **Reset** restores both positions. The expand button beside Reset [enlarges both feeds](https://reubenask.github.io/driverscope/?coverage=dual&time=19.8&expand=1). Choose **Back to 3D** or press Escape to return without changing the playback time.
+
+The counters show how many of the four upper and two lower points each camera can see. For example, an amber diamond marks where the wheel briefly hides the driver's right palm during release and return. Teal and orange corner marks follow the accelerator and brake pads under the right shoe. **Landmarks** toggles these overlays. Gaze, grip and pedal percentages come from the simulation and remain available even if a camera loses sight of a point.
+
+### Inspect one camera
+
 Select **Coverage** in the header or press **C**. Choose Dash, Mirror, Pillar or Footwell. The inset shows a simulated 16:9 camera fixed to the vehicle. Drag the main scene to orbit the driver while that camera stays in place. Playback, inspection, steering, pedal movements and hand controls remain available.
 
 - [Trace the right palm from the pillar](https://reubenask.github.io/driverscope/?coverage=pillar&point=rightHand). The wheel blocks the sampled point even though some fingers are visible. Choose **Right off** in the wheel menu to see the sightline change.
@@ -112,7 +122,7 @@ The interactive viewer, 4K movie and Blender scene share the same 38-second driv
 
 ## Development
 
-Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. Run `node tools/check-visibility.mjs` for the geometric visibility tests. After building the offline viewer, run `node tools/check-coverage.mjs` for camera placement, independent orbit, responsive controls, adjacent frames and 4K capture. Append `--live` to test the published viewer instead. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
+Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. Run `node tools/check-visibility.mjs` for the geometric visibility tests. After building the offline viewer, run `node tools/check-coverage.mjs` for camera placement, independent orbit, responsive controls, adjacent frames and 4K capture. Run `node tools/check-dual.mjs` to test both feeds during playback, independent movement, enlargement and export. Append `--live` to either browser check to test the published viewer. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
 
 The HTML file opens directly. For a local browser link, run `node tools/serve.mjs` and open [the simulator](http://127.0.0.1:4186/) on the same computer. This optional server serves only DriverScope.html.
 

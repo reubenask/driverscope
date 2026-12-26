@@ -14,7 +14,8 @@ export function presenter(screen,source){
  const outline=new Path2D(mark.querySelector('path').getAttribute('d'));
  const markScale=116/mark.viewBox.baseVal.width;
  const graphics=document.createElement('canvas'),irises=document.createElement('canvas');
- const layers={graphics,irises,scale,width:frame.width,height:frame.height,eyes};
+ const lower=document.createElement('canvas');
+ const layers={graphics,irises,lower,scale,width:frame.width,height:frame.height,eyes};
  function box(x,y,w,h,r,fill,stroke){
   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();
   if(stroke){c.lineWidth=1;c.strokeStyle=stroke;c.stroke()}
@@ -58,7 +59,7 @@ export function presenter(screen,source){
      label('E-Class sedan study',849,47,18,muted,530,'right');
    }
    box(899,25,354,664,23,'#ffffff',rule);
-   if(coverage)coverage.savePanel({c,label,box,source,scale,irises});
+   if(coverage)coverage.savePanel({c,label,box,source,scale,irises,lower,state:s});
    else{
    label('Driver signals',924,59,26,ink,670);
    const {x,y,width,height}=eyes;

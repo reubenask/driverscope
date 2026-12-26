@@ -210,11 +210,13 @@ export function createPedals(){
   for(let i=-4;i<=4;i++)fixed.box(tread,.008,.307,.005,.002,V(i*.013,-.041,.0025));
   fixed.finish();
 
+  const pads={};
   function suspension(spec){
     const {name,pivot,home,w,h}=spec;
     const arm=add(group,name+'Pivot',pivot);
     const offset=home.clone().sub(pivot);
     const pad=add(arm,name+'Pad',offset);
+    pads[name]={pad,w,h};
     const assembly=batch(arm),face=batch(pad);
     frame.axle(carcass,.023,.076,pivot);
     frame.axle(steel,.016,.082,pivot);
@@ -253,5 +255,5 @@ export function createPedals(){
     setBrake(s.brake);setAccelerator(s.throttle);
   }
   setPose();
-  return {group,setPose};
+  return {group,setPose,pads};
 }

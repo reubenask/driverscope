@@ -7,8 +7,8 @@ import {createWheel} from '../wheel.js';
 import {createPedals} from '../pedals.js';
 import {prepSeat,seatbelt} from '../seat.js';
 import {sample,duration} from '../motion.js';
-import {assessVisibility} from '../visibility.js';
-import {presets,aims} from '../coverage.js';
+import {assessVisibility,assessPair} from '../visibility.js';
+import {presets,aims,pairPresets} from '../coverage.js';
 
 // Use the same glTF skeleton and equipment as the viewer without browser
 // textures or WebGL. No rendered pixels or canned landmark data.
@@ -32,9 +32,10 @@ function camera(position,target,fov){
   c.lookAt(...target);
   return c;
 }
-function mount({x,y,z,fov,aim}){
-  return camera([x/100,y/100,z/100],aims[aim],fov);
+function mount({x,y,z,fov,aim,target}){
+  return camera([x/100,y/100,z/100],target||aims[aim],fov);
 }
+const [upper,lower]=pairPresets.map(mount);
 const dash=mount(presets.dashboard);
 const overhead=camera([0,1.16,.72],[0,.85,.22],69);
 const pillar=mount(presets.pillar),mirror=mount(presets.mirror),low=mount(presets.footwell);
@@ -43,7 +44,7 @@ function frame(time){
   const state=sample(time),pose=driver.pose(state);
   wheel.setSteer(pose.steer);
   pedals.setPose(state);
-  return cam=>assessVisibility(cam,pose,state,stage);
+  return cam=>cam==='pair'?assessPair(upper,lower,pose,stage):assessVisibility(cam,pose,state,stage);
 }
 const visible=results=>results.filter(o=>o.status==='visible').map(o=>o.key);
 const start=frame(0),front=start(dash);
@@ -84,15 +85,28 @@ const brakingFoot=frame(33.4)(low)[5].point;
 assert.ok(initialFoot.distanceTo(brakingFoot)>.14);
 // Sample every film frame. Checking only the chapter poses misses brief
 // visibility changes at the edge of the frame during the grip transfer.
-const changes=[];
+const changes=[],behindRim=[];
 for(let i=0;i<=duration*30;i++){
   const time=i/30,check=frame(time);
+  const [a,b]=check('pair');
+  assert.deepEqual(visible(b),keys.slice(4),'Camera B lost a shoe at '+time);
+  assert.deepEqual(visible(a.slice(0,3)),keys.slice(0,3),'Camera A lost eye or left palm at '+time);
+  if(a[3].status!=='visible'){
+   assert.equal(a[3].reason,'Steering wheel');
+   behindRim.push(i);
+  }
+  if(i%60===0){
+   assert.deepEqual(a,check(upper).slice(0,4));
+   assert.deepEqual(b,check(lower).slice(4));
+  }
   assert.deepEqual(visible(check(low)),keys.slice(4),'Footwell coverage at '+time);
   assert.deepEqual(visible(check(dash)),keys.slice(0,2),'Dashboard coverage at '+time);
   assert.deepEqual(visible(check(mirror)),['leftEye','rightEye','rightHand'],'Mirror coverage at '+time);
   const points=visible(check(pillar)).join(' ');
   if(changes.at(-1)!==points)changes.push(points);
 }
+// The palm crosses the rim twice as the hand leaves and returns.
+assert.deepEqual(behindRim,[623,624,625,709,710,711]);
 const normal='leftEye rightEye leftHand';
 assert.deepEqual(changes,[normal,'leftEye leftHand',normal,normal+' rightHand',normal]);
 assert.deepEqual(frame(0)(dash),front,'Seeking backward changed camera visibility');

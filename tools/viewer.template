@@ -20,6 +20,7 @@
   <canvas id="graphics"></canvas>
  </div>
  <button id="cameraPin" hidden title="Drag to move the camera" aria-label="Move camera. Drag or use arrow keys." data-icon="camera"></button>
+ <button id="lowerPin" hidden title="Drag to move the footwell camera" aria-label="Move camera B, feet and pedals. Drag or use arrow keys.">B</button>
  <div id="toolbar">
   <div class="tool-box">
    <button class="pill" id="viewButton" aria-expanded="false" aria-controls="viewMenu"><i data-icon="cube"></i><span>Orbit view</span><i data-icon="down"></i></button>
@@ -56,14 +57,43 @@
  <div class="drag-hint"><i data-icon="drag"></i>Click to inspect <b></b> Drag to orbit <b></b> Scroll to zoom</div>
  <div class="drag-hint camera-hint"><i data-icon="drag"></i>Drag camera to move <b></b> Drag scene to orbit</div>
  <aside id="coverage" hidden aria-label="Camera coverage">
+  <div class="covNav">
   <div class="covHead">
    <h1>Camera coverage</h1>
+   <button id="resetPair" title="Restore both camera positions"><i data-icon="reset"></i>Reset</button>
+   <button id="expandPair" title="Enlarge both cameras" aria-label="Enlarge both cameras" aria-controls="dualMonitor" aria-expanded="false"><i data-icon="full"></i><span>Back to 3D</span></button>
    <button id="tuneSensor" aria-expanded="false" aria-controls="sensorSetup"><i data-icon="tune"></i>Adjust</button>
    <button id="closeCoverage" data-icon="close" title="Back to driver signals" aria-label="Close camera coverage"></button>
   </div>
   <div class="mounts" role="group" aria-label="Camera mount">
    <button data-mount="dashboard">Dash</button><button data-mount="mirror">Mirror</button>
    <button data-mount="pillar">Pillar</button><button data-mount="footwell">Footwell</button>
+   <button data-mount="dual" title="View both cameras together"><i data-icon="split"></i>Dual</button>
+  </div>
+  </div>
+  <div id="dualMonitor" aria-label="Dual camera views and simulated driver values">
+   <section class="dualPane" aria-label="Camera A, eyes and hands">
+    <h2><b>A</b> Eyes &amp; hands <span id="upperCount"></span></h2>
+    <div class="pairWindow">
+     <canvas id="upperMarks" aria-label="Front camera showing the eyes and hands"></canvas>
+    </div>
+    <div class="dualStats">
+     <span>Gaze<strong id="dualGaze"></strong></span>
+     <span>Eyes<strong id="dualEyes"></strong></span>
+     <span>Hands<strong id="dualGrip"></strong></span>
+    </div>
+   </section>
+   <section class="dualPane" aria-label="Camera B, feet and pedals">
+    <h2><b>B</b> Feet &amp; pedals <span id="lowerCount"></span></h2>
+    <div class="pairWindow">
+     <canvas id="lowerMarks" aria-label="Footwell camera showing both feet and pedals"></canvas>
+    </div>
+    <div class="dualStats">
+     <span>Right foot<strong id="dualFoot"></strong></span>
+     <span>Accelerator<strong id="dualGas"></strong></span>
+     <span>Brake<strong id="dualBrake"></strong></span>
+    </div>
+   </section>
   </div>
   <div class="covMonitor">
    <div class="sensorWindow">
@@ -175,6 +205,7 @@
  <p>The dashed yellow lines follow both legs. Select <b>Lower body</b> or <b>Feet &amp; pedals</b> to identify each ankle. The left foot rests on a fixed support. The right foot varies accelerator pressure, taps the brake near 9 and 21 seconds, and returns to the accelerator each time. The final stop starts at 30 seconds. Each new pedal touch counts once, including the initial contact. Holding a pedal adds no touches. Counts follow the timeline as you rewind or replay.</p>
  <p>The gaze target is the scripted direction of attention. The ray fades during blinks. During <b>Eyes closed</b> the scenario button shows the time and distance travelled while the lids are closed. Brief blinks are excluded. Rewind to see the values change.</p>
  <p><b>Camera coverage (C)</b> shows a fixed 16:9 virtual camera beside the 3D model. Choose a mount, then drag the camera icon or use the position controls. The aim stays on a fixed point in the cabin. The cone illustrates the viewing angles. Its far edge is a visual guide. Select a result to inspect its sightline. Left and right follow the driver.</p>
+ <p><b>Dual</b> shows two synchronized cameras. A covers the eyes and hands. B covers both feet and pedals. Drag A or B independently and use Reset to restore both positions. The expand button beside Reset enlarges both views. Counts show how many target points each camera can see. The values underneath describe the simulated driver even if a camera loses sight of a point. Corner marks indicate the pedal under the right foot.</p>
  <p>Coverage estimates whether six points on the eye regions, hands and shoes fit in the frame and have a clear sightline. A blink can leave the eye region in frame. The test approximates obstructions using the driver and equipment and ignores the transparent shell. Free placement can put the lens inside geometry. Use Reset to return to the selected mount.</p>
  <p class="note">This E-Class-inspired study uses scripted motion and contact states. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
  <details><summary>Model credits and licenses</summary><p>Driver adapted from Microsoft Rocketbox via <a href="https://github.com/memoriesrohit/avatar-studio" target="_blank" rel="noopener">Avatar Studio</a>. User-supplied portrait with landmarks from <a href="https://github.com/directed-games/charbaby" target="_blank" rel="noopener">CharBaby</a>. Seat adapted from the supplied Blender scene. Passenger compartment inspired by the Mercedes-Benz E-Class sedan. Dimensions and controls are illustrative. Visualization built with Three.js.</p><pre></pre></details>

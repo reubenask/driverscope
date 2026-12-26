@@ -216,13 +216,16 @@ export async function buildStage(canvas,viewer){
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey;
   shadowPose=pose;shadowKey=nextKey;
-  if(coverage)coverage.volume.visible=coverage.showVolume;
+  if(coverage)for(const sensor of coverage.sensors)sensor.volume.visible=coverage.showVolume;
   renderer.render(scene,camera);
-  if(coverage)coverage.volume.visible=false;
-  if(!eyeBox||!eyeBox.width){renderer.setScissorTest(false);return}
-  const left=eyeBox.x,bot=surfaceHeight-eyeBox.y-eyeBox.height;
-  renderer.setScissor(left,bot,eyeBox.width,eyeBox.height);renderer.setViewport(left,bot,eyeBox.width,eyeBox.height);
-  renderer.setScissorTest(true);renderer.clear();
+  if(coverage)for(const sensor of coverage.sensors)sensor.volume.visible=false;
+  // Each inset gets its own viewport, depth clear and scissor rectangle.
+  // All three views use this frame's one pose and shadow pass.
+  function selectInset(box){
+   const {x,y,width,height}=box,bot=surfaceHeight-y-height;
+   renderer.setScissor(x,bot,width,height);renderer.setViewport(x,bot,width,height);
+   renderer.clear();
+  }
   if(coverage){
    // The instrument view shares the posed meshes and shadow map. It must
    // never inherit the cutaway or backrest fade from the observer's orbit.
@@ -230,7 +233,11 @@ export async function buildStage(canvas,viewer){
    try{
     cabin.group.visible=false;
     rearFade.value=0;
-    renderer.render(scene,coverage.camera);
+    coverage.sensors.forEach(({camera},i)=>{
+     const rect=eyeBox[i];
+     if(!rect?.width||!rect.height)return;
+     selectInset(rect);renderer.render(scene,camera);
+    });
    }finally{
     cabin.group.visible=showCabin;
     rearFade.value=.78*back;
@@ -238,6 +245,8 @@ export async function buildStage(canvas,viewer){
    }
    return;
   }
+  if(!eyeBox?.width){renderer.setScissorTest(false);return}
+  selectInset(eyeBox);
   eyeCam.aspect=eyeBox.width/eyeBox.height;
   eyeCam.fov=2*Math.atan(.137/(2*.246*eyeCam.aspect))*180/Math.PI;eyeCam.updateProjectionMatrix();
   eyeCam.position.copy(pose.center).addScaledVector(pose.faceDir,.265);eyeCam.quaternion.copy(pose.q);

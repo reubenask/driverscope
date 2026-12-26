@@ -99,9 +99,19 @@ function blockers(stage,pose){
 // cabin is a cutaway overlay. Only opaque equipment and the driver cast shadows
 // on this coverage estimate.
 export function assessVisibility(camera,pose,state,stage){
+  return measureView(camera,pose,stage,blockers(stage,pose),'all');
+}
+
+// Build the moving obstruction geometry just once per pose. A and B still
+// need separate near planes, projections and camera-facing sample points.
+export function assessPair(upper,lower,pose,stage){
+  const intersect=blockers(stage,pose);
+  return [measureView(upper,pose,stage,intersect,'upper'),
+          measureView(lower,pose,stage,intersect,'lower')];
+}
+function measureView(camera,pose,stage,firstBlocker,region){
   camera.updateWorldMatrix(true,false);
   const origin=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
-  const firstBlocker=blockers(stage,pose);
   function measure(key,point){
     const projected=point.clone().applyMatrix4(camera.matrixWorldInverse);
     if(projected.z>=0)return {key,point,status:'outside',reason:'Behind camera'};
@@ -139,12 +149,14 @@ export function assessVisibility(camera,pose,state,stage){
     return measure(side+'Hand',point);
   }
   const sides=['left','right'];
-  return [
-    ...sides.map((s,i)=>measure(s+'Eye',pose.eyes[i].clone().addScaledVector(pose.faceDir,.023))),
-    ...sides.map(hand),
-    ...sides.map(s=>{
-      const [,,ankle,toe]=pose.legs[s];
-      return measure(s+'Foot',surface(ankle.clone().lerp(toe,.70),.041));
-    })
-  ];
+  const points=[];
+  if(region!=='lower'){
+    points.push(...sides.map((s,i)=>measure(s+'Eye',pose.eyes[i].clone().addScaledVector(pose.faceDir,.023))),
+      ...sides.map(hand));
+  }
+  if(region!=='upper')for(const s of sides){
+    const [,,ankle,toe]=pose.legs[s];
+    points.push(measure(s+'Foot',surface(ankle.clone().lerp(toe,.70),.041)));
+  }
+  return points;
 }
