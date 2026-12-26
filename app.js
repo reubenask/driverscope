@@ -174,6 +174,11 @@ $('speed').onclick=()=>{const speeds=[1,1.5,2,.25,.5,.75];rate=speeds[(speeds.in
 $('loop').onclick=()=>{$('loop').setAttribute('aria-pressed',loop=!loop)};
 chapters.forEach(([name,t,key],i)=>{
  const b=document.createElement('button');b.innerHTML=icon(key==='down'?'lower':key)+name;b.onclick=()=>choose(i);b.setAttribute('aria-current',i===0);
+ if(key==='closed'){
+   b.id='closedChapter';b.setAttribute('aria-label',name);
+   b.insertAdjacentHTML('beforeend','<small id="closedTravel" hidden></small>');
+   b.setAttribute('aria-describedby','closedTravel');
+ }
  $('chapters').append(b);
  if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
 });
@@ -377,7 +382,7 @@ function ui(s){
  for(const side of ['left','right']){
   const {state,contacts}=s.feet[side];
   text(side+'Foot',state);
-  text(side+'Count',contacts+' contact'+(contacts===1?'':'s'));
+  text(side+'Count',contacts+(side==='right'?' total':'')+' contact'+(contacts===1?'':'s'));
   $(side+'Count').dataset.count=contacts;
  }
  $('footSignals').dataset.position=s.feet.right.state;
@@ -386,6 +391,17 @@ function ui(s){
   $(id+'Bar').style.width=percentage;
  }
  text('action',s.action);
+ const trip=s.closedTravel;
+ const readout=$('closedTravel');
+ readout.hidden=!trip;
+ if(trip){
+   const seconds=trip.seconds.toFixed(2),metres=trip.metres.toFixed(1);
+   text('closedTravel',seconds+' s · '+metres+' m');
+   readout.setAttribute('aria-label',metres+' metres travelled in '+seconds+' seconds with eyes closed');
+ }else if(readout.textContent){
+   readout.textContent='';
+   readout.removeAttribute('aria-label');
+ }
  document.querySelectorAll('.stages i').forEach((el,i)=>el.classList.toggle('on',s.t>=[30.6,31,32,35.6][i]));
  let sec=Math.floor(time);
  text('clock','00:'+String(sec).padStart(2,'0'));

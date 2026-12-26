@@ -17,6 +17,10 @@ For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html*
 
 ## Watch the steering and pedals together
 
+Choose **Eyes closed** to see the time and simulated distance travelled during the sustained closure. The scenario button keeps the result visible until you rewind or restart. The calculation integrates scripted speed while the animation's lid closure exceeds 65% in this sequence, excluding normal blinks. This is an animation setting. It has no diagnostic meaning.
+
+**Look down** aims through the opening in the steering wheel toward the centre of the instrument display. Run `node tools/check-sightlines.mjs` to check both sightlines against the wheel at 60 samples per second throughout the instrument glance.
+
 On larger screens the graph under **Pedal travel** shows the full 38 seconds of accelerator travel in teal and braking in orange. The cursor follows the simulation. Drag across the graph to pause and inspect a moment, or hover over the main timeline to preview the upcoming scenario. Try **9.5 s** for a light brake press and **33.4 s** for the final stop in progress.
 
 Press **Play** from **Road ahead**. The driver makes small steering corrections in both directions while checking the mirrors and instruments. The angle beside **Wheel contact** is the rotation of the steering wheel from the driver's perspective. The right mirror target sits outside the driver-side cutaway.
@@ -68,7 +72,7 @@ Select **Braking** in the bottom row. The eight-second sequence starts in the fo
 | Simulation time | What to watch |
 | --- | --- |
 | 30.0–31.0 s | The right foot releases the accelerator. The speed display starts at 36 km/h. |
-| 31.0–32.0 s | The heel lifts and the shoe moves across. Both pedal readings reach zero. |
+| 31.0–32.0 s | The heel lifts and the shoe moves across. The car coasts with both pedal readings at zero. |
 | 32.0–35.6 s | The shoe depresses the brake. Travel reaches 68% and eases as speed falls. |
 | 35.6–38.0 s | Speed reaches zero. The right foot holds the brake at 32% travel. |
 

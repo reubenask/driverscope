@@ -91,11 +91,11 @@ export function createPedals(){
   };
   const alloy=material('Satin aluminium',0xb9c5ce,.32,.75);
   const steel=material('Brushed steel',0x627180,.38,.62);
-  const enamel=material('Pedal linkage',0x334451,.44,.4);
-  const carcass=material('Anthracite moulding',0x24323e,.69,.08);
-  const tread=material('Pedal grip rubber',0x17212a,.93);
-  const carpet=material('Charcoal carpet',0x364655,.97);
-  const piping=material('Carpet binding',0x556773,.92);
+  const enamel=material('Pedal linkage',0x414649,.44,.4);
+  const carcass=material('Anthracite moulding',0x292e31,.69,.08);
+  const tread=material('Pedal grip rubber',0x1a1d21,.93);
+  const carpet=material('Charcoal carpet',0x44474a,.97);
+  const piping=material('Carpet binding',0x696c6e,.92);
   // Small-scale ambient occlusion at both heel contacts, which fall
   // outside the sun's shadow frustum. In Blender these are ray traced.
   const rightHeel={value:throttle.heel.clone()};
@@ -162,6 +162,9 @@ export function createPedals(){
   frame.box(steel,.638,.004,1.289,.0019,V(0,-.068,.412));
   frame.box(carcass,.625,.064,1.272,.022,V(0,-.023,.412));
   for(const s of [-1,1]){
+    // Recessed runners carry the exhibit down to the tyre contact plane.
+    frame.box(carcass,.077,.082,1.173,.011,V(.249*s,-.115,.412));
+    frame.box(tread,.081,.018,1.164,.005,V(.249*s,-.165,.412));
     frame.box(steel,.003,.007,1.185,.001,V(.312*s,-.025,.412));
     frame.box(enamel,.015,.025,1.2,.006,V(.298*s,.006,.408));
     frame.box(steel,.006,.003,.763,.001,V(.298*s,.019,.441));

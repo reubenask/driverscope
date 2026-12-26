@@ -34,7 +34,7 @@ export function presenter(screen,source){
  }
  function compose(s,opts,view){
    const bg=c.createRadialGradient(433,310,50,420,325,804);
-   bg.addColorStop(0,'#ffffff');bg.addColorStop(1,'#e2ebf2');
+   bg.addColorStop(0,'#ffffff');bg.addColorStop(.57,'#f2f4f5');bg.addColorStop(1,'#dee3e6');
    c.fillStyle=bg;c.fillRect(0,0,W,H);
    const {width:w,height:h,top}=frame;
    box(0,0,898,94,0,'#ffffffdc');box(0,93,898,1,0,rule);
@@ -51,6 +51,9 @@ export function presenter(screen,source){
    label(s.t>=30?s.action:title,40,63,38,ink,680);
    if(s.t>=30){
      label((s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',849,55,35,ink,640,'right');
+   }else if(s.closedTravel){
+     label('Travel with eyes closed',849,29,17,muted,540,'right');
+     label(s.closedTravel.seconds.toFixed(2)+' s   ·   '+s.closedTravel.metres.toFixed(1)+' m',849,63,27,ink,650,'right');
    }else{
      label('E-Class sedan study',849,47,18,muted,530,'right');
    }
@@ -64,7 +67,7 @@ export function presenter(screen,source){
      label(name,925,y,19,muted);
      label(val,1227,y,21,color,610,'right');
    };
-   row('Gaze',s.zone,228,s.eyeState==='Closed'?red:teal);
+   row('Gaze target',s.zone,228,s.eyeState==='Closed'?red:teal);
    row('Eyes',s.eyeState,261,s.eyeState==='Closed'?red:ink);
    row('Head yaw',angle(s.yaw,'left','right'),294);
    row('Head pitch',angle(s.pitch,'up','down'),327);
@@ -91,7 +94,7 @@ export function presenter(screen,source){
     lamp(938,y,13,'#ffedbc');
     label(i?'R':'L',938,y,16,'#725010',720,'center');
     label(foot.state,962,y,18,foot.state==='Brake'?red:foot.state==='Accelerator'?teal:ink,610);
-    label(foot.contacts+' contact'+(foot.contacts===1?'':'s'),1227,y,17,muted,530,'right');
+    label(foot.contacts+(i?' total':'')+' contact'+(foot.contacts===1?'':'s'),1227,y,17,muted,530,'right');
    }
    let x0=35;
    const active=visibleTracking(opts,view);

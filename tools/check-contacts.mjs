@@ -36,6 +36,14 @@ for(let frame=0;frame<=duration*60;frame++){
  if(s.feet.right.state==='In transit')assert.ok(s.brake===0&&s.throttle===0);
 }
 assert.equal(sample(0).throttle,.28);
+assert.equal(sample(2.23).closedTravel,null);
+assert.equal(sample(26.24).closedTravel,null);
+const trip=sample(28).closedTravel;
+assert.equal(trip.seconds.toFixed(2),'1.58');
+assert.equal(trip.metres.toFixed(1),'15.4');
+assert.deepEqual(sample(duration).closedTravel,trip);
+assert.ok(sample(26.84).closedTravel.metres<trip.metres);
+assert.equal(sample(0).closedTravel,null);
 assert.equal(sample(0).speed,36);
 assert.equal(sample(9.5).brake,.14);
 assert.equal(sample(21.75).brake,.11);
@@ -43,7 +51,10 @@ assert.equal(sample(30).throttle,.28);
 assert.equal(sample(30).speed,36);
 assert.ok(sample(31.49).lift>.99);
 assert.equal(sample(31.98).brake,0);
-assert.equal(sample(32).speed,36);
+assert.ok(sample(32).speed<36&&sample(32).speed>33);
+assert.equal(sample(10.95).action,'Coasting');
+const slope=t=>(sample(t+.01).speed-sample(t-.01).speed)/.02;
+assert.ok(slope(31.5)<0&&Math.abs(slope(8.5)-slope(31.5))<1e-8);
 assert.equal(sample(33).brake,.68);
 assert.equal(sample(duration).speed,0);
 assert.ok(Math.abs(sample(duration).brake-.32)<1e-9);

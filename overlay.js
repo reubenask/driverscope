@@ -42,7 +42,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
  const left=pose.legs.left.map(P),right=pose.legs.right.map(P);
  const separation=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const compact=w<550,ink='#563c11',yellow='#ffd15b';
- const scale=compact?.78:1, dash=[6*scale,4.5*scale];
+ const scale=compact?(detail?.78:.62):1, dash=[6*scale,4.5*scale];
  const spread=separation(left[1],right[1])+separation(left[2],right[2]);
  for(const side of near==='left'?['right','left']:['left','right']){
   const path=side==='left'?left:right;
@@ -75,7 +75,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
      const destination=pads[s.pedalTarget];
      if(valid(destination)&&separation(p,destination)>30)arrow(c,p,destination,yellow,1.5,[3,5]);
    }
-   if(contact)dot(c,p,r+4,color+'42',color,1.35);
+   if(contact)dot(c,p,r+4*scale,color+'42',color,1.35);
    dot(c,p,r,label?color:'#503d21',label?'#fff9e6':color,1.55*scale);
    if(!label)dot(c,p,r*.51,color,null);
    if(label){
@@ -112,7 +112,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  const near=normal.x>0?'left':'right';
  // In a profile, anchor to the visible iris. Head turns shouldn't switch the
  // anchor mid-glance. A frontal view can use the iris on the gaze side.
- const eyes=pose.eyes.map(p=>p.clone().addScaledVector(pose.direction,.019));
+ const eyes=pose.eyes.map(p=>p.clone().addScaledVector(pose.target.clone().sub(p).normalize(),.019));
  // Measure the projected gaze relative to the eye line, independently of
  // which side of the driver the camera is on. Blend through a profile
  // using the head's local left/right axis, not the vehicle centreline.
@@ -156,6 +156,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  ctx.lineJoin='round';ctx.lineCap='round';
  const tracking=visibleTracking(layers,view);
  const detail=footViews.has(view);
+ const miniature=!output&&(w<550||h<280)&&['orbit','top','side'].includes(view);
  const pad=name=>P(scene.pedals.group.getObjectByName(name+'Pad').getWorldPosition(v()));
  const padStrength=detail?1:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
  const pads=layers.labels&&padStrength>0
@@ -168,59 +169,70 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
   if(tracking.arms&&!close){
    ctx.globalAlpha=(name===near?.96:.26+.70*front)*ease(dist,1,1.28);
    for(let i=0;i<2;i++){
-    stroke(ctx,arm[i],arm[i+1],'#ffffffbd',3.35);
-    stroke(ctx,arm[i],arm[i+1],blue,1.75);
+    stroke(ctx,arm[i],arm[i+1],'#ffffffbd',miniature?2.35:3.35);
+    stroke(ctx,arm[i],arm[i+1],blue,miniature?1.3:1.75);
    }
-   for(let i=0;i<3;i++)dot(ctx,arm[i],w<550?3.2:4.25,blue,'#f3faff',1.55);
+   for(let i=0;i<3;i++)dot(ctx,arm[i],miniature?2.3:w<550?3.2:4.25,blue,'#f3faff',miniature?1:1.55);
    ctx.globalAlpha=1;
   }
   const off=handOff(sample,name);
   const p=P(pose[name][3].clone().lerp(pose[name][4],ease(sample[name+'Release'],0,.25)));
   if(layers.hands&&!footViews.has(view)&&visible(p)&&(!close||dist>.6)){
    const a=off?'#e99323':teal;
-   const r=w<550?6.5:9;
-   dot(ctx,p,r,a+'2e',a,1.45);dot(ctx,p,r*.52,a,'white',1.6);
+   const r=miniature?5:w<550?6.5:9;
+   dot(ctx,p,r,a+'2e',a,miniature?1.15:1.45);dot(ctx,p,r*.52,a,'white',miniature?1:1.6);
   }
  }
  if(tracking.head&&Math.abs(normal.dot(pose.faceDir))<.963){
   const pt=pose.center.clone().add(v(0,-.036,.054).applyQuaternion(pose.q)),s=P(pt),e=P(pt.addScaledVector(pose.faceDir,.273));
   if(s[2]<1&&e[2]<1&&e[2]>-1){
    ctx.globalAlpha=(.37+.63*ease(faceAspect,-.25,.15))*(1-ease(Math.abs(faceAspect),.93,.963));
-   arrow(ctx,s,stopAtEdge(s,e),gold,2.2,[6,5]);ctx.globalAlpha=1;
+   arrow(ctx,s,stopAtEdge(s,e),gold,miniature?1.55:2.2,miniature?[4,3]:[6,5]);ctx.globalAlpha=1;
   }
  }
  const gazeAspect=Math.abs(normal.dot(pose.direction));
- if(tracking.gaze&&sample.closure<.65&&start[2]<1&&start[2]>-1&&target[2]>-1&&target[2]<1){
+ if(tracking.gaze&&pose.blink<.65&&start[2]<1&&start[2]>-1&&target[2]>-1&&target[2]<1){
   const d=Math.hypot(target[0]-start[0],target[1]-start[1]);
   // A mirror can be on the camera axis and still be well separated
   // from the pupil on screen. Preserve the ray to a visible target.
   const edge=Math.min(target[0]-box[0],box[2]-target[0],target[1]-box[1],box[3]-target[1]);
   const projected=cut?0:ease(edge,0,16)*ease(d,30,68);
-  const strength=(.38+.62*ease(faceAspect,-.25,.15))*Math.max(projected,1-ease(gazeAspect,.94,.975))*(1-ease(sample.closure,.12,.65));
-  ctx.globalAlpha=strength*(1-.55*pose.blink);
+  const strength=(.38+.62*ease(faceAspect,-.25,.15))*Math.max(projected,1-ease(gazeAspect,.94,.975))*(1-ease(pose.blink,.12,.65));
+  // When looking straight into the camera, perspective can project the
+  // road target back across the nose. Leave just the two iris rings.
+  const axial=ease(faceAspect,.96,.998)*ease(gazeAspect,.966,.997);
+  ctx.globalAlpha=strength*(1-axial);
   if(d>14){
    const u=(target[0]-start[0])/d,l=(target[1]-start[1])/d;
    ctx.beginPath();ctx.moveTo(start[0],start[1]);ctx.lineTo(target[0]-l*10,target[1]+u*10);ctx.lineTo(target[0]+l*10,target[1]-u*10);ctx.closePath();ctx.fillStyle='#00b3a321';ctx.fill();
-   arrow(ctx,start,[target[0]-u*10,target[1]-l*10],teal,2.5);
+   arrow(ctx,start,[target[0]-u*10,target[1]-l*10],teal,miniature?1.7:2.5);
    if(!cut){
     ctx.globalAlpha*=ease(edge,0,16);
-    dot(ctx,target,8.4,teal+'2a',teal,1.5);dot(ctx,target,3.6,teal,'white',1.15);
-    ctx.globalAlpha*=sample.settled*ease(d,36,72)*ease(target[1],42,50);
-    if(layers.labels&&ctx.globalAlpha>.005)tag(ctx,target,sample.zone,teal,w,h,output);
-    ctx.globalAlpha=strength;
+    dot(ctx,target,miniature?6:8.4,teal+'2a',teal,1.5);dot(ctx,target,miniature?2.8:3.6,teal,'white',1.15);
+    const space=miniature?ease(d,19,36)*ease(target[1],39,43):ease(d,36,72)*ease(target[1],42,50);
+    ctx.globalAlpha*=sample.settled*space;
+    if(layers.labels&&ctx.globalAlpha>.005){
+      // Place the instrument caption beyond the sightline, away from the
+      // driver's grip on the far side of the wheel.
+      const side=u>=0?1:-1,room=side>0?w-target[0]:target[0];
+      const beside=sample.zone==='Instruments'&&room>(output?154:117);
+      const point=beside?[target[0]+side*(output?81:64),target[1]+30.5]:target;
+      tag(ctx,point,sample.zone,teal,w,h,output);
+    }
+    ctx.globalAlpha=strength*(1-axial);
    }
   }
   if(faceVisible&&pose.blink<.65){
     // Never put a pupil marker on the bridge of the nose during a handover.
     ctx.globalAlpha*=ease(Math.abs(blend-.5),.30,.49)*(1-ease(pose.blink,.12,.65));
-    dot(ctx,start,close?6:4.2,teal+'55','#76fff1',1.4);
+    dot(ctx,start,miniature?2.8:close?6:4.2,teal+'55','#76fff1',miniature?1:1.4);
   }
   ctx.globalAlpha=1;
  }
  if(view!=='hands'&&view!=='arms'&&layers.face&&faceVisible&&pose.blink<.65&&(dist<1.55||normal.z>.87)){
   ctx.save();ctx.globalAlpha=1-ease(pose.blink,.12,.65);
   for(let i=0;i<2;i++){
-   const pos=P(pose.eyes[i].clone().addScaledVector(pose.direction,.02));
+   const pos=P(eyes[i]);
    if(visible(pos))dot(ctx,pos,Math.max(3.8,Math.min(11,6/dist)),null,'#57f1da',1.45)
   }
   ctx.restore();
@@ -235,9 +247,12 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
    const shift=view==='pedals'?Math.min(.19*w,166):Math.min(.138*w,144);
    for(const [i,o] of points.entries()){
      if(!visible(o.pt,4))continue;
+     // The compact overview has room for one live pedal annotation.
+     // Keep the inactive value in the panel and both in the footwell.
+     if(!detail&&w<560&&sample.feet.right.state!==o.name)continue;
      const [x,y]=o.pt,sign=i?1:-1;
      const col=sample.feet.right.state===o.name?o.color:'#566c7b';
-     const count=footViews.has(view)&&w>570?' · '+o.count+(o.count===1?' touch':' touches'):'';
+     const count=footViews.has(view)&&w>570?' · '+o.count+(o.count===1?' contact':' contacts'):'';
      const label=o.name+' '+Math.round(100*o.travel)+'%'+count;
      ctx.save();ctx.font=output?'600 16px Roboto, sans-serif':'570 12px Roboto, sans-serif';
      const span=ctx.measureText(label).width+28;
@@ -270,7 +285,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  if(layers.face&&pose.blink<.65){
   c.globalAlpha=1-ease(pose.blink,.12,.65);
   for(let i=0;i<2;i++){
-   const gaze=pose.faceDir.clone().lerp(pose.target.clone().sub(pose.eyes[i]).normalize(),.88).normalize();
+   const gaze=pose.target.clone().sub(pose.eyes[i]).normalize();
    const p=project(pose.eyes[i].clone().addScaledVector(gaze,.018),scene.eyeCam,ew,eh);
    const r=ew*.051;
    c.lineWidth=1.45;c.strokeStyle='#71ffdf';c.shadowBlur=3;c.shadowColor='#073831cd';

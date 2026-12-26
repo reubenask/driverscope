@@ -43,10 +43,19 @@ try{
  }
  await parts.first().tap();
  assert.ok(await page.isVisible('#phoneAngle'));
+ await page.tap('#closedChapter');
+ await page.waitForFunction(()=>document.getElementById('closedTravel').textContent==='0.59 s · 5.8 m');
+ assert.equal(await page.textContent('#eyes'),'Closed');
+ await shot('phone-closure');
  await page.locator('#time').fill('33.4');
  await page.waitForFunction(()=>document.getElementById('brake').textContent==='68%');
+ assert.equal(await page.textContent('#rightCount'),'6 total contacts');
+ assert.equal(await page.textContent('#closedTravel'),'1.58 s · 15.4 m');
  await shot('phone-braking');
  await page.locator('#time').fill('0');
+ await page.locator('#closedTravel').waitFor({state:'hidden'});
+ assert.equal(await page.textContent('#closedChapter'),'Eyes closed');
+ assert.equal(await page.getAttribute('#closedTravel','aria-label'),null);
  await page.tap('#play');
  await page.waitForFunction(()=>Number(document.querySelector('#time').value)>1);
  await page.tap('#play');
@@ -73,6 +82,23 @@ try{
      return mark.width>100&&mark.right<controls.left&&controls.right<=innerWidth;
    }), 'Wordmark and controls must fit the header at '+width+'px');
    assert.deepEqual(metrics.over,[]);
+   await page.locator('#time').fill('28.5');
+   await page.locator('#closedTravel').waitFor({state:'visible'});
+   assert.ok(await page.evaluate(()=>{
+    const b=document.querySelector('#closedChapter');
+    return b.scrollWidth<=b.clientWidth+1&&b.scrollHeight<=b.clientHeight+1;
+   }),'Closure readout must fit at '+width+'px');
+   if(width===320||width===844)await shot('closure-'+width);
+   if(width<=430){
+    await page.locator('#time').fill('17.55');
+    await page.waitForFunction(()=>document.querySelector('#gaze').textContent==='Instruments');
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#signals .row')].every(
+      el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1
+    )),'Signal readout must fit at '+width+'px');
+    if(width===320)await shot('instruments-'+width);
+   }
+   await page.locator('#time').fill('1.1');
+   await page.locator('#closedTravel').waitFor({state:'hidden'});
    if(width>=1100)assert.ok(metrics.width<=112);
    if(width===1440){
     const plot=page.locator('#traceTime'),box=await plot.boundingBox();

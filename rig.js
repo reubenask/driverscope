@@ -170,7 +170,7 @@ export function dress(model){
     const center=eyes[0].clone().lerp(eyes[1],.5),direction=target.clone().sub(center).normalize();
     [b.LeftEye,b.RightEye].forEach((o,i)=>{
       const g=target.clone().sub(eyes[i]).normalize();
-      const eye=delta(faceDir,g);turn(o,Q().slerp(eye,.88));
+      turn(o,delta(faceDir,g));
     });
     for(const o of face){
       const shape=(key,t)=>{const i=o.morphTargetDictionary[key];if(i!=null)o.morphTargetInfluences[i]=t};

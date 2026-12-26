@@ -213,10 +213,13 @@ export function groundShadow(scene){
   void main(){
     vec2 off=max(abs(coords)-vec2(.39,1.01),vec2(0.));
     float dist=dot(off,off);
-    float d=.107*exp(-dist*17.)+.067*exp(-dist*48.);
+    float d=.081*exp(-dist*17.)+.047*exp(-dist*48.);
+    vec2 rail=max(abs(vec2(abs(coords.x+.004)-.249,coords.y-.257))-vec2(.038,.577),vec2(0.));
+    float falloff=dot(rail,rail);
+    d+=.17*exp(-falloff*83.)+.44*exp(-falloff*1850.);
     vec2 tyre=(coords-vec2(.364,-.725))*vec2(1.,.64);
     d+=.39*exp(-dot(tyre,tyre)*73.);
-    gl_FragColor=vec4(.08,.14,.19,d);
+    gl_FragColor=vec4(.085,.107,.126,d);
   }
  `});
  const plane=new T.Mesh(new T.PlaneGeometry(1.95,3.36),mat);

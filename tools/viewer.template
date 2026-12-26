@@ -57,10 +57,10 @@
    <div class="signals-title"><h1>Driver signals</h1><button id="foldSignals" data-icon="panel" title="Collapse driver signals" aria-label="Collapse driver signals" aria-controls="signals"></button></div>
    <button class="eye-frame" id="eyeFrame" data-focus="eyes" title="Inspect eyes" aria-label="Inspect eyes"><canvas id="irises"></canvas></button>
    <div class="readouts">
-    <div class="row emphasis"><i data-icon="focus"></i>Gaze<span id="gaze">Road ahead</span></div>
+    <div class="row emphasis"><i data-icon="focus"></i>Gaze target<span id="gaze">Road ahead</span></div>
     <div class="row"><i data-icon="eye"></i>Eyes<span id="eyes">Open</span></div>
-    <div class="row"><i data-icon="yaw"></i>Head yaw<span id="yaw">0°</span></div>
-    <div class="row"><i data-icon="pitch"></i>Head pitch<span id="pitch">0°</span></div>
+    <div class="row"><i data-icon="yaw"></i><div class="axis"><b>Head </b>yaw</div><span id="yaw">0°</span></div>
+    <div class="row"><i data-icon="pitch"></i><div class="axis"><b>Head </b>pitch</div><span id="pitch">0°</span></div>
     <div class="row"><i data-icon="face"></i>Mouth<span id="mouth">Closed</span></div>
     <button class="steer" data-focus="hands" title="Inspect hands and steering wheel angle"><i data-icon="wheel"></i>Wheel contact<i data-icon="focus"></i><span id="wheelAngle">0°</span></button>
     <div class="phone-motion"><span>Wheel</span><b id="phoneAngle">0°</b><b id="phoneSpeed">36 km/h</b></div>
@@ -86,7 +86,7 @@
    </div>
    <button id="footSignals" data-focus="legs" title="Inspect lower body and pedal contacts" aria-label="Inspect lower body" aria-describedby="leftStatus rightStatus">
     <span id="leftStatus"><b aria-label="Left foot">L</b><strong id="leftFoot">Footrest</strong><span id="leftCount">0 contacts</span></span>
-    <span id="rightStatus"><b aria-label="Right foot">R</b><strong id="rightFoot">Accelerator</strong><span id="rightCount">1 contact</span></span>
+    <span id="rightStatus"><b aria-label="Right foot">R</b><strong id="rightFoot">Accelerator</strong><span id="rightCount" title="Total contacts with either pedal">1 total contact</span></span>
    </button>
  </aside>
  <section id="stopPanel" hidden aria-label="Simulated brake sequence">
@@ -132,6 +132,7 @@
  <p>Choose a scenario to jump to its key moment. Use ↑ or ↓ to switch scenarios. Braking plays an eight-second stop. Follow the right foot from the accelerator to the brake, then switch between Footwell and Whole driver. The bars show pedal travel. The simulated speed decreases from 36 km/h to zero. Press <kbd>Space</kbd> to play, use <kbd>←</kbd> and <kbd>→</kbd> to step through time, or press <kbd>R</kbd> to reset the view.</p>
  <p>Click a <b>legend item</b> to hide its line. Click the crossed-out item to bring it back. The teal ray follows the gaze target and the dashed amber arrow follows the head. Use <b>Layers → Tracking overlays</b> or press <kbd>T</kbd> to hide all marks and restore your previous selection.</p>
  <p>The dashed yellow lines follow both legs. Select <b>Lower body</b> or <b>Feet &amp; pedals</b> to identify each ankle. The left foot rests on a fixed support. The right foot varies accelerator pressure, taps the brake near 9 and 21 seconds, and returns to the accelerator each time. The final stop starts at 30 seconds. Each new pedal touch counts once, including the initial contact. Holding a pedal adds no touches. Counts follow the timeline as you rewind or replay.</p>
+ <p>The gaze target is the scripted direction of attention. The ray fades during blinks. During <b>Eyes closed</b> the scenario button shows the time and distance travelled while the lids are closed. Brief blinks are excluded. Rewind to see the values change.</p>
  <p class="note">This E-Class-inspired study uses scripted motion and contact states. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
  <details><summary>Model credits and licenses</summary><p>Driver adapted from Microsoft Rocketbox via <a href="https://github.com/memoriesrohit/avatar-studio" target="_blank" rel="noopener">Avatar Studio</a>. User-supplied portrait with landmarks from <a href="https://github.com/directed-games/charbaby" target="_blank" rel="noopener">CharBaby</a>. Seat adapted from the supplied Blender scene. Passenger compartment inspired by the Mercedes-Benz E-Class sedan. Dimensions and controls are illustrative. Visualization built with Three.js.</p><pre></pre></details>
 </dialog>

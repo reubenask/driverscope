@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {clusterCenter} from './motion.js';
 
 // One longitudinal cut on the centreline of a low, left-hand-drive sedan.
 // Dimensions are in metres. +X is outboard and +Z points down the road.
@@ -6,8 +7,8 @@ export function createCabin() {
   const group = new T.Group();
   group.name = 'Sedan  /  driver-side section';
   const materials = [];
-  const ink = '#112f47', mid = '#38789a', glass = '#68b7cf', pearl = '#f4fdff';
-  const rubber='#132a40', chrome='#b1d7e7', ice='#22c8c2';
+  const ink = '#253541', mid = '#57788b', glass = '#77afbf', pearl = '#f8fdff';
+  const rubber='#19252e', chrome='#c1d5de', ice='#22c8c2';
   const mix = T.MathUtils.lerp, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   const ramp = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
   const blend = (a,b,t) => a.map((n,i)=>mix(n,b[i],t));
@@ -81,7 +82,7 @@ export function createCabin() {
       float fill=smoothstep(.02,.32,spec.y)*(1.-smoothstep(.37,.72,spec.y));
       float steel=smoothstep(.026,.32,diffuseColor.g);
       diffuseColor.rgb*=.53+.38*abs(N.y)+.13*fill;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.96,1.),(.20+.56*steel)*strip+.105*fill);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.96,1.),(.20+.56*steel)*strip+.105*fill);
       diffuseColor.a*=1.04+.43*grazing+.13*strip;
       `:'diffuseColor.a*=.88;'}
       diffuseColor.a*=(1.-mask*(.998-.14*opacity))*smoothstep(.15,.67,length(bodyPanel-cameraPosition));
@@ -241,7 +242,7 @@ export function createCabin() {
     stripe(t=>f.rim(t,1.024,.012),t=>f.rim(t,.92,.026),rubber,.58,64);
     stripe(t=>f.rim(t,.92,.026),t=>f.rim(t,0,.026),ink,.24,64);
   }
-  const cluster=frame([0,.792,.619],.345,.146,.014,0,.148);
+  const cluster=frame(clusterCenter,.345,.146,.014,0,.148);
   panel(cluster,rubber);
   for (const s of [-1,1]) {
     const dial=(u,r)=>{

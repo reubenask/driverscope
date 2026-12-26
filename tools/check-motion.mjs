@@ -51,6 +51,8 @@ try{
   await grab('face','face',13.6);await grab('eyes','eyes',26.84);
   await grab('hands','hands',21.75);
   await grab('top','top',0);
+  await grab('instruments','torso',17.5);await grab('dash','sensor',5.45);
+  await grab('closure','face',26.84);await grab('reopen','orbit',28.5);
   await grab('transfer','pedals',31.5);await grab('foot','pedals',33.3);await grab('brake','orbit',33.42);
   await grab('arms','arms',15.92);await grab('front','front',0);
  }

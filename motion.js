@@ -1,7 +1,9 @@
 import {Vector3,MathUtils} from 'three';
 const V=(...xyz)=>new Vector3(...xyz),rad=Math.PI/180;
 // The passenger mirror target is across the cabin, outside the driver's cutaway.
-const forward=V(0,1.114,1.064),left=V(.554,.97,.592),rear=V(-.32,1.205,.50),right=V(-1.254,.97,.592),dash=V(0,.838,.63);
+// Sightline through the opening in the rim to the physical cluster centre.
+export const clusterCenter=[0,.792,.619];
+const forward=V(0,1.114,1.064),left=V(.554,.97,.592),rear=V(-.32,1.205,.50),right=V(-1.254,.97,.592),dash=V(...clusterCenter);
 export const duration=38;
 export const chapters=[
  ['Road ahead',0,'road',0],['Mirror check',4,'mirror',5.45],['Look left',8,'left',9.5],
@@ -86,8 +88,11 @@ function travelAt(track,t){
 }
 // In this scripted cruise, 28% throttle balances drag. Calibrate the
 // throttle response to rejoin the original 36 km/h final approach.
-const brakeGain=36/brakingArea(35.6);
-const gasGain=brakeGain*travelAt(brakeTrack,30).integral/(travelAt(gasTrack,30).integral-.28*30);
+const coastRatio=travelAt(brakeTrack,30).integral/(travelAt(gasTrack,30).integral-.28*30);
+// Retain the same drag during all three pedal transfers. Recalibrate the
+// scripted gains so the speed is still 36 at 30 s and zero at 35.6 s.
+const brakeGain=36/(brakingArea(35.6)+.28*coastRatio*area(35.6,30.6,31));
+const gasGain=brakeGain*coastRatio;
 export function pedalsAt(t){
  const foot=footAt(t);
  if(t<30){
@@ -95,17 +100,39 @@ export function pedalsAt(t){
   const {value:brake,integral:brakeArea}=travelAt(brakeTrack,t);
   const speed=36+gasGain*(gasArea-.28*t)-brakeGain*brakeArea;
   const action=foot.feet.right.state==='In transit'?(foot.pedalTarget==='brake'?'Moving to brake':'Back to gas'):
-    foot.feet.right.state==='Brake'?'Light braking':
-    (t>=7.31&&t<8.12)||(t>=19.24&&t<20)?'Easing off':
-    (t>=10.90&&t<12.42)||(t>=22.93&&t<25.02)||throttle>.34?'Accelerating':'Cruising';
+    brake>=.005?'Light braking':throttle<.005?'Coasting':
+    throttle<.275?'Easing off':throttle>.285?'Accelerating':'Cruising';
   return {...foot,brake,throttle,speed,action};
  }
  const [leaveAccelerator,reachBrake]=transfers.at(-1);
  const throttle=.28*(1-ramp(t,30.6,leaveAccelerator));
  const brake=.68*ramp(t,32,32.72)-.36*ramp(t,34.76,35.6);
- const speed=36*(1-brakingArea(Math.min(35.6,t))/brakingArea(35.6));
+ const speed=t>=35.6?0:36-.28*gasGain*area(t,30.6,leaveAccelerator)-brakeGain*brakingArea(t);
  const action=t<30.6?'Cruising':t<leaveAccelerator?'Lifting off':t<reachBrake?'Moving to brake':t<32.72?'Pressing brake':t<35.6?'Slowing down':'Stopped';
  return {...foot,brake,throttle,speed,action};
+}
+// Use the same lid threshold for the illustration and its readout. Solve
+// the eased crossing times once so scrubbing backwards needs no history.
+const held=[26,26.43,27.66,28.07],closedThreshold=.65;
+function crossed(a,b){
+ let lo=a,hi=b;
+ for(let i=0;i<30;i++){
+  const mid=(lo+hi)/2;
+  if(ramp(mid,a,b)<closedThreshold)lo=mid;else hi=mid;
+ }
+ return hi;
+}
+const shut=crossed(held[0],held[1]),open=held[2]+held[3]-crossed(held[2],held[3]);
+// Integrate the scripted speed only over the sustained closure. The
+// integral is indexed by time so it is independent of playback rate.
+const rate=240,travel=[0];
+for(let i=1;i<=Math.ceil((open-shut)*rate);i++){
+ travel.push(travel[i-1]+pedalsAt(shut+(i-.5)/rate).speed/(rate*3.6));
+}
+export function closedTravel(t){
+ if(t<shut)return null;
+ const seconds=Math.min(t,open)-shut,at=seconds*rate,i=Math.floor(at);
+ return {seconds,metres:MathUtils.lerp(travel[i],travel[i+1]??travel[i],at-i)};
 }
 export function sample(t){
  const i=Math.max(1,states.findIndex(f=>f[0]>=t)),a=states[i-1],b=states[i],k=ramp(t,a[0],b[0]);
@@ -118,13 +145,13 @@ export function sample(t){
  const yaw=(MathUtils.lerp(a[2],b[2],k)+.31*Math.sin(2.65*t)+.14*Math.sin(t*4.83))*rad;
  const pitch=(MathUtils.lerp(a[3],b[3],k)+.37*Math.sin(1.84*t)-1.65*pulse(t,32.1,32.66,32.7,33.64)-1.2*pulse(t,35.28,35.72,35.78,36.48))*rad;
  const leftRelease=0,rightRelease=pulse(t,20.04,21.26,23.15,24.48);
- const closure=pulse(t,26,26.43,27.66,28.07);
+ const closure=pulse(t,...held);
  let blink=closure;
  for(let x of [2.12,6.97,11.25,15.4,19.45,22.63,25.08,29.28,33.58,36.69])blink=Math.max(blink,pulse(t,x,x+.093,x+.126,x+.235));
  const jaw=.22*pulse(t,25.42,26.74,27.29,28.52),brow=.018+.14*pulse(t,4,4.53,5.88,6.4)+jaw*.45;
  const chapter=chapters.findLastIndex(c=>c[1]<=t);
- const eyeState=closure>.65?'Closed':blink>.20?'Blinking':'Open';
+ const eyeState=closure>closedThreshold?'Closed':blink>.20?'Blinking':'Open';
  const changing=a[1]!==b[1],settled=changing?1-pulse(progress,.002,.06,.94,.998):1;
- const zone=closure>.65?'Unavailable':changing&&progress>.06&&progress<.94?'Scanning':progress<.5?a[4]:b[4];
- return {...pedalsAt(t),steer:steeringAt(t),yaw,pitch,target,blink,closure,eyeState,settled,leftRelease,rightRelease,jaw,brow,chapter,zone,t};
+ const zone=closure>closedThreshold?'Unavailable':changing&&progress>.06&&progress<.94?'Scanning':progress<.5?a[4]:b[4];
+ return {...pedalsAt(t),steer:steeringAt(t),yaw,pitch,target,blink,closure,eyeState,settled,leftRelease,rightRelease,jaw,brow,chapter,zone,t,closedTravel:closedTravel(t)};
 }
