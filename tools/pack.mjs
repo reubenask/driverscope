@@ -21,7 +21,7 @@ const html=read('tools/viewer.template')
  .replace('<!--wordmark-->',()=>read('assets/wordmark.svg').trim())
  .replace('<!--reference-->',()=>image(portrait)+(original?'':' data-rendered'))
  .replace('<!--concept-->',()=>image('DriverScope vehicle concept.png'))
- .replace('<!--css-->',()=>'<style>'+css+'</style>')
+ .replace('<!--css-->',()=>'<style>'+css+fs.readdirSync('.').filter(p=>p.endsWith('-lab.css')).sort().map(read).join('\n')+'</style>')
  .replace('<!--js-->',()=>'<script>window.BIN='+JSON.stringify(data)+'</script><script>'+script.text.replaceAll('</script','<\\/script')+'</script>')
  .replace('<!--notice-->',()=>'<template id="licenses">'+notice.replaceAll('<','&lt;')+'</template>');
 fs.writeFileSync(pages?'index.html':'DriverScope.html',html);

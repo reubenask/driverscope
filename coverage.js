@@ -97,11 +97,12 @@ function pedalCorners(ctx,camera,fw,fh,pads,foot){
  ctx.strokeStyle=foot==='Brake'?'#de6820':'#008679';ctx.lineWidth=fw<200?1.25:2;ctx.stroke();
  ctx.restore();
 }
-function aimLens({camera,volume,cfg}){
+export function aimLens({camera,volume,cfg}){
  const target=new T.Vector3(...(cfg.target||aims[cfg.aim]));
  camera.position.set(cfg.x/100,cfg.y/100,cfg.z/100);
  camera.lookAt(target);camera.fov=cfg.fov;
  camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+ if(!volume)return;
  volume.position.copy(camera.position);volume.quaternion.copy(camera.quaternion);
  const length=Math.max(.1,camera.position.distanceTo(target)*1.07);
  const half=Math.tan(T.MathUtils.degToRad(cfg.fov)*.5)*length;
@@ -111,6 +112,7 @@ export function createCoverage(stage,dirty,stopOrbit,layout){
  const viewer=el('viewer'),setup=el('sensorSetup'),panel=el('coverage');
  const sliders={x:el('sensorX'),y:el('sensorY'),z:el('sensorZ'),fov:el('sensorFov')};
  const inputs=Object.entries(sliders),results=new Map();
+ for(const key of ['x','y','z'])sliders[key].step='0.5';
  const pair=['cameraPin','lowerPin'].map((id,index)=>{
   const camera=new T.PerspectiveCamera(55,16/9,.015,8);
   const volume=createVolume(index===1);stage.scene.add(volume);
@@ -379,6 +381,11 @@ export function createCoverage(stage,dirty,stopOrbit,layout){
   if(results.has(key)&&selected!==key)results.get(key).b.click();
  }
  return {preset,annotate,savePanel,trace,toggleOverlays,expand,
+  loadLens(config){
+   preset('dashboard');
+   Object.assign(cfg,config);
+   update();
+  },
   get expanded(){return panel.classList.contains('enlarged')},
   get sensors(){return dual?pair:single},
   get feeds(){return dual?pairFeeds:soloFeed},

@@ -240,6 +240,7 @@ export async function buildStage(canvas,viewer){
      const rect=eyeBox[i];
      if(!rect?.width||!rect.height)return;
      selectInset(rect);renderer.render(scene,camera);
+     coverage.onFrame?.(i,canvas,renderer.getPixelRatio());
     });
    }finally{
     cabin.group.visible=showCabin;
@@ -256,5 +257,5 @@ export async function buildStage(canvas,viewer){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {scene,camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,update,resize,setup,zoom,views};
+ return {scene,camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,updateSeat,update,resize,setup,zoom,views};
 }

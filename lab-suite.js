@@ -1,0 +1,57 @@
+import {icon} from './icons.js';
+import {mountCameras} from './camera-lab.js';
+
+const labs={
+ cameras:['Camera coverage',mountCameras],
+};
+export function download(name,text){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+ link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+}
+export function createLabs(context){
+ const entry=document.createElement('button');
+ entry.id='openLabs';entry.title='Open research labs';entry.setAttribute('aria-label',entry.title);
+ entry.setAttribute('aria-haspopup','dialog');
+ const brand='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>';
+ const label=brand+'<span>Labs</span>';
+ entry.innerHTML=label;
+ document.getElementById('experimental').before(entry);
+ const dialog=document.createElement('dialog');
+ dialog.id='labStudio';dialog.setAttribute('aria-label','DriverScope research labs');
+ dialog.innerHTML=`<div class="labBar"><strong>${brand}Labs <small>v5</small></strong>
+ <div class="labTabs">${Object.entries(labs).map(([id,[title]])=>`<button data-lab="${id}">${title}</button>`).join('')}</div>
+ <button id="labClose" aria-label="Close labs" autofocus>${icon('close')}</button></div><div id="labBody"></div>`;
+ document.body.append(dialog);
+ const host=dialog.querySelector('#labBody'),tabs=dialog.querySelectorAll('[data-lab]');
+ let current=null,selected='cameras',pending=null;
+ const memory={};
+ function edit(config,time,accept){
+  pending=accept;dialog.close();context.edit(config,time);
+  entry.title='Apply camera changes and return to labs';
+  entry.setAttribute('aria-label',entry.title);
+  entry.innerHTML=brand+'<span>Apply to lab</span>';entry.classList.add('applying');
+ }
+ function open(id=selected,params=new URLSearchParams()){
+  if(!Object.hasOwn(labs,id))id='cameras';
+  if(pending){
+   pending(context.getSensors());pending=null;
+   entry.title='Open research labs';entry.setAttribute('aria-label',entry.title);
+   entry.innerHTML=label;entry.classList.remove('applying');
+  }
+  current?.close?.();current=null;
+  selected=id;host.replaceChildren();dialog.dataset.lab=id;
+  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.lab===id));
+  if(!dialog.open)dialog.showModal();
+  current=labs[id][1](host,{...context,edit,params,memory,download,open});
+  host.scrollTop=0;
+ }
+ for(const tab of tabs)tab.onclick=()=>{if(tab.dataset.lab!==selected)open(tab.dataset.lab)};
+ dialog.querySelector('#labClose').onclick=()=>dialog.close();
+ dialog.onclose=()=>{
+  if(dialog.open)return;
+  current?.close?.();current=null;context.resume();
+ };
+ entry.onclick=()=>open();
+ return {open,get active(){return dialog.open},tick(now){current?.tick?.(now)},invalidate(){current?.invalidate?.()}};
+}

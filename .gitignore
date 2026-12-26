@@ -8,6 +8,9 @@
 !/package-lock.json
 !/*.js
 !/app.css
+!/*-lab.css
+!/V5-REVIEW.md
+!/examples/
 !/DriverScope vehicle concept.png
 !/assets/
 /assets/*

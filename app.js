@@ -2,6 +2,8 @@ import {presenter,frame,eyes,follow} from './presentation.js';
 import {buildStage} from './stage.js';
 import {createCoverage} from './coverage.js';
 import {createExperiments} from './experiments.js';
+import {createLabs} from './lab-suite.js';
+import {showFallback} from './fallback.js';
 import {chapters,duration,sample,pedalsAt} from './motion.js';
 import {draw,trackingForView} from './overlay.js';
 import {icon} from './icons.js';
@@ -48,7 +50,7 @@ $('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFul
 document.addEventListener('fullscreenchange',()=>{$('full').title=document.fullscreenElement?'Exit full screen':'Full screen'});
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
-let experiments;
+let experiments,suite;
 let handPreview=false;
 let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
 let coverage=null,lab=null,wasSolo=false;
@@ -384,6 +386,7 @@ function zoom(amount){
 $('zoomIn').onclick=()=>zoom(.83);
 $('zoomOut').onclick=()=>zoom(1.2);
 window.addEventListener('keydown',e=>{
+ if(suite?.active||document.body.dataset.ready==='fallback')return;
  if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
@@ -498,6 +501,11 @@ function measureEye(){
  dirty=true;
 }
 function tick(now){
+ if(document.body.dataset.ready==='fallback')return;
+ if(suite?.active){
+  if(doResize){resize();suite.invalidate()}
+  suite.tick(now);last=now;requestAnimationFrame(tick);return;
+ }
  if(experiments?.active){
   experiments.tick(now);last=now;requestAnimationFrame(tick);return;
  }
@@ -578,13 +586,25 @@ async function run(){
  });
  $('experimental').disabled=false;
  $('experimental').onclick=()=>experiments.open('posture');
+ suite=createLabs({
+  stage, getSensors:()=>coverage?.sensors,
+  resume(){last=performance.now();lastState=null;dirty=true;resize()},
+  edit(config,t){
+   coverageMode(true);coverage.loadLens(config);seek(t);
+   if(!$('coverage').classList.contains('tuning'))$('tuneSensor').click();
+  }
+ });
+ $('webgl').addEventListener('webglcontextlost',()=>{
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  showFallback();
+ });
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
- if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'));
+ if(params.has('lab'))suite.open(params.get('lab'),params);
+ else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'));
 }
 run().catch(err=>{
  console.error(err);
- $('loading').innerHTML='<p>The 3D scene could not load. Check your connection or open the link in Safari or Chrome with WebGL enabled.</p><button class="pill">Try again</button>';
- $('loading').querySelector('button').onclick=()=>location.reload();
+ showFallback();
 });
 
 // OrbitControls owns the pointer while dragging. Only a single stationary

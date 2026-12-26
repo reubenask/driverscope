@@ -1,0 +1,111 @@
+#openLabs{padding:0 10px;gap:6px;color:white;background:#126960;font-size:12px}
+#openLabs svg{width:16px;height:16px}
+#openLabs.applying{background:#ad501c}
+@media(max-width:1300px){.header-right .sim{display:none}}
+@media(max-width:960px){.subtitle{display:none}}
+@media(max-width:800px){#openLabs span{display:none}#openLabs{padding:0;min-width:30px;height:30px}}
+@media(max-width:400px){.header-right #help{display:none}#openLabs{min-width:25px}}
+@media(max-width:355px){.identity .logo{display:none}}
+#labStudio{width:min(1220px,96vw);height:min(930px,96dvh);max-width:100%;max-height:100%;padding:0;background:#f2f6f8;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;overflow:hidden}
+#labStudio[open]{display:flex;flex-direction:column}
+#labStudio::backdrop{background:#152c40a8;backdrop-filter:blur(7px)}
+#labStudio button,#labStudio select{height:32px;min-width:0;padding:0 10px;gap:5px;font:550 12px Roboto,sans-serif;color:#324c61;border:1px solid #d5e0e6;background:white;border-radius:8px;cursor:pointer;transition:background .1s}
+#labStudio button:hover,#labStudio button[aria-pressed=true]{border-color:#94cec8;color:#006960;background:#e5f5f2}
+#labStudio button.primary,#labStudio button#camPlay{color:#fff;background:#006f66;border-color:#006f66}
+#labStudio button:disabled,#labStudio select:disabled{opacity:.6;cursor:default}
+#labStudio button svg{width:16px;height:16px}
+#labStudio h1{font-size:21px;letter-spacing:-.035em;line-height:1.25}
+#labStudio p{margin:0;color:#536c7e}
+#labStudio .labBar{display:flex;align-items:center;background:white;gap:20px;padding:8px 18px;border-bottom:1px solid #d7e2e9}
+.labBar strong{display:flex;align-items:center;gap:7px;font-size:16px;letter-spacing:-.03em}
+.labBar strong svg{width:18px;color:#007a70}
+.labBar small{color:#007167;background:#ddf5ef;border-radius:5px;padding:2px 5px;font-size:11px}
+.labTabs{display:flex;gap:6px}
+#labStudio .labTabs button{border:1px solid transparent}
+#labStudio #labClose{margin-left:auto;width:32px;padding:0}
+#labBody{padding:16px 22px 20px;overflow:auto;flex:1;overscroll-behavior:contain;scrollbar-width:thin}
+.labIntro,.labActions,.camHeading,.camLegend,.camTransport,.camTitle,.camNumbers,.camDelta{display:flex;align-items:center;gap:8px}
+.labIntro{justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#labStudio .labIntro p{margin-top:3px}
+.labActions{flex-wrap:wrap;gap:5px}
+.labCard{background:white;border:1px solid #dce5ea;box-shadow:0 2px 5px #14304405;border-radius:13px;min-width:0}
+#labStudio .labNote{font-size:12px;line-height:1.5;margin:12px 2px;color:#566b7b}
+#camNotice{color:#11655d;margin:0 0 10px}
+.camTransport{padding:7px 13px;gap:13px;font-weight:580;font-size:13px;position:sticky;top:-10px;z-index:4;box-shadow:0 3px 12px #11283709}
+#labStudio #camPlay{border-radius:50%;width:32px;padding:0;flex:none}
+#camTime{min-width:48px}#camRun,#camChapter{white-space:nowrap;min-width:85px;text-align:center}
+#camRun{color:var(--teal);font-size:12px;border-left:1px solid var(--line);padding-left:13px}
+.camLegend{font-size:12px;color:#41596d;gap:14px;flex-wrap:wrap;margin:10px 3px}
+.camLegend span{display:flex;align-items:center;gap:5px}
+.camLegend span:before{content:'';width:10px;height:10px;border-radius:3px;background:var(--swatch)}
+.camLegend em{margin-left:auto;font-style:normal}
+.camPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.camPair .labCard{padding:10px 14px}
+.camHeading b{font-size:15px;color:#08776f;display:grid;place-items:center;background:#def4f0;border-radius:8px;width:30px;height:30px}
+[data-side=B] .camHeading b{background:#e6effa;color:#2d618e}
+#labStudio .viewLens{margin-right:auto;color:#223a4b;border:0;font-weight:630;font-size:14px;padding:0;opacity:1}
+.camFrame{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#fff,#dae5ec);border-radius:9px;overflow:hidden;margin:9px 0 3px}
+.camFrame canvas{display:block;width:min(100%,42dvh);height:auto;aspect-ratio:16/9}
+.feedState{position:absolute;bottom:7px;left:7px;background:#112a3cdb;color:white;border-radius:5px;font-size:11px;padding:4px 8px}
+.camConfig{font-size:12px;color:#415d70;padding:5px 1px}
+.camConfig summary{cursor:pointer;color:#31556c;line-height:23px}
+.camMeta{font-size:11px;margin:6px 0;white-space:pre-line}
+.camConfig b{display:block;margin:7px 0 4px}.camRequired{display:flex;flex-wrap:wrap;gap:4px}
+.camWarning{color:#982946;background:#ffe9ef;padding:6px 10px;border-radius:7px}
+.camRows{padding:3px 0;border-block:1px solid #e3eaf0}
+#labStudio .camRows button{border-color:transparent;display:grid;width:100%;grid-template-columns:72px 1fr 50px;text-align:left;height:25px;padding:0 6px;border-radius:5px}
+#labStudio .camRows .optional span:first-child{font-weight:400;color:#667887;font-style:italic}
+.camRows strong{text-align:right;font-weight:600}
+.heat{background:#e2e9ee;border-radius:3px;position:relative;height:11px;cursor:crosshair}
+.heat:after{content:'';position:absolute;left:var(--at);width:2px;top:-3px;bottom:-3px;background:#102c40;box-shadow:0 0 0 1px white}
+.camSummary{color:#495f72;font-size:12px;margin:7px 0}
+.camTitle{justify-content:space-between;margin:10px 0 7px;font-size:14px}
+.camTitle span{font-size:12px;color:#006e66;font-weight:550}
+.camNumbers{color:#586f80;font-size:11px;justify-content:space-between;background:#f4f8fa;padding:7px 11px;border-radius:8px;margin-bottom:6px}
+.camNumbers b{display:block;color:var(--ink);font-size:13px;font-weight:580}
+#labStudio .camFacts button{border:0;width:100%;height:auto;min-height:28px;padding:4px 6px;justify-content:space-between;white-space:normal;text-align:left;font-weight:440}
+.camFacts button b{text-align:right;font-weight:560}
+.camNow{font-size:12px;margin:5px 6px;color:#255674}
+.heat i{position:absolute;top:-1px;width:3px;height:13px;pointer-events:none;border-radius:1px;box-shadow:0 0 0 1px #fff}
+.camEvents{display:flex;align-items:center;gap:5px;font-size:12px;padding:2px 6px}
+#labStudio .camEvents button{background:#f2f6f8;width:auto}
+#labStudio .camEvents .previousGap{margin-left:auto}
+.camFrame{background:#dce6ed}
+.camFrame canvas{background:radial-gradient(ellipse,#fff,#e6edf2)}
+@media(max-width:425px){.camTitle{flex-wrap:wrap;gap:2px 7px}}
+.camDelta{margin:10px 0;padding:9px 12px;justify-content:space-between}
+#labStudio .camDelta button{flex:1;height:auto;display:grid;gap:2px;padding:6px 4px;font-weight:440;border-color:transparent}
+.camDelta b{font-size:14px}
+@media(max-width:850px){
+ #labBody{padding:12px}
+ .camPair{gap:8px}.camPair .labCard{padding:8px}
+ #labStudio .camHeading button{padding:0 6px}
+ .camLegend em{display:none}
+ .camNumbers{padding:5px;gap:4px}
+ #labStudio .labBar{gap:6px;padding:7px 10px}
+ #labStudio .labTabs button{padding:0 7px}
+}
+@media(max-width:720px){
+ #labStudio{width:100%;height:100dvh;border-radius:0}
+ #labStudio .labBar{flex-wrap:wrap}
+ .labTabs{width:100%;order:3;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+ #labStudio h1{font-size:18px}
+ .camPair{grid-template-columns:1fr}
+ .camTransport{gap:8px;padding:6px 8px}
+ #camChapter{display:none}
+ #camRun{font-size:11px;min-width:auto;padding-left:7px}
+ #camScrub{min-width:30px}
+ .camLegend{font-size:11px;gap:4px 9px}
+ .camDelta{display:grid;grid-template-columns:repeat(3,1fr)}
+ .camDelta strong{grid-column:1/-1}
+ #labStudio .labActions button{padding:0 7px;font-size:11px}
+ #labStudio .viewLens{font-size:12px}
+ .camHeading{gap:4px}
+ #labStudio .camRows button{height:30px}
+ .camFrame canvas{width:100%}
+}
+@media(max-width:375px){
+ #labBody{padding:8px}
+ #labStudio .camHeading button{padding:0 4px;font-size:11px}
+ .camNumbers{font-size:10px}
+}
