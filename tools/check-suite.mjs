@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+import {studioBrowser} from './studio.mjs';
+import {header} from '../sync-data.js';
+
+const browser=await studioBrowser();
+const dir='tools/.checks/suite/';
+mkdirSync(dir,{recursive:true});
+const errors=[];
+try{
+ const page=await browser.newPage({viewport:{width:1366,height:820},reducedMotion:'reduce'});
+ const base=new URL('../DriverScope.html',import.meta.url);
+ page.on('pageerror',err=>errors.push(err.message));
+ page.setDefaultTimeout(30000);
+ const el=s=>page.locator(s),click=s=>el(s).click();
+ const shot=name=>page.screenshot({path:dir+name+'.png',scale:'css'});
+ const ready=()=>el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
+ const paint=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+ await page.goto(base.href+'?hands=both&coverage=dual&time=20.8');
+ await el('body[data-ready=yes]').waitFor({timeout:60000});
+ await click('#layerButton');await el('#toggle-belt').uncheck();await el('#toggle-seat').uncheck();
+ await el('#openLabs').press('Space');await ready();
+ assert.equal(await el('#time').inputValue(),'20.8');
+ await el('#camScrub').fill('208');
+ await click('[data-side=A] [data-key=rightHand] span:first-child');await paint();
+ assert.match(await el('[data-side=B] .camNow').textContent(),/Combined occluded.*Steering wheel/i);
+ await shot('wheel');
+ await click('[data-side=A] .editLens');
+ await el('#sensorFov').waitFor();
+ assert.ok(await el('#toggle-belt').isChecked()&&await el('#toggle-seat').isChecked());
+ assert.ok(!await el('#gripButton').evaluate(b=>b.classList.contains('manual')));
+ await el('#openLabs').press('Space');await ready();
+ assert.equal(await el('#toggle-belt').isChecked(),false);
+ assert.equal(await el('#toggle-seat').isChecked(),false);
+ assert.equal(await el('[data-grip=both]').getAttribute('aria-pressed'),'true');
+ await click('[data-lab=interaction]');await click('[data-mode="Pedal Support"]');
+ await el('#authorityScrub').fill('33.2');await paint();
+ await click('[data-lab=comprehension]');await click('[data-session=assessment]');
+ await click('#startTrial');await paint();
+ await click('[data-lab=sync]');
+ const csv=header+'\nbrake,32.2,scenario,0,20,%,12,ok,user\n';
+ await el('#syncFile').setInputFiles({name:'sample.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await el('#syncLab .spMeta').filter({hasText:'Local CSV'}).waitFor();
+ await click('[data-lab=interaction]');await paint();
+ assert.equal(await el('#authorityScrub').inputValue(),'33.2');
+ assert.equal(await el('[data-mode="Pedal Support"]').getAttribute('aria-pressed'),'true');
+ await click('[data-lab=comprehension]');
+ assert.ok(await el('#startTrial').isVisible()&&await el('#exportResponses').isDisabled());
+ await page.keyboard.press('Escape');await paint();
+ assert.equal(await el('#time').inputValue(),'20.8');
+ await click('#experimental');await click('[data-expage=signals]');
+ await el('#stLag').fill('420');await el('#exScrub').fill('33.25');
+ await el('.stSwitch input').nth(1).uncheck();
+ await click('#openSync');await paint();
+ assert.equal(await el('#syncSelect').inputValue(),'foot');
+ assert.equal(await el('#syncDelay').inputValue(),'420');
+ assert.equal(await el('#syncScrub').inputValue(),'33.25');
+ assert.equal(await el('[data-stream=brake] .alignedReading').getAttribute('data-status'),'unavailable');
+ await click('#backToDataset');
+ assert.match(await el('.spMeta').textContent(),/Local CSV.*user/);
+ assert.equal(await el('[data-stream]').count(),1);
+ await click('#syncReset');
+ for(const [width,height] of [[320,690],[740,580],[1024,768],[1920,1080],[3840,2160]]){
+  await page.setViewportSize({width,height});await paint();
+  const fits=await el('#labStudio').evaluate(d=>{
+   const r=d.getBoundingClientRect();
+   return [r.x,r.y,innerWidth-r.right,innerHeight-r.bottom].every(n=>n>=-2)&&d.scrollWidth<=d.clientWidth+2;
+  });
+  assert.ok(fits,'Window overflow '+width);
+ }
+ await click('#labClose');await paint();
+ assert.deepEqual(errors,[]);
+ console.log('Lab switching, keyboard access, grip and layer restoration, Twin Signals handoff, imported data retention and 320–3840px dialog bounds passed.');
+}finally{await browser.close()}

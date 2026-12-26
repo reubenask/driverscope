@@ -1,0 +1,68 @@
+#syncLab .labIntro{margin-bottom:8px}
+.spMeta{font-size:12px;color:#516879;margin:0 0 10px}
+.spMeta:first-letter{text-transform:uppercase}
+.spBridge{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#e2f4f1;border-radius:9px;padding:8px 10px;margin:8px 0;color:#1b5654;flex-wrap:wrap}
+#syncError{background:#ffebeb;color:#892c25;border-radius:8px;padding:9px;margin:8px 0;overflow-wrap:anywhere}
+.spInputs{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:20px;padding:12px 17px}
+.spInputs label{display:grid;gap:5px;color:#546c7e;font-weight:530;font-size:12px;min-width:0}
+.spInputs label span{display:flex;justify-content:space-between}
+.spInputs output{font-weight:620;color:#007568}
+.spInputs input{align-self:center}
+.spBoard{margin-top:12px;padding:13px 17px;--chartLeft:163px;--chartValue:145px}
+.spClock,.spLegend,.spAxis{display:flex;align-items:center;gap:13px}
+.spClock output{font-weight:600;min-width:56px}
+.spClock span{font-size:12px;font-weight:560;white-space:nowrap;color:#00756a}
+.spClock input{min-width:35px}
+#labStudio #syncPlay{flex:none;width:32px;border-radius:50%;padding:0}
+.spLegend{justify-content:flex-start;padding:10px 0;font-size:12px;color:#415b71;flex-wrap:wrap}
+.spLegend span:before{content:'';display:inline-block;width:18px;margin:0 6px 3px 0;border-top:2px dashed #bd5516}
+.spLegend span:nth-child(2):before{border-top:3px solid #007e73}
+.spLegend span:nth-child(3):before{border-top:4px solid #b63c61}
+.spLegend em{font-style:normal;margin-left:auto}
+.spRow{display:grid;grid-template-columns:var(--chartLeft) minmax(0,1fr) var(--chartValue) var(--chartValue);border-top:1px solid var(--line);align-items:stretch}
+.spRow>div:not(.spGraph){display:flex;flex-direction:column;gap:2px;justify-content:center;padding:10px}
+.spRow b{font-size:14px;font-weight:600}
+.spRow span,.spRow small{font-size:11.5px;color:#566e81}
+.spRow .spLabel{border-left:3px solid transparent}
+.spSelected .spLabel{background:#f0f9f8;border-left-color:var(--teal)}
+.spGraph{cursor:crosshair;position:relative;min-height:80px;background:linear-gradient(to right,#dbe7ed 1px,transparent 1px) 0 0/25% 100%,#f5f8fb}
+.spGraph svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.spGraph path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.spraw{stroke:#bd5516;stroke-width:1.8;stroke-dasharray:5 4}
+.spaligned{stroke:#008578;stroke-width:2.7}
+.spGap{stroke:#b63c61;stroke-width:3}
+.spGraph:after{content:'';position:absolute;top:0;bottom:0;width:1.5px;left:var(--playhead);background:#20384c;box-shadow:0 0 0 1px white}
+.spTop{position:absolute;left:4px;top:3px;font-size:10px;line-height:13px;background:#ffffffcf;padding:0 3px;border-radius:4px}
+.spRow .rawReading b{color:#ab5019}
+.spRow .alignedReading b{color:#007568}
+.spRow [data-status]:not([data-status=ok]) b{color:#993252;font-size:12px}
+.spAxis{margin:4px calc(2 * var(--chartValue)) 10px var(--chartLeft);justify-content:space-between;gap:0;color:#556a7b;font-size:11px}
+#spVerdict{padding:10px 12px;background:#e8f4f4;color:#145b59;font-weight:560;font-size:13px;border-radius:8px}
+.spHelp{margin-top:12px;padding:10px 15px}
+.spHelp summary{cursor:pointer;font-weight:550;color:#2d5068}
+.spHelp code{display:block;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:10px 0}
+#labStudio .spHelp p{margin:6px 0}
+@media(max-width:960px){
+ .spBoard{--chartLeft:132px;--chartValue:115px;padding:10px}
+ .spInputs{gap:10px;padding:10px}
+ .spRow>div:not(.spGraph){padding:7px}
+ .spRow b{font-size:13px}
+ .spRow span,.spRow small{font-size:11px}
+}
+@media(max-width:720px){
+ .spInputs{grid-template-columns:1fr 1fr}
+ .spBoard{--chartLeft:0px;--chartValue:0px;padding:8px}
+ .spRow{grid-template-columns:1.06fr 1fr 1fr;padding-bottom:8px}
+ .spGraph{grid-column:1/-1;grid-row:2;min-height:60px}
+ .spRow>div:not(.spGraph){padding:5px 3px}
+ .spRow b{font-size:12px}.spRow span,.spRow small{font-size:10.5px}
+ .spLegend{gap:4px 9px;font-size:11px}
+ .spLegend em{margin:0}
+ .spClock{gap:7px}
+ .spClock span{font-size:11px}
+ #spVerdict{font-size:12px}
+ #labStudio .spInputs select{padding:0 4px}
+ #labStudio #syncExample{font-size:11px;max-width:145px}
+ .spAxis{margin-top:0}
+}
+@media(max-width:360px){.spRow span,.spRow small{font-size:10px}.spInputs{gap:6px;padding:7px}.spInputs label{font-size:11px}}

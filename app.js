@@ -390,7 +390,7 @@ window.addEventListener('keydown',e=>{
  if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
- if(e.code==='Space'&&e.target.closest('#experimental'))return;
+ if(e.code==='Space'&&e.target.closest('#experimental,#openLabs'))return;
  if(e.key==='Escape'){
   if(!$('viewMenu').hidden||!$('layerMenu').hidden||!$('gripMenu').hidden)closeMenus();
   else if(coverage?.expanded)coverage.expand(false);
@@ -583,15 +583,24 @@ async function run(){
   closeMenus();return currentView;
  },()=>{
   last=performance.now();lastState=null;dirty=true;resize();
- });
+ },(t,delay,enabled)=>suite.open('sync',new URLSearchParams({time:t,fromTwin:'1',delay,enabled})));
  $('experimental').disabled=false;
  $('experimental').onclick=()=>experiments.open('posture');
  suite=createLabs({
   stage, getSensors:()=>coverage?.sensors,
   resume(){last=performance.now();lastState=null;dirty=true;resize()},
   edit(config,t){
+   const mode=grip.mode,prior={seat:layers.seat,belt:layers.belt};
+   const setEquipment=values=>{
+    for(const [key,show] of Object.entries(values)){
+     layers[key]=show;$('toggle-'+key).checked=show;
+    }
+    coverage?.invalidate();dirty=true;
+   };
    coverageMode(true);coverage.loadLens(config);seek(t);
+   selectGrip('timeline',true);setEquipment({seat:true,belt:true});
    if(!$('coverage').classList.contains('tuning'))$('tuneSensor').click();
+   return ()=>{selectGrip(mode,true);setEquipment(prior)};
   }
  });
  $('webgl').addEventListener('webglcontextlost',()=>{

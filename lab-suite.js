@@ -2,11 +2,13 @@ import {icon} from './icons.js';
 import {mountCameras} from './camera-lab.js';
 import {mountInteraction} from './interaction-lab.js';
 import {mountComprehension} from './comprehension-lab.js';
+import {mountSync} from './sync-lab.js';
 
 const labs={
  cameras:['Camera coverage',mountCameras],
  interaction:['Interaction',mountInteraction],
  comprehension:['Comprehension',mountComprehension],
+ sync:['Signal sync',mountSync],
 };
 export function download(name,text){
  const link=document.createElement('a');
@@ -31,7 +33,9 @@ export function createLabs(context){
  let current=null,selected='cameras',pending=null;
  const memory={};
  function edit(config,time,accept){
-  pending=accept;dialog.close();context.edit(config,time);
+  dialog.close();
+  const restore=context.edit(config,time);
+  pending=sensors=>{accept(sensors);restore()};
   entry.title='Apply camera changes and return to labs';
   entry.setAttribute('aria-label',entry.title);
   entry.innerHTML=brand+'<span>Apply to lab</span>';entry.classList.add('applying');

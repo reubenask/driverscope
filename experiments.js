@@ -88,6 +88,7 @@ function contents(){
     <p>In a physical rig each reading would come from a different source.</p>
     ${[['camera','Footwell camera','Shoe movement and pedal contact estimates'],['pedal','Pedal sensor','Travel from a position sensor. Force needs a load cell.'],['road','Vehicle telemetry','Speed and response from the simulator'],['pulse','Motion sensor','Longitudinal acceleration in a moving car']].map(([key,name,desc])=>`<div>${icon(key)}<span><b>${name}</b>${desc}</span></div>`).join('')}
     <p>A local receiver would pair samples by capture time. No devices are connected or recorded here.</p>
+    <button class="pill" id="openSync">Open signal sync lab</button>
    </section>
   </div>
  </div>
@@ -163,7 +164,7 @@ function orbitExperiment(stage){
  };
 }
 
-export function createExperiments(stage,onOpen,onClose){
+export function createExperiments(stage,onOpen,onClose,onSync){
  const modal=$('experiments');
  modal.innerHTML=contents();
  const all=s=>[...modal.querySelectorAll(s)];
@@ -326,6 +327,11 @@ export function createExperiments(stage,onOpen,onClose){
   $('experimental').focus({preventScroll:true});
  }
  $('exClose').onclick=close;
+ $('openSync').onclick=()=>{
+  const lag=$('stLag').value;
+  const enabled=all('#exSignals .stSwitch input').map(el=>Number(el.checked)).join('');
+  close();onSync(time,lag,enabled);
+ };
  modal.oncancel=e=>{e.preventDefault();close()};
  modal.onclick=e=>{if(e.target===modal){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()}};
  return {

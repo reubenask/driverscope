@@ -46,7 +46,7 @@ function lens(cfg,stage){
 function layout(id){
  return `<section data-side="${id}" class="labCard">
  <div class="camHeading"><b>${id}</b><select class="viewLens" aria-label="Setup ${id} preview lens"></select>
- <button class="cameraCount"></button><button class="editLens" title="Adjust this lens in the 3D viewer">Edit in 3D</button></div>
+ <button class="cameraCount"></button><button class="editLens" title="Adjust the displayed lens in the 3D viewer">Edit in 3D</button></div>
  <div class="camFrame"><canvas class="feed" width="640" height="360" aria-label="Setup ${id} synchronized camera"></canvas><span class="feedState"></span></div>
  <div class="camWarning" role="alert" hidden></div>
  <details class="camConfig"><summary></summary>
@@ -72,7 +72,9 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
  <div id="camNotice" role="status" hidden></div>
  <div class="labCard camTransport"><button id="camPlay" aria-label="Play comparison">${icon('play')}</button>
  <output id="camTime"></output><input id="camScrub" aria-label="Matched time" type="range" min="0" max="${bins-1}" value="${saved.bin}">
- <span id="camChapter"></span><span id="camRun" role="status"></span></div>
+ <span id="camChapter"></span><span id="camRun" role="status"></span>
+ <button id="camSplit" aria-expanded="false" aria-controls="camStrip">${icon('split')} Pair</button>
+ <div id="camStrip" hidden>${ids.map(id=>`<div><canvas width="320" height="180" aria-label="Setup ${id}"></canvas><b>${id}</b></div>`).join('')}</div></div>
  <div class="camLegend">${Object.keys(words).map(k=>`<span style="--swatch:${colors[k]}">${words[k]}</span>`).join('')}<em>Each row combines all lenses in its setup. Select a point or time.</em></div>
  <div class="camPair">${ids.map(layout).join('')}</div>
  <div class="camDelta labCard"></div>
@@ -80,6 +82,10 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
  </div>`;
  const $=s=>host.querySelector(s),study=$('#camStudy'),play=$('#camPlay'),slider=$('#camScrub'),notice=$('#camNotice');
  const side=id=>$('[data-side='+id+']');
+ $('#camSplit').onclick=()=>{
+  const strip=$('#camStrip');
+  strip.hidden=!strip.hidden;$('#camSplit').setAttribute('aria-expanded',!strip.hidden);dirty=true;
+ };
  function message(text){notice.hidden=!text;notice.textContent=text}
  function pause(){
   playing=false;play.innerHTML=icon('play');play.setAttribute('aria-label','Play comparison');
@@ -245,6 +251,10 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
     ctx.lineWidth=3;ctx.strokeStyle=colors[reading.status];ctx.stroke();
    }
    q('.feedState').textContent=`Lens ${view+1} · ${label(key)} · ${words[reading?.status||'unknown']}`;
+   if(!$('#camStrip').hidden){
+    const thumb=host.querySelectorAll('#camStrip canvas')[i];
+    thumb.getContext('2d').drawImage(ctx.canvas,0,0,320,180);
+   }
    if(results){
     const m=results[id][key];
     const combined=m.cameras.length>1?'Combined '+words[m.series[bin].status].toLowerCase()+' · ':'';

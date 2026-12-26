@@ -179,10 +179,18 @@ try{
  await click(side(id)+' .firstFail');await paint();
  assert.equal(await bin(),first);
  await shot('inspection');
+ await click(side(id)+' .nextGap');await paint();
+ assert.ok(await bin()>first);
+ await click(side(id)+' .previousGap');await paint();
+ assert.equal(await bin(),first);
  const beforeResize=await feeds();
  await layout(phone,'phone');
  const afterResize=await feeds();
  for(let i=0;i<2;i++)assert.ok(difference(beforeResize[i],afterResize[i])<8,'Feed crop changed on resize '+i);
+ await click('#camSplit');await paint();
+ await shot('phone-paired');
+ assert.equal(await el('#camStrip canvas:visible').count(),2);
+ await click('#camSplit');
  await el(side('B')+' button[data-key=rightFoot] .heat').tap();await paint();
  assert.ok(Math.abs(await bin()-190)<=3,'Touch inspection');
  await shot('phone-event');

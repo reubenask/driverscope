@@ -24,6 +24,22 @@ The CSV contains metadata, full camera transforms, required flags, per-camera an
 
 Each trial records three actual choices against a fictional answer key, a separate confidence rating and elapsed browser time including reading and any interruptions. No answers are inferred from pose or gaze. The fourth scenario specifies a hypothetical handover at standstill. Its question is before standstill. These four exercises are illustrative and have no established psychometric validity.
 
+## Signal synchronization
+
+[Compare raw and aligned streams](http://127.0.0.1:5195/?lab=sync). Choose a channel, add a transport delay, reduce its rate or remove samples. Use the time slider or click a trace to inspect the source timestamp behind each value. The existing Experimental → Twin signals view also opens a temporary synthetic comparison with its time, camera delay and enabled inputs. Return to dataset restores the prior data.
+
+The local import accepts the exact column order below. The CSV schema disclosure in the app describes the input rules. Use only permitted, de-identified data. Imported data remains in memory in this tab and never drives the avatar.
+
+```csv
+channel,timestamp_s,clock,offset_ms,rate_hz,unit,value,status,source
+brake,32.45,device,250,40,fraction,0.12,ok,synthetic
+brake,32.475,device,250,40,fraction,,missing,synthetic
+```
+
+Use [synthetic clean](examples/synthetic-clean.csv) or [synthetic gaps](examples/synthetic-gaps.csv) to reproduce the inputs. Both have 720 samples across foot transfer, brake travel, speed and deceleration at 20, 40, 10 and 20 Hz. Each timestamp is relative to its channel clock. The offset is device time minus scenario time. Raw timestamps include the added delay. Aligned time removes that delay and the declared offset. The resampler holds a valid sample for strictly less than one effective period and stops at explicit gaps. Decimation keeps every second or fourth source observation. Samples outside the 30–38 s window can still supply the start of a valid hold. A blank device offset leaves that channel unaligned. Missing, unavailable, dropped and unaligned inputs have distinct statuses and blank values in the output.
+
+The output is a comparison on 160 half-open bins at 20 Hz, with clock, rate, units, origin and applied settings. It is separate from the raw input schema. No offset estimation, drift correction, live hardware, camera access or external service is involved.
+
 ## Proposed physical validation
 
 1. Use a parked mock-up and survey two camera locations, their orientations, intrinsics, lens distortion, seat geometry, driver pose and marker offsets in one coordinate system. Document the mismatch between the mock-up and the stylized model before comparison.
