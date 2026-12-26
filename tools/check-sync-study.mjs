@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {sync, syncCSV} from '../sync-study.js';
+import {sampleState, sync, syncCSV, windowFor} from '../sync-study.js';
+import {parseSignals, syntheticCSV} from '../sync-data.js';
 
 const defaults = {selected: 'brake', delayMs: 0, factor: 1, loss: 'none'};
 function series(id, hz, offsetMs = 0) {
@@ -127,7 +128,8 @@ assert.deepEqual(row(160), {
   source_unit:'%', unit:'%', source_hz:'40', effective_hz:'40', clock:'device',
   device_minus_scenario_ms:'150', offset_known:'true', selected:'brake', delay_ms:'350',
   factor:'1', loss:'none', raw_status:'missing', raw_value:'', raw_sample_time_s:'',
-  aligned_status:'ok', aligned_value:'0', aligned_sample_time_s:'30.15'
+  aligned_status:'ok', aligned_value:'0', aligned_sample_time_s:'30.15',
+  window_start_s:'30', window_end_s:'38', gap_start_s:'32', gap_end_s:'33'
 });
 const alternate = {...sparse, sourceUnit:'fraction', source:'user, "test"'};
 assert.ok(syncCSV(sync([alternate], defaults)).includes('"user, ""test""",fraction,%'));
@@ -137,4 +139,84 @@ for (const changed of [{factor:0}, {factor:3}, {delayMs:-1}, {delayMs:1001}, {lo
 for (const changed of [{hz:0}, {offsetMs:NaN}, {samples:[sparse.samples[0], sparse.samples[0]]}]) {
   assert.throws(() => aligned({...sparse, ...changed}), RangeError);
 }
-console.log('Sync passed for offsets, delay recovery, 160 half-open bins, rates, gaps, lost channels, unknown clocks and CSV.');
+// Default examples retain their full [30,38) extent, including the last
+// nominal sample period, even when rates differ and one offset is unknown.
+for (const example of ['clean', 'gaps']) {
+  const source = parseSignals(syntheticCSV(example));
+  assert.deepEqual(windowFor(source), {start:30, end:38, known:true, min:30, max:38});
+  const implicit = sync(source, defaults);
+  const explicit = sync(source, {...defaults, start:30, end:38});
+  assert.equal(syncCSV(implicit), syncCSV(explicit));
+}
+
+function recording(id, from, count, hz = 20, offsetMs = 0) {
+  return {
+    ...series(id, hz, offsetMs), source: 'user',
+    samples: Array.from({length:count}, (_,i) => ({
+      t: from + i / hz + (offsetMs ?? 0) / 1000, value: i, status: 'ok'
+    }))
+  };
+}
+const small = recording('brake', 2, 20, 20, 150);
+const other = recording('speed', 4, 15, 10, -250);
+const rawOnly = recording('foot', 0, 40, 20, null);
+assert.deepEqual(windowFor([small, other, rawOnly]), {start:2, end:5.5, known:true, min:2, max:5.5});
+assert.deepEqual(windowFor([rawOnly]), {start:0, end:2, known:false, min:null, max:null});
+assert.deepEqual(windowFor([]), {start:30, end:38, known:false, min:null, max:null});
+const rawStudy = sync([rawOnly], {...defaults, selected:'foot', start:0, end:2, loss:'gap'});
+assert.equal(rawStudy.rows[0].raw[0].value, 0);
+assert.equal(rawStudy.rows[0].raw[20].status, 'dropped');
+assert.ok(rawStudy.rows[0].aligned.every(r => r.status === 'unaligned'));
+
+const short = sync([small, other], {...defaults, start:2, end:3, factor:4, loss:'gap'});
+assert.equal(short.times.length, 20);
+assert.equal(short.times.at(-1), 2.95);
+assert.deepEqual([short.gapStart, short.gapEnd], [2.5, 2.75]);
+assert.equal(short.rows[0].aligned.filter(s => s.status === 'dropped').length, 5);
+assert.equal(short.rows[0].raw[13].status, 'dropped');
+assert.equal(short.rows[0].raw[12].status, 'ok');
+assert.ok(short.rows[1].aligned.every(r => r.status === 'missing'));
+assert.equal(sampleState(short, short.rows[0], 8), 'kept');
+assert.equal(sampleState(short, short.rows[0], 9), 'skipped');
+assert.equal(sampleState(short, short.rows[0], 11), 'dropped');
+assert.equal(sampleState(short, short.rows[0], 15), 'skipped');
+assert.equal(sampleState(short, short.rows[1], 1), 'kept');
+assert.ok(syncCSV(short).split('\r\n')[20].endsWith(',2,3,2.5,2.75'));
+const sparseLong = windowFor([small, recording('speed', 5400, 1, 10)]);
+assert.deepEqual([sparseLong.start, sparseLong.end, sparseLong.max], [2,10,5400.1]);
+
+// An observation can be briefer than one display bin. Preserve all native
+// timestamps for inspection, but do not stretch a 10 ms reading to 50 ms.
+const fast = recording('brake', 2.023, 3, 100);
+const fastWindow = windowFor([fast]);
+assert.deepEqual([fastWindow.start, fastWindow.end, fastWindow.min], [2,3,2.023]);
+const fastRow = sync([fast], {...defaults, start:2, end:3}).rows[0];
+assert.deepEqual(fastRow.samples, fast.samples);
+assert.equal(fastRow.aligned[0].status, 'missing');
+assert.equal(fastRow.aligned[1].sampleTime, fast.samples[2].t);
+assert.equal(fastRow.aligned[2].status, 'missing');
+const outside = recording('brake', -2, 10, 20, 3000);
+assert.equal(windowFor([outside]).start, 0);
+assert.ok(aligned(outside, {start:0, end:1}).every(s => s.status === 'missing'));
+const last = recording('speed', 86399.95, 1);
+assert.deepEqual(windowFor([last]), {start:86399, end:86400, known:true, min:86399.95, max:86400});
+assert.equal(aligned(last, {start:86399, end:86400}).at(-1).value, 0);
+
+// Seeking near the end of a 32,000-row input must preserve decimation
+// phase and a still-valid sample from just before the new window.
+const long = recording('brake', 1, 32000, 20, 750);
+const longConfig = {...defaults, factor:4, delayMs:200, start:1571, end:1601};
+const full = sync([long], longConfig);
+assert.equal(full.times.length, 600);
+assert.deepEqual([full.start,full.end,full.gapStart,full.gapEnd], [1571,1601,1573,1574]);
+const cut = sync([long], {...longConfig, start:1599.85, end:1601});
+assert.equal(cut.times.length, 23);
+assert.ok(cut.rows[0].aligned[0].sampleTime - .75 < cut.start);
+for (const key of ['raw','aligned']) {
+  assert.deepEqual(cut.rows[0][key], full.rows[0][key].slice(-23));
+}
+for (const [start,end] of [
+  [-1,1],[0,.95],[0,30.05],[30,30],[32,30],[30.01,32],[30,35.025],
+  [86399,86400.05],[null,1],['30',38],[NaN,3],[4,Infinity]
+]) assert.throws(() => study({start,end}), RangeError);
+console.log('Sync passed for variable windows, native timestamps, offsets, decimation, losses, unknown clocks and CSV.');

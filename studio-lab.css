@@ -54,6 +54,9 @@
 .camConfig b{display:block;margin:7px 0 4px}.camRequired{display:flex;flex-wrap:wrap;gap:4px}
 .camWarning{color:#982946;background:#ffe9ef;padding:6px 10px;border-radius:7px}
 .camRows{padding:3px 0;border-block:1px solid #e3eaf0}
+.camScope{display:grid;grid-template-columns:auto 1fr auto 50px;align-items:center;gap:5px;color:#566f80;font-size:11px;padding:2px 6px 5px}
+.camScope strong{color:#264d60;letter-spacing:.01em;font-size:12px;padding-right:4px}
+.camScope span:last-child{text-align:right}
 #labStudio .camRows button{border-color:transparent;display:grid;width:100%;grid-template-columns:72px 1fr 50px;text-align:left;height:25px;padding:0 6px;border-radius:5px}
 #labStudio .camRows .optional span:first-child{font-weight:400;color:#667887;font-style:italic}
 .camRows strong{text-align:right;font-weight:600}

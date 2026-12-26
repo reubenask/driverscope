@@ -1,6 +1,21 @@
 #syncLab .labIntro{margin-bottom:8px}
 .spMeta{font-size:12px;color:#516879;margin:0 0 10px}
 .spMeta:first-letter{text-transform:uppercase}
+.spWindow{padding:10px 15px;margin:0 0 10px}
+#spRange,#spRange label,#spRange div,#spNative>div,#spNative label{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#spRange,#spNative>div{gap:8px 14px;color:#455f72;font-size:12px}
+#spRange input,#spSample{background:white;height:32px;width:98px;padding:3px 6px;border-radius:7px;border:1px solid #ccdce3;color:#183a51;cursor:text}
+#spLength{max-width:68px}
+#spExtent{margin-left:auto}
+#spOverlap{padding:7px 0 0;color:#006b5b;font-size:12px;font-weight:550}
+#spOverlap[data-warning=true]{color:#995019}
+#spEvents{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:10px 4px 0;align-items:center;font-size:13px}
+#spEvents b{color:#20586c;margin-left:10px}
+#spEvents small{display:block;font-weight:400;color:#526d81;font-size:12px;margin-top:3px}
+#spNative{border-top:1px solid #dce5ea;margin:10px 0 0;padding-top:9px;font-size:12px}
+#spNative summary{cursor:pointer;color:#225571;font-weight:550}
+#spNative>div{padding-top:6px}
+#spOriginal{line-height:1.45;overflow-wrap:anywhere}
 .spBridge{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#e2f4f1;border-radius:9px;padding:8px 10px;margin:8px 0;color:#1b5654;flex-wrap:wrap}
 #syncError{background:#ffebeb;color:#892c25;border-radius:8px;padding:9px;margin:8px 0;overflow-wrap:anywhere}
 .spInputs{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:20px;padding:12px 17px}
@@ -50,6 +65,19 @@
  .spRow span,.spRow small{font-size:11px}
 }
 @media(max-width:720px){
+ #spRange{gap:6px 10px}
+ #spRange input{width:78px}
+ #spLength{width:56px!important}
+ #spExtent{margin-left:0}
+ .spWindow{padding:9px}
+ #spEvents{grid-template-columns:1fr 1fr;font-size:12px}
+ #spEvents strong{grid-column:1/-1}
+ #spEvents strong small{display:inline;margin-left:6px}
+ #spEvents b{display:block;margin:3px 0}
+ #spEvents small{font-size:11px}
+ .spAxis{font-size:10px}
+ .spClock output{min-width:auto;white-space:nowrap}
+ .spInputs select{width:100%}
  .spInputs{grid-template-columns:1fr 1fr}
  .spBoard{--chartLeft:0px;--chartValue:0px;padding:8px}
  .spRow{grid-template-columns:1.06fr 1fr 1fr;padding-bottom:8px}

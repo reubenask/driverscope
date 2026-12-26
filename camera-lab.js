@@ -53,6 +53,7 @@ function layout(id){
  <div class="camMeta"></div><button class="copyViewer">Use current viewer cameras</button>
  <b>Required landmarks</b><div class="camRequired">${keys.map(k=>`<button data-need="${k}">${label(k)}</button>`).join('')}</div>
  </details>
+ <div class="camScope"><strong></strong><span>0 s</span><span>38 s</span><span>Visible</span></div>
  <div class="camRows">${keys.map(k=>`<button data-key="${k}"><span>${label(k)}</span><span class="heat"></span><strong>—</strong></button>`).join('')}</div>
  <div class="camSummary"></div><div class="camFacts"></div>
  </section>`;
@@ -115,6 +116,7 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
  function configure(id){
   const card=side(id),q=s=>card.querySelector(s),p=pair[id],n=p.lenses.length;
   const view=q('.viewLens');
+  q('.camScope strong').textContent=n===1?'Single lens':'Dual-lens union';
   view.innerHTML=p.lenses.map((cfg,i)=>`<option value="${i}">Lens ${i+1} · ${cfg.aim}</option>`).join('');
   view.value=p.view;view.disabled=n===1;
   view.onchange=()=>{p.view=+view.value;dirty=true;configure(id)};
@@ -164,7 +166,7 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
    card.querySelector('.camSummary').textContent=`All ${required.length} required points visible together · ${sec(clear/hz)} of 38 s`;
    const starts=events(m);
    facts.innerHTML=`<div class="camTitle"><b>${label(key)} · ${pct(m.pct)}</b>
-    <span>${m.cameras.length===1?'Single lens':'Combined · lens 2 gain '+pp(m.gain)}</span></div>
+    <span>${m.cameras.length===1?'':'Lens 2 gain '+pp(m.gain)}</span></div>
     <div class="camNumbers">${Object.keys(words).map(k=>`<span>${words[k]}<b>${sec(m[k])}</b></span>`).join('')}</div>
     <button class="firstFail" ${m.first==null?'disabled':''}>First failure <b>${m.first==null?'None observed':sec(m.first)+' · '+m.reason}</b></button>
     <button class="longGap" ${m.start==null?'disabled':''}>Longest blind interval <b>${m.start==null?'None observed':sec(m.longest)+' · '+m.start.toFixed(1)+'–'+sec(m.end)}</b></button>

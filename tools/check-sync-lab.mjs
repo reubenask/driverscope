@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {studioBrowser} from './studio.mjs';
-import {parseSignals,syntheticCSV} from '../sync-data.js';
+import {parseSignals,syntheticCSV,header} from '../sync-data.js';
+import {eventCSV} from '../sync-events.js';
 import {sync,syncCSV} from '../sync-study.js';
 
 const url=new URL('../DriverScope.html?lab=sync',import.meta.url).href;
@@ -40,7 +41,7 @@ async function controls(options){
 async function inspect(study,t){
  await el('#syncScrub').fill(String(t));await paint();
  assert.equal(await time(),t);
- const i=Math.round((t-30)*20);
+ const i=Math.round((t-study.start)*20);
  assert.ok(Math.abs(study.times[i]-t)<1e-8);
  const actual=await el('#syncLab [data-stream]').evaluateAll(nodes=>Object.fromEntries(nodes.map(node=>{
   const read=kind=>{
@@ -64,10 +65,11 @@ async function report(study){
  const csv=readFileSync(await file.path(),'utf8');
  assert.ok(csv===syncCSV(study),'Downloaded data differs from the configured study');
  const rows=csv.trimEnd().split(/\r?\n/).slice(1);
- assert.equal(rows.length,160*study.rows.length);
+ const n=study.times.length;
+ assert.equal(rows.length,n*study.rows.length);
  rows.forEach((line,i)=>{
   const [start,end,hz]=line.split(',');
-  assert.equal(+start,30+i%160/20);assert.equal(+end,30+(i%160+1)/20);assert.equal(+hz,20);
+  assert.equal(+start,study.times[i%n]);assert.equal(+end,study.times[i%n+1]??study.end);assert.equal(+hz,20);
  });
  return csv;
 }
@@ -156,6 +158,61 @@ try{
  assert.equal(await el('#syncExample').inputValue(),'clean');
  assert.equal(await el('#syncError').isVisible(),false);
  assert.ok(await report(baseline)===original,'Reset failed to reproduce the clean report');
+ // An ordinary recording starting around 2 s used to yield a blank graph.
+ const early=header+'\nspeed,2,scenario,0,20,m/s,10,ok,user\n';
+ await upload('two.csv',early);
+ await page.waitForFunction(()=>document.querySelector('#syncExample').value==='file');
+ assert.equal(await el('#spStart').inputValue(),'2');
+ assert.equal(await time(),2);
+ assert.equal(await el(stream('speed')+' .alignedReading').getAttribute('data-value'),'36');
+ assert.match(await el('#spOverlap').innerText(),/Overlap on 1 of 1/);
+ await click('#spNext');assert.match(await el('#spOverlap').innerText(),/No overlap/);
+ await click('#spPrev');assert.equal(await time(),2);
+ // A native sample falling strictly between grid ticks stays inspectable.
+ await upload('fast.csv',header+'\nspeed,2.023,scenario,0,100,m/s,9,ok,user\n');
+ await el('#spOverlap').filter({hasText:'No usable grid readings'}).waitFor();
+ await click('#spNative summary');
+ assert.match(await el('#spOriginal').innerText(),/Recorded 2.023 s.*32.4 km\/h/);
+ await upload('unknown.csv',header+'\nspeed,2,device,,20,m/s,7,ok,user\n');
+ await el('#spOverlap').filter({hasText:'Alignment unavailable'}).waitFor();
+ assert.equal(await el(stream('speed')+' .alignedReading').getAttribute('data-status'),'unaligned');
+ assert.equal(await el(stream('speed')+' .rawReading').getAttribute('data-value'),'25.2');
+ await capture('unknown-clock',phone);
+ await click('#spNative summary');
+ for(const at of [2,32]){
+  const fixture=eventCSV(at);
+  await upload('synthetic-events.csv',fixture);
+  await page.waitForFunction(t=>document.querySelector('#spStart').value===String(t),at-2);
+  const c={...defaults,selected:'foot',delayMs:0,start:at-2,end:at+6};
+  const view=model(fixture,c);
+  assert.match(await el('#spEvents').innerText(),/\+150 ms · after/);
+  assert.match(await el('#spEvents').innerText(),/-100 ms · before/);
+  await inspect(view,at+.5);
+  assert.equal(await el(stream('foot')+' .alignedReading').getAttribute('data-status'),'missing');
+  await report(view);
+  const dl=page.waitForEvent('download');await click('#sampleCSV');
+  assert.equal(readFileSync(await (await dl).path(),'utf8'),fixture);
+  await capture('events-'+at);
+  if(at===2){
+   await capture('events-mobile',phone,true);
+   await capture('events-small',{width:320,height:690});
+  }
+ }
+ await el('#spStart').fill('30.25');await el('#spLength').fill('4');await click('#spApply');
+ await el('#syncLoss').selectOption('gap');
+ await inspect(model(eventCSV(32),{...defaults,delayMs:0,selected:'foot',loss:'gap',start:30.25,end:34.25}),32.25);
+ assert.equal(await el(stream('foot')+' .alignedReading').getAttribute('data-status'),'dropped');
+ await click('#spNext');assert.match(await el('#spOverlap').innerText(),/34.25, 38.25/);
+ await click('#spNext');assert.match(await el('#spOverlap').innerText(),/No overlap/);
+ await capture('no-overlap');
+ await click('#spFit');assert.equal(await el('#spStart').inputValue(),'30');
+ await el('#syncExample').selectOption('events');
+ assert.equal(await time(),2.1);assert.match(await el('#spEvents').innerText(),/\+150 ms · after/);
+ await el('#syncExample').selectOption('file');
+ assert.equal(await el('#spStart').inputValue(),'30');
+ assert.equal(await el('#syncLoss').inputValue(),'gap');
+ await click('#syncReset');
+ assert.ok(await el('#syncExample option[value=file]').isDisabled());
  await el('#labClose').tap();await el('#labStudio').waitFor({state:'hidden'});
  assert.deepEqual(errors,[]);
  console.log('Signal synchronization passed. Playback, alignment, sample rates, drops, local CSV import, error recovery, reset and mobile layouts.',dir);

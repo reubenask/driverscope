@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {studioBrowser} from './studio.mjs';
-import {scenarios} from '../comprehension-study.js';
+import {policy,choices,questions,scenarios} from '../comprehension-study.js';
 
 const url=new URL('../DriverScope.html?lab=comprehension',import.meta.url).href;
 const dir=fileURLToPath(new URL('./.checks/comprehension/',import.meta.url));
@@ -16,16 +16,17 @@ page.setDefaultTimeout(15000);
 const el=s=>page.locator(s),click=s=>el(s).click();
 const paint=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
 const root='#comprehensionLab';
-const fields=['ability','responsibility','action','confidence'];
+const fields=['ability','authority','action','response','confidence'];
 const session=mode=>root+' [data-session="'+mode+'"]';
 // The most confident response is entirely wrong. A perfect answer at 0%
 // confidence verifies that confidence neither weights nor blocks the score.
-const training=[['no','driver','both',0,3]];
+const training=[['no','driver','both','monitor',0,4]];
 const assessment=[
- ['yes','system','wheel',100,0],
- ['yes','driver','both',100,1],
- ['no','driver','both',75,2],
- ['yes','system','neither',25,3]
+ ['yes','system','wheel','hold',100,0],
+ ['yes','driver','both','defer',100,1],
+ ['no','driver','both','hold',75,2],
+ ['yes','system','neither','defer',25,3],
+ ['no','driver','both','hold',75,4]
 ];
 
 async function capture(size,name,bottom=false){
@@ -34,7 +35,7 @@ async function capture(size,name,bottom=false){
  await paint();
  await page.screenshot({path:dir+name+'.png',scale:'css'});
  const issues=await page.evaluate(()=>{
-  const nodes=document.querySelectorAll('#labStudio,#labBody,#comprehensionLab,#comprehensionLab :is(button,select,#feedback)');
+  const nodes=document.querySelectorAll('#labStudio,#labBody,#comprehensionLab,#comprehensionLab :is(button,select,#feedback,.cqTable,.cqQuestions,.cqPolicy)');
   return [...nodes].filter(n=>n.getClientRects().length).flatMap(n=>{
    const r=n.getBoundingClientRect();
    return r.left< -2||r.right>innerWidth+2||n.scrollWidth>n.clientWidth+2
@@ -49,6 +50,8 @@ async function noExport(){
 }
 async function setup(mode,info,alerts){
  await click(session(mode));await noExport();
+ assert.ok((await el('.cqPolicy').innerText()).includes(policy));
+ assert.equal(await el('#trialIndex').isDisabled(),mode==='assessment');
  await el('#infoLevel').selectOption(info);
  await el('#showAlert').setChecked(alerts);
  assert.equal(await el('#exampleDetail').isVisible(),info==='detailed');
@@ -71,8 +74,9 @@ async function respond(record,touch=false){
   assert.ok(await submit.isDisabled(),'Submission enabled before '+key);
   const button=el(root+' [data-answer="'+key+'"][data-choice="'+record[i]+'"]');
   if(touch)await button.tap();else await button.click();
+  assert.equal(await button.getAttribute('aria-pressed'),'true');
  }
- assert.ok(await submit.isEnabled(),'All four answers should enable submission');
+ assert.ok(await submit.isEnabled(),'Four answers plus confidence should enable submission');
  assert.equal(await el('#feedback').isVisible(),false);
  await noExport();
  if(touch)await submit.tap();else await submit.click();
@@ -104,14 +108,18 @@ async function report(mode,records,info,alerts){
   assert.equal(r.info,info);assert.equal(r.alerts_enabled,String(alerts));
   assert.equal(Boolean(r.detail),info==='detailed');
   assert.equal(Boolean(r.alert),alerts);
-  for(const [j,key] of fields.slice(0,3).entries()){
+  assert.equal(r.exercise_policy,policy);
+  assert.equal(r.authority_prompt,questions.authority);
+  assert.equal(r.response_prompt,questions.response);
+  assert.equal(r.response_label,choices.response[answers[3]]);
+  for(const [j,key] of fields.slice(0,4).entries()){
    assert.equal(r[key+'_truth'],scenario.truth[key]);
    assert.equal(r[key+'_answer'],answers[j]);
    assert.equal(r[key+'_correct'],String(scenario.truth[key]===answers[j]));
   }
-  assert.equal(r.confidence_pct,String(answers[3]));
-  assert.equal(r.correct,String(answers[4]));
-  assert.ok(Math.abs(+r.accuracy_pct-100*answers[4]/3)<.051);
+  assert.equal(r.confidence_pct,String(answers[4]));
+  assert.equal(r.correct,String(answers[5]));
+  assert.ok(Math.abs(+r.accuracy_pct-100*answers[5]/4)<.051);
   assert.ok(Number.isFinite(+r.response_ms)&&+r.response_ms>0,'Missing response time');
  }
  return csv;
@@ -123,7 +131,7 @@ try{
  await setup('training','detailed',true);
  assert.ok(await el('#simAlert').isVisible());assert.ok(await el('#simDetail').isVisible());
  await capture(desktop,'training');
- await respond(training[0]);await feedback('3/3','100%','0.0%');
+ await respond(training[0]);await feedback('4/4','100%','0.0%');
  await capture(desktop,'training-feedback');
  const practice=await report('training',training,'detailed',true);
  await click('#setupTrial');
@@ -139,9 +147,25 @@ try{
    await capture(phone,'phone-answers',true);
   }
   if(index===1)await capture(desktop,'assessment');
-  await respond(answers,index===0);
+  if(index===3){
+   assert.ok(parseFloat(await el('#trialSpeed').innerText())>0);
+   assert.equal(await el('[data-answer=action][data-choice=neither]').innerText(),'Neither control');
+   await capture(desktop,'before-standstill');
+  }
+  if(index===4){
+   assert.equal(await el('#trialSpeed').innerText(),'0.0 km/h');
+   await capture(desktop,'at-standstill');
+   await capture(small,'handover-phone',true);
+  }
+  await respond(answers,index===0||index===4);
  }
- await feedback('6/12','50%','75.0%');
+ await feedback('10/20','50%','75.0%');
+ assert.deepEqual(await el('.cqBreakdown b').allTextContents(),['3/5','1/5']);
+ assert.equal(await el('[data-scenario=s04] [data-item=authority]').getAttribute('data-right'),'true');
+ assert.equal(await el('[data-scenario=s04] [data-item=response]').getAttribute('data-right'),'false');
+ assert.equal(await el('[data-scenario=s05] [data-item=response]').getAttribute('data-right'),'true');
+ assert.match(await el('[data-scenario=s04]').innerText(),/monitors and may intervene/);
+ assert.match(await el('[data-scenario=s05]').innerText(),/hold the brake/);
  await capture(desktop,'assessment-feedback');
  await capture(small,'small-feedback');await capture(phone,'phone-feedback',true);
  const scored=await report('assessment',assessment,'compact',false);
@@ -154,6 +178,21 @@ try{
  await respond(assessment[0]);await click('#cancelTrial');
  assert.ok(await report('assessment',assessment,'compact',false)===scored,'Discarded draft replaced completed assessment');
  await el('#labClose').tap();await el('#labStudio').waitFor({state:'hidden'});
+ // The original viewer can still seek and play independently. Reopening
+ // the lab must neither move the paused script nor mix stored answers.
+ await page.setViewportSize(desktop);await paint();
+ await el('#time').fill('9.5');await click('#play');
+ await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>9.5);
+ await click('#play');await el('#time').fill('13.6');await paint();
+ await click('#openLabs');await el(root).waitFor();
+ await click(session('training'));await el('#trialIndex').selectOption('4');
+ await click('#startTrial');await paint();
+ assert.equal(await el('#trialSpeed').innerText(),'0.0 km/h');
+ await click('#cancelTrial');
+ assert.ok(await report('training',training,'detailed',true)===practice);
+ await click('#labClose');await paint();
+ assert.equal(await el('#time').inputValue(),'13.6');
+ assert.ok(await el('#viewer').isVisible());
  assert.deepEqual(errors,[]);
- console.log('Comprehension lab passed. Training 3/3, assessment 6/12, independent confidence, gated feedback, separate exports and mobile layouts.',dir);
+ console.log('Comprehension lab passed. Training 4/4, assessment 10/20, independent confidence, gated feedback, separate exports and mobile layouts.',dir);
 }finally{await browser.close()}

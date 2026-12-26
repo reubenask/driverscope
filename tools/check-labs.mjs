@@ -152,6 +152,8 @@ try{
  await seek(0);const start=await feeds();
  await layout(desktop,'desktop');
  const previewB=el(side('B')+' .viewLens');
+ assert.equal(await el(side('A')+' .camScope strong').textContent(),'Single lens');
+ assert.equal(await el(side('B')+' .camScope strong').textContent(),'Dual-lens union');
  assert.equal(await previewB.inputValue(),'1');
  assert.ok(difference(...start)>1,'Duplicated upper and footwell feeds');
  await previewB.selectOption('0');await paint();
@@ -208,6 +210,7 @@ try{
  assert.equal(+edited.cams.find(c=>c.setup==='A').vertical_fov_deg,changed);
  assert.deepEqual(edited.cams.filter(c=>c.setup==='B'),cams.filter(c=>c.setup==='B'));
  await click(side('B')+' button.cameraCount');await ready();
+ assert.equal(await el(side('B')+' .camScope strong').textContent(),'Single lens');
  await click(side('B')+' .camConfig summary');
  const optional=side('B')+' [data-need=leftEye]';
  await click(optional);
