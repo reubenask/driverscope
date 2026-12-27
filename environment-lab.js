@@ -2,9 +2,10 @@ import {cameraPair,lens} from './camera-lab.js';
 import {assessSet} from './visibility.js';
 import {renderFeeds} from './lab-feeds.js';
 import {authority,modes} from './interaction-study.js';
-import {chapters,pedalsAt} from './motion.js';
+import {chapters} from './motion.js';
+import {distanceAt,initialEnvironment,outdoorPreset} from './environment-clock.js';
 import {icon} from './icons.js';
-import {FPS,FRAMES,preset,syntheticTrace,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
+import {FPS,FRAMES,syntheticTrace,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
 import {cabinPreview} from './environment-light.js';
 import {drawRoad} from './environment-road.js';
 
@@ -28,7 +29,7 @@ function feed(i,rigs){
  return `<section class="enFeed labCard" aria-label="${kind} view">
  <div class="enHead">
  <strong>${kind}</strong>
- ${i?`<select id="envReference" aria-label="Reference outdoor preset"><option value="auto">Auto</option>${options(periods)}</select>`:'<b id="envPeriod"></b>'}
+ ${i?`<select id="envReference" aria-label="Simulated reference lighting"><option value="match">Match trace</option><option value="auto">Auto</option>${options(periods)}</select>`:'<b id="envPeriod"></b>'}
  <select id="envLens${i}" aria-label="${kind} camera">${rigs.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
  </div>
  <canvas class="enRoad" width="1160" height="210" aria-label="${kind} exterior illustration"></canvas>
@@ -39,12 +40,13 @@ function feed(i,rigs){
 function layout(rigs){
  return `<div id="environmentLab">
  <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
- <p>Same driver and cabin. RGB previews show appearance. Clear points count geometric sightlines only.</p></div>
+ <p>One scripted drive, one clock. Reference simulates a second lighting setup.</p></div>
  <div class="labActions">
  <input id="envImport" type="file" accept=".json,application/json" hidden>
  <button id="envReset" title="Restore the synthetic example">${icon('reset')} Reset</button>
  <button id="envLoad">Import JSON</button>
- <button id="envExport" class="primary">${icon('save')} Export trace</button></div></div>
+ <button id="envExport">${icon('save')} Export trace</button>
+ <button id="envOrbit" class="primary" title="Show the trace in the main 3D viewer at this frame">${icon('spin')} View in 360°</button></div></div>
  <div id="envNotice" role="status" hidden></div>
  <div class="enTransport labCard">
  <button id="envPlay" class="primary" aria-label="Play scenario">${icon('play')}</button>
@@ -86,7 +88,7 @@ function layout(rigs){
  <p id="envActual">Measured pose, gaze and commands · not recorded</p>
  </section>
  </div>
- <div class="labNote">RGB illustration only. Weather and lighting change appearance here. Snow and wind are visual effects. Only the visor adds an obstruction to the six sampled points. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ <div class="labNote">RGB illustration only. Both cameras sample the same scripted moment. Choose Match trace for identical conditions. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
  <details class="enGuide labCard"><summary>Trace details &amp; replay method</summary>
  <p id="envProvenance"></p>
  <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. In the synthetic example, F119 arrives after F120. Select each to check the change at 4 s.</p>
@@ -96,19 +98,6 @@ function layout(rigs){
  </details></div>`;
 }
 
-// Integrate once at frame midpoints. Seeking never depends on playback order.
-let travel;
-function distanceAt(frame){
- if(!travel){
-  travel=[0];
-  for(let i=1;i<FRAMES;i++)travel[i]=travel[i-1]+pedalsAt((i-.5)/FPS).speed/(3.6*FPS);
- }
- return travel[frame];
-}
-function outdoorPreset(period){
- const {interior,dash,shirt,visor,...sky}=preset(period);
- return sky;
-}
 function setRange(input,n){
  input.value=n;
  input.style.setProperty('--fill',100*(n-input.min)/(input.max-input.min)+'%');
@@ -122,9 +111,8 @@ function configure(stage,memory,viewer){
   id:key+(j+1),name:`${key}${j+1} · ${labels[cfg.aim]}`,...lens(cfg,stage)
  })));
 }
-export function mountEnvironment(host,{stage,memory,params,download,open,getSensors}){
- const initial=()=>({trace:syntheticTrace(),frame:0,lenses:['A1','A1'],reference:null});
- const data=memory.environment??=initial();
+export function mountEnvironment(host,{stage,memory,params,download,open,getSensors,showOrbit}){
+ const data=memory.environment??=initialEnvironment();
  const interaction=memory.interaction??={mode:modes[0],t:0};
  const rigs=configure(stage,memory,getSensors());
  const preview=cabinPreview(stage);
@@ -200,6 +188,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   el.onchange=()=>{data.lenses[i]=el.value;dirty=true};
  });
  get('top').onclick=()=>{host.scrollTop=0};
+ get('orbit').onclick=()=>showOrbit(data.frame,playing);
  reference.onchange=()=>{data.reference=reference.value==='auto'?null:reference.value;dirty=true};
  mode.onchange=()=>{interaction.mode=mode.value;dirty=true};
  get('editCamera').onclick=()=>open('cameras',new URLSearchParams({time:data.frame/FPS}));
@@ -212,7 +201,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  scrub.oninput=()=>seek(scrub.valueAsNumber);
  chapter.onchange=()=>seek(Math.round(chapters[chapter.selectedIndex][1]*FPS));
  get('reset').onclick=()=>{
-  token++;Object.assign(data,initial());message('');seek(0);markers();
+  token++;Object.assign(data,initialEnvironment());message('');seek(0);markers();
   for(const el of choices)el.selectedIndex=0;
  };
  get('load').onclick=()=>file.click();
@@ -232,6 +221,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  get('export').onclick=()=>download('DriverScope-environment.json',encodeTrace(data.trace));
  get('example').onclick=()=>download('synthetic-environment.json',encodeTrace(syntheticTrace()));
  markers();
+ if(params.get('play')==='1')play.click();
 
  function showScript({state,human,output}){
   const owner=active=>active?'Human':'Machine';
@@ -250,10 +240,11 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   const current=event.settings;
   if(event!==previousEvent){controls(current);previousEvent=event}
   const contrast=current.period==='Night'?'Day':'Night';
-  reference.options[0].textContent='Auto · '+contrast;
+  reference.querySelector('[value=auto]').textContent='Auto · '+contrast;
   reference.value=data.reference??'auto';
-  reference.title=data.reference?'Fixed outdoor preset':'Automatic contrast · select a preset to pin it';
-  const settings=[current,{...current,...outdoorPreset(data.reference??contrast)}];
+  const matched=data.reference==='match';
+  reference.title=matched?'Identical weather and lighting':data.reference?'Fixed outdoor preset':'Automatic contrast · select a preset to pin it';
+  const settings=[current,matched?current:{...current,...outdoorPreset(data.reference??contrast)}];
   setRange(scrub,frame);
   get('stamp').textContent=`F${frame} · ${sec(time)}`;
   get('arrival').textContent='Camera arrival · '+sec(arrival);

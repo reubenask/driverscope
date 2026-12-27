@@ -34,7 +34,11 @@ export function createLabs(context){
  document.body.append(dialog);
  const host=dialog.querySelector('#labBody'),tabs=dialog.querySelectorAll('[data-lab]');
  let current=null,selected='cameras',pending=null;
- const memory={};
+ const memory={environment:context.environment};
+ function showOrbit(frame,playing){
+  dialog.close();
+  context.showOrbit(frame,playing);
+ }
  function edit(config,time,accept){
   dialog.close();
   const restore=context.edit(config,time);
@@ -54,7 +58,7 @@ export function createLabs(context){
   selected=id;host.replaceChildren();dialog.dataset.lab=id;
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.lab===id));
   if(!dialog.open)dialog.showModal();
-  current=labs[id][1](host,{...context,edit,params,memory,download,open});
+  current=labs[id][1](host,{...context,edit,params,memory,download,open,showOrbit});
   host.scrollTop=0;
  }
  for(const tab of tabs)tab.onclick=()=>{if(tab.dataset.lab!==selected)open(tab.dataset.lab)};

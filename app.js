@@ -3,6 +3,9 @@ import {buildStage} from './stage.js';
 import {createCoverage} from './coverage.js';
 import {createExperiments} from './experiments.js';
 import {createLabs} from './lab-suite.js';
+import {createOrbitEnvironment} from './orbit-environment.js';
+import {initialEnvironment} from './environment-clock.js';
+import {FPS} from './environment-study.js';
 import {showFallback} from './fallback.js';
 import {chapters,duration,sample,pedalsAt} from './motion.js';
 import {draw,trackingForView} from './overlay.js';
@@ -50,7 +53,8 @@ $('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFul
 document.addEventListener('fullscreenchange',()=>{$('full').title=document.fullscreenElement?'Exit full screen':'Full screen'});
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
-let experiments,suite;
+let experiments,suite,weather;
+const environment=initialEnvironment();
 let handPreview=false;
 let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
 let coverage=null,lab=null,wasSolo=false;
@@ -106,13 +110,13 @@ $('snapshot').onclick=()=>{
  try{
   output.begin();
   stage.resize({...frame,capture:true});
-  stage.render(lastPose,coverage?coverage.captureBoxes:eyes,coverage);
-  if(coverage)coverage.annotate(stage.camera,lastPose,lastState,frame.scale,output.layers);
+  weather.render(lastPose,coverage?coverage.captureBoxes:eyes,coverage,lastState.t);
+  if(coverage)coverage.annotate(stage.camera,lastPose,lastState,frame.scale,output.layers,weather.occluder);
   else draw(stage,lastPose,lastState,layers,currentView,output.layers);
   output.compose(lastState,layers,currentView,coverage);
  }finally{
   resize(true);
-  stage.render(lastPose,eyeBox,coverage);
+  weather.render(lastPose,eyeBox,coverage,lastState.t);
  }
  $('projector').toBlob(blob=>{
    if(!blob)return;
@@ -214,11 +218,13 @@ chapters.forEach(([name,t,key],i)=>{
  $('chapters').append(b);
  if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
 });
+const menuIds=['view','layer','grip','weather'];
 function closeMenus(){
- for(const t of ['view','layer','grip']){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
+ for(const t of menuIds){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
 }
-for(const t of ['view','layer','grip'])$(t+'Button').onclick=()=>{
+for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
+ if(open&&t==='weather')weather?.refresh();
 };
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar'))closeMenus()});
 // The contact indicator describes the pose on screen. Buttons in the
@@ -390,9 +396,9 @@ window.addEventListener('keydown',e=>{
  if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
- if(e.code==='Space'&&e.target.closest('#experimental,#openLabs'))return;
+ if(e.code==='Space'&&e.target.closest('#experimental,#openLabs,#weatherBox'))return;
  if(e.key==='Escape'){
-  if(!$('viewMenu').hidden||!$('layerMenu').hidden||!$('gripMenu').hidden)closeMenus();
+  if(menuIds.some(id=>!$(id+'Menu').hidden))closeMenus();
   else if(coverage?.expanded)coverage.expand(false);
   else if(coverage)coverageMode(false);
   else if(showing)presentation(false);
@@ -542,8 +548,8 @@ function tick(now){
   const clear=obstructs?centerline.clone().cross(sightline).length():1;
   const visibility=Math.max(0,Math.min(1,(clear-.105)/.085,(centerline.length()-.09)/.12));
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
-  stage.render(lastPose,eyeBox,coverage);
-  if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale);
+  weather.render(lastPose,eyeBox,coverage,lastState.t);
+  if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
   else draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
   dirty=false;
@@ -561,6 +567,15 @@ async function run(){
  $('coverage').addEventListener('scroll',measureEye);
  installPicking($('viewer'));
  const params=new URLSearchParams(location.search),preset=params.get('hands'),focus=params.get('view');
+ weather=createOrbitEnvironment(stage,environment,{
+  clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
+  compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
+ });
+ weather.initialize(params);
+ if(params.has('weather')){
+  if($('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
+  if(params.has('time')&&Number.isFinite(+params.get('time')))setTime(+params.get('time'));
+ }
  if(params.get('tracking')==='off')showTracking(false);
  if(Object.hasOwn(grips,preset)){
   choose(chapters.findIndex(c=>c[2]==='hand'));
@@ -587,7 +602,14 @@ async function run(){
  $('experimental').disabled=false;
  $('experimental').onclick=()=>experiments.open('posture');
  suite=createLabs({
-  stage, getSensors:()=>coverage?.sensors,
+  stage,environment,getSensors:()=>coverage?.sensors,
+  showOrbit(frame,running){
+   direct(false);handPreview=false;singleStop=false;
+   coverage?.expand(false);
+   weather.select('Trace');
+   if(!manualAngle||currentView!=='orbit'){stage.setup('orbit',true);syncView('orbit')}
+   setTime(frame/FPS);playing=running;syncPlay();
+  },
   resume(){last=performance.now();lastState=null;dirty=true;resize()},
   edit(config,t){
    const mode=grip.mode,prior={seat:layers.seat,belt:layers.belt};

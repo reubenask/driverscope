@@ -146,6 +146,9 @@ export async function buildStage(canvas,viewer){
   const fov=id==='sensor'?55:id==='front'?22:id==='orbit'?23:id==='legs'?10:28;
   const d=h/(2*Math.tan(fov*Math.PI/360)*ratio);
   const p=id==='sensor'?V(...dir):V(...dir).setLength(d).add(t);
+  if(id==='orbit'&&document.body.classList.contains('outdoor')){
+   p.set(dir[0],.065,dir[2]).setLength(d).add(t);
+  }
   // Clear residual orbit inertia before starting a preset move.
   const from=camera.position.clone(),a=controls.target.clone();
   controls.enableDamping=false;controls.update();controls.enableDamping=true;
@@ -161,13 +164,14 @@ export async function buildStage(canvas,viewer){
      f0:Math.tan(camera.fov*Math.PI/360),f1:Math.tan(fov*Math.PI/360)};
   }
  }
- let surfaceHeight,top=0;
+ let surfaceHeight,surfaceWidth,top=0;
  function resize(frame){
   const oldFit=width?fit(view,width,height):0;
   width=Math.max(1,frame?.width||viewer.clientWidth);height=Math.max(1,frame?.height||viewer.clientHeight);
   surfaceHeight=frame?.h||canvas.clientHeight;top=frame?.top||0;
   const ratio=frame?.scale||Math.min(devicePixelRatio,4);
-  renderer.setDrawingBufferSize(frame?.w||canvas.clientWidth,surfaceHeight,ratio);
+  surfaceWidth=frame?.w||canvas.clientWidth;
+  renderer.setDrawingBufferSize(surfaceWidth,surfaceHeight,ratio);
   camera.aspect=width/height;camera.updateProjectionMatrix();
   if(!oldFit)setup(view,true);
   else if(!frame?.capture&&view!=='sensor'){
@@ -199,11 +203,12 @@ export async function buildStage(canvas,viewer){
   const moved=controls.update(Math.min(.12,(now-previous)/1000));previous=now;
   return moved||!!transition;
  }
- let shadowPose,shadowKey;
- function render(pose,eyeBox,coverage=null){
+ let shadowPose,shadowKey,shadowWeather;
+ function render(pose,eyeBox,coverage=null,weather=null){
   updateSeat(pose.fit);
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
   cabin.focus(span,controls.target.y);
+  cabin.roadAppearance(weather);
   wheel.setSteer(pose.steer);
   updateGroom?.();updateHandShadows();
   renderer.setScissorTest(false);renderer.setViewport(0,surfaceHeight-top-height,width,height);renderer.clear();
@@ -217,17 +222,30 @@ export async function buildStage(canvas,viewer){
   // Always refresh a moving pose, but reuse its map while orbiting a still.
   const nextKey=Number(seat.visible)+2*Number(belt.visible);
   renderer.shadowMap.autoUpdate=false;
-  renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey;
-  shadowPose=pose;shadowKey=nextKey;
+  renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey||shadowWeather!==weather?.settings;
+  shadowPose=pose;shadowKey=nextKey;shadowWeather=weather?.settings;
   if(coverage)for(const sensor of coverage.sensors)sensor.volume.visible=coverage.showVolume;
-  renderer.render(scene,camera);
+  if(weather){
+   // Extend only the main frustum under the floating UI. Keep the original
+   // subject scale, projection for picking, and the independent inset feeds.
+   renderer.setScissor(0,0,surfaceWidth,surfaceHeight);
+   renderer.setViewport(0,0,surfaceWidth,surfaceHeight);
+   camera.setViewOffset(width,height,0,-top,surfaceWidth,surfaceHeight);
+   scene.add(weather.group);
+   try{renderer.render(scene,camera)}
+   finally{scene.remove(weather.group);camera.clearViewOffset()}
+  }else renderer.render(scene,camera);
   if(coverage)for(const sensor of coverage.sensors)sensor.volume.visible=false;
   // Each inset gets its own viewport, depth clear and scissor rectangle.
   // All three views use this frame's one pose and shadow pass.
   function selectInset(box){
    const {x,y,width,height}=box,bot=surfaceHeight-y-height;
    renderer.setScissor(x,bot,width,height);renderer.setViewport(x,bot,width,height);
-   renderer.clear();
+   if(weather&&coverage&&weather.settings.altitude<0){
+    renderer.setClearColor(0x2f455d,1);
+    renderer.clear();
+    renderer.setClearColor(0x000000,0);
+   }else renderer.clear();
   }
   if(coverage){
    // The instrument view shares the posed meshes and shadow map. It must

@@ -19,11 +19,13 @@ export function cabinPreview(stage){
  const bounds=new Box3().setFromObject(visor);
  const cold=new Color('#a9ccff'),warm=new Color('#ffddab');
  function draw(settings,render){
-  const {azimuth,altitude,interior,dash,cloud,fog}=settings;
+  const {azimuth,altitude,interior,dash,cloud,fog,rain,snow}=settings;
   const az=rad*azimuth,el=rad*altitude;
   const day=MathUtils.smoothstep(altitude,-13,18);
-  const direct=MathUtils.smoothstep(altitude,-1,7)*(1-cloud*.009)*(1-fog*.009);
-  const ambient=day*(1-cloud*.004);
+  const cover=Math.max(cloud,.8*rain,.8*snow);
+  const direct=MathUtils.smoothstep(altitude,-1,7)*(1-cover*.009)*(1-fog*.009);
+  const ambient=day*(1-cover*.004);
+  const night=1-day;
   const lamp=interior/100,panel=dash/100;
   try{
    shirt.color.set(shirts[settings.shirt]);
@@ -33,16 +35,19 @@ export function cabinPreview(stage){
     .multiplyScalar(4).add(key.target.position);
    key.color.set('#ffaf64').lerp(new Color('#fff8ed'),day);
    key.intensity=2.28*direct;
-   scene.environmentIntensity=.034+.22*ambient+.15*lamp;
-   hemi.intensity=.16+.66*ambient+.70*lamp;
+   // Soft reflected skylight on the driver's left keeps the silhouette
+   // readable at low sun, even with the interior controls turned down.
+   scene.environmentIntensity=.034+.22*ambient+.15*lamp+.065*night;
+   hemi.intensity=.16+.66*ambient+.70*lamp+.14*night;
    hemi.color.copy(cold).lerp(warm,lamp);
-   soft.intensity=.07+.49*ambient+.72*lamp;
-   soft.color.set('#ffdebb');
-   rim.intensity=.54+1.83*ambient+.72*lamp;
+   soft.intensity=.07+.49*ambient+.72*lamp+.30*night;
+   soft.color.set('#ffdebb').lerp(cold,.46*night);
+   rim.position.x=1.35-3.3*night;
+   rim.intensity=.54+1.83*ambient+.72*lamp+1.18*night;
    rim.color.set('#91c2ff').lerp(new Color('#eef6ff'),day);
-   fill.intensity=.055+.23*ambient+.32*panel;
+   fill.intensity=.055+.23*ambient+.32*panel+.135*night;
    fill.color.set('#7dc8ff').lerp(new Color('#eaf5ff'),day);
-   bounce.intensity=.045+.19*ambient+.18*lamp+.26*panel;
+   bounce.intensity=.045+.19*ambient+.18*lamp+.26*panel+.13*night;
    bounce.color.set('#91d8ff').lerp(warm,lamp);
    render();
   }finally{

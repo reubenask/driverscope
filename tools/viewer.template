@@ -34,6 +34,10 @@
    </div>
   </div>
   <button class="pill" id="spin" aria-label="Automatic 360 degree orbit" aria-pressed="false" title="Rotate continuously around the driver"><i data-icon="spin"></i><span>360°</span></button>
+  <div class="tool-box" id="weatherBox">
+   <button class="pill" id="weatherButton" title="Weather and lighting" aria-label="Weather and lighting" aria-expanded="false" aria-controls="weatherMenu"><i data-icon="weather"></i><span>Weather</span><i data-icon="down"></i></button>
+   <section id="weatherMenu" aria-label="Weather and lighting" class="menu" hidden></section>
+  </div>
   <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="signals" aria-expanded="true" title="Enlarge the driver and hide signals (D)"><i data-icon="expand"></i><span>Expand driver</span></button>
   <div class="tool-box" id="gripBox">
    <button class="pill" id="gripButton" aria-label="Wheel contact controls" title="Choose hands on the wheel (H)" aria-expanded="false" aria-controls="gripMenu">

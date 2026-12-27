@@ -451,6 +451,19 @@ export function createCabin() {
   stripe(beam,t=>offset(beam(t),.059,0,0),chrome,.32);
   line(beam,mid,.32);
   finish('Bonnet, headlamps and front apron',9);
+  // Trace the existing lens surfaces so the exterior lamp control is
+  // visible from outside the cutaway, including when the road is offscreen.
+  const lampStart=group.children.length;
+  stripe(t=>lampSide(t,.10),t=>lampSide(t,.32),pearl,1);
+  stripe(t=>led(t,.08),t=>led(t,.24),pearl,1);
+  stripe(t=>led(t,.85),t=>led(t,.93),'#85e5ff',.78);
+  for(const u of [.26,.65]){
+    surface((t,v)=>led(u+.126*v*cos(2*PI*t),.5+.229*v*sin(2*PI*t)),'#c6efff',(t,v)=>1-.65*v,24,4);
+  }
+  finish('Exterior light strips',13);
+  const headlight=group.children[lampStart];
+  headlight.material.blending=T.AdditiveBlending;
+  headlight.visible=false;
   // One low-profile tyre and a five-pair swept alloy, centred on the axle.
   function wheel(t,rad,x){
     return [x,cy+rad*sin(2*PI*t),axle+rad*cos(2*PI*t)];
@@ -495,6 +508,18 @@ export function createCabin() {
   line(t=>wheel(t,.061,.465),rubber,.76,40);
   line(t=>wheel(t,.026,.468),pearl,.88,40);
   finish('Front axle  /  split-spoke alloy',11);
+  const wheelParts=group.children.slice(lampStart+1);
+  const hub=new T.Vector3(0,cy,axle);
+  function roadAppearance(weather){
+    headlight.visible=!!weather?.settings.lamps;
+    if(headlight.visible)headlight.material.opacity=Math.min(.93,headlight.material.opacity*2.4);
+    // The scrolling road and alloy share the same integrated script distance.
+    // Rotate around the axle without rebuilding or changing the source mesh.
+    for(const obj of wheelParts){
+      obj.rotation.x=(weather?.distance??0)/r;
+      obj.position.copy(hub).applyQuaternion(obj.quaternion).negate().add(hub);
+    }
+  }
   function mirror(name,center,w,h,r,depth,yaw,pitch,base) {
     const {rim,at}=frame(center,w,h,r,yaw,pitch);
     // Soft-sided housing and slim bezel, hollow to keep the view through it.
@@ -542,5 +567,5 @@ export function createCabin() {
     }
   }
   setOpacity(.32);
-  return {group,setOpacity,focus};
+  return {group,setOpacity,focus,roadAppearance};
 }

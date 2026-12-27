@@ -14,8 +14,8 @@ export const presets={
 // Fixed points in vehicle space. They never follow a moving body part.
 export const aims={face:[0,.986,0],wheel:[0,.88,.22],feet:[0,.166,.737]};
 const groups=[['Eyes','eye','leftEye','rightEye'],['Hands','hand','leftHand','rightHand'],['Feet','pedal','leftFoot','rightFoot']];
-const statusNames={visible:'Visible',blocked:'Blocked',outside:'Outside'};
-const inks={visible:'#008477',blocked:'#d67319',outside:'#647180'};
+const statusNames={visible:'Visible',blocked:'Blocked',outside:'Outside',invalid:'Invalid',unknown:'Unknown'};
+const inks={visible:'#008477',blocked:'#d67319',outside:'#647180',invalid:'#b64461',unknown:'#766ca4'};
 export const pairPresets=[
  {x:-1.5,y:110,z:71.5,fov:78,target:aims.wheel},
  {x:0,y:53,z:55,fov:63,target:aims.feet}
@@ -228,15 +228,18 @@ export function createCoverage(stage,dirty,stopOrbit,layout){
    move(lens,v.applyQuaternion(stage.camera.quaternion).multiplyScalar(e.shiftKey?.05:.01).add(camera.position));
   };
  }
- function annotate(sceneCam,pose,state,scale,output){
+ let lastOccluder;
+ function annotate(sceneCam,pose,state,scale,output,occluder=null){
   const main=output?.graphics||el('graphics');
   const w=output?.width||main.clientWidth,h=output?.height||main.clientHeight;
   if(!w||!h)return;
   const ctx=clear(main,w,h,scale);
   const feeds=output?[output.irises,output.lower]:dual?pairFeeds:soloFeed;
-  if(pose!==lastPose||changed){
+  if(pose!==lastPose||changed||lastOccluder!==occluder){
    if(dual)[pair[0].points,pair[1].points]=assessPair(pair[0].camera,pair[1].camera,pose,stage);
    else pair[0].points=assessVisibility(pair[0].camera,pose,state,stage);
+   if(occluder)for(const lens of (dual?pair:single))lens.points=occluder.inspect(lens.points,lens,true);
+   lastOccluder=occluder;
   }
   for(const [index,lens] of (dual?pair:single).entries()){
    const feed=feeds[index],fw=output?sensorFrame.width:feed.clientWidth,fh=output?sensorFrame.height:feed.clientHeight;
