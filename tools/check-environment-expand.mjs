@@ -42,19 +42,30 @@ async function drag(s,sign){
 
 // Inspect the scene underneath the tracking overlays. Compare like-sized
 // frames so the change of aspect ratio cannot pass as a change of angle.
-async function pixels(){
+async function pixels(selectors=feeds){
  const frames=await page.evaluate(selectors=>selectors.map(s=>{
   const c=document.createElement('canvas');c.width=96;c.height=64;
   const ctx=c.getContext('2d');
   ctx.drawImage(document.querySelector(s),0,0,c.width,c.height);
   const data=ctx.getImageData(0,0,c.width,c.height).data;
   return btoa(String.fromCharCode(...data));
- }),feeds);
+ }),selectors);
  return frames.map((f,i)=>{
   const bytes=Buffer.from(f,'base64'),red=bytes.filter((_,k)=>k%4===0);
-  assert.ok(Math.max(...red)-Math.min(...red)>25,feeds[i]+' is blank');
+  assert.ok(Math.max(...red)-Math.min(...red)>25,selectors[i]+' is blank');
   return bytes;
  });
+}
+async function road(){
+ assert.equal(await el('.enRoad:visible').count(),1,'One shared road for both views');
+ return (await pixels(['.enFeed:not([hidden]) .enRoad']))[0];
+}
+async function weatherAt(t,sky,speed){
+ await el('#envScrub').fill(String(t));await paint();
+ assert.equal(await clock(),t);
+ assert.equal(await el('.enFeed:visible .enSky').innerText(),'Day · '+sky);
+ assert.equal(await el('.enViewSpeed').innerText(),speed+' km/h');
+ return road();
 }
 function compare(a,b,expected,step){
  for(const [i,s] of feeds.entries()){
@@ -72,6 +83,12 @@ async function layout(name,stacked=false){
    if(!s.endsWith(' svg')&&!document.querySelector(s).contains(target))issues.push(s+' obscured');
   }
   const [a,b]=feeds.map(rect);
+  const r=rect('.enFeed:not([hidden]) .enRoad');
+  const width=document.querySelector('.enFeed:not([hidden]) .enRoad').width;
+  if(Math.abs(width-Math.min(3840,r.width*devicePixelRatio))>1)issues.push('Road resolution does not match the display');
+  if(r.height>innerHeight*.28)issues.push('Road occupies too much of the driver view');
+  if(r.top< -1||r.bottom>Math.min(a.top,b.top)+1||r.height<32)issues.push('Weather missing above driver');
+  if(r.left>Math.min(a.left,b.left)+2||r.right<Math.max(a.right,b.right)-2||r.left< -1||r.right>innerWidth+1)issues.push('Road must span both views');
   if(stacked){
    if(a.bottom>b.top+1||Math.abs(a.left-b.left)>2||Math.min(a.width,b.width)<innerWidth*.9)issues.push('Expected stacked panes');
   }else if(a.right>b.left+1||Math.abs(a.top-b.top)>2)issues.push('Expected side-by-side panes');
@@ -80,7 +97,7 @@ async function layout(name,stacked=false){
  },{feeds,stacked});
  await shot(name);
  assert.deepEqual(issues,[],name);
- await pixels();
+ await pixels();await road();
 }
 
 try{
@@ -99,21 +116,30 @@ try{
  assert.equal(await clock(),stopped);
  compare(turned,await pixels(),[false,false],'Collapse and reopen');
  await click('#envRecenter');
- const home=await pixels();
+ const home=await pixels(),pausedRoad=await road();
  compare(turned,home,[true,true],'Both drags during playback');
  await drag(feeds[0],1);
  const upper=await pixels();
  compare(home,upper,[true,false],'Upper drag');
+ assert.ok(pausedRoad.equals(await road()),'Upper drag changed the paused road');
  await drag(feeds[1],-1);
  compare(upper,await pixels(),[false,true],'Lower drag');
+ assert.ok(pausedRoad.equals(await road()),'Lower drag changed the paused road');
  assert.equal(await clock(),stopped);
  await click('#envTracking');assert.equal(await el('.enOverlay:visible').count(),0);
  await click('#envTracking');assert.equal(await el('.enOverlay:visible').count(),2);
  await click('#envRecenter');
- await el('#envScrub').fill('312');await paint();
- assert.equal(await clock(),312);
+ const clear=await weatherAt(298,'Clear','49.9');
+ await layout('desktop-clear');
+ const rain=await weatherAt(312,'Rain','40.5');
  await layout('desktop-rain');
- assert.equal(await el('.enViewSpeed').textContent(),'40.5 km/h');
+ // Compare the upper quarter of the scene so moving lane markings alone cannot pass.
+ const sky=clear.subarray(0,clear.length/4);
+ const change=sky.reduce((sum,n,i)=>sum+Math.abs(n-rain[i]),0)/sky.length;
+ assert.ok(change>5,'Clear and rainy sky look alike, mean RGBA change '+change);
+ assert.ok(clear.equals(await weatherAt(298,'Clear','49.9')),'Reverse seek changed clear road pixels');
+ assert.ok(rain.equals(await weatherAt(312,'Rain','40.5')),'Forward seek changed rainy road pixels');
+ console.log('Clear and rainy road replay matched at 298 and 312 s. Mean sky RGBA change',change);
  await click('#envPlay');await click('#envExpand');await expanded(false);await moving();
  await click('#envPlay');
  assert.ok(await clock()>312);
@@ -130,14 +156,12 @@ try{
 
  // Direct entry has no user gesture, so expanding must work in-page.
  await open(drive+'&expand=1');await expanded(true);assert.equal(await clock(),298);
- for(const [width,height] of [[844,390],[720,940],[390,844],[320,690]]){
+ for(const [width,height] of [[3840,2160],[844,390],[568,320],[720,940],[390,844],[320,690]]){
   await page.setViewportSize({width,height});await paint();
   await layout(width+'x'+height);
   if(width<height){
-   assert.ok(await el('.enFeed:visible .enRoad').isVisible(),'Use spare portrait height for the weather');
    const before=await pixels();
    await click('#envStack');await layout('stacked-'+width,true);
-   assert.ok(!await el('.enFeed:visible .enRoad').isVisible());
    await click('#envStack');
    compare(before,await pixels(),[false,false],'Restore side by side');
   }
@@ -147,6 +171,7 @@ try{
  await page.setViewportSize({width:1440,height:900});
  await open(new URL('?lab=environment&frame=225&view=split&expand=1',root).href);
  await expanded(true);assert.equal(await clock(),225);
+ await layout('replay');
  await click('#envPlay');await moving();
  await page.keyboard.press('Escape');await expanded(false);await moving();
  await click('#envPlay');

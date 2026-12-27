@@ -41,6 +41,7 @@ function range([key,name,min=0,max=100]){
  return `<label class="enRange"><span>${name}</span><input id="${id(key)}" type="range" min="${min}" max="${max}" step="any" aria-label="${name}"><output></output></label>`;
 }
 const sides=['A','B'];
+const roadWidth=1160;
 function feed(i,rigs){
  const side=sides[i],kind='Scenario '+side;
  return `<section class="enFeed labCard" data-side="${side}" aria-label="${kind} view">
@@ -51,7 +52,7 @@ function feed(i,rigs){
  <select id="envLens${i}" aria-label="${kind} camera">${rigs.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
  </div>
  <div class="enFlags"><b hidden>Baseline</b><span hidden></span></div>
- <canvas class="enRoad" width="1160" height="210" aria-label="${kind} exterior illustration"></canvas>
+ <canvas class="enRoad" width="${roadWidth}" height="210" aria-label="${kind} exterior illustration"></canvas>
  <div class="enCab"><canvas id="${i?'envRight':'envLeft'}" aria-label="${kind} RGB preview" width="800" height="450"></canvas></div>
  <div class="enCaption"><span class="enFov"></span><span class="enSky"></span><span class="enPoints"></span></div>
  </section>`;
@@ -732,9 +733,13 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   for(const [index,i] of indices.entries()){
    const card=cards[i],rig=pair[index],sky=settings[index];
    const road=card.querySelector('.enRoad');
-   if(road.clientWidth){
-    const desired=Math.round(road.width*road.clientHeight/road.clientWidth);
-    if(road.height!==desired)road.height=desired;
+   const w=road.clientWidth,h=road.clientHeight;
+   if(w&&h){
+    // Large-screen presentation zoom changes the displayed width independently of clientWidth.
+    const width=lab.classList.contains('enExpanded')?Math.min(3840,Math.round(road.getBoundingClientRect().width*devicePixelRatio)):roadWidth;
+    const height=Math.max(1,Math.round(width*h/w));
+    if(road.width!==width)road.width=width;
+    if(road.height!==height)road.height=height;
     drawRoad(road,sky,time,distance,drift);
    }
    card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';

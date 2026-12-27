@@ -8,7 +8,9 @@ Run `npm run build`, then `PORT=5195 node tools/serve.mjs`. Open [DriverScope](h
 
 [Open Upper + lower](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=split&expand=0) · [Fill the preview panel](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=split&expand=1)
 
-Select **Upper + lower** and click **Expand** at the bottom right. Drag or zoom either side while the simulation plays. The weather, simulated speed, tracking toggle, reset and playback controls remain available. On a portrait screen, **Stack** gives each camera the full width. Select **Side by side** to restore the horizontal layout.
+Select **Upper + lower** and click **Expand** at the bottom right. A single forward road spans the screen above the driver. Press Play at 04:58 to see rain start at 05:00 and the modeled driver ease off the accelerator. The road, simulated speed and both views share the same playback clock. Drag or zoom either side to inspect the driver while the road stays facing forward.
+
+On a portrait screen, **Stack** gives each camera the full width and keeps the road at the top. Select **Side by side** to restore the horizontal layout. The tracking toggle, reset and playback controls remain available.
 
 Use **Collapse** or **Esc** to return to the lab with both angles and playback intact. **Full body** also supports expansion. Browsers require a user gesture for native full screen. A direct expanded link fills the tab, as does the fallback when the browser denies the request.
 
@@ -230,6 +232,10 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 ## Local test evidence
 
 ### Expanded views
+
+The [3840 × 2160 layout](tools/.checks/environment-expand/3840x2160.png) passed the road width and height checks with presentation zoom active. A separate [2× pixel density playback check](tools/.checks/environment-expand/rain-high-dpi.png) at 1920 × 1080 produced a 3840 × 490 road and two 1918 × 1400 driver canvases. From 04:58.0 to 05:05.1, the simulation moved from clear to rain and accelerator input fell from 31% to 19%. This tests the modeled response in Chromium, without measuring a human driver or physical display.
+
+The expanded road uses the display pixel ratio up to 3,840 pixels wide. The [clear frame at 04:58](tools/.checks/environment-expand/desktop-clear.png) shows 49.9 km/h. The [rain frame at 05:12](tools/.checks/environment-expand/desktop-rain.png) shows 40.5 km/h. The check compares sky pixels separately from the moving lane markings, verifies that each timestamp reproduces the same sampled road pixels after seeking, and confirms that rotating either driver view leaves the paused road unchanged. The road remains visible above the panes in both side-by-side and stacked layouts. See `tools/.checks/expanded-road/` for regression logs.
 
 `tools/check-environment-expand.mjs` checks rotation during playback, independent changes in each pane, restoring both angles, both playback clocks, native full screen and a simulated refusal, keyboard exit, slider input and the tracking overlay. Captures include [desktop](tools/.checks/environment-expand/desktop-rain.png), [landscape](tools/.checks/environment-expand/844x390.png), [portrait](tools/.checks/environment-expand/390x844.png) and [stacked](tools/.checks/environment-expand/stacked-390.png). Logs are in `tools/.checks/expand-review/`. The browser checks use Chromium with emulated screen sizes. They do not test physical phones.
 
