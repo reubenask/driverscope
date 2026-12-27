@@ -3,16 +3,19 @@ import {mountCameras} from './camera-lab.js';
 import {mountInteraction} from './interaction-lab.js';
 import {mountComprehension} from './comprehension-lab.js';
 import {mountSync} from './sync-lab.js';
+import {mountEnvironment} from './environment-lab.js';
 
 const labs={
  cameras:['Camera coverage',mountCameras],
  interaction:['Interaction',mountInteraction],
  comprehension:['Comprehension',mountComprehension],
  sync:['Signal sync',mountSync],
+ environment:['Environment & scenario',mountEnvironment],
 };
 export function download(name,text){
  const link=document.createElement('a');
- link.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+ const mime=name.endsWith('.json')?'application/json':'text/csv';
+ link.href=URL.createObjectURL(new Blob([text],{type:mime+';charset=utf-8'}));
  link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
 export function createLabs(context){

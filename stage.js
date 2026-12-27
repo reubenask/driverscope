@@ -52,7 +52,7 @@ export async function buildStage(canvas,viewer){
  const key=sun([-2.38,3.28,2.45],0xfff9f5,2.05);
  key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=7;key.shadow.normalBias=.0015;key.shadow.bias=-.00021;
  Object.assign(key.shadow.camera,{left:-1,right:1,bottom:-1.24,top:1.06,near:1.5,far:6});key.shadow.camera.updateProjectionMatrix();
- sun([1.9,1.7,2.5],0xe2efff,.61);sun([1.35,2.5,-1.35],0xe6efff,2.95);
+ const soft=sun([1.9,1.7,2.5],0xe2efff,.61),rim=sun([1.35,2.5,-1.35],0xe6efff,2.95);
  // Soft frontal fill keeps both eyes visible when the face turns.
  const fill=new T.PointLight(0xf5f8ff,.45,1.95,2);
  fill.position.set(.02,1.32,1.12);scene.add(fill);
@@ -239,7 +239,14 @@ export async function buildStage(canvas,viewer){
     coverage.sensors.forEach(({camera},i)=>{
      const rect=eyeBox[i];
      if(!rect?.width||!rect.height)return;
-     selectInset(rect);renderer.render(scene,camera);
+     selectInset(rect);
+     if(coverage.lightInset){
+      // Alternative sun positions need independent shadows. Never reuse a
+      // comparison shadow for the next ordinary viewer render.
+      shadowPose=null;
+      renderer.shadowMap.needsUpdate=true;
+      coverage.lightInset(i,()=>renderer.render(scene,camera));
+     }else renderer.render(scene,camera);
      coverage.onFrame?.(i,canvas,renderer.getPixelRatio());
     });
    }finally{
@@ -257,5 +264,5 @@ export async function buildStage(canvas,viewer){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {scene,camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,updateSeat,update,resize,setup,zoom,views};
+ return {scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,updateSeat,update,resize,setup,zoom,views};
 }

@@ -35,7 +35,12 @@ function load(){
   return [id,{lenses:lenses.map(normalize),required:keys.filter(k=>required.includes(k)),view:view===1&&lenses.length===2?1:0}];
  }));
 }
-function lens(cfg,stage){
+export function cameraPair(memory,viewer){
+ const pair=memory.cameras?.pair??defaults();
+ if(!viewer?.length)return pair;
+ return {...pair,Viewer:{lenses:viewer.map(s=>normalize(s.cfg))}};
+}
+export function lens(cfg,stage){
  const camera=new PerspectiveCamera(cfg.fov,16/9,.015,8);
  aimLens({cfg,camera});
  const target=aims[cfg.aim],position=camera.position.toArray();

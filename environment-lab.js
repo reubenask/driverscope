@@ -1,0 +1,303 @@
+import {cameraPair,lens} from './camera-lab.js';
+import {assessSet} from './visibility.js';
+import {renderFeeds} from './lab-feeds.js';
+import {authority,modes} from './interaction-study.js';
+import {chapters,pedalsAt} from './motion.js';
+import {icon} from './icons.js';
+import {FPS,FRAMES,preset,syntheticTrace,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
+import {cabinPreview} from './environment-light.js';
+import {drawRoad} from './environment-road.js';
+
+const periods=['Day','Dawn','Dusk','Night'];
+const outdoor=[
+ ['azimuth','Sun bearing',0,360],['altitude','Altitude',-90,90],
+ ['cloud','Cloud'],['glare','Glare'],['rain','Rain'],['fog','Fog'],['snow','Snow'],['wind','Wind']
+];
+const cabin=[['interior','Interior light'],['dash','Dashboard']];
+const names=['L eye','R eye','L palm','R palm','L instep','R instep'];
+const status={visible:'Clear',outside:'Outside',blocked:'Blocked',invalid:'Invalid',unknown:'Unknown'};
+const sec=t=>t==null?'not recorded':t.toFixed(3)+' s';
+const id=k=>'env'+k[0].toUpperCase()+k.slice(1);
+const options=items=>items.map(x=>`<option>${x}</option>`).join('');
+const tag=(index,title)=>`<h2><span>0${index}</span>${title}</h2>`;
+function range([key,name,min=0,max=100]){
+ return `<label class="enRange"><span>${name}</span><input id="${id(key)}" type="range" min="${min}" max="${max}" step="any" aria-label="${name}"><output></output></label>`;
+}
+function feed(i,rigs){
+ const kind=i?'Reference':'Trace';
+ return `<section class="enFeed labCard" aria-label="${kind} view">
+ <div class="enHead">
+ <strong>${kind}</strong>
+ ${i?`<select id="envReference" aria-label="Reference outdoor preset"><option value="auto">Auto</option>${options(periods)}</select>`:'<b id="envPeriod"></b>'}
+ <select id="envLens${i}" aria-label="${kind} camera">${rigs.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
+ </div>
+ <canvas class="enRoad" width="1160" height="210" aria-label="${kind} exterior illustration"></canvas>
+ <div class="enCab"><canvas id="${i?'envRight':'envLeft'}" aria-label="${kind} RGB preview" width="800" height="450"></canvas></div>
+ <div class="enCaption"><span class="enFov"></span><span class="enPoints"></span></div>
+ </section>`;
+}
+function layout(rigs){
+ return `<div id="environmentLab">
+ <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
+ <p>Same driver and cabin. RGB previews show appearance. Clear points count geometric sightlines only.</p></div>
+ <div class="labActions">
+ <input id="envImport" type="file" accept=".json,application/json" hidden>
+ <button id="envReset" title="Restore the synthetic example">${icon('reset')} Reset</button>
+ <button id="envLoad">Import JSON</button>
+ <button id="envExport" class="primary">${icon('save')} Export trace</button></div></div>
+ <div id="envNotice" role="status" hidden></div>
+ <div class="enTransport labCard">
+ <button id="envPlay" class="primary" aria-label="Play scenario">${icon('play')}</button>
+ <output id="envStamp"></output>
+ <div class="enRail"><input id="envScrub" type="range" min="0" max="${FRAMES-1}" step="1" aria-label="Capture frame"><div></div></div>
+ <span class="enDuration">38 s</span>
+ <select id="envChapter" aria-label="Jump to chapter">${options(chapters.map(c=>c[0]))}</select>
+ <span class="enSteps"><button id="env119"></button><button id="env120"></button></span>
+ <button id="envTop" aria-label="Show camera previews" title="Show camera previews">${icon('split')}</button>
+ </div>
+ <div class="enPair">${[0,1].map(i=>feed(i,rigs)).join('')}</div>
+ <div class="enInfo"><span id="envSource"></span><span id="envEvent"></span><span id="envArrival"></span></div>
+ <div class="enPanels">
+ <section class="labCard enOutdoor">
+ ${tag(1,'Environment')}
+ <div class="enPeriods">${periods.map(p=>`<button data-period="${p}">${p}</button>`).join('')}</div>
+ <div class="enLevels">${outdoor.map(range).join('')}</div>
+ <label class="enField">Exterior lamps<input id="envLamps" type="checkbox"></label>
+ <p>Edits start at the current frame and last until the next event.</p>
+ </section>
+ <section class="labCard enInside">
+ ${tag(2,'Cabin')}
+ ${cabin.map(range).join('')}
+ <label class="enField">Shirt<select id="envShirt">${options(['Rust','Slate','Ivory'])}</select></label>
+ <label class="enField">Lower sun visor<input type="checkbox" id="envVisor"></label>
+ <div id="envLux" class="enField">Measured illuminance<b></b></div>
+ <details><summary>Camera geometry &amp; sightlines</summary>
+ <div id="envGeometry"><table><thead><tr><th>Point</th><th>Trace</th><th>Reference</th></tr></thead>
+ <tbody>${names.map(n=>`<tr><th>${n}</th><td></td><td></td></tr>`).join('')}</tbody></table>
+ <div></div><div></div></div>
+ <button id="envEditCamera">Edit in Camera coverage</button></details>
+ </section>
+ <section class="labCard enSystem">
+ ${tag(3,'Behaviour &amp; system')}
+ <div id="envModel">
+ <label class="enField">Scripted mode<select id="envMode">${options(modes)}</select></label>
+ ${['Steering','Pedals','Gaze','Head','Speed'].map(key=>`<div class="enField">${key}<b id="en${key}"></b></div>`).join('')}
+ </div>
+ <p id="envActual">Measured pose, gaze and commands · not recorded</p>
+ </section>
+ </div>
+ <div class="labNote">RGB illustration only. Weather and lighting change appearance here. Snow and wind are visual effects. Only the visor adds an obstruction to the six sampled points. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ <details class="enGuide labCard"><summary>Trace details &amp; replay method</summary>
+ <p id="envProvenance"></p>
+ <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. In the synthetic example, F119 arrives after F120. Select each to check the change at 4 s.</p>
+ <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Automatic contrast pairs Night with Day and all other presets with Night. Choose a fixed preset to pin the reference.</p>
+ <p>Export includes outdoor and cabin events, supplied light readings and arrival times. Camera setups, comparison preset and command assignments stay in the viewer. A and B use Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
+ <button id="envExample">${icon('save')} Synthetic example</button>
+ </details></div>`;
+}
+
+// Integrate once at frame midpoints. Seeking never depends on playback order.
+let travel;
+function distanceAt(frame){
+ if(!travel){
+  travel=[0];
+  for(let i=1;i<FRAMES;i++)travel[i]=travel[i-1]+pedalsAt((i-.5)/FPS).speed/(3.6*FPS);
+ }
+ return travel[frame];
+}
+function outdoorPreset(period){
+ const {interior,dash,shirt,visor,...sky}=preset(period);
+ return sky;
+}
+function setRange(input,n){
+ input.value=n;
+ input.style.setProperty('--fill',100*(n-input.min)/(input.max-input.min)+'%');
+}
+function configure(stage,memory,viewer){
+ stage.belt.visible=stage.seat.visible=true;stage.camModel.setVisibility(0);stage.updateSeat();
+ const {state}=authority('Manual',0);
+ stage.wheel.setSteer(stage.driver.pose(state).steer);stage.pedals.setPose(state);
+ const labels={wheel:'Upper body',face:'Face',feet:'Footwell'};
+ return Object.entries(cameraPair(memory,viewer)).flatMap(([key,setup])=>setup.lenses.map((cfg,j)=>({
+  id:key+(j+1),name:`${key}${j+1} · ${labels[cfg.aim]}`,...lens(cfg,stage)
+ })));
+}
+export function mountEnvironment(host,{stage,memory,params,download,open,getSensors}){
+ const initial=()=>({trace:syntheticTrace(),frame:0,lenses:['A1','A1'],reference:null});
+ const data=memory.environment??=initial();
+ const interaction=memory.interaction??={mode:modes[0],t:0};
+ const rigs=configure(stage,memory,getSensors());
+ const preview=cabinPreview(stage);
+ host.innerHTML=layout(rigs);
+ const $=s=>host.querySelector(s),get=key=>$('#'+id(key));
+ const cards=[...host.querySelectorAll('.enFeed')],feeds=cards.map(c=>c.querySelector('.enCab canvas'));
+ const play=get('play'),scrub=get('scrub'),chapter=get('chapter'),reference=get('reference');
+ const file=get('import'),notice=get('notice'),mode=get('mode');
+ const sliders=[...outdoor,...cabin].map(([k])=>[k,get(k)]);
+ const choices=[get('lens0'),get('lens1')];
+ const buttons=[...host.querySelectorAll('[data-period]')];
+ const geometry=[...host.querySelectorAll('#envGeometry>div')];
+ const points=[...host.querySelectorAll('#envGeometry tbody tr')];
+ let playing=false,dirty=true,start,token=0,previousEvent;
+ mode.value=interaction.mode;
+ if(params.has('frame')&&Number.isInteger(+params.get('frame')))data.frame=Math.max(0,Math.min(FRAMES-1,+params.get('frame')));
+ function message(s,error=false){
+  notice.textContent=s;notice.hidden=!s;notice.classList.toggle('error',error);
+ }
+ function pause(){
+  playing=false;play.innerHTML=icon('play');play.setAttribute('aria-label','Play scenario');
+ }
+ function seek(frame){
+  pause();data.frame=frame;dirty=true;
+ }
+ function markers(){
+  const {trace}=data;
+  const rail=$('.enRail div');
+  rail.replaceChildren();
+  for(const {frame,time,settings} of trace.events){
+   if(!frame)continue;
+   const mark=document.createElement('i');
+   mark.style.left=100*frame/(FRAMES-1)+'%';
+   mark.title=sec(time)+' · '+settings.period;
+   rail.append(mark);
+  }
+  get('provenance').textContent=`${trace.source} · ${trace.provenance} · ${trace.events.length} events · driverscope.environment.v1`;
+  // Jump to the frames on either side of the first preset transition.
+  const transition=trace.events.find((e,i)=>i&&e.settings.period!==trace.events[i-1].settings.period)??trace.events[1];
+  for(const [i,btn] of [get('119'),get('120')].entries()){
+   btn.hidden=!transition;
+   if(!transition)continue;
+   const n=transition.frame-1+i;
+   btn.textContent='F'+n;btn.title=(i?'At transition':'Before transition')+' · '+sec(n/FPS);
+   btn.onclick=()=>seek(n);
+  }
+ }
+ function change(patch){
+  pause();message('');token++;
+  const count=data.trace.events.length;
+  data.trace=editAt(data.trace,data.frame,patch);
+  if(data.trace.events.length!==count||patch.period)markers();
+  dirty=true;
+ }
+ function controls(settings){
+  for(const button of buttons)button.setAttribute('aria-pressed',button.dataset.period===settings.period);
+  for(const [key,input] of sliders){
+   const n=settings[key];
+   setRange(input,n);
+   input.nextElementSibling.textContent=Math.round(n*10)/10+(['azimuth','altitude'].includes(key)?'°':'%');
+  }
+  get('shirt').value=settings.shirt;
+  for(const k of ['visor','lamps'])get(k).checked=settings[k];
+  get('period').textContent=settings.period;
+ }
+ for(const b of buttons)b.onclick=()=>change(outdoorPreset(b.dataset.period));
+ for(const [key,input] of sliders)input.oninput=()=>change({[key]:Math.round(input.valueAsNumber)});
+ for(const key of ['visor','lamps'])get(key).onchange=e=>change({[key]:e.target.checked});
+ get('shirt').onchange=e=>change({shirt:e.target.value});
+ choices.forEach((el,i)=>{
+  if(!rigs.some(rig=>rig.id===data.lenses[i]))data.lenses[i]=rigs[0].id;
+  el.value=data.lenses[i];
+  el.onchange=()=>{data.lenses[i]=el.value;dirty=true};
+ });
+ get('top').onclick=()=>{host.scrollTop=0};
+ reference.onchange=()=>{data.reference=reference.value==='auto'?null:reference.value;dirty=true};
+ mode.onchange=()=>{interaction.mode=mode.value;dirty=true};
+ get('editCamera').onclick=()=>open('cameras',new URLSearchParams({time:data.frame/FPS}));
+ play.onclick=()=>{
+  if(playing)return pause();
+  if(data.frame>=FRAMES-1)data.frame=0;
+  start=performance.now()-data.frame*1000/FPS;
+  playing=true;play.innerHTML=icon('pause');play.setAttribute('aria-label','Pause scenario');dirty=true;
+ };
+ scrub.oninput=()=>seek(scrub.valueAsNumber);
+ chapter.onchange=()=>seek(Math.round(chapters[chapter.selectedIndex][1]*FPS));
+ get('reset').onclick=()=>{
+  token++;Object.assign(data,initial());message('');seek(0);markers();
+  for(const el of choices)el.selectedIndex=0;
+ };
+ get('load').onclick=()=>file.click();
+ file.onchange=async()=>{
+  const source=file.files[0];file.value='';
+  if(!source)return;
+  pause();
+  const request=++token;
+  try{
+   if(source.size>1024*1024)throw Error('Maximum size is 1 MiB');
+   const trace=decodeTrace(await source.text());
+   if(request!==token)return;
+   data.trace=trace;seek(0);markers();
+   message(`Loaded ${trace.events.length} events from ${source.name}.`);
+  }catch(e){if(request===token)message('Import rejected. '+e.message,true)}
+ };
+ get('export').onclick=()=>download('DriverScope-environment.json',encodeTrace(data.trace));
+ get('example').onclick=()=>download('synthetic-environment.json',encodeTrace(syntheticTrace()));
+ markers();
+
+ function showScript({state,human,output}){
+  const owner=active=>active?'Human':'Machine';
+  $('#enSteering').textContent=`${owner(human.steeringActive)} · ${output.steer.toFixed(1)}°`;
+  $('#enPedals').textContent=`${owner(human.pedalsActive)} · ${Math.round(output.throttle)}% gas · ${Math.round(output.brake)}% brake`;
+  $('#enGaze').textContent=state.zone+' · '+state.eyeState;
+  const deg=n=>Math.round(180*n/Math.PI)+'°';
+  $('#enHead').textContent=`${deg(state.yaw)} yaw · ${deg(state.pitch)} pitch`;
+  $('#enSpeed').textContent=output.speed.toFixed(1)+' km/h';
+  chapter.selectedIndex=state.chapter;
+ }
+ function paint(){
+  dirty=false;
+  const {frame,trace}=data;
+  const {time,arrival,event,cabinLux}=captureAt(trace,frame);
+  const current=event.settings;
+  if(event!==previousEvent){controls(current);previousEvent=event}
+  const contrast=current.period==='Night'?'Day':'Night';
+  reference.options[0].textContent='Auto · '+contrast;
+  reference.value=data.reference??'auto';
+  reference.title=data.reference?'Fixed outdoor preset':'Automatic contrast · select a preset to pin it';
+  const settings=[current,{...current,...outdoorPreset(data.reference??contrast)}];
+  setRange(scrub,frame);
+  get('stamp').textContent=`F${frame} · ${sec(time)}`;
+  get('arrival').textContent='Camera arrival · '+sec(arrival);
+  get('source').textContent=trace.source+' · '+FPS+' Hz'+(event.edited?' · edited':'');
+  get('event').textContent=`Source event F${event.frame} · ${sec(event.time)}`;
+  $('#envLux b').textContent=cabinLux==null?'not recorded':cabinLux+' lx';
+
+  // One scripted state drives both cameras. The sky and cabin light never
+  // enter command allocation, motion sampling, speed or camera projection.
+  const script=authority(interaction.mode,time);
+  showScript(script);
+  const pose=stage.driver.pose(script.state);
+  stage.pedals.setPose(script.state);stage.wheel.setSteer(pose.steer);
+  const pair=data.lenses.map(id=>rigs.find(r=>r.id===id)),cameras=pair.map(r=>r.camera);
+  const observations=assessSet(cameras,pose,stage);
+  renderFeeds(stage,pose,cameras,feeds,null,(i,render)=>preview.draw(settings[i],render));
+  for(const [i,card] of cards.entries()){
+   const rig=pair[i],sky=settings[i];
+   const road=card.querySelector('.enRoad');
+   const desired=Math.round(road.width*road.clientHeight/Math.max(1,road.clientWidth));
+   if(road.height!==desired)road.height=desired;
+   drawRoad(road,sky,time,distanceAt(frame));
+   card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';
+   card.querySelector('.enFov').textContent=rig.meta.fov+'° FOV';
+   const samples=preview.inspect(observations[i],rig,current.visor);
+   const invalid=samples.find(s=>s.status==='invalid');
+   const badge=card.querySelector('.enPoints');
+   badge.classList.toggle('invalid',!!invalid);
+   badge.textContent=invalid?.reason||samples.filter(s=>s.status==='visible').length+' / 6 points clear';
+   const {position,target}=rig.meta;
+   geometry[i].textContent=`${i?'Reference':'Trace'} · ${rig.name} · ${rig.meta.fov}°\nMount (${position.map(n=>+(n*100).toFixed(2)).join(', ')}) cm → (${target.map(n=>+(n*100).toFixed(2)).join(', ')}) cm`;
+   samples.forEach((sample,j)=>{
+    const cell=points[j].cells[i+1];
+    cell.textContent=sample.status==='blocked'?sample.reason:status[sample.status];
+    cell.title=sample.reason;cell.dataset.sightline=sample.status;
+   });
+  }
+ }
+ return {invalidate(){dirty=true},close(){token++;preview.dispose()},tick(now){
+  if(playing){
+   const n=Math.max(0,Math.floor((now-start)*FPS/1000));
+   if(n!==data.frame){data.frame=Math.min(FRAMES-1,n);dirty=true}
+   if(n>=FRAMES)pause();
+  }
+  if(dirty)paint();
+ }};
+}
