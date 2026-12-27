@@ -11,6 +11,7 @@ import {icon} from './icons.js';
 import {FPS,FRAMES,maxTraceBytes,syntheticTrace,missingWeatherTrace,originalWeatherLabel,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
 import {cabinPreview} from './environment-light.js';
 import {drawRoad} from './environment-road.js';
+import {bodyViews} from './environment-views.js';
 import {createContinuousRun,driveFromQuery,driveTargets,driveSchema,driveJSON,parseDrive} from './continuous-run.js';
 import {analyzeDrive} from './continuous-analysis.js';
 import {defaultStart,latestStart,maxDuration,windTravel} from './weather-sequence.js';
@@ -149,6 +150,7 @@ function layout(rigs){
  <label class="enField">Lower sun visor<input type="checkbox" id="envVisor"></label>
  <div id="envLux" class="enField">Measured illuminance<b></b></div>
  <details><summary>Camera geometry &amp; sightlines</summary>
+ <p>These readings and the analysis CSV use the selected mounted camera. Rotating a body view leaves that camera in place. Matching lens positions and settings are grouped in Camera view.</p>
  <div id="envGeometry"><table><thead><tr><th>Point</th><th>Scenario A</th><th>Scenario B</th></tr></thead>
  <tbody>${names.map(n=>`<tr><th>${n}</th><td></td><td></td></tr>`).join('')}</tbody></table>
  <div></div><div></div></div>
@@ -243,6 +245,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }));
  let lastPair;
  let playing=false,dirty=true,start,token=0,previousEvent,previousOriginal;
+ const observer=bodyViews({stage,memory,params,cards,choices,rigs,invalidate:()=>{dirty=true}});
  let resumeDrive=false,driveRate=1;
  mode.value=interaction.mode;
  if(params.get('compare')==='views'||sides.includes(params.get('baseline'))||sides.includes(params.get('edit')))data.comparing=true;
@@ -440,13 +443,13 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    card.setAttribute('aria-label',name+' view');
    for(const [el,label] of [[fields[i].light,'lighting'],[fields[i].weather,'weather'],[choices[i],'camera']])
     el.setAttribute('aria-label',name+' '+label);
-   for(const el of card.querySelectorAll('canvas'))el.setAttribute('aria-label',name+(el===feeds[i]?' RGB preview':' exterior illustration'));
+   for(const el of [card.querySelector('.enRoad'),feeds[i]])el.setAttribute('aria-label',name+(el===feeds[i]?' RGB preview':' exterior illustration'));
    const heading=$('#envGeometry thead tr').cells[i+1];
    heading.textContent=comparing?'Scenario '+sides[i]:'Sightline';
    heading.hidden=!visible;
    for(const row of points)row.cells[i+1].hidden=!visible;
   }
-  updateProgram();refreshPair();
+  updateProgram();observer.update(data);refreshPair();
  }
  function visualPair(enabled){
   data.comparing=enabled;
@@ -721,7 +724,8 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   stage.pedals.setPose(script.state);stage.wheel.setSteer(pose.steer);
   const pair=indices.map(i=>rigs.find(r=>r.id===data.lenses[i])),cameras=pair.map(r=>r.camera);
   const observations=assessSet(cameras,pose,stage);
-  renderFeeds(stage,pose,cameras,indices.map(i=>feeds[i]),null,(i,render)=>preview.draw(settings[i],render));
+  if(observer.active)preview.draw(settings[0],()=>observer.draw(pose,script.state,settings[0],distance));
+  else renderFeeds(stage,pose,cameras,indices.map(i=>feeds[i]),null,(i,render)=>preview.draw(settings[i],render));
   for(const [index,i] of indices.entries()){
    const card=cards[i],rig=pair[index],sky=settings[index];
    const road=card.querySelector('.enRoad');
@@ -746,7 +750,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   }
  }
  return {get playing(){return playing},invalidate(){dirty=true},close(){
-  token++;results.close();preview.dispose();
+  token++;results.close();observer.dispose();preview.dispose();
   document.removeEventListener('pointerdown',dismiss);
   document.removeEventListener('keydown',escape,true);
  },tick(now){

@@ -61,7 +61,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
    if(!valid(p))continue;
    const foot=i===3,ankle=i===2;
    const label=detail&&ankle&&separation(left[2],right[2])>24;
-   const r=(label?10:foot?5.3:4)*scale;
+   const r=(label?(w<245?8:10):foot?5.3:4)*scale;
    const contact=side==='right'&&foot&&s.feet.right.state!=='In transit';
    const color=contact?(s.transfer===1?'#d3582e':teal):yellow;
    if(contact&&pads){
@@ -80,7 +80,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
    if(!label)dot(c,p,r*.51,color,null);
    if(label){
     c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle';
-    c.font='750 '+(compact?10:12)+'px Roboto,sans-serif';
+    c.font='750 '+(w<245?8:compact?10:12)+'px Roboto,sans-serif';
     c.fillText(side==='left'?'L':'R',p[0],p[1]+.4);
    }
   }
@@ -156,7 +156,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  ctx.lineJoin='round';ctx.lineCap='round';
  const tracking=visibleTracking(layers,view);
  const detail=footViews.has(view);
- const miniature=!output&&(w<550||h<280)&&['orbit','top','side'].includes(view);
+ const miniature=output?.observer||(!output&&(w<550||h<280)&&['orbit','top','side'].includes(view));
  const pad=name=>P(scene.pedals.group.getObjectByName(name+'Pad').getWorldPosition(v()));
  const padStrength=detail?1:sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
  const pads=layers.labels&&padStrength>0
@@ -280,7 +280,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
    }
    ctx.restore();
  }
- if(!output&&!document.querySelector('#irises').clientWidth)return;
+ if(output?.observer||(!output&&!document.querySelector('#irises').clientWidth))return;
  const [c,ew,eh]=size(output?.irises||document.querySelector('#irises'),output?.eyes,output?.scale||liveScale);
  if(layers.face&&pose.blink<.65){
   c.globalAlpha=1-ease(pose.blink,.12,.65);

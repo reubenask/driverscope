@@ -99,9 +99,12 @@ try{
  for(const view of ['cameras','interaction','comprehension','sync','environment']){
   if(view!=='cameras')await click('[data-lab="'+view+'"]');
   if(view==='environment'){
-   for(const [width,height] of sizes){
-    await page.setViewportSize({width,height});
-    await inspect('#environmentLab',width);
+   for(const mode of ['split','camera','full']){
+    await el('#envView').selectOption(mode);
+    for(const [width,height] of sizes){
+     await page.setViewportSize({width,height});
+     await inspect('#environmentLab',width);
+    }
    }
    await click('#envFiles');await inspect('#environmentLab',320);
    await page.screenshot({path:dir+'single-files-320.png',scale:'css'});
@@ -141,7 +144,7 @@ try{
  assert.equal(await el('#envReference').evaluate(e=>getComputedStyle(e).appearance),'auto');
  console.log('Checked controls',seen.size,[...seen]);
  if(errors.length)console.table(errors);
- assert.equal(seen.size,28);
+ assert.equal(seen.size,29);
  assert.deepEqual(errors,[]);
  console.log('Control alignment passed in main viewer, weather and five labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

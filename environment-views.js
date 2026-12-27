@@ -1,0 +1,148 @@
+import {PerspectiveCamera,Spherical} from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {draw} from './overlay.js';
+import {icon} from './icons.js';
+
+// The observer cameras are presentation tools. Their controls never move an
+// analysis lens or affect exported visibility, motion or weather.
+const presets=[
+ {id:'Whole',title:'Full body',view:'orbit',dir:[-.955,.13,.55],center:[0,.55,.586],span:1.69,fit:1.28,fov:25},
+ {id:'Upper',title:'Upper body',view:'torso',dir:[-.78,.22,.93],center:[0,.86,.134],span:.98,fit:1.12,fov:28},
+ {id:'Lower',title:'Legs & pedals',view:'legs',dir:[-1,.71,-.26],center:[0,.254,.501],span:.91,fit:1.28,fov:25}
+];
+const modes=['full','split','camera'];
+const keySteps={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]};
+
+function observer(preset,container,invalidate){
+ const {id,title,view,dir,center,span,fit,fov}=preset;
+ const whole=id==='Whole';
+ const pane=document.createElement('div');
+ pane.className='enPane';
+ pane.innerHTML=`<canvas id="env${id}" tabindex="0" aria-label="${title} · drag or use arrow keys to rotate, scroll or pinch to zoom"></canvas>
+  <canvas class="enOverlay" aria-hidden="true"></canvas>${whole?'':`<span>${title}</span>`}`;
+ container.append(pane);
+ const surface=pane.firstChild,graphics=pane.querySelector('.enOverlay');
+ const camera=new PerspectiveCamera(fov,1,.009,25);
+ const controls=new OrbitControls(camera,surface);
+ controls.enablePan=false;controls.rotateSpeed=.58;controls.zoomSpeed=.8;
+ controls.minPolarAngle=.045;controls.maxPolarAngle=Math.PI*.62;
+ const distance=span/(2*Math.tan(fov*Math.PI/360));
+ controls.minDistance=distance*.39;controls.maxDistance=distance*1.65;
+ controls.addEventListener('change',invalidate);
+ function reset(){
+  controls.target.set(...center);
+  camera.position.set(...dir).setLength(distance).add(controls.target);
+  controls.update();invalidate();
+ }
+ reset();
+ surface.ondblclick=reset;
+ surface.onkeydown=e=>{
+  const delta=Object.hasOwn(keySteps,e.key)&&keySteps[e.key];
+  if(e.key==='Home')reset();
+  else if(delta){
+   const spherical=new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+   spherical.theta+=delta[0];spherical.phi+=delta[1];
+   camera.position.setFromSpherical(spherical).add(controls.target);controls.update();
+  }else return;
+  e.preventDefault();e.stopPropagation();
+ };
+ function fitView(){
+  const aspect=surface.clientWidth/Math.max(1,surface.clientHeight);
+  if(!aspect)return;
+  camera.aspect=aspect;
+  camera.zoom=Math.min(1,aspect/fit);
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ }
+ function track(pose,state,enabled){
+  graphics.hidden=!enabled;
+  if(!enabled)return;
+  const width=surface.clientWidth,height=surface.clientHeight;
+  const layers={gaze:true,head:true,arms:true,legs:true,hands:true,labels:false};
+  draw({camera,controls},pose,state,layers,view,{observer:true,graphics,width,height,scale:Math.min(devicePixelRatio,3)});
+ }
+ return {camera,controls,pane,surface,whole,fitView,track,reset};
+}
+
+export function bodyViews({stage,memory,params,cards,choices,rigs,invalidate}){
+ const prefs=memory.observer??={view:'full',tracking:true};
+ if(modes.includes(params.get('view')))prefs.view=params.get('view');
+ const wrap=document.createElement('div');
+ wrap.innerHTML=`<select id="envView" aria-label="Driver view">
+  <option value="full">Full body</option><option value="split">Upper + lower</option><option value="camera">Camera view</option></select>
+  <div class="enCab enObserver"></div>
+  <div class="enViewTools">
+   <span>${icon('spin')} Drag to rotate</span>
+   <button id="envSplit"></button>
+   <button id="envTracking" title="Show or hide simulated gaze and motion lines">${icon('layers')} Tracking</button>
+   <button id="envRecenter" title="Reset viewing angles and zoom" aria-label="Reset viewing angles and zoom">${icon('reset')}</button>
+  </div>`;
+ const find=s=>wrap.querySelector(s),select=find('select'),pane=find('.enObserver'),tools=find('.enViewTools');
+ const track=find('#envTracking'),split=find('#envSplit'),reset=find('#envRecenter');
+ const cameras=presets.map(preset=>observer(preset,pane,invalidate));
+ const resize=new ResizeObserver(invalidate);
+ for(const {surface} of cameras)resize.observe(surface);
+ let data,visible=[];
+ // A and B can share an exact transform. Collapse only identical lenses
+ // in single view, keeping the selected ID intact for analysis exports.
+ const identities=rigs.map(r=>JSON.stringify(r.meta));
+ function lensLabels(index){
+  const choice=choices[index];
+  if(choice.value!==data.lenses[index])choice.value=data.lenses[index];
+  for(const [j,option] of [...choice.options].entries()){
+   const same=rigs.filter((_,k)=>identities[k]===identities[j]);
+   const group=!data.comparing&&same.length>1;
+   const selected=same.find(r=>r.id===choice.value)??same[0];
+   option.hidden=group&&option.value!==selected.id;
+   option.textContent=group?same.map(r=>r.id).join(' / ')+rigs[j].name.slice(rigs[j].id.length):rigs[j].name;
+  }
+ }
+ function update(state){
+  data=state;
+  const {active,comparing}=data;
+  const mode=comparing?'camera':prefs.view,dual=mode==='split';
+  const card=cards[active];
+  select.value=prefs.view;select.hidden=comparing;
+  const head=card.querySelector('.enHead');
+  if(select.parentElement!==head)head.append(select);
+  if(pane.parentElement!==card){
+   card.querySelector('.enRoad').after(pane);
+   card.querySelector('.enCaption').append(tools);
+  }
+  pane.hidden=tools.hidden=mode==='camera';
+  pane.classList.toggle('isSplit',dual);
+  for(const [i,c] of cards.entries()){
+   const sensor=comparing||i!==active||mode==='camera';
+   const caption=c.querySelector('.enCaption');
+   const lens=choices[i],header=c.querySelector('.enHead');
+   c.querySelector('.enCab:not(.enObserver)').hidden=!sensor;
+   c.querySelector('.enFov').hidden=c.querySelector('.enPoints').hidden=!sensor;
+   lens.hidden=!sensor;
+   if(comparing||i!==active){
+    if(lens.parentElement!==header)header.append(lens);
+   }else if(lens.parentElement!==caption)caption.prepend(lens);
+   lensLabels(i);
+  }
+  visible=cameras.filter(c=>{
+   c.pane.hidden=mode==='camera'||c.whole===dual;
+   return !c.pane.hidden;
+  });
+  track.setAttribute('aria-pressed',prefs.tracking);
+  split.innerHTML=dual?icon('body')+' Full body':icon('split')+' Upper + lower';
+  split.title=dual?'Show the whole driver':'See the upper body and legs together';
+  invalidate();
+ }
+ select.onchange=()=>{prefs.view=select.value;update(data)};
+ split.onclick=()=>{prefs.view=prefs.view==='split'?'full':'split';update(data)};
+ track.onclick=()=>{prefs.tracking=!prefs.tracking;track.setAttribute('aria-pressed',prefs.tracking);invalidate()};
+ reset.onclick=()=>visible.forEach(c=>c.reset());
+ return {
+  update,
+  get active(){return !!visible.length},
+  draw(pose,state,sky,distance){
+   for(const c of visible)c.fitView();
+   stage.renderObservers(pose,visible,sky,distance);
+   for(const c of visible)c.track(pose,state,prefs.tracking);
+  },
+  dispose(){resize.disconnect();for(const c of cameras)c.controls.dispose()}
+ };
+}

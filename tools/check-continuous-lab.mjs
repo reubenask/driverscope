@@ -24,7 +24,7 @@ async function checkTransition(){
  const delta=(a,b)=>a.reduce((s,n,i)=>s+Math.abs(n-b[i]),0)/a.length;
  const pixels=async t=>{
   await seek(t);
-  return page.evaluate(()=>['.enRoad','#envLeft'].map(selector=>{
+  return page.evaluate(()=>['.enRoad','#envWhole'].map(selector=>{
    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=selector==='.enRoad'?32:90;
    const ctx=canvas.getContext('2d');
    ctx.drawImage(document.querySelector(selector),0,0,canvas.width,canvas.height);

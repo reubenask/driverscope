@@ -4,6 +4,16 @@ The branch `preview/v5-camera-placement` is a separate worktree based on v4 at `
 
 Run `npm run build`, then `PORT=5195 node tools/serve.mjs`. Open [DriverScope](http://127.0.0.1:5195/) and choose **Labs**. The existing Experimental button still opens the six v4 studies. Building with `npm run build:pages` writes the local static bundle for packaging tests only.
 
+## Inspect the whole driver
+
+[Full body](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=full) · [Upper + lower](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=split) · [Camera view](http://127.0.0.1:5195/?lab=environment&view=camera)
+
+In **Labs → Environment & scenario**, use the driver view menu above the road. Both playback modes open in **Full body** by default. **Upper + lower** shows the face, arms and steering wheel alongside the legs, feet and pedals. The panes share one simulated driver, time, lighting and weather. Switching the view keeps the clock running. The split view hides the transparent shell for a closer look.
+
+Drag or use arrow keys to rotate each pane independently. Zoom with the wheel or pinch. Double-click or press Home to restore a pane. The reset button restores all visible angles and zoom. **Tracking** toggles the simulated landmarks and direction lines. Display preferences stay in the tab until reload.
+
+**Camera view** shows the installed lens model. A1 is the first lens in setup A. B1 is the first lens in setup B, which also includes B2 in the footwell. The two upper cameras start in exactly the same place. Single viewing groups identical lenses under one label. Different poses or fields of view produce distinct choices. The side-by-side comparison retains explicit lens IDs. Observer rotation, zoom and tracking leave the selected lens, sightlines and CSV camera fields unchanged. See **Cabin & camera → Camera geometry & sightlines** for the selected lens.
+
 ## Compare a rainy drive with dry conditions
 
 [Open at 04:58](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298) · [Inspect the speed curves](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&compare=data)
@@ -20,7 +30,7 @@ The modeled response is an authored hypothesis. The continuous editor has no obs
 
 [Open the single scenario](http://127.0.0.1:5195/?lab=environment) · [Open the data comparison](http://127.0.0.1:5195/?lab=environment&compare=data)
 
-**Labs → Environment & scenario** opens a single driver and a single camera. A new scenario holds clear daylight for the entire 38-second drive. Changing a setting pauses at the current frame and creates a replay event. Choose settings at frame zero for a constant run. To introduce rain halfway through, seek to 19 seconds and select Rain. Expand **Weather & lighting** or **Cabin & camera** only when you need the detailed adjustments. **360° view** carries the current frame, playback state and appearance to the orbit viewer.
+**Labs → Environment & scenario** opens one driver in full view. A new scenario holds clear daylight for the entire 38-second drive. Changing an appearance setting pauses at the current frame and creates a replay event. Choose settings at frame zero for a constant run. To introduce rain halfway through, seek to 19 seconds and select Rain. Expand **Weather & lighting** or **Cabin & camera** only when you need the detailed adjustments. **360° view** carries the current frame, playback state and appearance to the orbit viewer.
 
 **Scenario files** contains New scenario, Open replay JSON, Save replay JSON and Export analysis CSV. Save your edits before starting a new scenario, opening another file or reloading. Replay JSON preserves the environment timeline and source details. The analysis CSV includes the entire script, even if you played only part of it. The selected mode and camera apply to every row of that export.
 
@@ -211,6 +221,12 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 
 ## Local test evidence
 
+### Full body and synchronized details
+
+Both local builds and 22 targeted checks passed for this change. The replay test found a mean RGBA change of 39.54 after orbiting and zero after recentering. At F281 both split views changed from F225 and reproduced the paused pose after a backward seek. The 0.1 s samples at the rain transitions had peak mean RGBA changes of 2.20 for the road and 0.60 for the full-body driver. The existing dual-camera and legend checks also passed, including the main viewer’s 4K export.
+
+`tools/check-environment-views.mjs` enters from the main Labs button, checks the driver views during the scripted replay, then opens the continuous rain example on desktop, tablet and phone layouts. It checks rotation, recentering, tracking visibility, independent pane controls, shared playback, synchronized reverse seek, the original camera choices and direct entry. See [full body](tools/.checks/environment-views/desktop-full.png), [split](tools/.checks/environment-views/desktop-split.png), [tablet](tools/.checks/environment-views/tablet-split.png) and [phone](tools/.checks/environment-views/phone-direct.png). These checks use Chromium with emulated viewport sizes. Test logs for this change are under `tools/.checks/body-review/`.
+
 ### Matched continuous drives
 
 The synthetic 600 s check uses 3,000 samples at 5 Hz. Rain is scheduled from 05:00 to 05:45. Intensity starts at zero and rises over four seconds. The 224 positive samples give 44.8 s of exposure. The first sampled 10 km/h deficit occurs at 05:11.6. By 05:56.6 both speeds match again. The mean speed difference is −0.75 km/h. The weather-only control gives zero change in speed, throttle, road gaze and steering travel.
@@ -248,7 +264,7 @@ Both builds and 40 checks passed in this revision. The paired replay test loaded
 
 ### Control alignment
 
-[Open the viewer](http://127.0.0.1:5195/) or [check Environment dropdowns](http://127.0.0.1:5195/?lab=environment&frame=119). Native selection, keyboard input and the system arrow in forced-colors mode remain available. The new `tools/check-alignment.mjs` checks the icon artwork, logo, button centers, arrow placement and longest built-in option labels across 28 selects in the viewer and five labs. Chromium passed at 320, 360, 390, 501, 720, 844, 1024 and 1440 CSS pixels with a 2× device scale. See the [weather menu](tools/.checks/alignment/weather.png), [compact viewer](tools/.checks/alignment/viewer-844.png) and [phone controls](tools/.checks/alignment/environment-320.png). Test logs for this interface revision are in `tools/.checks/matched-drive/`.
+[Open the viewer](http://127.0.0.1:5195/) or [check Environment dropdowns](http://127.0.0.1:5195/?lab=environment&frame=119). Native selection, keyboard input and the system arrow in forced-colors mode remain available. The new `tools/check-alignment.mjs` checks the icon artwork, logo, button centers, arrow placement and longest built-in option labels across 29 selects in the viewer and five labs. Chromium passed at 320, 360, 390, 501, 720, 844, 1024 and 1440 CSS pixels with a 2× device scale. See the [weather menu](tools/.checks/alignment/weather.png), [compact viewer](tools/.checks/alignment/viewer-844.png) and [phone controls](tools/.checks/alignment/environment-320.png). The latest alignment log is in `tools/.checks/body-review/`.
 
 ### Source weather revision
 
@@ -331,7 +347,7 @@ Additional local captures show [weather controls](tools/.checks/changing-weather
 
 ## Files changed relative to v4
 
-93 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+96 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
@@ -361,6 +377,7 @@ environment-results.js
 environment-road.js
 environment-study.js
 environment-summary.js
+environment-views.js
 environment-weather.js
 examples/synthetic-clean.csv
 examples/synthetic-environment.json
@@ -407,6 +424,7 @@ tools/check-environment-provenance.mjs
 tools/check-environment-source.mjs
 tools/check-environment-study.mjs
 tools/check-environment-summary.mjs
+tools/check-environment-views.mjs
 tools/check-interaction-lab.mjs
 tools/check-interaction-study.mjs
 tools/check-labs.mjs
@@ -424,6 +442,7 @@ tools/check-weather-playback.mjs
 tools/check-weather-sequence.mjs
 tools/pack.mjs
 tools/viewer.template
+views-lab.css
 visibility.js
 weather-sequence.js
 weather-session.js

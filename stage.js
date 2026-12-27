@@ -204,6 +204,52 @@ export async function buildStage(canvas,viewer){
   return moved||!!transition;
  }
  let shadowPose,shadowKey,shadowWeather;
+ function backrest(back){
+  rearFade.value=.78*back;
+  for(const obj of seat.children){
+   if(obj.material.transparent!==(back>0)){obj.material.transparent=back>0;obj.material.needsUpdate=true}
+   obj.material.depthWrite=true;
+  }
+ }
+ // Observer views share a pose and shadow map. They use independent framing
+ // without changing the main orbit camera or any mounted analysis lens.
+ function renderObservers(pose,views,settings,distance){
+  updateSeat(pose.fit);wheel.setSteer(pose.steer);
+  updateGroom?.();updateHandShadows();
+  const visible=cabin.group.visible,ratio=renderer.getPixelRatio();
+  shadowPose=null;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
+  renderer.setScissorTest(false);renderer.clear();
+  renderer.setScissorTest(true);
+  try{
+   for(const {camera:eye,controls:{target},surface,whole} of views){
+    const d=eye.position.distanceTo(target);
+    backrest(T.MathUtils.smoothstep((target.z-eye.position.z)/d,.40,.94));
+    cabin.group.visible=visible&&whole;
+    if(cabin.group.visible){
+     cabin.focus(2*d*Math.tan(eye.fov*Math.PI/360)/eye.zoom,target.y);
+     cabin.roadAppearance({settings,distance});
+    }
+    // Fit into the shared drawing buffer at the display's pixel ratio.
+    const w=surface.clientWidth,h=surface.clientHeight;
+    if(!w||!h)continue;
+    const scale=Math.min(1,surfaceWidth/w,surfaceHeight/h,1600/(w*ratio));
+    const rw=Math.max(1,Math.floor(w*scale)),rh=Math.max(1,Math.floor(h*scale));
+    renderer.setViewport(0,0,rw,rh);renderer.setScissor(0,0,rw,rh);
+    renderer.clear();renderer.render(scene,eye);
+    const cw=Math.round(rw*ratio),ch=Math.round(rh*ratio);
+    if(surface.width!==cw||surface.height!==ch){surface.width=cw;surface.height=ch}
+    const ctx=surface.getContext('2d');
+    ctx.clearRect(0,0,cw,ch);
+    ctx.drawImage(canvas,0,canvas.height-ch,cw,ch,0,0,cw,ch);
+   }
+  }finally{
+   cabin.group.visible=visible;
+   renderer.setScissorTest(false);
+   renderer.clear();
+  }
+ }
  function render(pose,eyeBox,coverage=null,weather=null){
   updateSeat(pose.fit);
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
@@ -214,11 +260,7 @@ export async function buildStage(canvas,viewer){
   renderer.setScissorTest(false);renderer.setViewport(0,surfaceHeight-top-height,width,height);renderer.clear();
   renderer.setScissor(0,surfaceHeight-top-height,width,height);renderer.setScissorTest(true);
   const back=T.MathUtils.smoothstep((controls.target.z-camera.position.z)/Math.max(.01,camera.position.distanceTo(controls.target)),.40,.94);
-  rearFade.value=.78*back;
-  for(const obj of seat.children){
-   if(obj.material.transparent!==(back>0)){obj.material.transparent=back>0;obj.material.needsUpdate=true}
-   obj.material.depthWrite=true;
-  }
+  backrest(back);
   // Always refresh a moving pose, but reuse its map while orbiting a still.
   const nextKey=Number(seat.visible)+2*Number(belt.visible);
   renderer.shadowMap.autoUpdate=false;
@@ -282,5 +324,5 @@ export async function buildStage(canvas,viewer){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,updateSeat,update,resize,setup,zoom,views};
+ return {scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views};
 }
