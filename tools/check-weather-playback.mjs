@@ -47,7 +47,8 @@ async function fit(){
  assert.equal(failures,false);
 }
 try{
- await load('?weather=Day&event=Rain&after=300&elapsed=305');
+ // Returning to the optional lighting example at t=15 must recover Night.
+ await load('?weather=Day&event=Rain&after=300&elapsed=305&example=transition');
  assert.equal(await el('#weatherButton').getAttribute('data-mode'),'Session');
  await shot('rain-305');
  await menu();
@@ -106,6 +107,7 @@ try{
  assert.equal(await el('#weatherSnow').inputValue(),'82');
  await click('#weatherLab');
  await el('#environmentLab').waitFor();
+ await click('.enGuide summary');await click('#envViews');
  await select('#envReference','Clear');
  const sky=i=>el('.enSky').nth(i).textContent();
  assert.equal(await sky(0),'Night · Snow');assert.equal(await sky(1),'Night · Clear');

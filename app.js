@@ -55,7 +55,7 @@ document.addEventListener('fullscreenchange',()=>{$('full').title=document.fulls
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
 let experiments,suite,weather;
-const environment=initialEnvironment();
+const environment=initialEnvironment({demo:new URLSearchParams(location.search).get('example')==='transition'});
 let handPreview=false;
 let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
 let coverage=null,lab=null,wasSolo=false;

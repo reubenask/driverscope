@@ -2,7 +2,7 @@
 #environmentLab .labIntro{margin-bottom:11px}
 #envNotice{margin-bottom:8px;overflow-wrap:anywhere;color:#006e65}
 #envNotice.error,.enPoints.invalid{color:#a02841;background:#fff0f1;padding:4px 7px;border-radius:6px}
-.enTransport,.enHead,.enSteps,.enField,.enInfo,.enPeriods,.enRange,.enPanels h2{display:flex;align-items:center;gap:8px}
+.enTransport,.enHead,.enSteps,.enField,.enInfo,.enPeriods,.enRange,.enWorkspace h2{display:flex;align-items:center;gap:8px}
 .enTransport{padding:6px 9px;gap:12px;position:sticky;top:-10px;z-index:5;box-shadow:0 3px 12px #11283709}
 #labStudio #envPlay{border-radius:50%;width:32px;flex:none;padding:0}
 #envStamp{min-width:114px;font-weight:620;text-align:center}
@@ -44,8 +44,8 @@
 .enCompare .differs td{color:#1a5268;font-weight:570;background:#f2f9fa}
 .enCompare .differs td:last-child{color:#245798;background:#edf4ff}
 #labStudio .enCompare p{margin:8px 0}
-.enPanels h2 small{font-weight:540;font-size:11px;margin-left:auto;letter-spacing:0;color:var(--enMuted)}
-.enPanels h2 small [data-editor]{padding:0;background:none;color:inherit}
+.enWorkspace h2 small{font-weight:540;font-size:11px;margin-left:auto;letter-spacing:0;color:var(--enMuted)}
+.enWorkspace h2 small [data-editor]{padding:0;background:none;color:inherit}
 @media(max-width:1020px){
  .enHead{grid-template-columns:1fr 1fr;padding:6px;gap:5px}
  #labStudio .enHead [id^=envLens]{grid-area:1/2;width:100%}
@@ -83,8 +83,8 @@
 #labStudio #envProvenance{color:var(--ink);font-weight:560}
 .enPanels{grid-template-columns:1.28fr .94fr 1fr;align-items:start}
 .enPanels section{padding:12px 14px;font-size:12px;min-height:253px}
-.enPanels h2{font-weight:635;font-size:15px;letter-spacing:-.02em;margin-bottom:8px}
-.enPanels h2 span{color:#047268;font-size:11px;border-radius:5px;background:#e3f5f0;padding:3px 5px}
+.enWorkspace h2{font-weight:635;font-size:15px;letter-spacing:-.02em;margin-bottom:8px}
+.enWorkspace h2 span{color:#047268;font-size:11px;border-radius:5px;background:#e3f5f0;padding:3px 5px}
 .enPeriods{gap:5px;margin:7px 0 6px}
 #labStudio .enPeriods button{flex:1;height:29px;padding:0 3px}
 .enField,.enRange{justify-content:space-between;color:var(--enMuted);min-height:29px}
@@ -202,4 +202,164 @@
  #labStudio .enHead [id^=envLens]{grid-area:auto}
  .enStrategy{margin-bottom:4px}
  .enRoad{aspect-ratio:8}
+}
+
+/* One scenario by default. Only the optional camera comparison uses both feeds. */
+.enView{min-width:0}
+.enSingle .enPair{grid-template-columns:minmax(0,1fr);margin-top:0}
+.enSingle .enHead{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:7px;padding:8px}
+#labStudio .enSingle .enHead select{grid-area:auto;width:100%;height:32px;font-size:12px;min-width:0;padding-left:10px}
+.enSingle .enCab canvas{width:min(100%,64dvh);box-shadow:none}
+.enSingle .enRoad{aspect-ratio:5.6}
+.enSingle .enCaption{padding:7px 12px;font-size:12px}
+.enSingle .enWorkspace{display:grid;gap:12px;margin-top:10px}
+.enSingle .enSystem{padding:12px 15px;font-size:12px}
+.enSingle .enWorkspace .enPanels{display:flex;flex-direction:column;gap:10px}
+.enSingle .enWorkspace .enPanels section{width:100%;min-height:0}
+.enSingle .enSystem{order:-1}
+.enSingle .enSystem h2>span,.enSingle .enPanels section:not(.enSystem) h2{display:none}
+.enSingle .enWorkspace .enPanels section:not(.enSystem){padding:0;overflow:hidden}
+.enSingle .enWorkspace .enPanels section:not(.enSystem)>div{padding:0 14px 13px}
+#labStudio .enSingle .enDisclosure{width:100%;justify-content:start;padding:0 15px;height:46px;border:none;font-size:13px;font-weight:600;color:#1c3d52;gap:9px}
+#labStudio .enDisclosure svg:first-child{color:#027c71;width:18px;height:18px}
+#labStudio .enDisclosure svg:last-child{margin-left:auto}
+#labStudio .enDisclosure[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.enSingle #envModel{display:block}
+.enSingle #envModel .enField{min-height:42px;font-size:13px}
+.enSingle .enSystem small{background:#e1f5f1;color:#006960;border-radius:5px;padding:3px 6px}
+.enSingle .enSystem p{font-size:11px}
+#environmentLab #envActual{padding-top:7px}
+.enSingle .enInfo{gap:3px 11px}
+.enSingle .enInfo b{margin-left:auto}
+.enSingle .enInfo #envSource{order:-2}
+.enSingle .enInfo b{order:-1}
+.enSingle .enInfo #envOriginal{flex-basis:100%}
+.enSingle .enEvidence>.labCard{grid-template-columns:1fr}
+.enSingle .enEvidence table th:first-child{width:37%}
+.enSingle .enEvidence p{margin-bottom:6px}
+@media(min-width:965px){
+ .enSingle .enWorkspace{align-items:start;grid-template-columns:minmax(0,2fr) minmax(380px,1fr)}
+ .enSingle .enPanels .enRange{min-height:34px}
+ .enSingle .enInside .enField{min-height:38px}
+}
+@media(max-width:964px){
+ #labStudio #environmentLab .labActions{gap:4px}
+ #labStudio #environmentLab .labActions button{padding-inline:7px}
+ .enSingle .enRoad{aspect-ratio:6.6}
+ .enSingle .enCab canvas{width:min(100%,56dvh)}
+}
+@media(min-width:721px) and (max-width:964px){
+ #labStudio #environmentLab h1{font-size:17px}
+ #environmentLab .labIntro p{display:none}
+ #labStudio #environmentLab .labActions button{font-size:11.5px;padding-inline:6px;gap:3px}
+}
+@media(max-width:720px){
+ .enSingle .enInfo b{order:0;grid-area:1/2}
+ .enSingle .enInfo #envArrival{grid-area:auto;text-align:left;grid-column:1/-1}
+ .enSingle .enInfo #envSource{order:0}
+ .enSingle .enHead{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(127px,1.4fr);gap:4px;padding:6px}
+ #labStudio .enSingle .enHead select,#labStudio .enSingle .enHead [id^=envLens]{padding-left:6px;font-size:11.5px;--arrow-inset:4px}
+ .enSingle .enRoad{aspect-ratio:4.3}
+ .enSingle .enCaption{font-size:11px;padding:6px 9px}
+ .enSingle .enCaption .enSky{order:0;flex-basis:auto}
+ .enSingle #envModel .enField{min-height:34px;font-size:12px}
+ .enSingle .enSystem{padding:10px 12px}
+ .enSingle .enWorkspace{gap:8px}
+}
+@media(max-width:630px){
+ #labStudio #environmentLab .labActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:5px}
+ #labStudio #environmentLab .labActions button{padding-inline:3px;gap:4px}
+ #labStudio #environmentLab .labActions button svg{width:14px;height:14px}
+}
+@media(max-width:359px){
+ #labStudio #environmentLab .labActions button{font-size:10.5px;gap:3px}
+ .enSingle .enHead{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 119px}
+ #labStudio .enSingle .enHead select,#labStudio .enSingle .enHead [id^=envLens]{font-size:11px}
+ .enSingle .enCaption{font-size:10.5px}
+}
+@media(max-height:530px) and (min-width:721px){
+ .enSingle .enRoad{aspect-ratio:10.5}
+ .enSingle .enCab canvas{width:min(100%,54dvh)}
+ .enSingle .enHead{padding-block:3px}
+ .enSingle .enWorkspace{margin-top:4px}
+ #labStudio .enSingle .enHead select{height:27px}
+}
+
+/* The baseline workspace displays data, without rendering another driver. */
+#envResults{max-width:1000px;margin:0 auto}
+.enResultActions,.enReportHead{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.enChoosers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.enChoice{display:grid;grid-template-columns:1fr auto;align-items:center;padding:14px 18px;gap:6px}
+.enChoice label{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:620}
+.enChoice label:before{content:'';display:block;width:9px;height:9px;border-radius:50%;background:#52739e}
+.enChoice+.enChoice label:before{background:#008878}
+#labStudio .enChoice select{min-width:182px;font-size:13px}
+.enChoice>div{grid-column:1/-1;color:#436174;overflow-wrap:anywhere}
+#labStudio .enHint{font-size:12px;margin:10px 2px 14px}
+#envDataError{color:#862338;background:#ffedf1;border-radius:8px;padding:10px 14px;overflow-wrap:anywhere;margin-bottom:10px}
+.enReport{padding:14px 18px 12px}
+.enReportHead{margin-bottom:12px}
+.enReportHead h2{font-size:16px;letter-spacing:-.02em}
+.enReport table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:right}
+.enReport th,.enReport td{padding:13px 14px;font-weight:500;border-bottom:1px solid #e4eaef}
+.enReport th:first-child{width:32%;text-align:left}
+.enReport tbody th{color:#385467;font-weight:490}
+.enReport thead th{background:#eef4f7;color:#3a566a;font-size:12px;font-weight:590}
+.enReport td:nth-child(2){color:#36598b}
+.enReport td:nth-child(3){color:#006d65}
+.enReport td:last-child{color:#5b7081}
+.enReport .different td:last-child{color:#103f68;background:#e9f4fb;font-weight:650}
+#envFinding{color:#345768;line-height:1.5;margin-top:12px;padding:9px 14px;background:#eff8f6;border-radius:8px}
+.enMethod{margin-top:12px;padding:12px 16px}
+.enMethod summary{color:#006e65;cursor:pointer;font-weight:560}
+#labStudio .enMethod p{margin-top:7px}
+@media(max-width:790px){
+ .enChoice{grid-template-columns:1fr;padding:10px 12px}
+ #labStudio .enChoice select{width:100%;min-width:0}
+}
+@media(max-width:620px){
+ .enChoosers{gap:6px}
+ .enChoice{padding:9px 7px;align-content:start;font-size:11.5px}
+ .enChoice label{font-size:13px}
+ #labStudio .enChoice select{font-size:12px;--arrow-inset:5px;padding-left:7px}
+ #labStudio .enHint{font-size:11px;line-height:1.4;margin:7px 1px 10px}
+ .enReport{padding:8px;font-size:12px}
+ .enReportHead{margin:2px 2px 8px}
+ .enReportHead h2{font-size:14px}
+ .enReport th,.enReport td{padding:9px 3px;overflow-wrap:anywhere}
+ .enReport thead th{font-size:11.5px}
+ .enReport th:first-child{width:29%}
+ #envFinding{padding:8px;margin-top:9px}
+ .enResultActions{width:100%}
+ #labStudio .enResultActions button{flex:1;padding-inline:5px}
+}
+@media(max-width:374px){
+ .enReport{font-size:11px;padding:6px}
+ #labStudio .enChoice select{font-size:11px;--arrow-inset:4px;padding-left:5px}
+ .enReport th,.enReport td{padding-inline:2px}
+ .enReport thead th{font-size:11px}
+ .enReport th:first-child{width:28%}
+}
+
+.enFileBox,#envActions{display:contents}
+.enSingle .enFileBox{display:block;position:relative;min-width:0}
+.enSingle #envActions{display:grid;position:absolute;top:calc(100% + 5px);left:0;z-index:8;border:1px solid #dce5ea;padding:5px;min-width:210px;background:white;box-shadow:0 8px 24px #18354820;border-radius:12px}
+#labStudio #environmentLab.enSingle #envActions button{justify-content:flex-start;height:37px;border:0;font-size:13px;gap:10px;padding-inline:10px}
+#labStudio #envActions button svg{color:#257469}
+#labStudio #environmentLab.enSingle #envFiles{width:100%}
+#labStudio #envFiles[aria-expanded=true]{background:#eef6f6;color:#047168}
+#labStudio #envFiles[aria-expanded=true] svg{transform:rotate(180deg)}
+#envJumps{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.enReport .enContext th{font-weight:595;color:#3a566a;background:#eef4f7;font-size:12px;padding-block:8px}
+.enSingle .enTransport #envTop{margin-left:auto}
+@media(max-width:720px){
+ .enSingle .enTransport{grid-template-columns:auto 1fr auto}
+ .enSingle .enRail{grid-column:1/3}
+ .enSingle .enDuration{grid-column:3}
+ #labStudio #environmentLab.enSingle .labActions{display:grid;width:100%;grid-template-columns:1.05fr 1.08fr 1fr;gap:5px}
+ #labStudio #environmentLab.enSingle .labActions button{font-size:12px;padding-inline:3px;height:34px}
+ .enReport .enContext th{font-size:11px}
+}
+@media(max-width:370px){
+ #labStudio #environmentLab.enSingle .labActions button{font-size:11px;gap:3px}
 }

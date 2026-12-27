@@ -3,7 +3,15 @@ import {initialEnvironment,pairAt,difference} from '../environment-clock.js';
 import {editAt,encodeTrace,captureAt,FRAMES,missingWeatherTrace} from '../environment-study.js';
 import {conditionPatch} from '../environment-weather.js';
 
-const data=initialEnvironment();
+const single=initialEnvironment();
+assert.equal(single.comparing,false);
+for(const frame of [0,119,120,FRAMES-1]){
+ const capture=captureAt(single.trace,frame);
+ assert.equal(capture.event.settings.period,'Day');
+ assert.equal(capture.event.settings.cloud,0);
+ assert.equal(capture.arrival,null);
+}
+const data=initialEnvironment({demo:true});
 assert.equal(data.baseline,null);
 assert.equal(data.link,'independent');
 const originals=data.traces.map(encodeTrace);
@@ -64,7 +72,7 @@ data.baseline=0;
 assert.equal(captureAt(data.trace,119).original,null);
 assert.equal(pairAt(data)[1].period,'Night');
 assert.equal(encodeTrace(data.traces[0]),originals[0]);
-Object.assign(data,initialEnvironment());
+Object.assign(data,initialEnvironment({demo:true}));
 assert.deepEqual(data.traces.map(encodeTrace),originals);
 assert.equal(data.trace,data.traces[0]);
 console.log('Paired scenarios passed. All 1,140 frames in three roles, independent edits, ±80 pp, wraparound, missing source, preview links, reset and reverse seek.');

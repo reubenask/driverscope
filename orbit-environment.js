@@ -67,17 +67,17 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.weather===period));
    session.refresh(settings);return;
   }
-  const side=data.active?'B':'A';
+  const side=data.comparing?(data.active?'B':'A'):'';
   if(shown!==settings||mode!==shownMode||shownSide!==side){
    shownSide=side;
-   menu.querySelector('[data-weather=Trace] span').textContent='Follow scenario '+side;
+   menu.querySelector('[data-weather=Trace] span').textContent=side?'Follow scenario '+side:'Follow scenario';
    shown=settings;shownMode=mode;displayedFrame=-1;
    menu.classList.remove('inSession');
    markCondition(menu,settings);
    main.dataset.mode=mode;main.dataset.period=period;
    const label=settings&&conditionLabel(settings);
    main.querySelector('i').innerHTML=icon(!settings?'weather':conditions.includes(label)&&label!=='Clear'?'wx'+label:'sky'+period);
-   const prefix=mode==='Trace'?side+' · ':'';
+   const prefix=mode==='Trace'?(side||'Replay')+' · ':'';
    main.querySelector('span').textContent=mode==='Studio'?'Weather':prefix+period+(mode==='Fixed'?' · '+label:'');
    main.title='Weather and lighting · '+prefix+period+(label?' · '+label:'');
    main.setAttribute('aria-label',main.title);
@@ -90,13 +90,13 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
     input.nextElementSibling.textContent=Math.round(s[key])+(['azimuth','altitude'].includes(key)?'°':'%');
    }
    get('weatherLamps').checked=s.lamps;
-   get('weatherLab').querySelector('span').textContent=mode==='Fixed'?'Apply to '+side+' & compare':'Open Environment lab';
+   get('weatherLab').querySelector('span').textContent=mode==='Fixed'?(side?'Apply to '+side+' & compare':'Apply to scenario'):'Open Environment lab';
   }
   if(!menu.hidden&&frame!==displayedFrame){
    const original=mode==='Trace'?originalAt(data.trace,frame):null;
    get('weatherInfo').textContent=mode==='Studio'?'Original studio lighting. Adjust a slider to preview daylight.':
-    mode==='Trace'?`Scenario ${side} · ${eventAt(data.trace,frame).edited?'Replay override':'Replay'} · ${period} · F${frame}. Original weather · ${originalWeatherLabel(original)}.`:
-    `Fixed · ${period} · ${conditionLabel(settings)}. Apply saves this frame in scenario ${side}.`;
+    mode==='Trace'?`${side?'Scenario '+side+' · ':''}${eventAt(data.trace,frame).edited?'Replay override':'Replay'} · ${period} · F${frame}. Original weather · ${originalWeatherLabel(original)}.`:
+    `Fixed · ${period} · ${conditionLabel(settings)}. Apply saves this frame in ${side?'scenario '+side:'the scenario'}.`;
    displayedFrame=frame;
   }
  }

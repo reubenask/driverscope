@@ -84,10 +84,11 @@ async function capture(name,size=desktop,bottom=false){
 }
 
 try{
- await page.goto(url,{timeout:90000});
+ await page.goto(new URL('?example=transition',url).href,{timeout:90000});
  await el('body[data-ready=yes] #openLabs').waitFor({timeout:90000});
  await click('#openLabs');await click('[data-lab=environment]');
  await el('#labStudio[open] #environmentLab').waitFor();
+ await click('.enGuide summary');await click('#envViews');
  await click('#env119');await inspect(119,'Day',119/30,4.1);
  const baseline=await signals();
  assert.equal(await text('#envLux b'),'not recorded');
@@ -231,7 +232,7 @@ try{
  assert.equal(await text('.enFeed:last-child .enFov'),'68° FOV');
  await capture('custom-lens');
  await el('#labClose').tap();await el('#labStudio').waitFor({state:'hidden'});
- const link=new URL(url);link.search='?lab=environment&frame=119';
+ const link=new URL(url);link.search='?lab=environment&example=transition&frame=119';
  await page.goto(link.href,{timeout:90000});
  await el('body[data-ready=yes] #labStudio[open] #envStamp').waitFor({timeout:90000});
  await paint();await inspect(119,'Day',119/30,4.1);

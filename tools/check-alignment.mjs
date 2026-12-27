@@ -18,7 +18,7 @@ try{
  await el('body[data-ready=yes]').waitFor({timeout:90000});
  await page.evaluate(()=>document.fonts.ready);
  // A centered SVG box can still contain a visibly off-center drawing.
- const glyphs=['down','fold','weather','wxCloudy','wxRain','seat','cone','arms','legs','head','closed','mirror','hand'];
+ const glyphs=['down','fold','weather','wxCloudy','wxRain','seat','cone','arms','legs','head','closed','mirror','hand','compareData','toTop','upload'];
  const offset=await page.evaluate(entries=>{
   const host=document.createElement('div');
   host.style.cssText='position:fixed;visibility:hidden';
@@ -98,7 +98,22 @@ try{
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
  for(const view of ['cameras','interaction','comprehension','sync','environment']){
   if(view!=='cameras')await click('[data-lab="'+view+'"]');
-  if(view==='environment')await click('#envBaselineMode');
+  if(view==='environment'){
+   for(const [width,height] of sizes){
+    await page.setViewportSize({width,height});
+    await inspect('#environmentLab',width);
+   }
+   await click('#envFiles');await inspect('#environmentLab',320);
+   await page.screenshot({path:dir+'single-files-320.png',scale:'css'});
+   await page.keyboard.press('Escape');
+   await click('#envCompare');
+   for(const [width,height] of sizes){
+    await page.setViewportSize({width,height});
+    await inspect('#envResults',width);
+   }
+   await click('#envBack');
+   await click('.enGuide summary');await click('#envViews');await click('#envBaselineMode');
+  }
   for(const [width,height] of sizes){
    await page.setViewportSize({width,height});
    await inspect('#labStudio',width);
@@ -115,7 +130,7 @@ try{
  assert.equal(await el('#envReference').evaluate(e=>getComputedStyle(e).appearance),'auto');
  console.log('Checked controls',seen.size,[...seen]);
  if(errors.length)console.table(errors);
- assert.equal(seen.size,23);
+ assert.equal(seen.size,25);
  assert.deepEqual(errors,[]);
  console.log('Control alignment passed in main viewer, weather and five labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

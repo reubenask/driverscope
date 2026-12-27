@@ -89,10 +89,11 @@ async function capture(name){
 }
 
 try{
- await page.goto(url,{timeout:90000});
+ await page.goto(new URL('?example=transition',url).href,{timeout:90000});
  await el('body[data-ready=yes] #openLabs').waitFor({timeout:90000});
  await click('#openLabs');await click('.labTabs [data-lab=environment]');
  await el('#labStudio[open] #environmentLab').waitFor();
+ await click('.enGuide summary');await click('#envViews');
  await click('#env119');await mode();await periods('Day','Night');
  assert.equal(await value('#envReference'),'independent');
  await click('#env120');assert.equal(await frame(),120);await periods('Night','Day');
@@ -173,7 +174,7 @@ try{
  assert.equal(await value('#weatherSnow'),'82');
  await click('#weatherLab');await periods('Day','Dusk');
  await page.setViewportSize({width:1440,height:900});
- const deep=new URL(url);deep.search='?lab=environment&frame=180&baseline=B';
+ const deep=new URL(url);deep.search='?lab=environment&example=transition&frame=180&baseline=B';
  await page.goto(deep.href,{timeout:90000});
  await el('body[data-ready=yes] #labStudio[open] #envDifference').waitFor({timeout:90000});
  await paint();await mode('B');await periods('Night','Day');

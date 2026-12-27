@@ -17,7 +17,11 @@ page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
 page.setDefaultTimeout(30000);
 const el=s=>page.locator(s),text=s=>el(s).innerText();
 const paint=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
-async function click(s){await el(s).click();await paint()}
+async function click(s){
+ if(['#envExport','#envReset'].includes(s))await el('#envFiles').click();
+ if(['#env119','#env120'].includes(s)&&!await el(s).isVisible())await el('.enInfo').click();
+ await el(s).click();await paint();
+}
 async function seek(n){await el('#envScrub').fill(String(n));await paint()}
 async function settings(key,original,replay){
  const values=await el('[data-setting="'+key+'"] td').allTextContents();
@@ -100,7 +104,7 @@ try{
  await seek(0);await inspect(0,'Night',false);
  await click('#env120');await inspect(120,'Day',true);
  const original=await text('#envOriginal');
- await click('[data-period="Dusk"]');
+ await click('#envAdjust');await click('[data-period="Dusk"]');
  await el('#envRain').fill('72');await paint();
  await inspect(120,'Dusk',true);
  assert.equal(await text('#envOriginal'),original,'Replay edit changed original label');
@@ -165,7 +169,7 @@ try{
  if(await details.count())await details.locator('summary').first().click();
  await el('#envMissing').tap();await paint();
  await seek(119);await inspect(119,'Night',false);await capture('phone');
- await el('#env120').tap();await paint();await inspect(120,'Day',true);
+ await el('.enInfo').tap();await el('#env120').tap();await paint();await inspect(120,'Day',true);
  await capture('phone-day');
  assert.equal(await report(),initial,'Menu and deep link load different examples');
  await click('.enInfo');

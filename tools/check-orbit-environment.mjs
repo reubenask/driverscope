@@ -119,7 +119,7 @@ async function returnToOrbit(frame,period){
 }
 
 try{
- await page.goto(url,{timeout:90000});
+ await page.goto(new URL('?example=transition',url).href,{timeout:90000});
  await el('body[data-ready=yes] #weatherButton').waitFor({timeout:90000});
  await seek(5.45);
  const fixed=await signals(),studio=await pixels();
@@ -159,6 +159,7 @@ try{
  await menu(true);await click('#weatherLab');
  await el('#environmentLab').waitFor();
  assert.equal(await el('#envScrub').inputValue(),'119');
+ await click('.enGuide summary');await click('#envViews');
  await el('#envReference').selectOption('match');await paint();
  for(const [n,period] of [[119,'Day'],[120,'Night'],[119,'Day']]){
   await click('#env'+n);assert.equal(await el('#envPeriod').textContent(),period);

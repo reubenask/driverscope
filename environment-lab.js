@@ -3,7 +3,9 @@ import {assessSet} from './visibility.js';
 import {renderFeeds} from './lab-feeds.js';
 import {authority,modes} from './interaction-study.js';
 import {chapters} from './motion.js';
-import {difference,distanceAt,initialEnvironment,lightingPreset,pairAt} from './environment-clock.js';
+import {mountResults} from './environment-results.js';
+import {scenarioCSV} from './environment-analysis.js';
+import {difference,distanceAt,freshScenario,initialEnvironment,lightingPreset,pairAt} from './environment-clock.js';
 import {conditionButtons,conditionLabel,conditionName,conditions,conditionPatch,markCondition} from './environment-weather.js';
 import {icon} from './icons.js';
 import {FPS,FRAMES,maxTraceBytes,syntheticTrace,missingWeatherTrace,originalWeatherLabel,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
@@ -52,13 +54,19 @@ function feed(i,rigs){
 function layout(rigs){
  return `<div id="environmentLab">
  <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
- <p>Two scenarios share the same frame, driver and controls.</p></div>
+ <p id="envIntro"></p></div>
  <div class="labActions">
  <input id="envImport" type="file" accept=".json,application/json" hidden>
- <button id="envReset" title="Restore the synthetic example">${icon('reset')} Reset</button>
- <button id="envLoad">Import <span data-editor></span></button>
- <button id="envExport">${icon('save')} Export <span data-editor></span></button>
- <button id="envOrbit" class="primary" title="Show the selected scenario in the main 3D viewer at this frame">${icon('spin')} <span data-editor></span> in 360°</button></div></div>
+ <div class="enFileBox">
+ <button id="envFiles" aria-expanded="false" aria-controls="envActions">Scenario files ${icon('down')}</button>
+ <div id="envActions">
+ <button id="envReset">${icon('reset')}<span></span></button>
+ <button id="envLoad">${icon('upload')}<span id="envLoadText"></span><span data-editor></span></button>
+ <button id="envExport" title="Save replay settings and original source as JSON">${icon('save')}<span id="envSaveText"></span><span data-editor></span></button>
+ <button id="envCsv" title="Export the full scripted drive for analysis at 30 Hz">${icon('save')}<span id="envCsvText"></span></button>
+ </div></div>
+ <button id="envCompare">${icon('compareData')}<span></span></button>
+ <button id="envOrbit" class="primary" title="Show the selected scenario in the main 3D viewer at this frame">${icon('spin')}<span data-editor></span><span id="envOrbitText"></span></button></div></div>
  <div id="envNotice" role="status" hidden></div>
  <div class="enStrategy">
  <div class="enModes" role="group" aria-label="Comparison mode">
@@ -79,8 +87,10 @@ function layout(rigs){
  <span class="enDuration">38 s</span>
  <select id="envChapter" aria-label="Jump to chapter">${options(chapters.map(c=>c[0]))}</select>
  <span class="enSteps"><button id="env119"></button><button id="env120"></button></span>
- <button id="envTop" aria-label="Show camera previews" title="Show camera previews">${icon('split')}</button>
+ <button id="envTop" aria-label="Show camera previews" title="Show camera previews">${icon('toTop')}</button>
  </div>
+ <div class="enWorkspace">
+ <div class="enView">
  <div class="enPair">${[0,1].map(i=>feed(i,rigs)).join('')}</div>
  <details class="enCompare labCard">
  <summary><span id="envDifference"></span><span id="envLensNote"></span></summary>
@@ -95,21 +105,26 @@ function layout(rigs){
  <div class="labCard"><table aria-label="Original and replay settings">
  <thead><tr><th>Setting</th><th>Original</th><th>Replay</th></tr></thead>
  <tbody>${comparison.map(([key,label])=>`<tr data-setting="${key}"><th scope="row">${label}</th><td></td><td></td></tr>`).join('')}</tbody>
- </table><div><p id="envProvenance"></p><p id="envContents"></p>
- <p>The original column shows only supplied values. Edits affect the replay until its next event. Each scenario keeps its own original.</p>
+ </table><div><div id="envJumps">First change </div><p id="envProvenance"></p><p id="envContents"></p>
+ <p>The original column shows only supplied values. Edits affect the replay until its next event.</p>
  <button id="envMissing">Try missing weather</button></div></div>
  </details>
+ </div>
  <div class="enPanels">
  <section class="labCard enOutdoor">
  ${tag(1,'Environment <small>Editing <span data-editor></span> · <b id="envPeriod"></b></small>')}
+ <button id="envAdjust" class="enDisclosure" aria-controls="envFine" aria-expanded="false">${icon('weather')} Weather &amp; lighting ${icon('down')}</button>
+ <div id="envFine">
  <div class="enPeriods">${periods.map(p=>`<button data-period="${p}">${p}</button>`).join('')}</div>
  ${conditionButtons()}
  <div class="enLevels">${outdoor.map(range).join('')}</div>
  <label class="enField">Exterior lamps<input id="envLamps" type="checkbox"></label>
- <p>Edits change the replay from this frame until the next event.</p>
+ <p>Edits change the replay from this frame until the next event.</p></div>
  </section>
  <section class="labCard enInside">
  ${tag(2,'Cabin <small>Editing <span data-editor></span></small>')}
+ <button id="envCabin" class="enDisclosure" aria-controls="envTrim" aria-expanded="false">${icon('seat')} Cabin &amp; camera ${icon('down')}</button>
+ <div id="envTrim">
  ${cabin.map(range).join('')}
  <label class="enField">Shirt<select id="envShirt">${options(['Rust','Slate','Ivory'])}</select></label>
  <label class="enField">Lower sun visor<input type="checkbox" id="envVisor"></label>
@@ -118,7 +133,7 @@ function layout(rigs){
  <div id="envGeometry"><table><thead><tr><th>Point</th><th>Scenario A</th><th>Scenario B</th></tr></thead>
  <tbody>${names.map(n=>`<tr><th>${n}</th><td></td><td></td></tr>`).join('')}</tbody></table>
  <div></div><div></div></div>
- <button id="envEditCamera">Edit in Camera coverage</button></details>
+ <button id="envEditCamera">Edit in Camera coverage</button></details></div>
  </section>
  <section class="labCard enSystem">
  ${tag(3,'Behaviour &amp; system <small>Shared</small>')}
@@ -129,14 +144,17 @@ function layout(rigs){
  <p id="envActual">Measured pose, gaze and commands · not recorded</p>
  </section>
  </div>
- <div class="labNote">RGB illustration only. Both cameras sample the same scripted moment. The same scripted pose, speed and commands apply to A and B. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ </div>
+ <div class="labNote">RGB illustration only. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
  <details class="enGuide labCard"><summary>Scenario settings &amp; replay method</summary>
- <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. In the synthetic example, F119 arrives after F120. Select each to check the change at 4 s.</p>
+ <p>Save JSON to reopen the weather and cabin timeline. Analysis CSV samples the entire 38-second script at 30 Hz with the current camera and control mode, including frames you have not played. These are simulated values. Keep the JSON with the CSV for source details.</p>
+ <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. To try the lighting change at 4 s, download the synthetic example below and import it. In that file, F119 arrives after F120.</p>
  <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Use the same lens to isolate one change.</p>
- <p>Explore shows both scenarios equally. With baseline adds the difference from the chosen scenario. Both timelines stay editable and keep moving. Each edit lasts until the next event on that side.</p>
+ <div class="enPairGuide"><p>Explore shows both scenarios equally. With baseline adds the difference from the chosen scenario. Both timelines stay editable and keep moving. Each edit lasts until the next event on that side.</p>
  <p>Edit separately keeps two separate replays. A preview link temporarily shows the other side as a copy of the selected scenario. Match copies all settings. Auto changes only lighting, pairing night with day and other times with night. A weather or lighting preset replaces just that part. Choose Edit separately to restore both replays.</p>
- <p>Import, export and 360° follow the selected editor. Export each scenario separately to save both.</p>
- <p>Export preserves the source, replay edits, supplied light readings and arrival times. Earlier files with overwritten weather show a gap until the next intact observation. Camera setups, comparison roles, temporary links and command assignments stay in the viewer. Lens codes such as A1 refer to Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
+ <p>Import, export and 360° follow the selected editor. Export each scenario separately to save both.</p></div>
+ <p>Export preserves the source, replay edits, supplied light readings and arrival times. Earlier files with overwritten weather show a gap until the next intact observation. JSON stores the environment alone. Lens codes such as A1 refer to Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
+ <button id="envViews">${icon('split')} Side-by-side preview</button>
  <button id="envExample">${icon('save')} Synthetic example</button>
  </details></div>`;
 }
@@ -161,6 +179,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const preview=cabinPreview(stage);
  host.innerHTML=layout(rigs);
  const $=s=>host.querySelector(s),get=key=>$('#'+id(key));
+ const lab=$('#environmentLab'),toggle=get('compare');
  const cards=[...host.querySelectorAll('.enFeed')],feeds=cards.map(c=>c.querySelector('.enCab canvas'));
  const play=get('play'),scrub=get('scrub'),chapter=get('chapter'),reference=get('reference');
  const file=get('import'),notice=get('notice'),mode=get('mode');
@@ -173,17 +192,36 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const rows=[...host.querySelectorAll('[data-compare]')];
  const editors=[...host.querySelectorAll('[data-editor]')];
  const baseline=get('baseline'),explore=get('explore'),compare=get('baselineMode');
+ const files=get('files'),actions=get('actions'),steps=$('.enSteps');
+ function fileMenu(show){
+  files.setAttribute('aria-expanded',show);
+  actions.hidden=!show&&!data.comparing;
+ }
+ files.onclick=()=>fileMenu(actions.hidden);
+ $('.enFileBox').onfocusout=e=>{if(!e.currentTarget.contains(e.relatedTarget))fileMenu(false)};
+ actions.addEventListener('click',e=>{
+  if(data.comparing||!e.target.closest('button'))return;
+  fileMenu(false);files.focus({preventScroll:true});
+ });
+ function dismiss(e){if(!e.target.closest('.enFileBox'))fileMenu(false)}
+ function escape(e){
+  if(e.key!=='Escape'||actions.hidden||data.comparing)return;
+  e.preventDefault();e.stopPropagation();fileMenu(false);files.focus();
+ }
+ document.addEventListener('pointerdown',dismiss);
+ document.addEventListener('keydown',escape,true);
  const fields=sides.map(side=>({
   edit:$('#environmentLab [data-edit="'+side+'"]'),light:get('light'+side),weather:get('weather'+side)
  }));
  let lastPair;
  let playing=false,dirty=true,start,token=0,previousEvent,previousOriginal;
  mode.value=interaction.mode;
+ if(params.get('compare')==='views'||sides.includes(params.get('baseline'))||sides.includes(params.get('edit')))data.comparing=true;
  if(sides.includes(params.get('baseline')))data.baseline=data.preferred=sides.indexOf(params.get('baseline'));
  if(sides.includes(params.get('edit')))data.active=sides.indexOf(params.get('edit'));
  function beginExample(){
-  const {traces,active,frame,link,baseline,preferred,lenses}=data;
-  data.beforeExample??={traces:traces.slice(),active,frame,link,baseline,preferred,lenses:lenses.slice()};
+  const {traces,active,frame,link,baseline,preferred,lenses,comparing}=data;
+  data.beforeExample??={traces:traces.slice(),active,frame,link,baseline,preferred,comparing,lenses:lenses.slice()};
   data.trace=missingWeatherTrace();data.frame=119;data.link='independent';
  }
  if(params.get('example')==='missing')beginExample();
@@ -220,13 +258,93 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   // Keep the first observation reachable even under a continuous override.
   const transition=firstWeather?.frame>0?firstWeather:
    trace.events.find((e,i)=>i&&e.settings.period!==trace.events[i-1].settings.period)??trace.events[1]??trace.sourceWeather?.[1];
+  get('jumps').hidden=data.comparing||!transition;
   for(const [i,btn] of [get('119'),get('120')].entries()){
    btn.hidden=!transition;
    if(!transition)continue;
    const n=transition.frame-1+i;
    btn.textContent='F'+n;btn.title=(i?'At transition':'Before transition')+' · '+sec(n/FPS);
-   btn.onclick=()=>seek(n);
+   btn.onclick=()=>{seek(n);if(!data.comparing){$('.enEvidence').open=false;host.scrollTop=0}};
   }
+ }
+ const disclosures=[get('adjust'),get('cabin')];
+ function showDetails(){
+  for(const button of disclosures){
+   button.hidden=data.comparing;
+   const content=$('#'+button.getAttribute('aria-controls'));
+   content.hidden=!data.comparing&&button.getAttribute('aria-expanded')==='false';
+  }
+ }
+ for(const button of disclosures)button.onclick=()=>{
+  button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true');
+  showDetails();
+ };
+ function setView(){
+  const {comparing,active}=data;
+  lab.classList.toggle('enSingle',!comparing);
+  showDetails();
+  fileMenu(false);
+  files.hidden=comparing;
+  if(comparing)get('top').before(steps);
+  else get('jumps').append(steps);
+  get('jumps').hidden=comparing||get('119').hidden;
+  get('views').hidden=comparing;
+  toggle.title=comparing?'Return to a single scenario':'Compare driving data with a baseline';
+  toggle.querySelector('span').textContent=comparing?'Single view':'Compare data';
+  get('intro').textContent=comparing?'Two scenarios share the same frame, driver and controls.':'Single scenario · 38-second scripted drive';
+  get('reset').querySelector('span').textContent=comparing?'Reset':'New scenario';
+  get('reset').title=comparing?'Reset both scenarios':'Start a clear daytime scenario at frame zero';
+  get('loadText').textContent=comparing?'Import':'Open replay JSON';
+  get('saveText').textContent=comparing?'Save':'Save replay JSON';
+  get('csvText').textContent=comparing?'Analysis CSV':'Export analysis CSV';
+  get('orbitText').textContent=comparing?'in 360°':'360° view';
+  for(const node of editors)node.hidden=!comparing;
+  for(const selector of ['.enStrategy','.enCompare','.enPairGuide','.enInside small','.enOutdoor small'])$(selector).hidden=!comparing;
+  $('.enSystem small').textContent=comparing?'Shared':'Scripted';
+
+  for(const [i,card] of cards.entries()){
+   const visible=comparing||active===i;
+   card.hidden=geometry[i].hidden=!visible;
+   fields[i].edit.hidden=!comparing;
+   const name=comparing?'Scenario '+sides[i]:'Driver';
+   card.setAttribute('aria-label',name+' view');
+   for(const [el,label] of [[fields[i].light,'lighting'],[fields[i].weather,'weather'],[choices[i],'camera']])
+    el.setAttribute('aria-label',name+' '+label);
+   for(const el of card.querySelectorAll('canvas'))el.setAttribute('aria-label',name+(el===feeds[i]?' RGB preview':' exterior illustration'));
+   const heading=$('#envGeometry thead tr').cells[i+1];
+   heading.textContent=comparing?'Scenario '+sides[i]:'Sightline';
+   heading.hidden=!visible;
+   for(const row of points)row.cells[i+1].hidden=!visible;
+  }
+  refreshPair();
+ }
+ function visualPair(enabled){
+  data.comparing=enabled;
+  if(!enabled)data.link='independent';
+  $('.enGuide').open=false;
+  host.scrollTop=0;message('');setView();
+ }
+ get('views').onclick=()=>visualPair(true);
+ const activeRig=()=>rigs.find(r=>r.id===data.lenses[data.active]);
+ const results=mountResults(host,{memory,download,back(pinned){
+  lab.hidden=false;host.scrollTop=0;dirty=true;
+  message(pinned?'Baseline saved in this tab. Start a new scenario or change the current one.':'');
+  toggle.focus({preventScroll:true});
+ }});
+ toggle.onclick=()=>{
+  if(data.comparing)return visualPair(false);
+  pause();token++;message('');
+  try{
+   results.open(data.trace,interaction.mode,activeRig());
+   lab.hidden=true;
+  }catch(e){message('Unable to compare this scenario. '+e.message,true)}
+ };
+ function setFeed(i,sky,linked){
+  const {light,weather}=fields[i];
+  light.value=sky.period;
+  weather.options[0].textContent=conditionLabel(sky);
+  weather.value=conditionName(sky);
+  light.disabled=weather.disabled=linked;
  }
  function updatePair(settings){
   const {active,baseline:base,preferred,link}=data;
@@ -239,17 +357,14 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   baseline.value=sides[preferred];
   get('rule').textContent=neutral?'No baseline':sides[1-base]+' compared with '+sides[base];
   for(const node of editors)node.textContent=selected;
-  for(const [i,{edit,light,weather}] of fields.entries()){
+  for(const [i,{edit}] of fields.entries()){
    const sky=settings[i],follows=linked&&i!==active;
    edit.setAttribute('aria-pressed',i===active);
    const action=follows?'Restore and edit':'Edit';
    edit.title=action+' scenario '+sides[i];
    edit.setAttribute('aria-label',edit.title);
    edit.textContent=(follows?'Restore ':i===active?'Editing ':'Edit ')+sides[i];
-   light.value=sky.period;
-   weather.options[0].textContent=conditionLabel(sky);
-   weather.value=conditionName(sky);
-   light.disabled=weather.disabled=follows;
+   setFeed(i,sky,follows);
    const flags=cards[i].querySelector('.enFlags');
    flags.firstChild.hidden=i!==base;
    flags.lastChild.hidden=!follows;
@@ -346,12 +461,17 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   if(data.beforeExample){
    Object.assign(data,data.beforeExample);delete data.beforeExample;
   }else beginExample();
-  seek(data.frame);markers();$('.enEvidence').open=false;host.scrollTop=0;
+  seek(data.frame);setView();markers();$('.enEvidence').open=false;host.scrollTop=0;
  };
  get('reset').onclick=()=>{
   delete data.beforeExample;
-  token++;Object.assign(data,initialEnvironment());message('');seek(0);markers();
-  for(const el of choices)el.selectedIndex=0;
+  token++;
+  if(data.comparing){
+   Object.assign(data,initialEnvironment({demo:data.demo}),{comparing:true});
+  }else{
+   data.trace=freshScenario();
+  }
+  message('');seek(0);setView();markers();
  };
  get('load').onclick=()=>file.click();
  file.onchange=async()=>{
@@ -365,13 +485,22 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    if(request!==token)return;
    delete data.beforeExample;
    data.trace=trace;seek(0);markers();
-   message(`Loaded ${trace.events.length} replay events from ${source.name} into scenario ${sides[data.active]}.`);
+   message(`Loaded ${trace.events.length} replay events from ${source.name}${data.comparing?' into scenario '+sides[data.active]:''}.`);
   }catch(e){if(request===token)message('Import rejected. '+e.message,true)}
  };
- get('export').onclick=()=>download('DriverScope-environment-'+sides[data.active]+'.json',encodeTrace(data.trace));
+ function fileStem(){
+  if(data.comparing)return 'DriverScope-environment-'+sides[data.active];
+  const {settings}=data.trace.events[0];
+  return 'DriverScope-'+settings.period+'-'+conditionLabel(settings)+(data.trace.events.length>1?'-sequence':'');
+ }
+ get('export').onclick=()=>download(fileStem()+'.json',encodeTrace(data.trace));
+ get('csv').onclick=()=>{
+  download(fileStem()+'.csv',scenarioCSV(data.trace,interaction.mode,activeRig()));
+ };
  get('example').onclick=()=>download('synthetic-environment.json',encodeTrace(syntheticTrace()));
- markers();
- if(params.get('play')==='1')play.click();
+ setView();markers();
+ if(params.get('compare')==='data'||params.get('compare')==='1')toggle.click();
+ else if(params.get('play')==='1')play.click();
 
  function showScript({state,human,output}){
   const owner=active=>active?'Human':'Machine';
@@ -404,16 +533,19 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    previousOriginal=original;
   }
   if(event!==previousEvent){controls(current);previousEvent=event}
-  const settings=pairAt(data);
-  // The two tracks can change at different capture frames. Repaint controls
-  // on either event, without repeatedly rebuilding them during playback.
-  if(!lastPair||settings.some((s,i)=>s!==lastPair[i]&&(i===data.active||data.link==='independent'))){
-   updatePair(settings);lastPair=settings;
+  const {active,comparing}=data;
+  const indices=comparing?[0,1]:[active];
+  const settings=comparing?pairAt(data):[current];
+  // The second timeline is sampled and rendered only in comparison.
+  if(!lastPair||settings.some((s,i)=>s!==lastPair[i]&&(!comparing||i===active||data.link==='independent'))){
+   if(comparing)updatePair(settings);
+   else setFeed(active,current,false);
+   lastPair=settings;
   }
   setRange(scrub,frame);
   get('stamp').textContent=`F${frame} · ${sec(time)}`;
   get('arrival').textContent='Camera arrival · '+sec(arrival);
-  get('source').textContent=sides[data.active]+' · '+trace.source+' · '+FPS+' Hz';
+  get('source').textContent=(comparing?sides[active]+' · ':'')+trace.source+' · '+FPS+' Hz';
   $('#envLux b').textContent=cabinLux==null?'not recorded':cabinLux+' lx';
 
   // One scripted state drives both cameras. The sky and cabin light never
@@ -422,11 +554,11 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   showScript(script);
   const pose=stage.driver.pose(script.state);
   stage.pedals.setPose(script.state);stage.wheel.setSteer(pose.steer);
-  const pair=data.lenses.map(id=>rigs.find(r=>r.id===id)),cameras=pair.map(r=>r.camera);
+  const pair=indices.map(i=>rigs.find(r=>r.id===data.lenses[i])),cameras=pair.map(r=>r.camera);
   const observations=assessSet(cameras,pose,stage);
-  renderFeeds(stage,pose,cameras,feeds,null,(i,render)=>preview.draw(settings[i],render));
-  for(const [i,card] of cards.entries()){
-   const rig=pair[i],sky=settings[i];
+  renderFeeds(stage,pose,cameras,indices.map(i=>feeds[i]),null,(i,render)=>preview.draw(settings[i],render));
+  for(const [index,i] of indices.entries()){
+   const card=cards[i],rig=pair[index],sky=settings[index];
    const road=card.querySelector('.enRoad');
    const desired=Math.round(road.width*road.clientHeight/Math.max(1,road.clientWidth));
    if(road.height!==desired)road.height=desired;
@@ -434,13 +566,13 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';
    card.querySelector('.enFov').textContent=rig.meta.fov+'° FOV';
    card.querySelector('.enSky').textContent=sky.period+' · '+conditionLabel(sky);
-   const samples=preview.inspect(observations[i],rig,sky.visor);
+   const samples=preview.inspect(observations[index],rig,sky.visor);
    const invalid=samples.find(s=>s.status==='invalid');
    const badge=card.querySelector('.enPoints');
    badge.classList.toggle('invalid',!!invalid);
    badge.textContent=invalid?.reason||samples.filter(s=>s.status==='visible').length+' / 6 points clear';
    const {position,target}=rig.meta;
-   geometry[i].textContent=`Scenario ${sides[i]} · ${rig.name} · ${rig.meta.fov}°\nMount (${position.map(n=>+(n*100).toFixed(2)).join(', ')}) cm → (${target.map(n=>+(n*100).toFixed(2)).join(', ')}) cm`;
+   geometry[i].textContent=(comparing?'Scenario '+sides[i]+' · ':'')+`${rig.name} · ${rig.meta.fov}°\nMount (${position.map(n=>+(n*100).toFixed(2)).join(', ')}) cm → (${target.map(n=>+(n*100).toFixed(2)).join(', ')}) cm`;
    samples.forEach((sample,j)=>{
     const cell=points[j].cells[i+1];
     cell.textContent=sample.status==='blocked'?sample.reason:status[sample.status];
@@ -448,7 +580,12 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    });
   }
  }
- return {invalidate(){dirty=true},close(){token++;preview.dispose()},tick(now){
+ return {invalidate(){dirty=true},close(){
+  token++;results.close();preview.dispose();
+  document.removeEventListener('pointerdown',dismiss);
+  document.removeEventListener('keydown',escape,true);
+ },tick(now){
+  if(lab.hidden)return;
   if(playing){
    const n=Math.max(0,Math.floor((now-start)*FPS/1000));
    if(n!==data.frame){data.frame=Math.min(FRAMES-1,n);dirty=true}

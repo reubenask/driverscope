@@ -4,11 +4,30 @@ The branch `preview/v5-camera-placement` is a separate worktree based on v4 at `
 
 Run `npm run build`, then `PORT=5195 node tools/serve.mjs`. Open [DriverScope](http://127.0.0.1:5195/) and choose **Labs**. The existing Experimental button still opens the six v4 studies. Building with `npm run build:pages` writes the local static bundle for packaging tests only.
 
-## Choosing how to compare
+## One scenario at a time
 
-[Explore without a baseline](http://127.0.0.1:5195/?lab=environment&frame=180) · [Compare with B as the baseline](http://127.0.0.1:5195/?lab=environment&frame=180&baseline=B)
+[Open the single scenario](http://127.0.0.1:5195/?lab=environment) · [Open the data comparison](http://127.0.0.1:5195/?lab=environment&compare=data)
 
-Open **Labs → Environment & scenario**. Both scenarios advance on the same 38-second clock. A and B name the two replays. A1, B1 and B2 identify camera setups, so both scenarios can use the same A1 lens. The sample conditions change at F120 in both replays. Start at F180 to try your own weather for the remaining drive.
+**Labs → Environment & scenario** opens a single driver and a single camera. A new scenario holds clear daylight for the entire 38-second drive. Changing a setting pauses at the current frame and creates a replay event. Choose settings at frame zero for a constant run. To introduce rain halfway through, seek to 19 seconds and select Rain. Expand **Weather & lighting** or **Cabin & camera** only when you need the detailed adjustments. **360° view** carries the current frame, playback state and appearance to the orbit viewer.
+
+**Scenario files** contains New scenario, Open replay JSON, Save replay JSON and Export analysis CSV. Save your edits before starting a new scenario, opening another file or reloading. Replay JSON preserves the environment timeline and source details. The analysis CSV includes the entire script, even if you played only part of it. The selected mode and camera apply to every row of that export.
+
+## Comparing behaviour
+
+Select **Compare data**. The editor pauses and the table compares all 1,140 frames. The default baseline is a clear day with manual control. The test is your current scenario. You can compare sequential runs in two ways.
+
+- **Within a session**, choose **Use current as baseline**. Start the next scenario under **Scenario files**. Compare data keeps the first summary fixed while you change the test. The saved baseline is a summary held in this tab until reload.
+- **Across sessions**, export the analysis CSV for each run. In the Baseline and Test lists, choose **Open CSV file…**. The files stay local. Invalid files leave the current comparison intact. **Table CSV** exports the comparison at full precision.
+
+The table subtracts baseline from test. It summarizes road-ahead gaze, eyes closed excluding blinks, mean speed, total absolute steering travel, time with a positive brake input and peak brake percentage. It reports exposure to rain separately. Durations count half-open frame intervals at 30 Hz. The 38-second script keeps behaviour fixed when appearance changes, so changing clear weather to rain alone produces no driving differences. These synthetic summaries cannot establish a human response or a safety outcome.
+
+The analysis reader accepts DriverScope simulation CSVs of up to 2 MiB, with the original header, script version, consistent camera, authority, units and frames 0–1139. It checks format and values. It cannot authenticate a file. The comparison accepts no live sensors, real participant data or continuous-drive files. Unknown source fields, arrival times and cabin illuminance remain **not recorded**. Replay JSON retains free-text provenance separately.
+
+## Optional visual inspection
+
+[Open the paired lighting example](http://127.0.0.1:5195/?lab=environment&compare=views&example=transition&frame=119) · [Choose B for visual differences](http://127.0.0.1:5195/?lab=environment&baseline=B&example=transition&frame=180)
+
+The previous paired camera tool is under **Scenario settings & replay method → Side-by-side preview**. A and B name the two replays. A1, B1 and B2 identify camera setups. Both cameras share the script clock. Only the optional lighting example schedules a switch at F120. **Single view** returns to the selected scenario.
 
 - **Explore** gives the two scenarios equal status. Expand the settings row below the cameras to see both values without signed differences.
 - **With baseline** adds a baseline selector and a signed column. Pick A to show B − A, or B to show A − B. Neither choice freezes a frame or changes a scene. The most recent choice returns when you re-enable this mode.
@@ -28,7 +47,7 @@ In **Labs → Environment & scenario**, open **Source details → Try missing we
 | At F120 choose Dusk and 72% rain | Day, 0% rain | Dusk override, 72% rain | 4.020 s |
 | Return to F119 | not recorded | Night override from F0 | 4.100 s |
 
-**Source details** shows the supplied values and editable replay for the selected capture frame. Blue shading marks differences. The settings table above it compares the two displayed scenarios. Open **A in 360°** or **B in 360°** to orbit the selected replay. Its original weather remains in the weather menu. Camera arrival times never determine the weather.
+**Source details** shows supplied values and the editable replay for the current capture frame. Blue shading marks differences. Use **First change** to step across a transition. **360° view** transfers this replay to the main viewer and retains access to original weather in the menu. Camera arrivals never determine the weather.
 
 ## Continuous drive
 
@@ -52,7 +71,7 @@ Mirror and instrument glances, wheel corrections and blinks use separate reprodu
 [Open two seconds before the rain](http://127.0.0.1:5195/?weather=Day&event=Rain&after=300&elapsed=298) and press Play. Drag the driver to orbit or select **360°** for automatic rotation. [Try snow in daylight](http://127.0.0.1:5195/?weather=Day&condition=Snow&time=5.45), [wind at dusk](http://127.0.0.1:5195/?weather=Dusk&condition=Windy&time=5.45) or [a repeatable surprise sequence](http://127.0.0.1:5195/?weather=Day&event=Surprise&seed=1). These are local links for this Mac.
 
 - **Fixed conditions** — Open the weather icon next to 360°. Choose lighting and weather independently. Clear, Cloudy, Windy, Rain, Snow and Fog set five sliders together. Adjust them to mix conditions. The original view opens in Studio. Weather changes leave the scripted controls, driver pose and monitoring geometry alone. The visor is a separate physical occluder.
-- **Follow scenario A / B** uses the selected 38-second lab timeline. The initial A switches from Day to Night at F120. B switches from Night to Day. The 360° button transfers the current lab frame and playback state. **Apply to A & compare** or **Apply to B & compare** writes a fixed look at the current driver frame in memory. Export JSON in the lab to keep it. Main-view hand overrides are local to that viewer.
+- **Follow scenario** uses the selected 38-second lab timeline. The 360° button transfers the lab frame and playback state. **Apply to scenario** writes a fixed look at the current driver frame in memory. Save the replay JSON in the lab to keep it. Main-view hand overrides are local to that viewer.
 - **Continuous drive** uses the same 360° view. Weather and driver motion progress across the full selected duration. Only the optional Repeat button restarts a completed drive.
 - **How to interpret it** — A scheduled event lasts 45 seconds, including four-second fades. Surprise events use a seeded sequence with variable onset and duration. Cloud travel and precipitation offsets integrate wind over elapsed time. The same simulated distance drives the road and wheels. Choosing a different time of day within a run changes the lighting alone.
 - **Replaying an example** — The URL accepts `weather=Day` (or Dawn, Dusk, Night, Trace), optional fixed `condition=Snow`, `event=Steady`, `event=Rain&after=300&elapsed=298` or `event=Surprise&seed=1`. Event start and elapsed position use whole seconds. Set `minutes=10` for duration and `response=fixed` for Weather only. The 38-second lab JSON format remains separate. **End run & hold weather** returns to the demo with the current appearance. Applying that look to the trace saves only the single state. A newly generated surprise sequence lasts in memory until replaced or reloaded.
@@ -115,7 +134,7 @@ Both rows passed independently with a known +250 ms device clock offset and with
 
 ## Environment & scenario
 
-[Open the paired replay just before the change](http://127.0.0.1:5195/?lab=environment&frame=119) or open **Labs → Environment & scenario** in the main viewer. This fifth lab uses the same driver, 38-second script, lighting rig, camera projections and landmark checks as the rest of v5. All work since `f47bb81` is local to the preview branch.
+[Open the paired replay just before the change](http://127.0.0.1:5195/?lab=environment&compare=views&example=transition&frame=119) or use **Side-by-side preview** under the replay method notes. This fifth lab uses the same driver, 38-second script, lighting rig, camera projections and landmark checks as the rest of v5. All work since `f47bb81` is local to the preview branch.
 
 1. **Match the views.** Start with A1 in both panels. **Conditions → Edit separately** is the default. Optionally choose **Match A** or **Match B** to temporarily copy the edited side onto the other view. **Auto** keeps the same weather, swaps Night for Day and pairs other periods with Night. Choosing a period keeps the editor’s weather. A weather preset keeps its lighting. A linked preview holds the independent replay in memory. Choose **Edit separately** to restore it. The forward panorama above each driver is separate from the monitoring lens. The shaded side margins are outside its 16∶9 image. Select B2 for the default footwell view.
 2. **Change the environment.** Select a preset or adjust the sun, weather, glare and lamps. Each change pauses playback and inserts or replaces a complete replay state at that frame. Seeking back retrieves the state then in force. Time-of-day buttons change the sun, glare and lamps. Weather buttons change cloud, rain, snow, fog and wind. Both retain the cabin. Bearing is relative to the driver. The altitude scale is compressed in the panorama. Fog changes distant contrast. Snow, wind and wet-looking roads are illustrative. The road scrolls using midpoint integration of scripted speed. This 38-second lab holds driving behaviour fixed. The main 360° viewer separately offers a modeled response in continuous drives.
@@ -152,7 +171,7 @@ For a recording without a weather sidecar, supply `sourceWeather: []` and a comp
 | `cabinLux` | Null when absent, otherwise an explicitly supplied 0–1,000,000 lx on this exact frame. Never held across frames or fed back into lighting. Include a full state at every supplied measurement. |
 | `arrivals` | Optional array in unique increasing capture-frame order. Each entry contains `frame`, `time` and `arrival` in the same seconds clock, from capture time to 86,400 s. An absent record has no implied delivery time. Delivery order can differ from capture order. |
 
-### No-hardware timing check for the default v1 example
+### No-hardware timing check for the optional v1 lighting example
 
 | Capture | Simulated camera arrival | Active event | Appearance |
 | --- | --- | --- | --- |
@@ -180,6 +199,17 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 
 ## Local test evidence
 
+### Single scenario and baseline data
+
+The new entry tests cover opening the lab, creating a run at F0, playing and seeking, editing at F180, exporting all 1,140 frames, loading the replay, switching cameras and returning from 360°. The comparison tests save the current run as a baseline and load two CSVs separately through the file chooser. Reversing wet and dry tests gives +38.00 s and −38.00 s of rain exposure, with zero change in scripted mean speed. A synthetic file with a known 25 km/h mean changes the table and its export. Invalid import tests preserve the previous values.
+
+- [Single driver](tools/.checks/single/desktop-default.png) · [Phone view](tools/.checks/single/phone.png) · [Files menu at 320 px](tools/.checks/alignment/single-files-320.png)
+- [Baseline data](tools/.checks/baseline-data/desktop.png) · [Phone comparison](tools/.checks/baseline-data/phone.png) · [Rejected CSV](tools/.checks/baseline-data/phone-rejected.png)
+
+The numeric tests exercise all four control modes, missing source weather, measured zero lux, a hand-calculated signal fixture and 53 rejected inputs. Camera calibration or physical behaviour was outside this software check.
+
+Both local builds and 44 checks passed for this revision. Logs and exit codes are in `tools/.checks/scenario-final/`. The browser checks used Chromium on this Mac with simulated phone and tablet viewports. They cover the entry through Labs, camera handoff, keyboard dismissal, the real file chooser in the comparison, nonzero behaviour differences, rejected inputs and desktop and phone layouts.
+
 ### Paired scenarios
 
 The deterministic fixture in `tools/check-scenario-study.mjs` checks all 1,140 capture frames with no baseline, A and B. It covers signs, circular bearings, temporary links, missing source values, reverse seek and reset. The browser fixture in `tools/check-scenario-pair.mjs` enters through Labs, checks per-side exports and visor occlusion, switches modes during playback and returns from B in 360°. See [Explore](tools/.checks/scenarios/desktop-explore.png), [B as baseline](tools/.checks/scenarios/baseline-link.png), [phone](tools/.checks/scenarios/phone-baseline.png) and [signed differences](tools/.checks/scenarios/phone-difference.png). These are scripted local tests using synthetic inputs.
@@ -188,7 +218,7 @@ Both builds and 40 checks passed in this revision. The paired replay test loaded
 
 ### Control alignment
 
-[Open the viewer](http://127.0.0.1:5195/) or [check Environment dropdowns](http://127.0.0.1:5195/?lab=environment&frame=119). Native selection, keyboard input and the system arrow in forced-colors mode remain available. The new `tools/check-alignment.mjs` checks the icon artwork, logo, button centers, arrow placement and longest built-in option labels across 23 selects in the viewer and five labs. Chromium passed at 320, 360, 390, 501, 720, 844, 1024 and 1440 CSS pixels with a 2× device scale. See the [weather menu](tools/.checks/alignment/weather.png), [compact viewer](tools/.checks/alignment/viewer-844.png) and [phone controls](tools/.checks/alignment/environment-320.png). Test logs for this interface revision are in `tools/.checks/pair-final/`.
+[Open the viewer](http://127.0.0.1:5195/) or [check Environment dropdowns](http://127.0.0.1:5195/?lab=environment&frame=119). Native selection, keyboard input and the system arrow in forced-colors mode remain available. The new `tools/check-alignment.mjs` checks the icon artwork, logo, button centers, arrow placement and longest built-in option labels across 25 selects in the viewer and five labs. Chromium passed at 320, 360, 390, 501, 720, 844, 1024 and 1440 CSS pixels with a 2× device scale. See the [weather menu](tools/.checks/alignment/weather.png), [compact viewer](tools/.checks/alignment/viewer-844.png) and [phone controls](tools/.checks/alignment/environment-320.png). Test logs for this interface revision are in `tools/.checks/scenario-final/`.
 
 ### Source weather revision
 
@@ -230,6 +260,13 @@ The final check logs and exit statuses are in `tools/.checks/source-final/`. The
 
 Additional local captures show [weather controls](tools/.checks/changing-weather/desktop.png), [the same frame in rain and clear weather](tools/.checks/changing-weather/comparison.png), [snow](tools/.checks/changing-weather/Snow.png), [mobile](tools/.checks/changing-weather/run-390.png), [dual coverage](tools/.checks/orbit-environment/coverage-1440x900.png) and [4K night render](tools/.checks/orbit-environment/night-4k.png). These visual checks do not validate real camera response, measured light or changes in driving performance.
 
+## Single scenario and data comparison changes since c24bdb6
+
+- `app.js` and `environment-clock.js` provide the steady default. The earlier transition fixture is available with `example=transition`.
+- `environment-lab.js`, `environment-lab.css`, `icons.js` and `orbit-environment.js` provide the editor, collapsed controls, optional dual preview and single-camera rendering.
+- `environment-analysis.js` exports the timed simulation table. `environment-summary.js` validates and summarizes the file. `environment-results.js` handles the baseline and test choices, deltas and download.
+- The four new checks cover analysis, numeric summaries, single-scenario playback and baseline comparison. Existing lab and timing checks explicitly select the dual view or the scheduled transition when needed. `index.html` is a local rebuild.
+
 ## Source weather changes since cf99b2c
 
 - `environment-study.js` preserves observations and checks v1 and v2 files. `environment-lab.js`, `environment-lab.css` and `orbit-environment.js` separate the original source from replay controls. `index.html` is the regenerated local static build.
@@ -257,7 +294,7 @@ Additional local captures show [weather controls](tools/.checks/changing-weather
 
 ## Files changed relative to v4
 
-79 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+86 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
@@ -274,12 +311,15 @@ continuous-speed.js
 coverage-study.js
 coverage.js
 drive-lab.css
+environment-analysis.js
 environment-clock.js
 environment-lab.css
 environment-lab.js
 environment-light.js
+environment-results.js
 environment-road.js
 environment-study.js
+environment-summary.js
 environment-weather.js
 examples/synthetic-clean.csv
 examples/synthetic-environment.json
@@ -309,23 +349,27 @@ sync-lab.css
 sync-lab.js
 sync-study.js
 tools/check-alignment.mjs
+tools/check-baseline-data.mjs
 tools/check-comprehension-lab.mjs
 tools/check-comprehension-study.mjs
 tools/check-continuous-drive.mjs
 tools/check-continuous-pose.mjs
 tools/check-continuous-speed.mjs
 tools/check-coverage-study.mjs
+tools/check-environment-analysis.mjs
 tools/check-environment-lab.mjs
 tools/check-environment-light.mjs
 tools/check-environment-provenance.mjs
 tools/check-environment-source.mjs
 tools/check-environment-study.mjs
+tools/check-environment-summary.mjs
 tools/check-interaction-lab.mjs
 tools/check-interaction-study.mjs
 tools/check-labs.mjs
 tools/check-orbit-environment.mjs
 tools/check-placement.mjs
 tools/check-scenario-pair.mjs
+tools/check-scenario-single.mjs
 tools/check-scenario-study.mjs
 tools/check-suite.mjs
 tools/check-sync-data.mjs

@@ -2,14 +2,21 @@ import {pedalsAt} from './motion.js';
 import {FPS,FRAMES,eventAt,preset,syntheticTrace} from './environment-study.js';
 import {conditionPatch} from './environment-weather.js';
 
-export function initialEnvironment(){
- // Two separate fixtures start in contrasting light. Neither is derived
- // from the other during playback unless a temporary link is requested.
- const second=syntheticTrace();
- second.provenance='DriverScope · night to day lighting example';
- for(const {settings} of second.events)Object.assign(settings,opposite(settings));
+export function freshScenario(period='Day'){
+ // Start without scheduled changes or the demo's simulated late arrivals.
+ const trace=syntheticTrace();
+ return {...trace,provenance:'DriverScope · steady '+period.toLowerCase()+' example',
+  events:[{...trace.events[0],settings:{...preset(period),...conditionPatch('Clear')}}],arrivals:[]};
+}
+export function initialEnvironment({demo=false}={}){
+ const first=demo?syntheticTrace():freshScenario();
+ const second=demo?syntheticTrace():freshScenario('Night');
+ if(demo){
+  second.provenance='DriverScope · night to day lighting example';
+  for(const {settings} of second.events)Object.assign(settings,opposite(settings));
+ }
  return {
-  traces:[syntheticTrace(),second],active:0,frame:0,lenses:['A1','A1'],
+  traces:[first,second],active:0,frame:0,lenses:['A1','A1'],comparing:false,demo,
   baseline:null,preferred:0,link:'independent',
   // The orbit viewer and file operations follow the editor, never the baseline.
   get trace(){return this.traces[this.active]},
