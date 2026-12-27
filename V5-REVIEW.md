@@ -4,15 +4,32 @@ The branch `preview/v5-camera-placement` is a separate worktree based on v4 at `
 
 Run `npm run build`, then `PORT=5195 node tools/serve.mjs`. Open [DriverScope](http://127.0.0.1:5195/) and choose **Labs**. The existing Experimental button still opens the six v4 studies. Building with `npm run build:pages` writes the local static bundle for packaging tests only.
 
+## Continuous drive
+
+[Play the approach to rain](http://127.0.0.1:5195/?weather=Day&minutes=10&event=Rain&after=300&elapsed=298) or [start a 3-minute surprise run](http://127.0.0.1:5195/?weather=Day&event=Surprise&minutes=3&seed=8). Press Play. In the weather menu, open **Continuous drive**, select any whole number of minutes from 1 through 30 and start a drive. The camera, vehicle, driver, weather, pedal chart and exported screenshot use a single elapsed time. Previous and Next jump to glances. Press **38 s demo** to restore the demonstration chapters. All research labs keep their original scenarios.
+
+- **Steady** keeps the current weather. The modeled driver starts at a speed adjusted for the initial conditions.
+- **Scheduled weather** starts clear. Select Cloudy, Rain, Snow, Fog or Windy. Set the start in elapsed seconds, leaving at least 45 seconds for the event. A blue band marks the interval under the scrubber. **See onset** starts playback two seconds before the change.
+- **Surprise** chooses intermittent events. Their bands appear as the events unfold. **Next change** advances through the run. **Replay** reuses the sequence. A new surprise drive draws another sequence.
+- **Modeled response** is the default. For a matched comparison, select **Weather only**. The viewer pauses at the same instant, swaps complete simulated trajectories and shows both speeds. The same head-turn opportunities, lighting and weather are used across modes. Speed changes affect distance, so the two versions can be at different positions on the road. The comparison does not estimate a causal effect from participant data.
+
+### Interpreting the response
+
+The cruise profile uses small variations about 48.5 km/h and integrates speed to obtain distance. After a modeled 1.1 s delay, the driver eases off the accelerator over a 10.4 s transition. The same timing governs recovery. The intended speed difference in km/h uses the largest of 0.125 × rain, 0.16 × snow, 0.17 × (fog − 10), 0.07 × (wind − 20) and zero, capped at 13.2. Inputs are the authored slider percentages for the selected event. A weather category starts a timed change. Instantaneous pixel brightness never determines speed. The cloudy preset has no speed effect.
+
+For the scheduled rain example, peak reduction is 10 km/h relative to Weather only. At 05:12, modeled speed is 40.5 km/h and the comparison speed is 50.5 km/h. The model uses a simplified resistance curve to derive accelerator travel from speed and acceleration. The right foot stays on the accelerator as it eases off. No brake input is needed in these authored cruise examples. Deliberate braking remains in the 38-second demonstration.
+
+Mirror and instrument glances, wheel corrections and blinks use separate reproducible timing sequences. The response gently reduces steering excursions and shortens glances away from the road. This is an illustrative hypothesis. Timing, speed, steering, glance duration and pedal coefficients have no participant calibration. The simulation has no measured tire grip, lane dynamics or live traffic. It cannot establish a safe speed or predict a person's reaction. For validation, collect matched simulator runs with synchronized event onset, speed, pedal position, steering angle and eye tracking. Compare reaction delay, maximum speed change and recovery on held-out drives against the fixed-driving baseline.
+
 ## Weather in the 360° viewer
 
 [Open two seconds before the rain](http://127.0.0.1:5195/?weather=Day&event=Rain&after=300&elapsed=298) and press Play. Drag the driver to orbit or select **360°** for automatic rotation. [Try snow in daylight](http://127.0.0.1:5195/?weather=Day&condition=Snow&time=5.45), [wind at dusk](http://127.0.0.1:5195/?weather=Dusk&condition=Windy&time=5.45) or [a repeatable surprise sequence](http://127.0.0.1:5195/?weather=Day&event=Surprise&seed=1). These are local links for this Mac.
 
 - **Fixed conditions** — Open the weather icon next to 360°. Choose lighting and weather independently. Clear, Cloudy, Windy, Rain, Snow and Fog set five sliders together. Adjust them to mix conditions. The original view opens in Studio. Weather changes leave the scripted controls, driver pose and monitoring geometry alone. The visor is a separate physical occluder.
 - **Follow trace** — The 38-second lab timeline drives the appearance. The built-in example switches from Day to Night at F120. **View in 360°** transfers the current lab frame and playback state. **Apply to trace & compare** writes a fixed look at the current driver frame in memory. Export JSON in the lab to keep it. Main-view hand overrides are local to that viewer.
-- **Changing weather** — The 10-minute run starts clear in the chosen lighting. Choose a scheduled event and an onset from 0 to 540 seconds, or choose Surprise. **See onset** starts playback two seconds before a scheduled change. **Next change** advances through a surprise run. **Replay** reuses its sequence. Starting a new surprise run generates another sequence. Desktop shows the run clock alongside the weather icon. The lower clock shows the 38-second driver loop. The normal scrubber moves within that loop. Use the weather menu scrubber to move anywhere in the 10 minutes.
-- **How to interpret it** — A scheduled event lasts 45 seconds, including four-second fades. Surprise events use a seeded sequence with variable onset and duration. This is a demonstration, without measured weather probabilities. Cloud travel and precipitation offsets integrate wind over elapsed time to prevent jumps during transitions. Scripted speed determines distance. Every 38 seconds the driver and vehicle response restart, including the braking sequence. This does not represent a continuous recorded drive or a human reaction to the weather.
-- **Replaying an example** — The URL accepts `weather=Day` (or Dawn, Dusk, Night, Trace), optional fixed `condition=Snow`, or `event=Rain&after=300&elapsed=298`. A surprise URL uses `event=Surprise&seed=1`. Event start and elapsed position use whole seconds. A changing run is separate from the 38-second JSON format. **End run & hold weather** pauses on the current appearance. Applying that look to the trace saves only the single state, without the longer run. A new surprise sequence lasts in memory until replaced or reloaded.
+- **Continuous drive** uses the same 360° view. Weather and driver motion progress across the full selected duration. Only the optional Repeat button restarts a completed drive.
+- **How to interpret it** — A scheduled event lasts 45 seconds, including four-second fades. Surprise events use a seeded sequence with variable onset and duration. Cloud travel and precipitation offsets integrate wind over elapsed time. The same simulated distance drives the road and wheels. Choosing a different time of day within a run changes the lighting alone.
+- **Replaying an example** — The URL accepts `weather=Day` (or Dawn, Dusk, Night, Trace), optional fixed `condition=Snow`, `event=Steady`, `event=Rain&after=300&elapsed=298` or `event=Surprise&seed=1`. Event start and elapsed position use whole seconds. Set `minutes=10` for duration and `response=fixed` for Weather only. The 38-second lab JSON format remains separate. **End run & hold weather** returns to the demo with the current appearance. Applying that look to the trace saves only the single state. A newly generated surprise sequence lasts in memory until replaced or reloaded.
 
 ## Camera coverage and placement
 
@@ -120,7 +137,9 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 
 ## Local test evidence
 
-All 32 check scripts exited successfully on the 360° weather build at `72f09bc`. This includes all 29 checks from the first Environment review, the new 360° workflow, deterministic weather sequence and timed playback. The app used Chromium on this Mac. Phone checks used simulated browser sizes and touch, without physical handsets. Run both build commands above and leave the local preview server running. In another terminal, run the following from the preview directory with Chromium available to Playwright.
+All 35 check scripts exited successfully on the continuous-drive build at `515c18d`. The 32 earlier checks include updated assertions for continuous playback. Three new suites cover drive controls, pose and speed. Chromium ran on this Mac. Phone checks used simulated browser sizes and touch, without physical handsets.
+
+An additional uninterrupted one-minute playback at 2× completed at 01:00 with no rewinds and 0.70 simulated km. The 1,784 observed time changes included easing off, slowing, holding speed and recovery. Longer browser checks used targeted seeks and playback across boundaries. The in-app browser opened the 10-minute example at 04:58 with Modeled response enabled. Run both build commands above and leave the local preview server running. In another terminal, run the following from the preview directory with Chromium available to Playwright.
 
 ```sh
 export PREVIEW_URL=http://127.0.0.1:5195/
@@ -142,14 +161,25 @@ done
 | Environment clock and trace | All 1,140 frames, late arrival and reverse seeks, stable JSON bytes, exact-frame zero and missing values, 47 invalid trace cases plus malformed or oversized payloads. A synthetic 12.5 lx reading at F180 was absent at F181. A rejected file preserved the previous trace. |
 | Environment rendering | Matched F119 views differed by 5.97 mean absolute RGBA levels across day and night. Holding the reference at Night gave successive changes of 0.045, 0.063 and 0.067 on frames 118–121. Measurements used downsampled 128 × 72 buffers on this Mac. They are software checks only. Light and shirt state were restored after both successful and deliberately failed renders. Visor tests included finite segments, near clipping and invalid mounts. |
 | Main 360° | Day and Night differed by 52.29 mean absolute RGBA levels on the 144 × 90 sample. Camera dragging and automatic orbit worked during playback. The 119 → 120 → 119 seeks, dual camera counts, matching lab feeds, transfer back to 3D and 3840 × 2160 night export passed. |
-| Changing weather | Scheduled rain started fading in at 300 s, reached its 80% slider value at 304 s and returned to clear by 345 s. At 267 and 305 seconds, the script and telemetry matched with different rendered weather. Rewinding to 305 s reproduced the rainy image. Across 303.9 → 304 s the sampled image changed by 0.448 mean absolute RGBA levels. The last check straddled a 38 s loop boundary. |
-| Replay and clocks | Five scheduled conditions, 257 surprise seeds, 18,001 weather and wind samples in both directions, and integration checks across the fades passed. Browser tests used targeted seeks and playback through selected boundaries including 600 s. The in-app browser opened at Run 04:58 and Loop 00:32. No real sessions or physical sensors were involved. |
+| Changing weather | The scheduled shower starts at 300 s, reaches its 80% slider value at 304 s and clears by 345 s. At 267 and 305 seconds the driver no longer repeats the earlier pose. Rewinding to 305 s reproduced the image and telemetry. Across 303.9 → 304 s the sampled image changed by 1.459 mean absolute RGBA levels. The clock passed through 304 s without restarting. |
+| Replay and clocks | Five scheduled conditions, 257 surprise seeds, 18,001 weather and wind samples in both directions, and integration checks across fades passed. The 600 s run ended at 10:00. |
+| Longitudinal motion | 77,910 samples including 60, 137, 600 and 1,800 s runs. Checked speed and distance derivatives, accelerator range, transfer state, response delay, forward and reverse replay and continuity at the old 38 s boundaries. Rain from 300 s gave 49.55, 45.86, 40.53, 41.11 and 47.75 km/h at 300, 306, 312, 350 and 360 s. |
+| Driver pose | 54,001 samples at 30 Hz over 30 min. 201 glances, 387 blinks. Peak adjacent yaw and steering steps were 3.83° and 0.50°. Checked the former loop boundaries and repeatable reverse seeks. |
+| Continuous viewer | Started 1, 5, 10, 17 and 30 minute drives through the menu. Checked values at selected times and played through each end. The 10-minute rain example covered 7.96 simulated km. Tested 320–1440 px layouts, 4K PNG at 29:46, simultaneous cameras, orbit during playback, assisted camera framing, response switching, matched time and restoration of the original demo. |
 | Environment workflow | Entered from the root preview via Labs, played, paused and sought the script. Changed outdoor and cabin settings, verified unchanged commands and sightlines, compared the upper body with the footwell, switched labs and returned, edited the A1 field of view to 68° in 3D and verified both A1 and Viewer1 at F120. Reopened the direct link in the in-app browser and checked F119 → F120 → F119. |
 | Regression and navigation | All six Experimental views, single and dual coverage, playback, camera edits, keyboard access, saved pairs, legend, posture, steering, contact, eye sightlines, motion frames, local static build and 3840 × 2160 snapshot export passed. The dialog fit widths from 320 to 3840 px. The new RGB preview canvases are 800 × 450, copied from the shared viewport at the available display scale. They do not promise 4K camera images. The existing main viewer retains 4K export. |
 
-The final check logs and exit statuses are in `tools/.checks/weather-final/`. Local screenshots include [desktop](tools/.checks/environment/desktop.png), [phone](tools/.checks/environment/phone.png), [landscape](tools/.checks/environment/landscape.png), [visor](tools/.checks/environment/weather.png), [sightlines](tools/.checks/environment/geometry.png) and [braking](tools/.checks/environment/braking.png). I also checked 320 × 690, 740 × 580 and 1920 × 1080. After the first review, the automatic reference is explicitly labeled, point counts sit outside the driver image and the short landscape layout fits both camera views.
+The final check logs and exit statuses are in `tools/.checks/drive-final/`. Local screenshots include [desktop](tools/.checks/environment/desktop.png), [phone](tools/.checks/environment/phone.png), [landscape](tools/.checks/environment/landscape.png), [visor](tools/.checks/environment/weather.png), [sightlines](tools/.checks/environment/geometry.png) and [braking](tools/.checks/environment/braking.png). I also checked 320 × 690, 740 × 580 and 1920 × 1080. After the first review, the automatic reference is explicitly labeled, point counts sit outside the driver image and the short landscape layout fits both camera views.
 
 Additional local captures show [weather controls](tools/.checks/changing-weather/desktop.png), [the same frame in rain and clear weather](tools/.checks/changing-weather/comparison.png), [snow](tools/.checks/changing-weather/Snow.png), [mobile](tools/.checks/changing-weather/run-390.png), [dual coverage](tools/.checks/orbit-environment/coverage-1440x900.png) and [4K night render](tools/.checks/orbit-environment/night-4k.png). These visual checks do not validate real camera response, measured light or changes in driving performance.
+
+## Continuous drive changes since 456868d
+
+[Desktop](tools/.checks/continuous-drive/1440x900.png), [phone](tools/.checks/continuous-drive/390x844.png), [dual cameras](tools/.checks/continuous-drive/dual.png) and [4K capture](tools/.checks/continuous-drive/continuous-4k.png) are local artifacts.
+
+- `continuous-pose.js`, `continuous-speed.js`, `weather-sequence.js` and `weather-session.js` provide the driver, speed, duration, events and comparisons.
+- `app.js`, `drive-lab.css`, `orbit-environment.js`, `orbit-lab.css`, `orbit-road.js`, `overlay.js`, `presentation.js`, `tools/viewer.template` and generated `index.html` connect the live 3D controls and output.
+- `tools/check-continuous-drive.mjs`, `tools/check-continuous-pose.mjs`, `tools/check-continuous-speed.mjs`, `tools/check-weather-playback.mjs`, `tools/check-weather-sequence.mjs` and `V5-REVIEW.md` cover verification and documentation.
 
 ## 360° and weather changes since b4162f4
 
@@ -165,7 +195,7 @@ Additional local captures show [weather controls](tools/.checks/changing-weather
 
 ## Files changed relative to v4
 
-64 files in the preview worktree. The original models, textures and motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+72 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
@@ -176,8 +206,11 @@ camera-lab.js
 comprehension-lab.css
 comprehension-lab.js
 comprehension-study.js
+continuous-pose.js
+continuous-speed.js
 coverage-study.js
 coverage.js
+drive-lab.css
 environment-clock.js
 environment-lab.css
 environment-lab.js
@@ -202,6 +235,8 @@ orbit-environment.js
 orbit-lab.css
 orbit-road.js
 orbit-sky.js
+overlay.js
+presentation.js
 stage.js
 studio-lab.css
 sync-data.js
@@ -211,6 +246,9 @@ sync-lab.js
 sync-study.js
 tools/check-comprehension-lab.mjs
 tools/check-comprehension-study.mjs
+tools/check-continuous-drive.mjs
+tools/check-continuous-pose.mjs
+tools/check-continuous-speed.mjs
 tools/check-coverage-study.mjs
 tools/check-environment-lab.mjs
 tools/check-environment-light.mjs
