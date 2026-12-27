@@ -4,6 +4,16 @@ The branch `preview/v5-camera-placement` is a separate worktree based on v4 at `
 
 Run `npm run build`, then `PORT=5195 node tools/serve.mjs`. Open [DriverScope](http://127.0.0.1:5195/) and choose **Labs**. The existing Experimental button still opens the six v4 studies. Building with `npm run build:pages` writes the local static bundle for packaging tests only.
 
+## Weather in the 360° viewer
+
+[Open two seconds before the rain](http://127.0.0.1:5195/?weather=Day&event=Rain&after=300&elapsed=298) and press Play. Drag the driver to orbit or select **360°** for automatic rotation. [Try snow in daylight](http://127.0.0.1:5195/?weather=Day&condition=Snow&time=5.45), [wind at dusk](http://127.0.0.1:5195/?weather=Dusk&condition=Windy&time=5.45) or [a repeatable surprise sequence](http://127.0.0.1:5195/?weather=Day&event=Surprise&seed=1). These are local links for this Mac.
+
+- **Fixed conditions** — Open the weather icon next to 360°. Choose lighting and weather independently. Clear, Cloudy, Windy, Rain, Snow and Fog set five sliders together. Adjust them to mix conditions. The original view opens in Studio. Weather changes leave the scripted controls, driver pose and monitoring geometry alone. The visor is a separate physical occluder.
+- **Follow trace** — The 38-second lab timeline drives the appearance. The built-in example switches from Day to Night at F120. **View in 360°** transfers the current lab frame and playback state. **Apply to trace & compare** writes a fixed look at the current driver frame in memory. Export JSON in the lab to keep it. Main-view hand overrides are local to that viewer.
+- **Changing weather** — The 10-minute run starts clear in the chosen lighting. Choose a scheduled event and an onset from 0 to 540 seconds, or choose Surprise. **See onset** starts playback two seconds before a scheduled change. **Next change** advances through a surprise run. **Replay** reuses its sequence. Starting a new surprise run generates another sequence. Desktop shows the run clock alongside the weather icon. The lower clock shows the 38-second driver loop. The normal scrubber moves within that loop. Use the weather menu scrubber to move anywhere in the 10 minutes.
+- **How to interpret it** — A scheduled event lasts 45 seconds, including four-second fades. Surprise events use a seeded sequence with variable onset and duration. This is a demonstration, without measured weather probabilities. Cloud travel and precipitation offsets integrate wind over elapsed time to prevent jumps during transitions. Scripted speed determines distance. Every 38 seconds the driver and vehicle response restart, including the braking sequence. This does not represent a continuous recorded drive or a human reaction to the weather.
+- **Replaying an example** — The URL accepts `weather=Day` (or Dawn, Dusk, Night, Trace), optional fixed `condition=Snow`, or `event=Rain&after=300&elapsed=298`. A surprise URL uses `event=Surprise&seed=1`. Event start and elapsed position use whole seconds. A changing run is separate from the 38-second JSON format. **End run & hold weather** pauses on the current appearance. Applying that look to the trace saves only the single state, without the longer run. A new surprise sequence lasts in memory until replaced or reloaded.
+
 ## Camera coverage and placement
 
 [Inspect the right palm at 20.8 s](http://127.0.0.1:5195/?lab=cameras&time=20.8&point=rightHand). Select a row to inspect that point in both setups. Click the colored strip to seek or use the first failure and longest interval buttons. Select a different lens to change the preview. The heatmap always shows the union for each setup.
@@ -64,10 +74,10 @@ Both rows passed independently with a known +250 ms device clock offset and with
 
 [Open the paired replay just before the change](http://127.0.0.1:5195/?lab=environment&frame=119) or open **Labs → Environment & scenario** in the main viewer. This fifth lab uses the same driver, 38-second script, lighting rig, camera projections and landmark checks as the rest of v5. All work since `f47bb81` is local to the preview branch.
 
-1. **Match the views.** Start with A1 in both panels. The panorama above each driver is a forward illustration, separate from the selected monitoring lens. The shaded side margins are outside its 16∶9 image. The left panel follows the trace. **Auto** pairs Night with Day and all other presets with Night. Choose a fixed reference to keep one side constant through a transition. Both sides use the same captured pose and cabin settings. Select B2 on the right for the default footwell view.
-2. **Change the environment.** Select a preset or adjust the sun, weather, glare and lamps. Each change pauses playback and inserts or replaces a complete state at that frame. Seeking back retrieves the state then in force. Presets reset all outdoor controls together and retain the cabin. Bearing is relative to the driver. The altitude scale is compressed in the panorama. Fog changes distant contrast. Snow, wind and wet-looking roads are illustrative. The road scrolls using midpoint integration of scripted speed. There is no route, weather-dependent braking or new driver response.
+1. **Match the views.** Start with A1 in both panels. Both sides use the same moment of one scripted drive. Trace follows the environment events. Reference renders an alternative. **Match trace** duplicates both weather and lighting. **Auto** pairs Night with Day and other periods with Night. Choosing a reference period keeps trace weather. Choosing a reference weather preset keeps trace lighting. For a rain experiment, choose Day and Rain under Environment and Clear under Reference. A second participant or drive is never implied. The panorama above each driver is a forward illustration, separate from the selected monitoring lens. The shaded side margins are outside its 16∶9 image. Select B2 on the right for the default footwell view.
+2. **Change the environment.** Select a preset or adjust the sun, weather, glare and lamps. Each change pauses playback and inserts or replaces a complete state at that frame. Seeking back retrieves the state then in force. Time-of-day buttons change the sun, glare and lamps. Weather buttons change cloud, rain, snow, fog and wind. Both retain the cabin. Bearing is relative to the driver. The altitude scale is compressed in the panorama. Fog changes distant contrast. Snow, wind and wet-looking roads are illustrative. The road scrolls using midpoint integration of scripted speed. There is no route, weather-dependent braking or new driver response.
 3. **Inspect the cabin.** Change interior fill, dashboard light or shirt color. Relative brightness controls do not produce calibrated illuminance. Lowering the visor adds a physical occluder to both views. The geometry panel shows each point and each camera mount and aim. The visor check uses a box around the rounded mesh on otherwise clear segments, from the camera near plane to the sample. Its corners are approximate. The camera center inside the visor yields an invalid view. Counts refer to individual geometric sightlines. They cannot measure detection, visible area, infrared response or driver performance.
-4. **Compare behaviour.** The two panels use one sample of the script and one authority allocation per frame. Changing the mode explicitly shares the selection with Interaction. Human and machine labels indicate scripted commands. Actual participant data, controller telemetry and detection rates are unavailable. A and B follow Camera coverage. Viewer lenses are available when the main 3D coverage view is active. Lighting, clothing and visor changes stay in this lab so the earlier studies retain their baseline.
+4. **Compare behaviour.** The two panels use one sample of the script and one authority allocation per frame. Changing the mode explicitly shares the selection with Interaction. Human and machine labels indicate scripted commands. Actual participant data, controller telemetry and detection rates are unavailable. A and B follow Camera coverage. Viewer lenses are available when the main 3D coverage view is active. The main viewer can follow the trace, including clothing and visor settings. Other labs retain their baseline.
 5. **Replay or exchange.** Export the trace before resetting or reloading. Reset restores the synthetic trace, first frame, A1 lenses and automatic reference. The selected Interaction mode and saved camera configurations remain available. Import reads a local file. Event buttons seek to either side of its first period change, or its first subsequent event if no period changes. The reference preset, camera configurations and command mode are comparison controls outside the trace. Record these separately when reproducing a comparison.
 
 ### Environment trace v1
@@ -110,7 +120,7 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 
 ## Local test evidence
 
-All 29 check scripts exited successfully on the Environment review build at `4a99ca3`. This includes the previous 26 suites and three new Environment suites. The app used Chromium on this Mac. Phone checks used simulated browser sizes and touch, without physical handsets. Run both build commands above and leave the local preview server running. In another terminal, run the following from the preview directory with Chromium available to Playwright.
+All 32 check scripts exited successfully on the 360° weather build at `72f09bc`. This includes all 29 checks from the first Environment review, the new 360° workflow, deterministic weather sequence and timed playback. The app used Chromium on this Mac. Phone checks used simulated browser sizes and touch, without physical handsets. Run both build commands above and leave the local preview server running. In another terminal, run the following from the preview directory with Chromium available to Playwright.
 
 ```sh
 export PREVIEW_URL=http://127.0.0.1:5195/
@@ -130,11 +140,22 @@ done
 | Imported recordings | A 2 s reading rendered at 2 s. A 32,000-row test moved to the last 30 seconds and retained a byte-identical original export. Disjoint times and unknown clocks produced explicit indicators. |
 | Synchronization | At 350 ms brake delay the clean example had 153 raw and 160 aligned readings. In the gaps example, aligned counts were 151 foot, 160 brake, 144 speed and zero deceleration due to the unknown offset. Both example files matched the generated bytes. Rejected input preserved the prior dataset. |
 | Environment clock and trace | All 1,140 frames, late arrival and reverse seeks, stable JSON bytes, exact-frame zero and missing values, 47 invalid trace cases plus malformed or oversized payloads. A synthetic 12.5 lx reading at F180 was absent at F181. A rejected file preserved the previous trace. |
-| Environment rendering | Matched F119 views differed by 8.42 mean absolute RGBA levels across day and night. Holding the reference at Night gave successive changes of 0.033, 0.047 and 0.049 on frames 118–121. Measurements used downsampled 128 × 72 buffers on this Mac. They are software checks only. Light and shirt state were restored after both successful and deliberately failed renders. Visor tests included finite segments, near clipping and invalid mounts. |
+| Environment rendering | Matched F119 views differed by 5.97 mean absolute RGBA levels across day and night. Holding the reference at Night gave successive changes of 0.045, 0.063 and 0.067 on frames 118–121. Measurements used downsampled 128 × 72 buffers on this Mac. They are software checks only. Light and shirt state were restored after both successful and deliberately failed renders. Visor tests included finite segments, near clipping and invalid mounts. |
+| Main 360° | Day and Night differed by 52.29 mean absolute RGBA levels on the 144 × 90 sample. Camera dragging and automatic orbit worked during playback. The 119 → 120 → 119 seeks, dual camera counts, matching lab feeds, transfer back to 3D and 3840 × 2160 night export passed. |
+| Changing weather | Scheduled rain started fading in at 300 s, reached its 80% slider value at 304 s and returned to clear by 345 s. At 267 and 305 seconds, the script and telemetry matched with different rendered weather. Rewinding to 305 s reproduced the rainy image. Across 303.9 → 304 s the sampled image changed by 0.448 mean absolute RGBA levels. The last check straddled a 38 s loop boundary. |
+| Replay and clocks | Five scheduled conditions, 257 surprise seeds, 18,001 weather and wind samples in both directions, and integration checks across the fades passed. Browser tests used targeted seeks and playback through selected boundaries including 600 s. The in-app browser opened at Run 04:58 and Loop 00:32. No real sessions or physical sensors were involved. |
 | Environment workflow | Entered from the root preview via Labs, played, paused and sought the script. Changed outdoor and cabin settings, verified unchanged commands and sightlines, compared the upper body with the footwell, switched labs and returned, edited the A1 field of view to 68° in 3D and verified both A1 and Viewer1 at F120. Reopened the direct link in the in-app browser and checked F119 → F120 → F119. |
 | Regression and navigation | All six Experimental views, single and dual coverage, playback, camera edits, keyboard access, saved pairs, legend, posture, steering, contact, eye sightlines, motion frames, local static build and 3840 × 2160 snapshot export passed. The dialog fit widths from 320 to 3840 px. The new RGB preview canvases are 800 × 450, copied from the shared viewport at the available display scale. They do not promise 4K camera images. The existing main viewer retains 4K export. |
 
-The final check logs and exit statuses are in `tools/.checks/env-final/`. Local screenshots include [desktop](tools/.checks/environment/desktop.png), [phone](tools/.checks/environment/phone.png), [landscape](tools/.checks/environment/landscape.png), [visor](tools/.checks/environment/weather.png), [sightlines](tools/.checks/environment/geometry.png) and [braking](tools/.checks/environment/braking.png). I also checked 320 × 690, 740 × 580 and 1920 × 1080. After the first review, the automatic reference is explicitly labeled, point counts sit outside the driver image and the short landscape layout fits both camera views.
+The final check logs and exit statuses are in `tools/.checks/weather-final/`. Local screenshots include [desktop](tools/.checks/environment/desktop.png), [phone](tools/.checks/environment/phone.png), [landscape](tools/.checks/environment/landscape.png), [visor](tools/.checks/environment/weather.png), [sightlines](tools/.checks/environment/geometry.png) and [braking](tools/.checks/environment/braking.png). I also checked 320 × 690, 740 × 580 and 1920 × 1080. After the first review, the automatic reference is explicitly labeled, point counts sit outside the driver image and the short landscape layout fits both camera views.
+
+Additional local captures show [weather controls](tools/.checks/changing-weather/desktop.png), [the same frame in rain and clear weather](tools/.checks/changing-weather/comparison.png), [snow](tools/.checks/changing-weather/Snow.png), [mobile](tools/.checks/changing-weather/run-390.png), [dual coverage](tools/.checks/orbit-environment/coverage-1440x900.png) and [4K night render](tools/.checks/orbit-environment/night-4k.png). These visual checks do not validate real camera response, measured light or changes in driving performance.
+
+## 360° and weather changes since b4162f4
+
+- `app.js`, `stage.js`, `cabin.js`, `coverage.js`, `icons.js`, `lab-suite.js`, `tools/viewer.template` and generated `index.html` connect playback, live views, export and UI.
+- `environment-clock.js`, `environment-lab.js`, `environment-light.js`, `environment-weather.js`, `orbit-environment.js`, `orbit-lab.css`, `orbit-road.js`, `orbit-sky.js`, `weather-sequence.js` and `weather-session.js` implement appearance, comparisons and the longer demonstration.
+- `tools/check-orbit-environment.mjs`, `tools/check-weather-playback.mjs`, `tools/check-weather-sequence.mjs` and `V5-REVIEW.md` provide the checks and report.
 
 ## Environment milestone changes since f47bb81
 
@@ -144,35 +165,43 @@ The final check logs and exit statuses are in `tools/.checks/env-final/`. Local 
 
 ## Files changed relative to v4
 
-50 files in the preview worktree. The original models, textures and motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+64 files in the preview worktree. The original models, textures and motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
 V5-REVIEW.md
 app.js
+cabin.js
 camera-lab.js
 comprehension-lab.css
 comprehension-lab.js
 comprehension-study.js
 coverage-study.js
 coverage.js
+environment-clock.js
 environment-lab.css
 environment-lab.js
 environment-light.js
 environment-road.js
 environment-study.js
+environment-weather.js
 examples/synthetic-clean.csv
 examples/synthetic-environment.json
 examples/synthetic-events.csv
 examples/synthetic-gaps.csv
 experiments.js
 fallback.js
+icons.js
 index.html
 interaction-lab.css
 interaction-lab.js
 interaction-study.js
 lab-feeds.js
 lab-suite.js
+orbit-environment.js
+orbit-lab.css
+orbit-road.js
+orbit-sky.js
 stage.js
 studio-lab.css
 sync-data.js
@@ -189,12 +218,18 @@ tools/check-environment-study.mjs
 tools/check-interaction-lab.mjs
 tools/check-interaction-study.mjs
 tools/check-labs.mjs
+tools/check-orbit-environment.mjs
 tools/check-placement.mjs
 tools/check-suite.mjs
 tools/check-sync-data.mjs
 tools/check-sync-events.mjs
 tools/check-sync-lab.mjs
 tools/check-sync-study.mjs
+tools/check-weather-playback.mjs
+tools/check-weather-sequence.mjs
 tools/pack.mjs
+tools/viewer.template
 visibility.js
+weather-sequence.js
+weather-session.js
 ```
