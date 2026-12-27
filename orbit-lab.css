@@ -10,6 +10,40 @@
 #weatherMenu #weatherClose{width:27px;min-width:27px;height:27px}
 #weatherMenu button svg{width:16px;height:16px}
 .weatherSwatches{margin:6px 0}
+.weatherChoices,.wxActions{display:grid;gap:5px;margin:6px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+#weatherMenu .weatherChoices button,#labStudio .weatherChoices button,#weatherMenu .wxActions button{font-size:11.5px;gap:5px;height:30px;border:1px solid #dae5e9;padding:0 3px;justify-content:center}
+#labStudio .weatherChoices button svg,#weatherMenu .weatherChoices button svg{color:#507186;width:16px;height:16px}
+#weatherMenu .weatherChoices [aria-pressed=true],#labStudio .weatherChoices [aria-pressed=true]{background:#e3f6f2;color:#006e65;border-color:#86c9be}
+#weatherMenu .weatherChoices [aria-pressed=true] svg,#labStudio .weatherChoices [aria-pressed=true] svg{color:#00796f}
+#labStudio #environmentLab .weatherChoices button[aria-pressed=true]{background:#d2f3ed;box-shadow:inset 0 0 0 1px #058779;color:#005e54;font-weight:620}
+#labStudio #environmentLab .weatherChoices button[aria-pressed=false]:hover{background:#f0f4f7}
+#weatherMenu #changingWeather{background:#eff6f7;border:1px solid #dbe9ec;border-radius:8px;padding:0 8px;color:#1a4753}
+#changingWeather summary svg{vertical-align:middle;width:15px;height:15px;margin-right:3px}
+#changingWeather summary span{float:right;color:#527481;font-weight:470;font-size:11px}
+#weatherMenu #changingWeather[open]{padding-bottom:2px}
+#changingWeather select,#wxStart{border:1px solid #cddfe5;background:white;padding:3px 6px;font:inherit;color:var(--ink);border-radius:5px;width:112px}
+#weatherMenu #wxRun{background:#006e65;color:white;margin-top:4px}
+#weatherMenu #wxRun:disabled{opacity:.5}
+#weatherMenu .wxActions button{background:white}
+#weatherMenu .wxActions button:hover{background:#e3f6f2}
+.wxTime{display:flex;justify-content:space-between;align-items:center;padding-top:4px;font-size:12px}
+#weatherMenu #wxSeek{width:100%;margin:6px 0 0}
+#weatherMenu #wxStartRow[hidden],#weatherMenu.inSession :is(.weatherLevels,.weatherSun){display:none}
+#weatherButton[data-mode=Session] span{font-variant-numeric:tabular-nums}
+#weatherMenu.inSession #changingWeather{border-color:#7fc4bb}
+#weatherMenu.inSession #weatherInfo{display:none}
+#weatherMenu.inSession #weatherLab{margin-top:7px}
+#weatherButton[data-mode=Session]{min-width:158px}
+.weatherRun .clock:before{content:'Loop ';color:#516c7c;font-size:.88em}
+@media(min-width:950px){
+ #labStudio .weatherChoices{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+ #labStudio .weatherChoices button{padding:0 1px;gap:4px;flex-direction:column;height:47px;font-size:11px}
+}
+.enSky{color:#33516a}
+@media(max-width:720px){
+ .enCaption{flex-wrap:wrap}
+ .enSky{order:-1;flex-basis:100%;color:var(--ink);font-weight:600}
+}
 #weatherMenu .weatherSwatches button{flex:1;flex-direction:column;gap:4px;height:auto;padding:4px 3px;font-size:11px;border:1px solid transparent}
 #weatherMenu .weatherSwatches button[aria-pressed=true]{border-color:#68b9ae}
 .weatherSwatches i{width:100%;height:26px;border-radius:5px;background:radial-gradient(circle at 65% 37%,#fff8db 6%,transparent 9%),linear-gradient(#6fb3dc,#d8ecff 75%,#a3b9b2 76%,#6f9490)}
@@ -30,6 +64,10 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
 @media(max-width:1110px){
  #weatherButton span,#weatherButton i:last-child{display:none}
  #weatherButton{padding-inline:8px}
+ #toolbar #weatherButton[data-mode=Session]{min-width:31px;flex-direction:column;gap:0;padding:0 3px}
+ #weatherButton[data-mode=Session] i svg{width:14px;height:14px}
+ #weatherButton[data-mode=Session]:after{content:attr(data-clock);font-size:9.5px;line-height:12px;font-variant-numeric:tabular-nums}
+ .weatherRun .clock:before{display:block;font-size:9px;text-align:center;line-height:11px}
 }
 @media(max-width:960px){
  #toolbar #gripButton span,#toolbar #gripButton i:last-child{display:none}
@@ -38,7 +76,7 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
  #weatherMenu{max-height:calc(100dvh - 166px);top:37px}
 }
 @media(max-width:700px) and (orientation:portrait){
- #weatherMenu{left:auto;right:0;top:40px;max-height:calc(100dvh - 244px)}
+ #weatherMenu{left:auto;right:0;top:40px;max-height:calc(100dvh - 260px)}
 }
 @media(max-width:405px) and (orientation:portrait){
  #toolbar{gap:3px}

@@ -3,7 +3,8 @@ import {assessSet} from './visibility.js';
 import {renderFeeds} from './lab-feeds.js';
 import {authority,modes} from './interaction-study.js';
 import {chapters} from './motion.js';
-import {distanceAt,initialEnvironment,outdoorPreset} from './environment-clock.js';
+import {distanceAt,initialEnvironment,lightingPreset} from './environment-clock.js';
+import {conditionButtons,conditionLabel,conditions,conditionPatch,markCondition} from './environment-weather.js';
 import {icon} from './icons.js';
 import {FPS,FRAMES,syntheticTrace,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
 import {cabinPreview} from './environment-light.js';
@@ -29,18 +30,20 @@ function feed(i,rigs){
  return `<section class="enFeed labCard" aria-label="${kind} view">
  <div class="enHead">
  <strong>${kind}</strong>
- ${i?`<select id="envReference" aria-label="Simulated reference lighting"><option value="match">Match trace</option><option value="auto">Auto</option>${options(periods)}</select>`:'<b id="envPeriod"></b>'}
+ ${i?`<select id="envReference" aria-label="Simulated reference"><option value="match">Match trace</option>
+ <optgroup label="Change lighting only"><option value="auto">Auto</option>${options(periods)}</optgroup>
+ <optgroup label="Change weather only">${options(conditions)}</optgroup></select>`:'<b id="envPeriod"></b>'}
  <select id="envLens${i}" aria-label="${kind} camera">${rigs.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
  </div>
  <canvas class="enRoad" width="1160" height="210" aria-label="${kind} exterior illustration"></canvas>
  <div class="enCab"><canvas id="${i?'envRight':'envLeft'}" aria-label="${kind} RGB preview" width="800" height="450"></canvas></div>
- <div class="enCaption"><span class="enFov"></span><span class="enPoints"></span></div>
+ <div class="enCaption"><span class="enFov"></span><span class="enSky"></span><span class="enPoints"></span></div>
  </section>`;
 }
 function layout(rigs){
  return `<div id="environmentLab">
  <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
- <p>One scripted drive, one clock. Reference simulates a second lighting setup.</p></div>
+ <p>One scripted drive, one clock. Reference changes lighting or weather at the same frame.</p></div>
  <div class="labActions">
  <input id="envImport" type="file" accept=".json,application/json" hidden>
  <button id="envReset" title="Restore the synthetic example">${icon('reset')} Reset</button>
@@ -63,6 +66,7 @@ function layout(rigs){
  <section class="labCard enOutdoor">
  ${tag(1,'Environment')}
  <div class="enPeriods">${periods.map(p=>`<button data-period="${p}">${p}</button>`).join('')}</div>
+ ${conditionButtons()}
  <div class="enLevels">${outdoor.map(range).join('')}</div>
  <label class="enField">Exterior lamps<input id="envLamps" type="checkbox"></label>
  <p>Edits start at the current frame and last until the next event.</p>
@@ -92,7 +96,7 @@ function layout(rigs){
  <details class="enGuide labCard"><summary>Trace details &amp; replay method</summary>
  <p id="envProvenance"></p>
  <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. In the synthetic example, F119 arrives after F120. Select each to check the change at 4 s.</p>
- <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Automatic contrast pairs Night with Day and all other presets with Night. Choose a fixed preset to pin the reference.</p>
+ <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Automatic contrast pairs Night with Day and all other times with Night. Choose a reference time to match the trace weather, or a reference weather preset to match the trace lighting. Use the same lens to isolate a single change.</p>
  <p>Export includes outdoor and cabin events, supplied light readings and arrival times. Camera setups, comparison preset and command assignments stay in the viewer. A and B use Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
  <button id="envExample">${icon('save')} Synthetic example</button>
  </details></div>`;
@@ -168,6 +172,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   dirty=true;
  }
  function controls(settings){
+  markCondition(host,settings);
   for(const button of buttons)button.setAttribute('aria-pressed',button.dataset.period===settings.period);
   for(const [key,input] of sliders){
    const n=settings[key];
@@ -178,7 +183,8 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   for(const k of ['visor','lamps'])get(k).checked=settings[k];
   get('period').textContent=settings.period;
  }
- for(const b of buttons)b.onclick=()=>change(outdoorPreset(b.dataset.period));
+ for(const b of buttons)b.onclick=()=>change(lightingPreset(b.dataset.period));
+ for(const b of host.querySelectorAll('[data-condition]'))b.onclick=()=>change(conditionPatch(b.dataset.condition));
  for(const [key,input] of sliders)input.oninput=()=>change({[key]:Math.round(input.valueAsNumber)});
  for(const key of ['visor','lamps'])get(key).onchange=e=>change({[key]:e.target.checked});
  get('shirt').onchange=e=>change({shirt:e.target.value});
@@ -243,8 +249,9 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   reference.querySelector('[value=auto]').textContent='Auto · '+contrast;
   reference.value=data.reference??'auto';
   const matched=data.reference==='match';
-  reference.title=matched?'Identical weather and lighting':data.reference?'Fixed outdoor preset':'Automatic contrast · select a preset to pin it';
-  const settings=[current,matched?current:{...current,...outdoorPreset(data.reference??contrast)}];
+  const weather=conditionPatch(data.reference);
+  reference.title=matched?'Identical weather and lighting':weather?'Same time of day · alternate weather':'Same weather · alternate lighting';
+  const settings=[current,matched?current:{...current,...(weather||lightingPreset(data.reference??contrast))}];
   setRange(scrub,frame);
   get('stamp').textContent=`F${frame} · ${sec(time)}`;
   get('arrival').textContent='Camera arrival · '+sec(arrival);
@@ -269,6 +276,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    drawRoad(road,sky,time,distanceAt(frame));
    card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';
    card.querySelector('.enFov').textContent=rig.meta.fov+'° FOV';
+   card.querySelector('.enSky').textContent=sky.period+' · '+conditionLabel(sky);
    const samples=preview.inspect(observations[i],rig,current.visor);
    const invalid=samples.find(s=>s.status==='invalid');
    const badge=card.querySelector('.enPoints');

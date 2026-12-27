@@ -121,7 +121,7 @@ void main(){
  sky+=starField(d)*(1.-smoothstep(-.19,-.018,sun.y))*(1.-cover)*smoothstep(.015,.12,y);
  // Project wind-driven clouds onto a high plane. Sample toward the sun
  // for a softly illuminated cloud edge without moving the stars or land.
- vec2 uv=.13*d.xz/(y+.078)+vec2(drift,.011);
+ vec2 uv=.13*d.xz/(y+.078)+vec2(.5*drift,.011+.866*drift);
  float field=texture2D(clouds,uv).r;
  float thickness=field+.35*(texture2D(clouds,uv*3.1).r-.5);
  float density=smoothstep(.62-.49*cover,.81-.44*cover,thickness);
@@ -177,13 +177,13 @@ export function createOrbitSky(){
  sky.renderOrder=group.renderOrder=-1000;
  sky.raycast=()=>{};
  group.add(sky);
- function update(s,time){
+ function update(s,time,drift=time*s.wind){
   const az=s.azimuth*rad,el=s.altitude*rad;
   uniforms.sun.value.set(-Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
   horizonColor(s,uniforms.horizon.value);
   uniforms.day.value=dayLevel(s);uniforms.warmth.value=warm(s);
   uniforms.dusk.value=Number(s.period==='Dusk');uniforms.cover.value=cover(s);
-  uniforms.drift.value=time*s.wind*.000052;uniforms.mist.value=mist(s);
+  uniforms.drift.value=drift*.000052;uniforms.mist.value=mist(s);
   uniforms.glare.value=s.glare/100;uniforms.snow.value=s.snow/100;
  }
  function dispose(){

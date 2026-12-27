@@ -84,7 +84,7 @@ const roadFragment=`
 // absolute time and distance so reversing, skipping or looping is lossless.
 const particleVertex=`
  attribute vec4 seed;
- uniform float clock,travel,wet,flurry,wind,speed,day;
+ uniform float clock,travel,wet,flurry,wind,drift,speed,day;
  varying float opacity;
  varying vec2 local;
  void main(){
@@ -95,7 +95,7 @@ const particleVertex=`
   float fall=mix(6.5+seed.x*3.,.9+seed.x,snow);
   float phase=clock*(1.+seed.y)+seed.z*76.;
   vec3 p=seed.xyz*vec3(24.,7.5,24.);
-  p+=vec3(.31*wind*fall*clock+.18*sin(phase)*snow,-clock*fall,-travel);
+  p+=vec3(.31*fall*drift+.18*sin(phase)*snow,-clock*fall,-travel);
   p=mod(p,vec3(24.,7.5,24.))-vec3(12.,.179,12.);
   float d=length(p-cameraPosition);
   float radius=length(p.xz);
@@ -138,7 +138,7 @@ export function createOrbitRoad(){
  noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter;
  noise.needsUpdate=true;
  const u={sun:{value:new T.Vector3()},grain:{value:noise}};
- for(const key of ['day','dusk','overcast','lamps','shine','clock','travel','wet','flurry','haze','wind','speed']){
+ for(const key of ['day','dusk','overcast','lamps','shine','clock','travel','wet','flurry','haze','wind','drift','speed']){
   u[key]={value:0};
  }
  const plane=new T.Mesh(new T.PlaneGeometry(244,244),new T.ShaderMaterial({
@@ -159,12 +159,13 @@ export function createOrbitRoad(){
  plane.raycast=weather.raycast=()=>{};
  group.add(plane,weather);
  const {smoothstep,degToRad}=T.MathUtils;
- function update(s,time,distance,camera){
+ function update(s,time,distance,camera,elapsed=time,drift=time*s.wind){
   plane.visible=camera.position.y>roadY;
   weather.visible=s.rain>0||s.snow>0;
   const el=degToRad(s.altitude),az=degToRad(s.azimuth);
   u.sun.value.set(-Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
-  u.clock.value=time;
+  u.clock.value=elapsed;
+  u.drift.value=drift*.01;
   u.travel.value=distance;
   u.day.value=smoothstep(s.altitude,-14,22);
   u.wet.value=s.rain*.01;

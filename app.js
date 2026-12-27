@@ -124,12 +124,17 @@ $('snapshot').onclick=()=>{
    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  },'image/png');
 };
-function setTime(t){time=Math.max(0,Math.min(duration,t));dirty=true}
+function setTime(t){
+ time=Math.max(0,Math.min(duration,t));
+ if(weather?.session.active)time=weather.session.seekDrive(time);
+ dirty=true;
+}
 function syncPlay(){
  $('play').innerHTML=icon(playing?'pause':'play');
  $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
 }
 function toggle(){
+ if(weather?.session.active&&weather.session.ended&&!playing)return weather.session.replay();
  if(time===duration){
   if(singleStop){setTime(30);playing=true;syncPlay();return}
   setTime(0);
@@ -516,7 +521,13 @@ function tick(now){
   experiments.tick(now);last=now;requestAnimationFrame(tick);return;
  }
  if(doResize)resize();
- if(playing){
+ if(playing&&weather.session.active){
+  if(!document.hidden){
+   time=weather.session.advance(Math.max(0,Math.min((now-last)/1000,.25))*rate,loop);
+   dirty=true;
+   if(weather.session.ended){playing=false;syncPlay()}
+  }
+ }else if(playing){
   if(!document.hidden)setTime(time+Math.max(0,Math.min((now-last)/1000,.25))*rate);
   if(time>=duration){
    if(loop){
@@ -569,12 +580,13 @@ async function run(){
  const params=new URLSearchParams(location.search),preset=params.get('hands'),focus=params.get('view');
  weather=createOrbitEnvironment(stage,environment,{
   clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
+  jump(t,run){singleStop=false;time=t;playing=run;syncPlay();dirty=true},
   compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
  });
  weather.initialize(params);
  if(params.has('weather')){
   if($('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
-  if(params.has('time')&&Number.isFinite(+params.get('time')))setTime(+params.get('time'));
+  if(!weather.session.active&&params.has('time')&&Number.isFinite(+params.get('time')))setTime(+params.get('time'));
  }
  if(params.get('tracking')==='off')showTracking(false);
  if(Object.hasOwn(grips,preset)){

@@ -1,16 +1,18 @@
 import {Group} from 'three';
 import {icon} from './icons.js';
 import {cabinPreview} from './environment-light.js';
-import {captureFrame,distanceAt,outdoorPreset} from './environment-clock.js';
-import {FPS,editAt,eventAt,preset} from './environment-study.js';
+import {captureFrame,distanceAt,lightingPreset} from './environment-clock.js';
+import {conditionButtons,conditionLabel,conditions,conditionPatch,markCondition} from './environment-weather.js';
+import {sessionLayout,createWeatherSession} from './weather-session.js';
+import {FPS,FRAMES,editAt,eventAt,preset} from './environment-study.js';
 import {createOrbitSky} from './orbit-sky.js';
 import {createOrbitRoad} from './orbit-road.js';
 
 const periods=['Day','Dawn','Dusk','Night'];
 const ranges=[
- ['rain','Rain'],['fog','Fog'],['snow','Snow'],['cloud','Cloud'],
+ ['rain','Rain'],['wind','Wind'],['snow','Snow'],['fog','Fog'],['cloud','Cloud'],
  ['interior','Interior light'],['dash','Dashboard'],['azimuth','Sun bearing',0,360],
- ['altitude','Altitude',-90,90],['glare','Glare'],['wind','Wind']
+ ['altitude','Altitude',-90,90],['glare','Glare']
 ];
 const inputName=k=>'weather'+k[0].toUpperCase()+k.slice(1);
 function slider([key,name,min=0,max=100]){
@@ -20,19 +22,21 @@ function slider([key,name,min=0,max=100]){
 function layout(){
  return `<div class="weatherTitle"><h2>Weather &amp; lighting</h2><button id="weatherClose" aria-label="Close weather controls">${icon('close')}</button></div>
  <div class="weatherSwatches">${periods.map(p=>`<button data-weather="${p}"><i></i>${p}</button>`).join('')}</div>
+ ${conditionButtons()}
+ ${sessionLayout()}
  <div class="weatherModes"><button data-weather="Studio">${icon('reset')} Studio</button><button data-weather="Trace">${icon('time')} Follow trace</button></div>
  <p id="weatherInfo"></p>
- <div class="weatherLevels">${ranges.slice(0,6).map(slider).join('')}</div>
- <details><summary>Sun, wind &amp; lamps</summary>
- ${ranges.slice(6).map(slider).join('')}
+ <div class="weatherLevels">${ranges.slice(0,7).map(slider).join('')}</div>
+ <details class="weatherSun"><summary>Sun &amp; lamps</summary>
+ ${ranges.slice(7).map(slider).join('')}
  <label>Exterior lamps<input type="checkbox" id="weatherLamps"></label>
  </details>
  <button id="weatherLab">${icon('split')}<span>Open Environment lab</span></button>`;
 }
 
-// Main viewer has three choices. Studio leaves the original rig untouched.
+// Studio leaves the original rig untouched.
 // Fixed previews never write to an imported trace without an explicit click.
-export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,close}){
+export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,close,jump}){
  const get=id=>document.getElementById(id);
  const main=get('weatherButton'),menu=get('weatherMenu');
  menu.innerHTML=layout();
@@ -43,15 +47,33 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
  const group=new Group();
  group.name='Outdoor preview';
  const active=()=>eventAt(data.trace,captureFrame(clock())).settings;
- const appearance=()=>mode==='Trace'?active():mode==='Fixed'?fixed:null;
+ const appearance=()=>mode==='Session'?session.appearance:mode==='Trace'?active():mode==='Fixed'?fixed:null;
+ const session=createWeatherSession({
+  base:()=>appearance()||preset('Day'),activate:()=>{mode='Session';shownMode=null;invalidate()},
+  stop:settings=>{fixed=settings;select('Fixed')},jump,close
+ });
  function sync(settings){
   const period=settings?.period??'Studio',frame=captureFrame(clock());
+  if(mode==='Session'){
+   if(shownMode!==mode){
+    main.dataset.mode=shownMode=mode;main.dataset.period=period;
+    menu.classList.add('inSession');
+    document.body.classList.add('outdoor');
+    get('weatherLab').querySelector('span').textContent='End run & hold weather';
+    for(const b of buttons)b.setAttribute('aria-pressed','false');
+    markCondition(menu,null);
+   }
+   session.refresh(settings);return;
+  }
   if(shown!==settings||mode!==shownMode){
    shown=settings;shownMode=mode;displayedFrame=-1;
+   menu.classList.remove('inSession');
+   markCondition(menu,settings);
    main.dataset.mode=mode;main.dataset.period=period;
-   main.querySelector('i').innerHTML=icon(settings?'sky'+period:'weather');
-   main.querySelector('span').textContent=mode==='Studio'?'Weather':mode==='Trace'?'Trace · '+period:period;
-   main.title='Weather and lighting · '+(mode==='Trace'?'Following trace · ':'')+period;
+   const label=settings&&conditionLabel(settings);
+   main.querySelector('i').innerHTML=icon(!settings?'weather':conditions.includes(label)&&label!=='Clear'?'wx'+label:'sky'+period);
+   main.querySelector('span').textContent=mode==='Studio'?'Weather':mode==='Trace'?'Trace · '+period:period+' · '+label;
+   main.title='Weather and lighting · '+(mode==='Trace'?'Following trace · ':'')+period+(label?' · '+label:'');
    main.setAttribute('aria-label',main.title);
    document.body.classList.toggle('outdoor',!!settings);
    const s=settings||preset('Day');
@@ -67,26 +89,32 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   if(!menu.hidden&&frame!==displayedFrame){
    get('weatherInfo').textContent=mode==='Studio'?'Original studio lighting. Adjust a slider to preview daylight.':
     mode==='Trace'?`Following trace · ${period} · F${frame}. Adjust a slider to hold these conditions.`:
-    `Fixed · ${period}. Apply to trace saves these settings at the current frame.`;
+    `Fixed · ${period} · ${conditionLabel(settings)}. Apply to trace saves this frame.`;
    displayedFrame=frame;
   }
  }
  function select(value){
   if(periods.includes(value)){
-   fixed={...(appearance()||preset(value)),...outdoorPreset(value)};mode='Fixed';
-  }else if(value==='Trace'||value==='Studio')mode=value;
+   fixed={...(appearance()||preset(value)),...lightingPreset(value)};mode='Fixed';
+  }else if(value==='Trace'||value==='Studio'||value==='Fixed')mode=value;
   else return;
+  if(session.active)session.clear();
   sync(appearance());invalidate();
  }
  function adjust(key,value){
-  fixed={...(appearance()||preset('Day')),[key]:value};mode='Fixed';
-  sync(fixed);invalidate();
+  fixed={...(appearance()||preset('Day')),[key]:value};select('Fixed');
+ }
+ function applyCondition(name){
+  fixed={...(appearance()||preset('Day')),...conditionPatch(name)};
+  select('Fixed');
  }
  for(const b of buttons)b.onclick=()=>select(b.dataset.weather);
+ for(const b of menu.querySelectorAll('[data-condition]'))b.onclick=()=>applyCondition(b.dataset.condition);
  for(const [key,input] of controls)input.oninput=()=>adjust(key,input.valueAsNumber);
  get('weatherLamps').onchange=e=>adjust('lamps',e.target.checked);
  get('weatherClose').onclick=()=>{close();main.focus({preventScroll:true})};
  get('weatherLab').onclick=()=>{
+  if(session.active){session.pause();fixed=appearance();select('Fixed');return}
   const frame=captureFrame(clock());
   if(mode==='Fixed'){
    data.trace=editAt(data.trace,frame,fixed);
@@ -102,9 +130,11 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   if(!sky){
    sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
   }
-  const distance=distanceAt(time*FPS);
-  sky.update(settings,time,distance,stage.camera);
-  road.update(settings,time,distance,stage.camera);
+  const elapsed=session.active?session.elapsed:time;
+  const drift=session.active?session.drift:time*settings.wind;
+  const distance=distanceAt(time*FPS)+(session.active?session.laps*distanceAt(FRAMES):0);
+  sky.update(settings,elapsed,drift);
+  road.update(settings,time,distance,stage.camera,elapsed,drift);
   light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance}));
  }
  function initialize(params){
@@ -112,12 +142,15 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   const start=[...periods,'Trace'].find(s=>s.toLowerCase()===requested);
   select(start||'Studio');
   if(start&&start!=='Trace'){
+   const condition=conditions.find(n=>n.toLowerCase()===params.get('condition')?.toLowerCase());
+   if(condition)applyCondition(condition);
    for(const [key,,min=0,max=100] of ranges){
     const n=Number(params.get(key));
     if(params.has(key)&&Number.isFinite(n)&&n>=min&&n<=max)adjust(key,n);
    }
   }
+  session.initialize(params);
  }
- return {initialize,render,select,refresh(){displayedFrame=-1;sync(appearance())},
-  get occluder(){return shown?.visor?light:null}};
+ return {initialize,render,select,session,refresh(){displayedFrame=-1;sync(appearance())},
+  get occluder(){return appearance()?.visor?light:null}};
 }
