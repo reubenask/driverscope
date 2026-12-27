@@ -1,0 +1,93 @@
+{
+  "schema": "driverscope.environment.v2",
+  "fps": 30,
+  "frameCount": 1140,
+  "timeUnit": "s",
+  "angleUnit": "deg",
+  "levelUnit": "%",
+  "cabinLuxUnit": "lx",
+  "eventsRole": "replay appearance",
+  "beforeFirstObservation": "not recorded",
+  "source": "Synthetic",
+  "provenance": "No weather observation before F120. Night is a replay choice.",
+  "sourceWeather": [
+    {
+      "frame": 120,
+      "time": 4,
+      "settings": {
+        "period": "Day",
+        "azimuth": 336,
+        "altitude": 32,
+        "cloud": 20,
+        "glare": 25,
+        "lamps": false,
+        "rain": 0,
+        "fog": 0,
+        "snow": 0,
+        "wind": 0,
+        "interior": 25,
+        "dash": 45,
+        "shirt": "Rust",
+        "visor": false
+      }
+    }
+  ],
+  "events": [
+    {
+      "frame": 0,
+      "time": 0,
+      "settings": {
+        "period": "Night",
+        "azimuth": 195,
+        "altitude": -34,
+        "cloud": 8,
+        "glare": 0,
+        "lamps": true,
+        "rain": 0,
+        "fog": 0,
+        "snow": 0,
+        "wind": 0,
+        "interior": 25,
+        "dash": 45,
+        "shirt": "Rust",
+        "visor": false
+      },
+      "cabinLux": null,
+      "edited": true
+    },
+    {
+      "frame": 120,
+      "time": 4,
+      "settings": {
+        "period": "Day",
+        "azimuth": 336,
+        "altitude": 32,
+        "cloud": 20,
+        "glare": 25,
+        "lamps": false,
+        "rain": 0,
+        "fog": 0,
+        "snow": 0,
+        "wind": 0,
+        "interior": 25,
+        "dash": 45,
+        "shirt": "Rust",
+        "visor": false
+      },
+      "cabinLux": null,
+      "edited": false
+    }
+  ],
+  "arrivals": [
+    {
+      "frame": 119,
+      "time": 3.966666666666667,
+      "arrival": 4.1
+    },
+    {
+      "frame": 120,
+      "time": 4,
+      "arrival": 4.02
+    }
+  ]
+}

@@ -34,6 +34,21 @@
 #labStudio #envTop{display:none}
 .enInfo{margin:8px 3px;justify-content:space-between;font-size:12px;color:var(--enMuted);flex-wrap:wrap;gap:3px 10px;overflow-wrap:anywhere}
 #envSource{color:#006e65;font-weight:600}
+#environmentLab .enInfo{color:var(--enMuted);font-weight:480;line-height:1.45;font-variant-numeric:tabular-nums;list-style:none}
+.enInfo::-webkit-details-marker{display:none}
+.enInfo b{color:#006e65;font-weight:610;white-space:nowrap}
+.enInfo b::after{content:"";display:inline-block;margin:0 3px 3px 8px;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.enEvidence[open] b::after{transform:rotate(225deg);margin-bottom:0}
+#envOriginal.unknown{color:#8c500e}
+#envEvent.override,.enEvidence .differs td:last-child{color:#23559b;font-weight:610}
+.enEvidence>.labCard{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;padding:12px 14px;margin-bottom:10px;font-size:12px;overflow-wrap:anywhere}
+.enEvidence table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
+.enEvidence th,.enEvidence td{padding:4px 6px;border-bottom:1px solid #e6edf2;color:var(--enMuted);font-variant-numeric:tabular-nums}
+.enEvidence th{font-weight:540;color:var(--ink)}
+.enEvidence thead{background:#f2f7fa}
+.enEvidence .differs td:last-child{background:#f1f6ff}
+#labStudio .enEvidence p{margin-bottom:10px}
+#labStudio #envProvenance{color:var(--ink);font-weight:560}
 .enPanels{grid-template-columns:1.28fr .94fr 1fr;align-items:start}
 .enPanels section{padding:12px 14px;font-size:12px;min-height:253px}
 .enPanels h2{font-weight:635;font-size:15px;letter-spacing:-.02em;margin-bottom:8px}
@@ -96,7 +111,12 @@
  #labStudio #envReference{font-size:11px;width:97px;height:25px}
  .enCab canvas{width:100%}
  .enRoad{aspect-ratio:3.65}
- .enInfo{font-size:11px;margin:6px 2px}
+ .enInfo{font-size:11px;margin:7px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px}
+ #envOriginal,#envEvent{grid-column:1/-1}
+ #envArrival{grid-column:2;grid-row:1;text-align:right}
+ .enInfo b{grid-column:1/-1}
+ .enEvidence>.labCard{grid-template-columns:1fr;padding:9px;font-size:11px}
+ .enEvidence th,.enEvidence td{padding:4px 2px}
  .enCaption{font-size:10px;padding:4px}
  .enLevels{column-gap:11px}
  .enLevels .enRange span,.enLevels .enRange:nth-child(even) span{width:auto}

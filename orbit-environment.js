@@ -4,7 +4,7 @@ import {cabinPreview} from './environment-light.js';
 import {captureFrame,distanceAt,lightingPreset} from './environment-clock.js';
 import {conditionButtons,conditionLabel,conditions,conditionPatch,markCondition} from './environment-weather.js';
 import {sessionLayout,createWeatherSession} from './weather-session.js';
-import {FPS,editAt,eventAt,preset} from './environment-study.js';
+import {FPS,editAt,eventAt,originalAt,originalWeatherLabel,preset} from './environment-study.js';
 import {createOrbitSky} from './orbit-sky.js';
 import {createOrbitRoad} from './orbit-road.js';
 
@@ -74,8 +74,9 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
    main.dataset.mode=mode;main.dataset.period=period;
    const label=settings&&conditionLabel(settings);
    main.querySelector('i').innerHTML=icon(!settings?'weather':conditions.includes(label)&&label!=='Clear'?'wx'+label:'sky'+period);
-   main.querySelector('span').textContent=mode==='Studio'?'Weather':mode==='Trace'?'Trace · '+period:period+' · '+label;
-   main.title='Weather and lighting · '+(mode==='Trace'?'Following trace · ':'')+period+(label?' · '+label:'');
+   const prefix=mode==='Trace'?(eventAt(data.trace,frame).edited?'Override':'Trace')+' · ':'';
+   main.querySelector('span').textContent=mode==='Studio'?'Weather':prefix+period+(mode==='Fixed'?' · '+label:'');
+   main.title='Weather and lighting · '+prefix+period+(label?' · '+label:'');
    main.setAttribute('aria-label',main.title);
    document.body.classList.toggle('outdoor',!!settings);
    const s=settings||preset('Day');
@@ -89,8 +90,9 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
    get('weatherLab').querySelector('span').textContent=mode==='Fixed'?'Apply to trace & compare':'Open Environment lab';
   }
   if(!menu.hidden&&frame!==displayedFrame){
+   const original=mode==='Trace'?originalAt(data.trace,frame):null;
    get('weatherInfo').textContent=mode==='Studio'?'Original studio lighting. Adjust a slider to preview daylight.':
-    mode==='Trace'?`Following trace · ${period} · F${frame}. Adjust a slider to hold these conditions.`:
+    mode==='Trace'?`${eventAt(data.trace,frame).edited?'Replay override':'Replay'} · ${period} · F${frame}. Original weather · ${originalWeatherLabel(original)}.`:
     `Fixed · ${period} · ${conditionLabel(settings)}. Apply to trace saves this frame.`;
    displayedFrame=frame;
   }

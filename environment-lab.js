@@ -6,7 +6,7 @@ import {chapters} from './motion.js';
 import {distanceAt,initialEnvironment,lightingPreset} from './environment-clock.js';
 import {conditionButtons,conditionLabel,conditions,conditionPatch,markCondition} from './environment-weather.js';
 import {icon} from './icons.js';
-import {FPS,FRAMES,syntheticTrace,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
+import {FPS,FRAMES,maxTraceBytes,syntheticTrace,missingWeatherTrace,originalWeatherLabel,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
 import {cabinPreview} from './environment-light.js';
 import {drawRoad} from './environment-road.js';
 
@@ -16,6 +16,14 @@ const outdoor=[
  ['cloud','Cloud'],['glare','Glare'],['rain','Rain'],['fog','Fog'],['snow','Snow'],['wind','Wind']
 ];
 const cabin=[['interior','Interior light'],['dash','Dashboard']];
+const comparison=[['period','Lighting'],...outdoor,['lamps','Exterior lamps'],...cabin,['shirt','Shirt'],['visor','Sun visor']];
+function reading(settings,key){
+ const value=settings?.[key];
+ if(value==null)return 'not recorded';
+ if(typeof value==='boolean')return value?'On':'Off';
+ if(typeof value==='number')return value+(['azimuth','altitude'].includes(key)?'°':'%');
+ return value;
+}
 const names=['L eye','R eye','L palm','R palm','L instep','R instep'];
 const status={visible:'Clear',outside:'Outside',blocked:'Blocked',invalid:'Invalid',unknown:'Unknown'};
 const sec=t=>t==null?'not recorded':t.toFixed(3)+' s';
@@ -43,7 +51,7 @@ function feed(i,rigs){
 function layout(rigs){
  return `<div id="environmentLab">
  <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
- <p>One scripted drive, one clock. Reference changes lighting or weather at the same frame.</p></div>
+ <p>Trace shows your replay. Reference compares other conditions at the same frame.</p></div>
  <div class="labActions">
  <input id="envImport" type="file" accept=".json,application/json" hidden>
  <button id="envReset" title="Restore the synthetic example">${icon('reset')} Reset</button>
@@ -61,7 +69,15 @@ function layout(rigs){
  <button id="envTop" aria-label="Show camera previews" title="Show camera previews">${icon('split')}</button>
  </div>
  <div class="enPair">${[0,1].map(i=>feed(i,rigs)).join('')}</div>
- <div class="enInfo"><span id="envSource"></span><span id="envEvent"></span><span id="envArrival"></span></div>
+ <details class="enEvidence">
+ <summary class="enInfo"><span id="envSource"></span><span id="envOriginal"></span><span id="envEvent"></span><span id="envArrival"></span><b>Compare settings</b></summary>
+ <div class="labCard"><table aria-label="Original and replay settings">
+ <thead><tr><th>Setting</th><th>Original</th><th>Replay</th></tr></thead>
+ <tbody>${comparison.map(([key,label])=>`<tr data-setting="${key}"><th scope="row">${label}</th><td></td><td></td></tr>`).join('')}</tbody>
+ </table><div><p id="envProvenance"></p><p id="envContents"></p>
+ <p>The original column shows only supplied values. Edits affect the replay until its next event. Reference is a separate preview.</p>
+ <button id="envMissing">Try missing weather</button></div></div>
+ </details>
  <div class="enPanels">
  <section class="labCard enOutdoor">
  ${tag(1,'Environment')}
@@ -69,7 +85,7 @@ function layout(rigs){
  ${conditionButtons()}
  <div class="enLevels">${outdoor.map(range).join('')}</div>
  <label class="enField">Exterior lamps<input id="envLamps" type="checkbox"></label>
- <p>Edits start at the current frame and last until the next event.</p>
+ <p>Edits change the replay from this frame until the next event.</p>
  </section>
  <section class="labCard enInside">
  ${tag(2,'Cabin')}
@@ -94,10 +110,9 @@ function layout(rigs){
  </div>
  <div class="labNote">RGB illustration only. Both cameras sample the same scripted moment. Choose Match trace for identical conditions. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
  <details class="enGuide labCard"><summary>Trace details &amp; replay method</summary>
- <p id="envProvenance"></p>
  <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. In the synthetic example, F119 arrives after F120. Select each to check the change at 4 s.</p>
  <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Automatic contrast pairs Night with Day and all other times with Night. Choose a reference time to match the trace weather, or a reference weather preset to match the trace lighting. Use the same lens to isolate a single change.</p>
- <p>Export includes outdoor and cabin events, supplied light readings and arrival times. Camera setups, comparison preset and command assignments stay in the viewer. A and B use Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
+ <p>Export preserves the source, replay edits, supplied light readings and arrival times. Earlier files with overwritten weather show a gap until the next intact observation. Camera setups, comparison preset and command assignments stay in the viewer. A and B use Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
  <button id="envExample">${icon('save')} Synthetic example</button>
  </details></div>`;
 }
@@ -130,8 +145,14 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const buttons=[...host.querySelectorAll('[data-period]')];
  const geometry=[...host.querySelectorAll('#envGeometry>div')];
  const points=[...host.querySelectorAll('#envGeometry tbody tr')];
- let playing=false,dirty=true,start,token=0,previousEvent;
+ const readings=[...host.querySelectorAll('.enEvidence tbody tr')];
+ let playing=false,dirty=true,start,token=0,previousEvent,previousOriginal;
  mode.value=interaction.mode;
+ function beginExample(){
+  data.beforeExample??={trace:data.trace,frame:data.frame,reference:data.reference};
+  data.trace=missingWeatherTrace();data.frame=119;data.reference=null;
+ }
+ if(params.get('example')==='missing')beginExample();
  if(params.has('frame')&&Number.isInteger(+params.get('frame')))data.frame=Math.max(0,Math.min(FRAMES-1,+params.get('frame')));
  function message(s,error=false){
   notice.textContent=s;notice.hidden=!s;notice.classList.toggle('error',error);
@@ -153,9 +174,16 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    mark.title=sec(time)+' · '+settings.period;
    rail.append(mark);
   }
-  get('provenance').textContent=`${trace.source} · ${trace.provenance} · ${trace.events.length} events · driverscope.environment.v1`;
-  // Jump to the frames on either side of the first preset transition.
-  const transition=trace.events.find((e,i)=>i&&e.settings.period!==trace.events[i-1].settings.period)??trace.events[1];
+  const observations=(trace.sourceWeather??trace.events).filter(row=>row.settings);
+  const firstWeather=observations.find(row=>originalWeatherLabel(row)!=='not recorded');
+  get('provenance').textContent=trace.source+' · '+trace.provenance;
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  get('contents').textContent=[count(observations.length,'source observation'),
+   count(trace.events.length,'replay event'),trace.schema].join(' · ');
+  get('missing').textContent=data.beforeExample?'Return to my trace':'Try missing weather';
+  // Keep the first observation reachable even under a continuous override.
+  const transition=firstWeather?.frame>0?firstWeather:
+   trace.events.find((e,i)=>i&&e.settings.period!==trace.events[i-1].settings.period)??trace.events[1]??trace.sourceWeather?.[1];
   for(const [i,btn] of [get('119'),get('120')].entries()){
    btn.hidden=!transition;
    if(!transition)continue;
@@ -166,9 +194,9 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }
  function change(patch){
   pause();message('');token++;
-  const count=data.trace.events.length;
-  data.trace=editAt(data.trace,data.frame,patch);
-  if(data.trace.events.length!==count||patch.period)markers();
+  const before=data.trace;
+  data.trace=editAt(before,data.frame,patch);
+  if(before.schema!==data.trace.schema||before.events.length!==data.trace.events.length||patch.period)markers();
   dirty=true;
  }
  function controls(settings){
@@ -206,7 +234,15 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  };
  scrub.oninput=()=>seek(scrub.valueAsNumber);
  chapter.onchange=()=>seek(Math.round(chapters[chapter.selectedIndex][1]*FPS));
+ get('missing').onclick=()=>{
+  token++;message('');
+  if(data.beforeExample){
+   Object.assign(data,data.beforeExample);delete data.beforeExample;
+  }else beginExample();
+  seek(data.frame);markers();$('.enEvidence').open=false;host.scrollTop=0;
+ };
  get('reset').onclick=()=>{
+  delete data.beforeExample;
   token++;Object.assign(data,initialEnvironment());message('');seek(0);markers();
   for(const el of choices)el.selectedIndex=0;
  };
@@ -217,11 +253,12 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   pause();
   const request=++token;
   try{
-   if(source.size>1024*1024)throw Error('Maximum size is 1 MiB');
+   if(source.size>maxTraceBytes)throw Error('Maximum size is 2 MiB');
    const trace=decodeTrace(await source.text());
    if(request!==token)return;
+   delete data.beforeExample;
    data.trace=trace;seek(0);markers();
-   message(`Loaded ${trace.events.length} events from ${source.name}.`);
+   message(`Loaded ${trace.events.length} replay events from ${source.name}.`);
   }catch(e){if(request===token)message('Import rejected. '+e.message,true)}
  };
  get('export').onclick=()=>download('DriverScope-environment.json',encodeTrace(data.trace));
@@ -242,8 +279,23 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  function paint(){
   dirty=false;
   const {frame,trace}=data;
-  const {time,arrival,event,cabinLux}=captureAt(trace,frame);
+  const {time,arrival,event,original,cabinLux}=captureAt(trace,frame);
   const current=event.settings;
+  if(event!==previousEvent||original!==previousOriginal){
+   const source=get('original'),replay=get('event');
+   const label=originalWeatherLabel(original);
+   source.textContent='Original weather · '+label+(label==='not recorded'?'':` · F${original.frame} · ${sec(original.time)}`);
+   source.classList.toggle('unknown',label==='not recorded');
+   replay.textContent=`${event.edited?'Replay override':'Replay'} · ${current.period} · F${event.frame} · ${sec(event.time)}`;
+   replay.classList.toggle('override',event.edited);
+   for(const row of readings){
+    const key=row.dataset.setting;
+    row.cells[1].textContent=reading(original?.settings,key);
+    row.cells[2].textContent=reading(current,key);
+    row.classList.toggle('differs',original?.settings[key]!==current[key]);
+   }
+   previousOriginal=original;
+  }
   if(event!==previousEvent){controls(current);previousEvent=event}
   const contrast=current.period==='Night'?'Day':'Night';
   reference.querySelector('[value=auto]').textContent='Auto · '+contrast;
@@ -255,8 +307,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   setRange(scrub,frame);
   get('stamp').textContent=`F${frame} · ${sec(time)}`;
   get('arrival').textContent='Camera arrival · '+sec(arrival);
-  get('source').textContent=trace.source+' · '+FPS+' Hz'+(event.edited?' · edited':'');
-  get('event').textContent=`Source event F${event.frame} · ${sec(event.time)}`;
+  get('source').textContent=trace.source+' · '+FPS+' Hz';
   $('#envLux b').textContent=cabinLux==null?'not recorded':cabinLux+' lx';
 
   // One scripted state drives both cameras. The sky and cabin light never

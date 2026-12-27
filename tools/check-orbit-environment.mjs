@@ -175,7 +175,12 @@ try{
  assert.equal(await el('#envScrub').inputValue(),'180');
  assert.equal(await el('#envPeriod').textContent(),'Dusk');
  assert.equal(await el('#envRain').inputValue(),'65');
+ assert.match(await el('#envOriginal').textContent(),/Night.*F120/);
+ assert.match(await el('#envEvent').textContent(),/Replay override.*Dusk.*F180/);
  await returnToOrbit(180,'Dusk');
+ await menu(true);
+ assert.match(await el('#weatherInfo').textContent(),/Replay override.*Dusk.*Original weather.*Night/);
+ await menu(false);
  await seek(5.96);await mode('Trace','Night');
  await seek(6);await mode('Trace','Dusk');
  const original=await pixels();
