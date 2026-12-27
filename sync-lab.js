@@ -73,7 +73,7 @@ export function mountSync(host,{memory,download,params}){
   <form id="spRange">
    <label>Start (s)<input id="spStart" type="number" min="0" max="86399" step="0.05" required></label>
    <label>Length (s)<input id="spLength" type="number" min="1" max="30" step="0.05" required></label>
-   <div><button class="primary" id="spApply">Apply</button><button type="button" id="spPrev" aria-label="Previous window">←</button><button type="button" id="spNext" aria-label="Next window">→</button><button type="button" id="spFit">First data</button></div>
+   <div><button class="primary" id="spApply">Apply</button><button type="button" id="spPrev" aria-label="Previous window">${icon('left')}</button><button type="button" id="spNext" aria-label="Next window">${icon('right')}</button><button type="button" id="spFit">First data</button></div>
    <span id="spExtent"></span>
   </form>
   <div id="spOverlap" role="status"></div>

@@ -169,7 +169,13 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 
 ## Local test evidence
 
-Both local builds and all 37 checks passed during this revision. I reran the nine environment, weather and continuous-motion checks affected by the final label review on `2e567cd`. I also checked all 37 exit files and nonempty logs. Chromium ran on this Mac. Mobile checks used simulated browser sizes and touch. The example uses synthetic data only. No physical phone, real CARLA recording, measured cabin illumination or live driver response was validated.
+### Control alignment
+
+[Open the viewer](http://127.0.0.1:5195/) or [check Environment dropdowns](http://127.0.0.1:5195/?lab=environment&frame=119). Native selection, keyboard input and the system arrow in forced-colors mode remain available. The new `tools/check-alignment.mjs` checks the icon artwork, logo, button centers, arrow placement and longest built-in option labels across 18 selects in the viewer and five labs. Chromium passed at 320, 360, 390, 720, 844, 1024 and 1440 CSS pixels with a 2× device scale. See the [weather menu](tools/.checks/alignment/weather.png), [compact viewer](tools/.checks/alignment/viewer-844.png) and [phone controls](tools/.checks/alignment/environment-320.png). Test logs for this interface revision are in `tools/.checks/align-final/`.
+
+### Source weather revision
+
+Both local builds and all 37 checks passed during the source weather revision. I reran the nine environment, weather and continuous-motion checks affected by the final label review on `2e567cd`. I also checked all 37 exit files and nonempty logs. Chromium ran on this Mac. Mobile checks used simulated browser sizes and touch. The example uses synthetic data only. No physical phone, real CARLA recording, measured cabin illumination or live driver response was validated.
 
 On the earlier continuous-drive build `515c18d`, an uninterrupted one-minute playback at 2× completed at 01:00 with no rewinds and 0.70 simulated km. The 1,784 observed time changes included easing off, slowing, holding speed and recovery. Longer browser checks used targeted seeks and playback across boundaries. The in-app browser opened the 10-minute example at 04:58 with Modeled response enabled. For the current checks, run both build commands above and leave the local preview server running. In another terminal, run the following from the preview directory with Chromium available to Playwright.
 
@@ -234,11 +240,12 @@ Additional local captures show [weather controls](tools/.checks/changing-weather
 
 ## Files changed relative to v4
 
-75 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+77 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
 V5-REVIEW.md
+app.css
 app.js
 cabin.js
 camera-lab.js
@@ -284,6 +291,7 @@ sync-events.js
 sync-lab.css
 sync-lab.js
 sync-study.js
+tools/check-alignment.mjs
 tools/check-comprehension-lab.mjs
 tools/check-comprehension-study.mjs
 tools/check-continuous-drive.mjs

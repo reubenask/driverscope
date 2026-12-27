@@ -17,11 +17,11 @@
 .enFeed{overflow:hidden}
 .enHead{padding:5px 10px 5px 14px;gap:6px}
 .enHead strong{font-size:14px;font-weight:610}
-#labStudio .enHead select{height:28px;padding:0 5px}
+#labStudio .enHead select{height:28px;padding-left:7px;--arrow-inset:5px}
 #labStudio .enHead [id^=envLens]{margin-left:auto;border-color:transparent;color:#365165}
-#envPeriod,#labStudio #envReference{background:#e1f5f1;color:#006e65;font-weight:620;border:0;font-size:12px;border-radius:6px}
+#envPeriod,#labStudio #envReference{background-color:#e1f5f1;color:#006e65;font-weight:620;border:0;font-size:12px;border-radius:6px}
 #envPeriod{padding:4px 9px}
-#labStudio #envReference{background:#e5edf8;color:#325998;width:108px}
+#labStudio #envReference{background-color:#e5edf8;color:#325998;width:108px}
 .enRoad{display:block;width:100%;aspect-ratio:5.55;border-bottom:2px solid white}
 .enCab{position:relative;background:radial-gradient(ellipse at 46% 42%,#f4f8fa 10%,#c8d7e3 96%);display:grid;place-items:center}
 [data-sky=Night] .enCab{background:radial-gradient(ellipse at 46% 42%,#37506a,#132239 92%)}
@@ -36,9 +36,8 @@
 #envSource{color:#006e65;font-weight:600}
 #environmentLab .enInfo{color:var(--enMuted);font-weight:480;line-height:1.45;font-variant-numeric:tabular-nums;list-style:none}
 .enInfo::-webkit-details-marker{display:none}
-.enInfo b{color:#006e65;font-weight:610;white-space:nowrap}
-.enInfo b::after{content:"";display:inline-block;margin:0 3px 3px 8px;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.enEvidence[open] b::after{transform:rotate(225deg);margin-bottom:0}
+.enInfo b{display:flex;gap:4px;align-items:center;color:#006e65;font-weight:610;white-space:nowrap}
+.enEvidence[open] b::after{transform:rotate(180deg)}
 #envOriginal.unknown{color:#8c500e}
 #envEvent.override,.enEvidence .differs td:last-child{color:#23559b;font-weight:610}
 .enEvidence>.labCard{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;padding:12px 14px;margin-bottom:10px;font-size:12px;overflow-wrap:anywhere}
@@ -58,7 +57,7 @@
 .enField,.enRange{justify-content:space-between;color:var(--enMuted);min-height:29px}
 .enField b,.enRange output{color:var(--ink);font-weight:575;text-align:right}
 .enField+.enField{border-top:1px solid #ecf0f3}
-#labStudio .enField select{height:27px;padding:0 4px}
+#labStudio .enField select{height:28px;padding-left:8px;--arrow-inset:5px}
 .enInside .enField,.enSystem label{min-height:34px}
 #environmentLab .enInside .enRange{min-height:29px}
 .enRange span{width:80px}
@@ -107,8 +106,9 @@
  .enPair{gap:6px}
  .enFeed .enHead{display:grid;grid-template-columns:auto auto;padding:5px;gap:2px;justify-content:space-between}
  .enHead strong{font-size:12px}
- #labStudio .enHead [id^=envLens]{grid-column:span 2;padding:0;width:100%;height:24px;font-size:11px;background:#f1f6f8}
+ #labStudio .enHead [id^=envLens]{grid-column:span 2;padding-left:6px;width:100%;height:24px;font-size:11px;background-color:#f1f6f8}
  #labStudio #envReference{font-size:11px;width:97px;height:25px}
+ #envPeriod,#labStudio #envReference{justify-self:end}
  .enCab canvas{width:100%}
  .enRoad{aspect-ratio:3.65}
  .enInfo{font-size:11px;margin:7px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px}
@@ -125,11 +125,13 @@
  .enLevels{row-gap:5px}
  .enPanels section h2{font-size:14px}
 }
+@media(max-width:385px){
+ .enFeed .enHead{padding:4px 2px}
+ #labStudio .enHead #envReference{width:88px;font-size:10px;padding-left:5px;--arrow-inset:3px}
+ .enHead strong{font-size:11px}
+}
 @media(max-width:360px){
  #labStudio .enSteps button{padding:0 5px;font-size:11px}
- .enFeed .enHead{padding:4px 2px}
- #labStudio .enHead #envReference{width:82px;font-size:10px;padding:0 1px}
- .enHead strong{font-size:11px}
 }
 @media(max-height:530px) and (min-width:721px){
  #labStudio[data-lab=environment] #labBody{padding-block:5px}

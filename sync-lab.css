@@ -89,7 +89,7 @@
  .spClock{gap:7px}
  .spClock span{font-size:11px}
  #spVerdict{font-size:12px}
- #labStudio .spInputs select{padding:0 4px}
+ #labStudio .spInputs select{padding-left:7px;--arrow-inset:5px}
  #labStudio #syncExample{font-size:11px;max-width:145px}
  .spAxis{margin-top:0}
 }

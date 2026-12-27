@@ -18,10 +18,11 @@
 #labStudio #environmentLab .weatherChoices button[aria-pressed=true]{background:#d2f3ed;box-shadow:inset 0 0 0 1px #058779;color:#005e54;font-weight:620}
 #labStudio #environmentLab .weatherChoices button[aria-pressed=false]:hover{background:#f0f4f7}
 #weatherMenu #changingWeather{background:#eff6f7;border:1px solid #dbe9ec;border-radius:8px;padding:0 8px;color:#1a4753}
-#changingWeather summary svg{vertical-align:middle;width:15px;height:15px;margin-right:3px}
-#changingWeather summary span{float:right;color:#527481;font-weight:470;font-size:11px}
+#changingWeather summary svg{display:block;width:15px;height:15px}
+#changingWeather summary span{margin-left:auto;color:#527481;font-weight:470;font-size:11px}
 #weatherMenu #changingWeather[open]{padding-bottom:2px}
-#changingWeather select,#wxStart{border:1px solid #cddfe5;background:white;padding:3px 6px;font:inherit;color:var(--ink);border-radius:5px;width:112px}
+#changingWeather select,#wxStart{border:1px solid #cddfe5;background-color:white;padding:3px 8px;font:inherit;color:var(--ink);border-radius:5px;width:112px;height:25px}
+#changingWeather select{--arrow-inset:5px;padding-right:var(--arrow-space)}
 #weatherMenu #wxRun{background:#006e65;color:white;margin-top:4px}
 #weatherMenu #wxRun:disabled{opacity:.5}
 #weatherMenu .wxActions button{background:white}
@@ -106,9 +107,7 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
 @media(max-width:720px){
  #labStudio #environmentLab .labActions{gap:4px}
  #labStudio #environmentLab .labActions button{padding-inline:6px}
- #labStudio #environmentLab #envReference{padding-inline:1px}
 }
 @media(max-width:385px){
  #labStudio #environmentLab .labActions{display:grid;width:100%;grid-template-columns:1fr 1fr}
- #labStudio #environmentLab #envReference{width:84px;font-size:10px}
 }

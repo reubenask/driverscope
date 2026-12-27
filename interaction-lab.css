@@ -6,6 +6,7 @@
 .axControls output{min-width:56px;font-weight:580}
 #labStudio .axControls button{width:32px;flex:none;border-radius:50%;padding:0}
 .axControls input{min-width:30px}
+#authorityChapter{flex:none}
 .axGrid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px}
 .axViews,.axData{display:grid;gap:12px;min-width:0}
 .axViews{grid-template-rows:1fr 1fr;padding:10px}
@@ -43,7 +44,7 @@
  .axModes{grid-template-columns:1fr 1fr;gap:4px}
  #labStudio .axModes button{font-size:12px;height:32px}
  .axControls{gap:7px;padding:6px;margin:8px 0}
- #labStudio #authorityChapter{width:102px;flex:none;padding:0 3px}
+ #labStudio #authorityChapter{width:106px;padding-left:7px;--arrow-inset:5px}
  .axControls output{min-width:48px;font-size:12px}
  .axOwners,.axChart{padding:11px}
  .axGrid,.axData{gap:8px}
