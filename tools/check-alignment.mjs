@@ -78,7 +78,7 @@ try{
   for(const id of result.controls)seen.add(id);
   for(const entry of result.issues)errors.push([width,scope,...entry]);
  }
- const sizes=[[1440,900],[1024,768],[844,390],[720,900],[390,844],[360,780],[320,690]];
+ const sizes=[[1440,900],[1024,768],[844,390],[720,900],[501,865],[390,844],[360,780],[320,690]];
  for(const [width,height] of sizes){
   await page.setViewportSize({width,height});
   await inspect('body',width);
@@ -98,6 +98,7 @@ try{
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
  for(const view of ['cameras','interaction','comprehension','sync','environment']){
   if(view!=='cameras')await click('[data-lab="'+view+'"]');
+  if(view==='environment')await click('#envBaselineMode');
   for(const [width,height] of sizes){
    await page.setViewportSize({width,height});
    await inspect('#labStudio',width);
@@ -114,7 +115,7 @@ try{
  assert.equal(await el('#envReference').evaluate(e=>getComputedStyle(e).appearance),'auto');
  console.log('Checked controls',seen.size,[...seen]);
  if(errors.length)console.table(errors);
- assert.equal(seen.size,18);
+ assert.equal(seen.size,23);
  assert.deepEqual(errors,[]);
  console.log('Control alignment passed in main viewer, weather and five labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

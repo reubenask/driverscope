@@ -108,6 +108,3 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
  #labStudio #environmentLab .labActions{gap:4px}
  #labStudio #environmentLab .labActions button{padding-inline:6px}
 }
-@media(max-width:385px){
- #labStudio #environmentLab .labActions{display:grid;width:100%;grid-template-columns:1fr 1fr}
-}

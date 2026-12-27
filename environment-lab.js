@@ -3,8 +3,8 @@ import {assessSet} from './visibility.js';
 import {renderFeeds} from './lab-feeds.js';
 import {authority,modes} from './interaction-study.js';
 import {chapters} from './motion.js';
-import {distanceAt,initialEnvironment,lightingPreset} from './environment-clock.js';
-import {conditionButtons,conditionLabel,conditions,conditionPatch,markCondition} from './environment-weather.js';
+import {difference,distanceAt,initialEnvironment,lightingPreset,pairAt} from './environment-clock.js';
+import {conditionButtons,conditionLabel,conditionName,conditions,conditionPatch,markCondition} from './environment-weather.js';
 import {icon} from './icons.js';
 import {FPS,FRAMES,maxTraceBytes,syntheticTrace,missingWeatherTrace,originalWeatherLabel,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
 import {cabinPreview} from './environment-light.js';
@@ -33,16 +33,17 @@ const tag=(index,title)=>`<h2><span>0${index}</span>${title}</h2>`;
 function range([key,name,min=0,max=100]){
  return `<label class="enRange"><span>${name}</span><input id="${id(key)}" type="range" min="${min}" max="${max}" step="any" aria-label="${name}"><output></output></label>`;
 }
+const sides=['A','B'];
 function feed(i,rigs){
- const kind=i?'Reference':'Trace';
- return `<section class="enFeed labCard" aria-label="${kind} view">
+ const side=sides[i],kind='Scenario '+side;
+ return `<section class="enFeed labCard" data-side="${side}" aria-label="${kind} view">
  <div class="enHead">
- <strong>${kind}</strong>
- ${i?`<select id="envReference" aria-label="Simulated reference"><option value="match">Match trace</option>
- <optgroup label="Change lighting only"><option value="auto">Auto</option>${options(periods)}</optgroup>
- <optgroup label="Change weather only">${options(conditions)}</optgroup></select>`:'<b id="envPeriod"></b>'}
+ <button data-edit="${side}" aria-label="Edit ${kind}">${kind}</button>
+ <select id="envLight${side}" aria-label="${kind} lighting">${options(periods)}</select>
+ <select id="envWeather${side}" aria-label="${kind} weather"><option value="Custom" disabled hidden>Custom</option>${options(conditions)}</select>
  <select id="envLens${i}" aria-label="${kind} camera">${rigs.map(r=>`<option value="${r.id}">${r.name}</option>`).join('')}</select>
  </div>
+ <div class="enFlags"><b hidden>Baseline</b><span hidden></span></div>
  <canvas class="enRoad" width="1160" height="210" aria-label="${kind} exterior illustration"></canvas>
  <div class="enCab"><canvas id="${i?'envRight':'envLeft'}" aria-label="${kind} RGB preview" width="800" height="450"></canvas></div>
  <div class="enCaption"><span class="enFov"></span><span class="enSky"></span><span class="enPoints"></span></div>
@@ -51,14 +52,26 @@ function feed(i,rigs){
 function layout(rigs){
  return `<div id="environmentLab">
  <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
- <p>Trace shows your replay. Reference compares other conditions at the same frame.</p></div>
+ <p>Two scenarios share the same frame, driver and controls.</p></div>
  <div class="labActions">
  <input id="envImport" type="file" accept=".json,application/json" hidden>
  <button id="envReset" title="Restore the synthetic example">${icon('reset')} Reset</button>
- <button id="envLoad">Import JSON</button>
- <button id="envExport">${icon('save')} Export trace</button>
- <button id="envOrbit" class="primary" title="Show the trace in the main 3D viewer at this frame">${icon('spin')} View in 360°</button></div></div>
+ <button id="envLoad">Import <span data-editor></span></button>
+ <button id="envExport">${icon('save')} Export <span data-editor></span></button>
+ <button id="envOrbit" class="primary" title="Show the selected scenario in the main 3D viewer at this frame">${icon('spin')} <span data-editor></span> in 360°</button></div></div>
  <div id="envNotice" role="status" hidden></div>
+ <div class="enStrategy">
+ <div class="enModes" role="group" aria-label="Comparison mode">
+ <button id="envExplore" title="Compare without a baseline">Explore</button>
+ <button id="envBaselineMode">With baseline</button>
+ </div>
+ <label class="enBase" hidden>Baseline<select id="envBaseline"><option value="A">Scenario A</option><option value="B">Scenario B</option></select></label>
+ <span id="envRule"></span>
+ <label class="enLink"><span></span><select id="envReference" aria-label="Link scenario conditions">
+ <option value="independent">Edit separately</option><option value="match">Match A</option>
+ <optgroup label="Change lighting only"><option value="auto">Auto</option>${options(periods)}</optgroup>
+ <optgroup label="Change weather only">${options(conditions)}</optgroup></select></label>
+ </div>
  <div class="enTransport labCard">
  <button id="envPlay" class="primary" aria-label="Play scenario">${icon('play')}</button>
  <output id="envStamp"></output>
@@ -69,18 +82,26 @@ function layout(rigs){
  <button id="envTop" aria-label="Show camera previews" title="Show camera previews">${icon('split')}</button>
  </div>
  <div class="enPair">${[0,1].map(i=>feed(i,rigs)).join('')}</div>
+ <details class="enCompare labCard">
+ <summary><span id="envDifference"></span><span id="envLensNote"></span></summary>
+ <table aria-label="Current replay settings by scenario">
+ <thead><tr><th>Setting</th><th>Scenario A</th><th>Scenario B</th><th id="envDelta"></th></tr></thead>
+ <tbody>${comparison.map(([key,label])=>`<tr data-compare="${key}"><th scope="row">${label}</th><td></td><td></td><td></td></tr>`).join('')}</tbody>
+ </table>
+ <p>Replay settings at this frame. A change in percentage points (pp) describes a visual setting. Sun bearing uses the shortest turn.</p>
+ </details>
  <details class="enEvidence">
- <summary class="enInfo"><span id="envSource"></span><span id="envOriginal"></span><span id="envEvent"></span><span id="envArrival"></span><b>Compare settings</b></summary>
+ <summary class="enInfo"><span id="envSource"></span><span id="envOriginal"></span><span id="envEvent"></span><span id="envArrival"></span><b>Source details</b></summary>
  <div class="labCard"><table aria-label="Original and replay settings">
  <thead><tr><th>Setting</th><th>Original</th><th>Replay</th></tr></thead>
  <tbody>${comparison.map(([key,label])=>`<tr data-setting="${key}"><th scope="row">${label}</th><td></td><td></td></tr>`).join('')}</tbody>
  </table><div><p id="envProvenance"></p><p id="envContents"></p>
- <p>The original column shows only supplied values. Edits affect the replay until its next event. Reference is a separate preview.</p>
+ <p>The original column shows only supplied values. Edits affect the replay until its next event. Each scenario keeps its own original.</p>
  <button id="envMissing">Try missing weather</button></div></div>
  </details>
  <div class="enPanels">
  <section class="labCard enOutdoor">
- ${tag(1,'Environment')}
+ ${tag(1,'Environment <small>Editing <span data-editor></span> · <b id="envPeriod"></b></small>')}
  <div class="enPeriods">${periods.map(p=>`<button data-period="${p}">${p}</button>`).join('')}</div>
  ${conditionButtons()}
  <div class="enLevels">${outdoor.map(range).join('')}</div>
@@ -88,19 +109,19 @@ function layout(rigs){
  <p>Edits change the replay from this frame until the next event.</p>
  </section>
  <section class="labCard enInside">
- ${tag(2,'Cabin')}
+ ${tag(2,'Cabin <small>Editing <span data-editor></span></small>')}
  ${cabin.map(range).join('')}
  <label class="enField">Shirt<select id="envShirt">${options(['Rust','Slate','Ivory'])}</select></label>
  <label class="enField">Lower sun visor<input type="checkbox" id="envVisor"></label>
  <div id="envLux" class="enField">Measured illuminance<b></b></div>
  <details><summary>Camera geometry &amp; sightlines</summary>
- <div id="envGeometry"><table><thead><tr><th>Point</th><th>Trace</th><th>Reference</th></tr></thead>
+ <div id="envGeometry"><table><thead><tr><th>Point</th><th>Scenario A</th><th>Scenario B</th></tr></thead>
  <tbody>${names.map(n=>`<tr><th>${n}</th><td></td><td></td></tr>`).join('')}</tbody></table>
  <div></div><div></div></div>
  <button id="envEditCamera">Edit in Camera coverage</button></details>
  </section>
  <section class="labCard enSystem">
- ${tag(3,'Behaviour &amp; system')}
+ ${tag(3,'Behaviour &amp; system <small>Shared</small>')}
  <div id="envModel">
  <label class="enField">Scripted mode<select id="envMode">${options(modes)}</select></label>
  ${['Steering','Pedals','Gaze','Head','Speed'].map(key=>`<div class="enField">${key}<b id="en${key}"></b></div>`).join('')}
@@ -108,11 +129,14 @@ function layout(rigs){
  <p id="envActual">Measured pose, gaze and commands · not recorded</p>
  </section>
  </div>
- <div class="labNote">RGB illustration only. Both cameras sample the same scripted moment. Choose Match trace for identical conditions. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
- <details class="enGuide labCard"><summary>Trace details &amp; replay method</summary>
+ <div class="labNote">RGB illustration only. Both cameras sample the same scripted moment. The same scripted pose, speed and commands apply to A and B. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ <details class="enGuide labCard"><summary>Scenario settings &amp; replay method</summary>
  <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. In the synthetic example, F119 arrives after F120. Select each to check the change at 4 s.</p>
- <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Automatic contrast pairs Night with Day and all other times with Night. Choose a reference time to match the trace weather, or a reference weather preset to match the trace lighting. Use the same lens to isolate a single change.</p>
- <p>Export preserves the source, replay edits, supplied light readings and arrival times. Earlier files with overwritten weather show a gap until the next intact observation. Camera setups, comparison preset and command assignments stay in the viewer. A and B use Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
+ <p>Sun bearing is clockwise from straight ahead. Wind moves clouds and precipitation. Fog reduces distant contrast. The road uses distance from scripted speed. Cabin lighting is illustrative and independent of supplied lux readings. Use the same lens to isolate one change.</p>
+ <p>Explore shows both scenarios equally. With baseline adds the difference from the chosen scenario. Both timelines stay editable and keep moving. Each edit lasts until the next event on that side.</p>
+ <p>Edit separately keeps two separate replays. A preview link temporarily shows the other side as a copy of the selected scenario. Match copies all settings. Auto changes only lighting, pairing night with day and other times with night. A weather or lighting preset replaces just that part. Choose Edit separately to restore both replays.</p>
+ <p>Import, export and 360° follow the selected editor. Export each scenario separately to save both.</p>
+ <p>Export preserves the source, replay edits, supplied light readings and arrival times. Earlier files with overwritten weather show a gap until the next intact observation. Camera setups, comparison roles, temporary links and command assignments stay in the viewer. Lens codes such as A1 refer to Camera coverage setups. Viewer lenses appear when coverage is active in 3D. The scripted mode is shared with Interaction.</p>
  <button id="envExample">${icon('save')} Synthetic example</button>
  </details></div>`;
 }
@@ -146,11 +170,21 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const geometry=[...host.querySelectorAll('#envGeometry>div')];
  const points=[...host.querySelectorAll('#envGeometry tbody tr')];
  const readings=[...host.querySelectorAll('.enEvidence tbody tr')];
+ const rows=[...host.querySelectorAll('[data-compare]')];
+ const editors=[...host.querySelectorAll('[data-editor]')];
+ const baseline=get('baseline'),explore=get('explore'),compare=get('baselineMode');
+ const fields=sides.map(side=>({
+  edit:$('#environmentLab [data-edit="'+side+'"]'),light:get('light'+side),weather:get('weather'+side)
+ }));
+ let lastPair;
  let playing=false,dirty=true,start,token=0,previousEvent,previousOriginal;
  mode.value=interaction.mode;
+ if(sides.includes(params.get('baseline')))data.baseline=data.preferred=sides.indexOf(params.get('baseline'));
+ if(sides.includes(params.get('edit')))data.active=sides.indexOf(params.get('edit'));
  function beginExample(){
-  data.beforeExample??={trace:data.trace,frame:data.frame,reference:data.reference};
-  data.trace=missingWeatherTrace();data.frame=119;data.reference=null;
+  const {traces,active,frame,link,baseline,preferred,lenses}=data;
+  data.beforeExample??={traces:traces.slice(),active,frame,link,baseline,preferred,lenses:lenses.slice()};
+  data.trace=missingWeatherTrace();data.frame=119;data.link='independent';
  }
  if(params.get('example')==='missing')beginExample();
  if(params.has('frame')&&Number.isInteger(+params.get('frame')))data.frame=Math.max(0,Math.min(FRAMES-1,+params.get('frame')));
@@ -165,6 +199,8 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }
  function markers(){
   const {trace}=data;
+  previousEvent=lastPair=null;
+  for(const [i,el] of choices.entries())el.value=data.lenses[i];
   const rail=$('.enRail div');
   rail.replaceChildren();
   for(const {frame,time,settings} of trace.events){
@@ -180,7 +216,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
   get('contents').textContent=[count(observations.length,'source observation'),
    count(trace.events.length,'replay event'),trace.schema].join(' · ');
-  get('missing').textContent=data.beforeExample?'Return to my trace':'Try missing weather';
+  get('missing').textContent=data.beforeExample?'Restore my scenarios':'Try missing weather';
   // Keep the first observation reachable even under a continuous override.
   const transition=firstWeather?.frame>0?firstWeather:
    trace.events.find((e,i)=>i&&e.settings.period!==trace.events[i-1].settings.period)??trace.events[1]??trace.sourceWeather?.[1];
@@ -192,6 +228,77 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    btn.onclick=()=>seek(n);
   }
  }
+ function updatePair(settings){
+  const {active,baseline:base,preferred,link}=data;
+  const linked=link!=='independent',neutral=base==null;
+  const selected=sides[active],other=sides[1-active];
+  const direction=neutral?'':sides[1-base]+' − '+sides[base];
+  explore.setAttribute('aria-pressed',neutral);
+  compare.setAttribute('aria-pressed',!neutral);
+  baseline.parentElement.hidden=neutral;
+  baseline.value=sides[preferred];
+  get('rule').textContent=neutral?'No baseline':sides[1-base]+' compared with '+sides[base];
+  for(const node of editors)node.textContent=selected;
+  for(const [i,{edit,light,weather}] of fields.entries()){
+   const sky=settings[i],follows=linked&&i!==active;
+   edit.setAttribute('aria-pressed',i===active);
+   const action=follows?'Restore and edit':'Edit';
+   edit.title=action+' scenario '+sides[i];
+   edit.setAttribute('aria-label',edit.title);
+   edit.textContent=(follows?'Restore ':i===active?'Editing ':'Edit ')+sides[i];
+   light.value=sky.period;
+   weather.options[0].textContent=conditionLabel(sky);
+   weather.value=conditionName(sky);
+   light.disabled=weather.disabled=follows;
+   const flags=cards[i].querySelector('.enFlags');
+   flags.firstChild.hidden=i!==base;
+   flags.lastChild.hidden=!follows;
+   flags.lastChild.textContent='Linked to '+selected;
+  }
+  $('.enLink span').textContent=linked?other+' follows '+selected:'Conditions';
+  reference.querySelector('[value=match]').textContent='Match '+selected;
+  reference.querySelector('[value=auto]').textContent=settings[active].period==='Night'?'Auto · Day':'Auto · Night';
+  reference.value=link;
+  reference.title=linked?'Temporary preview. Choose Edit separately to restore '+other+'.':'Optionally preview '+other+' using '+selected+' as the source.';
+  let count=0;
+  const highlights=new Map();
+  get('delta').hidden=neutral;
+  get('delta').textContent=direction;
+  for(const row of rows){
+   const key=row.dataset.compare;
+   const value=difference(key,settings,base);
+   const changed=settings[0][key]!==settings[1][key]&&!(key==='azimuth'&&Math.abs(settings[0][key]-settings[1][key])===360);
+   row.classList.toggle('differs',changed);
+   row.cells[1].textContent=reading(settings[0],key);
+   row.cells[2].textContent=reading(settings[1],key);
+   row.cells[3].hidden=neutral;
+   row.cells[3].textContent=value;
+   if(changed){
+    count++;
+    if(!neutral)highlights.set(key,row.cells[0].textContent+' '+value);
+   }
+  }
+  const summary=count===0?'Same settings':count===1?'1 setting differs':count+' settings differ';
+  const focus=['rain','snow','fog','wind','glare','interior','altitude','cloud','dash','azimuth'].find(key=>highlights.has(key));
+  get('difference').textContent=[direction,summary,highlights.get(focus)].filter(Boolean).join(' · ');
+  get('lensNote').textContent=data.lenses[0]===data.lenses[1]?'Same camera':'Different cameras';
+  get('lensNote').classList.toggle('unmatched',data.lenses[0]!==data.lenses[1]);
+ }
+ function refreshPair(){lastPair=null;dirty=true}
+ function editSide(index){
+  if(data.active===index)return;
+  token++;message('');
+  data.link='independent';data.active=index;
+  markers();dirty=true;
+ }
+ fields.forEach(({edit,light,weather},i)=>{
+  edit.onclick=()=>editSide(i);
+  light.onchange=()=>{editSide(i);change(lightingPreset(light.value))};
+  weather.onchange=()=>{editSide(i);change(conditionPatch(weather.value))};
+ });
+ explore.onclick=()=>{data.baseline=null;refreshPair()};
+ compare.onclick=()=>{data.baseline=data.preferred;refreshPair()};
+ baseline.onchange=()=>{data.baseline=data.preferred=baseline.selectedIndex;refreshPair()};
  function change(patch){
   pause();message('');token++;
   const before=data.trace;
@@ -219,11 +326,11 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  choices.forEach((el,i)=>{
   if(!rigs.some(rig=>rig.id===data.lenses[i]))data.lenses[i]=rigs[0].id;
   el.value=data.lenses[i];
-  el.onchange=()=>{data.lenses[i]=el.value;dirty=true};
+  el.onchange=()=>{data.lenses[i]=el.value;refreshPair()};
  });
  get('top').onclick=()=>{host.scrollTop=0};
  get('orbit').onclick=()=>showOrbit(data.frame,playing);
- reference.onchange=()=>{data.reference=reference.value==='auto'?null:reference.value;dirty=true};
+ reference.onchange=()=>{data.link=reference.value;refreshPair()};
  mode.onchange=()=>{interaction.mode=mode.value;dirty=true};
  get('editCamera').onclick=()=>open('cameras',new URLSearchParams({time:data.frame/FPS}));
  play.onclick=()=>{
@@ -258,10 +365,10 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    if(request!==token)return;
    delete data.beforeExample;
    data.trace=trace;seek(0);markers();
-   message(`Loaded ${trace.events.length} replay events from ${source.name}.`);
+   message(`Loaded ${trace.events.length} replay events from ${source.name} into scenario ${sides[data.active]}.`);
   }catch(e){if(request===token)message('Import rejected. '+e.message,true)}
  };
- get('export').onclick=()=>download('DriverScope-environment.json',encodeTrace(data.trace));
+ get('export').onclick=()=>download('DriverScope-environment-'+sides[data.active]+'.json',encodeTrace(data.trace));
  get('example').onclick=()=>download('synthetic-environment.json',encodeTrace(syntheticTrace()));
  markers();
  if(params.get('play')==='1')play.click();
@@ -297,17 +404,16 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    previousOriginal=original;
   }
   if(event!==previousEvent){controls(current);previousEvent=event}
-  const contrast=current.period==='Night'?'Day':'Night';
-  reference.querySelector('[value=auto]').textContent='Auto · '+contrast;
-  reference.value=data.reference??'auto';
-  const matched=data.reference==='match';
-  const weather=conditionPatch(data.reference);
-  reference.title=matched?'Identical weather and lighting':weather?'Same time of day · alternate weather':'Same weather · alternate lighting';
-  const settings=[current,matched?current:{...current,...(weather||lightingPreset(data.reference??contrast))}];
+  const settings=pairAt(data);
+  // The two tracks can change at different capture frames. Repaint controls
+  // on either event, without repeatedly rebuilding them during playback.
+  if(!lastPair||settings.some((s,i)=>s!==lastPair[i]&&(i===data.active||data.link==='independent'))){
+   updatePair(settings);lastPair=settings;
+  }
   setRange(scrub,frame);
   get('stamp').textContent=`F${frame} · ${sec(time)}`;
   get('arrival').textContent='Camera arrival · '+sec(arrival);
-  get('source').textContent=trace.source+' · '+FPS+' Hz';
+  get('source').textContent=sides[data.active]+' · '+trace.source+' · '+FPS+' Hz';
   $('#envLux b').textContent=cabinLux==null?'not recorded':cabinLux+' lx';
 
   // One scripted state drives both cameras. The sky and cabin light never
@@ -328,13 +434,13 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';
    card.querySelector('.enFov').textContent=rig.meta.fov+'° FOV';
    card.querySelector('.enSky').textContent=sky.period+' · '+conditionLabel(sky);
-   const samples=preview.inspect(observations[i],rig,current.visor);
+   const samples=preview.inspect(observations[i],rig,sky.visor);
    const invalid=samples.find(s=>s.status==='invalid');
    const badge=card.querySelector('.enPoints');
    badge.classList.toggle('invalid',!!invalid);
    badge.textContent=invalid?.reason||samples.filter(s=>s.status==='visible').length+' / 6 points clear';
    const {position,target}=rig.meta;
-   geometry[i].textContent=`${i?'Reference':'Trace'} · ${rig.name} · ${rig.meta.fov}°\nMount (${position.map(n=>+(n*100).toFixed(2)).join(', ')}) cm → (${target.map(n=>+(n*100).toFixed(2)).join(', ')}) cm`;
+   geometry[i].textContent=`Scenario ${sides[i]} · ${rig.name} · ${rig.meta.fov}°\nMount (${position.map(n=>+(n*100).toFixed(2)).join(', ')}) cm → (${target.map(n=>+(n*100).toFixed(2)).join(', ')}) cm`;
    samples.forEach((sample,j)=>{
     const cell=points[j].cells[i+1];
     cell.textContent=sample.status==='blocked'?sample.reason:status[sample.status];

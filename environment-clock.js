@@ -1,13 +1,50 @@
 import {pedalsAt} from './motion.js';
-import {FPS,FRAMES,preset,syntheticTrace} from './environment-study.js';
+import {FPS,FRAMES,eventAt,preset,syntheticTrace} from './environment-study.js';
+import {conditionPatch} from './environment-weather.js';
 
 export function initialEnvironment(){
- return {trace:syntheticTrace(),frame:0,lenses:['A1','A1'],reference:null};
+ // Two separate fixtures start in contrasting light. Neither is derived
+ // from the other during playback unless a temporary link is requested.
+ const second=syntheticTrace();
+ second.provenance='DriverScope · night to day lighting example';
+ for(const {settings} of second.events)Object.assign(settings,opposite(settings));
+ return {
+  traces:[syntheticTrace(),second],active:0,frame:0,lenses:['A1','A1'],
+  baseline:null,preferred:0,link:'independent',
+  // The orbit viewer and file operations follow the editor, never the baseline.
+  get trace(){return this.traces[this.active]},
+  set trace(value){this.traces[this.active]=value}
+ };
 }
 // Change only lighting. Weather, including the cloud layer, is independent.
 export function lightingPreset(period){
  const {azimuth,altitude,glare,lamps}=preset(period);
  return {period,azimuth,altitude,glare,lamps};
+}
+const opposite=s=>lightingPreset(s.period==='Night'?'Day':'Night');
+export function pairAt({traces,frame,active,link}){
+ const pair=traces.map(trace=>eventAt(trace,frame).settings);
+ if(link==='independent')return pair;
+ const source=pair[active];
+ const patch=link==='match'?{}:link==='auto'?opposite(source):conditionPatch(link)??lightingPreset(link);
+ pair[1-active]={...source,...patch};
+ return pair;
+}
+
+// Signed change is only defined in baseline mode. Bearings take the shorter
+// arc, preserving the sign of an exact half turn when reversing the roles.
+export function difference(key,pair,baseline){
+ if(baseline==null)return '';
+ const a=pair[baseline][key],b=pair[1-baseline][key];
+ if(a==null||b==null)return 'Unknown';
+ if(typeof a!=='number')return a===b?'Same':'Changed';
+ let delta=b-a;
+ if(key==='azimuth'&&Math.abs(delta)>180)delta-=Math.sign(delta)*360;
+ // Round the magnitude so swapping A/B is symmetric even at half steps.
+ // Preserve small nonzero readings rather than labeling them as equal.
+ const magnitude=Math.abs(delta);
+ const n=Math.round(magnitude*100)/100||Number(magnitude.toPrecision(2));
+ return (delta>0?'+':delta<0?'−':'')+n+(['altitude','azimuth'].includes(key)?'°':' pp');
 }
 // Each weather event belongs to a half-open capture interval. The main
 // viewer also allows seeking to 38.000 s, which holds the last appearance.

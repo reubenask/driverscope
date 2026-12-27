@@ -162,7 +162,7 @@ try{
  await el('#envReference').selectOption('match');await paint();
  for(const [n,period] of [[119,'Day'],[120,'Night'],[119,'Day']]){
   await click('#env'+n);assert.equal(await el('#envPeriod').textContent(),period);
-  assert.equal(await el('#envReference option:checked').textContent(),'Match trace');
+  assert.equal(await el('#envReference option:checked').textContent(),'Match A');
   assert.ok(delta(await pixels('#envLeft'),await pixels('#envRight'))<.2,'Match trace lights mismatch at F'+n);
  }
  await shot('matched-lab');

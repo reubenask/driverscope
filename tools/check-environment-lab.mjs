@@ -93,12 +93,14 @@ try{
  assert.equal(await text('#envLux b'),'not recorded');
  assert.equal(await el('#envGeometry [data-sightline=visible]').count(),8);
  assert.equal(baseline.left,baseline.right);
- assert.equal(await el('#envReference').inputValue(),'auto');
- assert.equal(await text('#envReference option:checked'),'Auto · Night');
+ assert.equal(await el('#envReference').inputValue(),'independent');
+ assert.equal(await el('#envLightB').inputValue(),'Night');
  const day=await pixels('#envLeft'),night=await pixels('#envRight');
  const lighting=delta(day,night);
  assert.ok(lighting>1,'Lighting did not affect the actual matched camera canvases');
  await capture('desktop');
+ await el('#envReference').selectOption('auto');await paint();
+ assert.equal(await text('#envReference option:checked'),'Auto · Night');
  await click('#env120');await inspect(120,'Night',4,4.02);
  assert.equal(await text('#envReference option:checked'),'Auto · Day');
  await capture('night');
