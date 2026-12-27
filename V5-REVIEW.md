@@ -60,6 +60,48 @@ The comparison CSV includes clock, rate, units, provenance, window, loss bounds 
 
 Both rows passed independently with a known +250 ms device clock offset and with a synchronized clock plus 250 ms of simulated transport delay. The supplied file uses the clock-offset variant. The 100 ms lead equals three elapsed frame intervals at 30 Hz. A missing frame at 2.500 s stayed missing after correction, as did its 32.500 s counterpart. Timing tests used generated observations only. Hardware timestamps, jitter, clock drift, physical contact and participant responses remain unvalidated.
 
+## Environment & scenario
+
+[Open the paired replay just before the change](http://127.0.0.1:5195/?lab=environment&frame=119) or open **Labs → Environment & scenario** in the main viewer. This fifth lab uses the same driver, 38-second script, lighting rig, camera projections and landmark checks as the rest of v5. All work since `f47bb81` is local to the preview branch.
+
+1. **Match the views.** Start with A1 in both panels. The panorama above each driver is a forward illustration, separate from the selected monitoring lens. The shaded side margins are outside its 16∶9 image. The left panel follows the trace. **Auto** pairs Night with Day and all other presets with Night. Choose a fixed reference to keep one side constant through a transition. Both sides use the same captured pose and cabin settings. Select B2 on the right for the default footwell view.
+2. **Change the environment.** Select a preset or adjust the sun, weather, glare and lamps. Each change pauses playback and inserts or replaces a complete state at that frame. Seeking back retrieves the state then in force. Presets reset all outdoor controls together and retain the cabin. Bearing is relative to the driver. The altitude scale is compressed in the panorama. Fog changes distant contrast. Snow, wind and wet-looking roads are illustrative. The road scrolls using midpoint integration of scripted speed. There is no route, weather-dependent braking or new driver response.
+3. **Inspect the cabin.** Change interior fill, dashboard light or shirt color. Relative brightness controls do not produce calibrated illuminance. Lowering the visor adds a physical occluder to both views. The geometry panel shows each point and each camera mount and aim. The visor check uses a box around the rounded mesh on otherwise clear segments, from the camera near plane to the sample. Its corners are approximate. The camera center inside the visor yields an invalid view. Counts refer to individual geometric sightlines. They cannot measure detection, visible area, infrared response or driver performance.
+4. **Compare behaviour.** The two panels use one sample of the script and one authority allocation per frame. Changing the mode explicitly shares the selection with Interaction. Human and machine labels indicate scripted commands. Actual participant data, controller telemetry and detection rates are unavailable. A and B follow Camera coverage. Viewer lenses are available when the main 3D coverage view is active. Lighting, clothing and visor changes stay in this lab so the earlier studies retain their baseline.
+5. **Replay or exchange.** Export the trace before resetting or reloading. Reset restores the synthetic trace, first frame, A1 lenses and automatic reference. The selected Interaction mode and saved camera configurations remain available. Import reads a local file. Event buttons seek to either side of its first period change, or its first subsequent event if no period changes. The reference preset, camera configurations and command mode are comparison controls outside the trace. Record these separately when reproducing a comparison.
+
+### Environment trace v1
+
+[Open the synthetic JSON example](examples/synthetic-environment.json). The same file is available under **Trace details & replay method**. Use UTF-8 JSON up to 1 MiB. Unknown fields, malformed settings, invalid units and mismatched times are rejected before replacing the active trace. Export uses a fixed field order with no current wall clock. Native CARLA logs require a separate conversion step.
+
+| Field | Meaning and constraints |
+| --- | --- |
+| `schema`, `fps`, `frameCount` | `driverscope.environment.v1`, 30, 1140. Frame indices 0–1139 represent half-open intervals in [0,38) seconds. The nominal sample rate does not guarantee a device can draw every frame in real time. |
+| `timeUnit`, `angleUnit`, `levelUnit`, `cabinLuxUnit` | `s`, `deg`, `%`, `lx`. |
+| `source`, `provenance` | Required nonempty single lines of at most 96 and 240 characters. The trace retains the supplied origin when local edits are marked. Use only authorized, de-identified material. |
+| `events` | One to 1140 complete states ordered by unique increasing integer frame, starting at 0. Each has `frame`, `time`, `settings`, `cabinLux` and optional Boolean `edited` defaulting to false. Capture time must equal frame divided by 30 within 0.5 µs. Settings hold until the next event. |
+| `settings` | Required `period` is Day, Dawn, Dusk or Night. `azimuth` is 0–360° clockwise from vehicle forward and `altitude` is −90° to 90°. `cloud`, `glare`, `rain`, `fog`, `snow`, `wind`, `interior` and `dash` are finite 0–100 controls. `lamps` and `visor` are Boolean. `shirt` is Rust, Slate or Ivory. |
+| `cabinLux` | Null when absent, otherwise an explicitly supplied 0–1,000,000 lx on this exact frame. Never held across frames or fed back into lighting. Include a full state at every supplied measurement. |
+| `arrivals` | Optional array in unique increasing capture-frame order. Each entry contains `frame`, `time` and `arrival` in the same seconds clock, from capture time to 86,400 s. An absent record has no implied delivery time. Delivery order can differ from capture order. |
+
+### No-hardware timing check
+
+| Capture | Simulated camera arrival | Active event | Appearance |
+| --- | --- | --- | --- |
+| F119 at 3.966667 s | 4.100 s | F0 at 0 s | Day |
+| F120 at 4.000000 s | 4.020 s | F120 at 4 s | Night |
+
+Delivery order is F120 then F119. Selecting F119 after F120 restores Day. Both comparison images sample the same frame on each draw. The driver continues the script between adjacent frames. Invariance is tested by changing only the light **at a fixed frame**. The default upper-body view at F119 has four clear samples in either light. Lowering the visor blocks the two eyes, leaving two clear palms and two out-of-frame insteps.
+
+### Proposed read-only CARLA adapter
+
+No CARLA installation surfaced in the local application and workspace checks. The default Python environment had no importable `carla` module or distribution. No local CARLA session logs, control inputs or version manifest were available for this check. No connection, sensor, controller or hardware change was attempted. The following is a design for the requested **0.9.16 documentation baseline**.
+
+- Start from an authorized recorded run. Capture run ID, client and server versions, map, vehicle identity, time-step configuration, camera intrinsics and extrinsics, coordinate conventions and clock units. Record initial weather and each subsequent observed change with simulation frame and elapsed seconds. Retain raw fields, relevant vehicle and world lighting and the originating source. If the weather read straddles two frames, flag the change boundary as uncertain. Never infer a transition from the most recently received image. [CARLA client](https://carla.readthedocs.io/en/0.9.16/python_api/#carlaclient), [world](https://carla.readthedocs.io/en/0.9.16/python_api/#carlaworld) and [vehicle](https://carla.readthedocs.io/en/0.9.16/python_api/#carlavehicle).
+- Join sensor samples by episode, capture frame and simulation timestamp. Retain receipt time in a separately identified clock. Buffer out-of-order camera samples and flag missing or ambiguous associations. GPU output can arrive late. Preserve native times and observed gaps in the source archive. Export a 38 s, 30 Hz review window only with a documented mapping to native frames. Never copy a world-space sun azimuth directly into the driver-relative bearing. [Sensor data](https://carla.readthedocs.io/en/0.9.16/core_sensors/) and [synchrony](https://carla.readthedocs.io/en/0.9.16/adv_synchrony_timestep/).
+- Keep measured cabin lux, human motion, gaze, observed vehicle commands and controller inputs in separate timestamped channels. Preserve unavailable states and record any chosen rendering defaults as assumptions. A controller consuming RGB pixels could respond to a lighting change. One using map or simulator state might receive unchanged inputs. Verify the actual data path before interpreting a difference. The documented 0.9.16 weather settings act on the RGB rendering without directly changing actor physics or other sensors. Snow here is an illustration. [CARLA weather parameters](https://carla.readthedocs.io/en/0.9.16/python_api/#carlaweatherparameters).
+- Validate first against an offline run with independently marked weather and lighting changes. Compare exact event frames before and after delivery reordering, dropped samples, frame-rate conversion and reverse seek. Check controller input provenance and measured cabin lighting separately. Neither the synthetic trace nor footage from an unmatched cabin establishes physical or behavioural accuracy.
+
 ## Proposed physical validation
 
 1. Use a parked mock-up and survey two camera locations, their orientations, intrinsics, lens distortion, seat geometry, driver pose and marker offsets in one coordinate system. Document the mismatch between the mock-up and the stylized model before comparison.
@@ -68,9 +110,10 @@ Both rows passed independently with a known +250 ms device clock offset and with
 
 ## Local test evidence
 
-All 26 check scripts exited successfully on the second review build at `564b79b`. The app used Chromium on this Mac. Phone checks used simulated browser sizes and touch, without physical handsets. Run both build commands above, then run the following from the preview directory with Chromium available to Playwright.
+All 29 check scripts exited successfully on the Environment review build at `4a99ca3`. This includes the previous 26 suites and three new Environment suites. The app used Chromium on this Mac. Phone checks used simulated browser sizes and touch, without physical handsets. Run both build commands above and leave the local preview server running. In another terminal, run the following from the preview directory with Chromium available to Playwright.
 
 ```sh
+export PREVIEW_URL=http://127.0.0.1:5195/
 for check in tools/check-*.mjs
 do
   node "$check" || exit 1
@@ -86,11 +129,22 @@ done
 | Comprehension | 240 scenario and answer combinations at three confidence levels. The browser fixture returned 4/4 with 0% confidence for training and 10/20 with 75% confidence for assessment. It scored the command source 3/5 and driver response 1/5. The exports remained separate. |
 | Imported recordings | A 2 s reading rendered at 2 s. A 32,000-row test moved to the last 30 seconds and retained a byte-identical original export. Disjoint times and unknown clocks produced explicit indicators. |
 | Synchronization | At 350 ms brake delay the clean example had 153 raw and 160 aligned readings. In the gaps example, aligned counts were 151 foot, 160 brake, 144 speed and zero deceleration due to the unknown offset. Both example files matched the generated bytes. Rejected input preserved the prior dataset. |
-| Regression and navigation | All six Experimental views, single and dual coverage, playback, camera edits, keyboard access, saved pairs, legend, posture, steering, contact, eye sightlines, motion frames, local static build and 3840 × 2160 snapshot export passed. The dialog fit widths from 320 to 3840 px. The lab views use 640 × 360 inset buffers. The existing main viewer retains 4K export. |
+| Environment clock and trace | All 1,140 frames, late arrival and reverse seeks, stable JSON bytes, exact-frame zero and missing values, 47 invalid trace cases plus malformed or oversized payloads. A synthetic 12.5 lx reading at F180 was absent at F181. A rejected file preserved the previous trace. |
+| Environment rendering | Matched F119 views differed by 8.42 mean absolute RGBA levels across day and night. Holding the reference at Night gave successive changes of 0.033, 0.047 and 0.049 on frames 118–121. Measurements used downsampled 128 × 72 buffers on this Mac. They are software checks only. Light and shirt state were restored after both successful and deliberately failed renders. Visor tests included finite segments, near clipping and invalid mounts. |
+| Environment workflow | Entered from the root preview via Labs, played, paused and sought the script. Changed outdoor and cabin settings, verified unchanged commands and sightlines, compared the upper body with the footwell, switched labs and returned, edited the A1 field of view to 68° in 3D and verified both A1 and Viewer1 at F120. Reopened the direct link in the in-app browser and checked F119 → F120 → F119. |
+| Regression and navigation | All six Experimental views, single and dual coverage, playback, camera edits, keyboard access, saved pairs, legend, posture, steering, contact, eye sightlines, motion frames, local static build and 3840 × 2160 snapshot export passed. The dialog fit widths from 320 to 3840 px. The new RGB preview canvases are 800 × 450, copied from the shared viewport at the available display scale. They do not promise 4K camera images. The existing main viewer retains 4K export. |
+
+The final check logs and exit statuses are in `tools/.checks/env-final/`. Local screenshots include [desktop](tools/.checks/environment/desktop.png), [phone](tools/.checks/environment/phone.png), [landscape](tools/.checks/environment/landscape.png), [visor](tools/.checks/environment/weather.png), [sightlines](tools/.checks/environment/geometry.png) and [braking](tools/.checks/environment/braking.png). I also checked 320 × 690, 740 × 580 and 1920 × 1080. After the first review, the automatic reference is explicitly labeled, point counts sit outside the driver image and the short landscape layout fits both camera views.
+
+## Environment milestone changes since f47bb81
+
+- `lab-suite.js`, `camera-lab.js`, `lab-feeds.js`, `stage.js` and the generated local `index.html` connect the fifth tab, shared cameras and per-view lighting.
+- `environment-lab.js`, `environment-lab.css`, `environment-light.js`, `environment-road.js` and `environment-study.js` implement the controls, paired graphics and time model.
+- `examples/synthetic-environment.json`, `tools/check-environment-lab.mjs`, `tools/check-environment-light.mjs`, `tools/check-environment-study.mjs` and `V5-REVIEW.md` contain the example, verification and review notes.
 
 ## Files changed relative to v4
 
-41 files in the preview worktree. The original models, textures and motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+50 files in the preview worktree. The original models, textures and motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
@@ -102,7 +156,13 @@ comprehension-lab.js
 comprehension-study.js
 coverage-study.js
 coverage.js
+environment-lab.css
+environment-lab.js
+environment-light.js
+environment-road.js
+environment-study.js
 examples/synthetic-clean.csv
+examples/synthetic-environment.json
 examples/synthetic-events.csv
 examples/synthetic-gaps.csv
 experiments.js
@@ -123,6 +183,9 @@ sync-study.js
 tools/check-comprehension-lab.mjs
 tools/check-comprehension-study.mjs
 tools/check-coverage-study.mjs
+tools/check-environment-lab.mjs
+tools/check-environment-light.mjs
+tools/check-environment-study.mjs
 tools/check-interaction-lab.mjs
 tools/check-interaction-study.mjs
 tools/check-labs.mjs
