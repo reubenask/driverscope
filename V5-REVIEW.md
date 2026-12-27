@@ -4,6 +4,14 @@ The branch `preview/v5-camera-placement` is a separate worktree based on v4 at `
 
 Run `npm run build`, then `PORT=5195 node tools/serve.mjs`. Open [DriverScope](http://127.0.0.1:5195/) and choose **Labs**. The existing Experimental button still opens the six v4 studies. Building with `npm run build:pages` writes the local static bundle for packaging tests only.
 
+## Expand the driver views
+
+[Open Upper + lower](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=split&expand=0) · [Fill the preview panel](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=split&expand=1)
+
+Select **Upper + lower** and click **Expand** at the bottom right. Drag or zoom either side while the simulation plays. The weather, simulated speed, tracking toggle, reset and playback controls remain available. On a portrait screen, **Stack** gives each camera the full width. Select **Side by side** to restore the horizontal layout.
+
+Use **Collapse** or **Esc** to return to the lab with both angles and playback intact. **Full body** also supports expansion. Browsers require a user gesture for native full screen. A direct expanded link fills the tab, as does the fallback when the browser denies the request.
+
 ## Inspect the whole driver
 
 [Full body](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=full) · [Upper + lower](http://127.0.0.1:5195/?lab=environment&drive=continuous&minutes=10&event=Rain&after=300&elapsed=298&view=split) · [Camera view](http://127.0.0.1:5195/?lab=environment&view=camera)
@@ -221,6 +229,10 @@ No CARLA installation surfaced in the local application and workspace checks. Th
 
 ## Local test evidence
 
+### Expanded views
+
+`tools/check-environment-expand.mjs` checks rotation during playback, independent changes in each pane, restoring both angles, both playback clocks, native full screen and a simulated refusal, keyboard exit, slider input and the tracking overlay. Captures include [desktop](tools/.checks/environment-expand/desktop-rain.png), [landscape](tools/.checks/environment-expand/844x390.png), [portrait](tools/.checks/environment-expand/390x844.png) and [stacked](tools/.checks/environment-expand/stacked-390.png). Logs are in `tools/.checks/expand-review/`. The browser checks use Chromium with emulated screen sizes. They do not test physical phones.
+
 ### Full body and synchronized details
 
 Both local builds and 22 targeted checks passed for this change. The replay test found a mean RGBA change of 39.54 after orbiting and zero after recentering. At F281 both split views changed from F225 and reproduced the paused pose after a backward seek. The 0.1 s samples at the rain transitions had peak mean RGBA changes of 2.20 for the road and 0.60 for the full-body driver. The existing dual-camera and legend checks also passed, including the main viewer’s 4K export.
@@ -347,7 +359,7 @@ Additional local captures show [weather controls](tools/.checks/changing-weather
 
 ## Files changed relative to v4
 
-96 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
+97 files in the preview worktree. The original models, textures and 38-second motion script are unchanged. The local `DriverScope.html` and browser captures under `tools/.checks/` are generated artifacts outside version control.
 
 ```text
 .gitignore
@@ -418,6 +430,7 @@ tools/check-continuous-pose.mjs
 tools/check-continuous-speed.mjs
 tools/check-coverage-study.mjs
 tools/check-environment-analysis.mjs
+tools/check-environment-expand.mjs
 tools/check-environment-lab.mjs
 tools/check-environment-light.mjs
 tools/check-environment-provenance.mjs

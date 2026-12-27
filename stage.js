@@ -213,7 +213,7 @@ export async function buildStage(canvas,viewer){
  }
  // Observer views share a pose and shadow map. They use independent framing
  // without changing the main orbit camera or any mounted analysis lens.
- function renderObservers(pose,views,settings,distance){
+ function renderObservers(pose,views,settings,distance,expanded){
   updateSeat(pose.fit);wheel.setSteer(pose.steer);
   updateGroom?.();updateHandShadows();
   const visible=cabin.group.visible,ratio=renderer.getPixelRatio();
@@ -234,7 +234,8 @@ export async function buildStage(canvas,viewer){
     // Fit into the shared drawing buffer at the display's pixel ratio.
     const w=surface.clientWidth,h=surface.clientHeight;
     if(!w||!h)continue;
-    const scale=Math.min(1,surfaceWidth/w,surfaceHeight/h,1600/(w*ratio));
+    const maxWidth=expanded?3840/views.length:1600;
+    const scale=Math.min(1,surfaceWidth/w,surfaceHeight/h,maxWidth/(w*ratio));
     const rw=Math.max(1,Math.floor(w*scale)),rh=Math.max(1,Math.floor(h*scale));
     renderer.setViewport(0,0,rw,rh);renderer.setScissor(0,0,rw,rh);
     renderer.clear();renderer.render(scene,eye);

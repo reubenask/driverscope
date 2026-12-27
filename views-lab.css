@@ -43,10 +43,73 @@
  #labStudio .enCaption select{width:151px;font-size:11px;--arrow-inset:5px;padding-left:6px}
 }
 @container (max-width:344px){
- #labStudio .enViewTools button:not(#envRecenter) svg{display:none}
+ #labStudio .enViewTools :is(#envSplit,#envTracking) svg{display:none}
  #labStudio .enViewTools button{padding-inline:6px}
  .enSingle .enCaption:has(select:not([hidden])) .enFov{display:none}
 }
 @media(max-height:550px) and (min-width:721px){
  .enObserver,.enContinuous .enObserver{height:clamp(175px,51dvh,260px)}
+}
+
+.enViewSpeed,#labStudio #envStack{display:none}
+#envExpand b{font-weight:inherit}
+#labStudio #envExpand svg{display:block}
+@container (max-width:575px){
+ .enViewTools span{display:none}
+}
+@container (max-width:425px){
+ #envExpand b{display:none}
+ #labStudio #envExpand{width:32px;padding:0}
+}
+@container (max-width:323px){
+ #labStudio .enViewTools #envRecenter,#labStudio .enViewTools #envExpand{width:28px}
+}
+
+/* The modal fills the browser panel even when native fullscreen is unavailable. */
+#labStudio:has(.enExpanded){width:100%;height:100%;margin:0;border-radius:0}
+#labStudio:has(.enExpanded) .labBar,
+#environmentLab.enExpanded>:not(.enWorkspace,.enTransport),
+#environmentLab.enExpanded :is(.enPanels,.enEvidence,.enCompare,.enHead,.enFlags,.enRoad),
+#environmentLab.enExpanded :is(#envPace,#envTop,#envSplit){display:none}
+#labStudio[data-lab=environment]:has(.enExpanded) #labBody{padding:0;overflow:hidden}
+#environmentLab.enExpanded{height:100%;display:grid;grid-template: minmax(0,1fr) auto / minmax(0,1fr);background:white;overflow:hidden}
+#environmentLab.enExpanded :is(.enWorkspace,.enView,.enPair){display:contents}
+#environmentLab.enExpanded .enFeed{grid-row:1;display:flex;flex-direction:column;border:none;border-radius:0;box-shadow:none}
+#environmentLab.enExpanded .enObserver{flex:1;min-height:0;height:auto}
+#environmentLab.enExpanded .enCaption{order:-1;flex-wrap:nowrap;justify-content:start;padding:10px 18px;gap:14px;font-size:14px}
+.enExpanded .enViewTools{margin-left:auto}
+.enExpanded .enViewSpeed{display:block;border-left:1px solid #d5e0e6;padding-left:14px;color:#112c40;white-space:nowrap;font-weight:620}
+#labStudio .enExpanded #envExpand{background:#0d344a;color:white;border:0}
+#labStudio .enExpanded #envExpand:hover{background:#126960}
+#labStudio .enExpanded .enTransport{display:flex;grid-row:2;position:static;gap:14px;padding:11px 18px;border:0;box-shadow:none}
+#labStudio .enExpanded #envPlay{height:36px;width:36px}
+.enExpanded .enPane span{top:16px;left:16px;font-size:13px;padding:5px 10px}
+@media(max-width:720px),(max-height:520px){
+ #environmentLab.enExpanded .enCaption,#labStudio .enExpanded .enTransport{gap:8px;padding:6px 9px;font-size:12px}
+ .enExpanded .enViewSpeed{padding-left:8px}
+ #labStudio .enExpanded #envOnset,#labStudio .enExpanded #envChapter{display:none}
+ #labStudio .enExpanded #envPlay{width:32px;height:32px}
+ .enExpanded .enPane span{top:9px;left:9px;font-size:11px;padding:3px 7px}
+}
+@media(max-width:385px){
+ #environmentLab.enExpanded .enCaption{gap:5px;font-size:11px}
+ .enExpanded .enViewSpeed{padding-left:5px}
+}
+/* Portrait displays can give each view the full width without replacing
+   the side-by-side layout or changing either camera's orientation. */
+@media(orientation:portrait){
+ #labStudio .enExpanded .isSplit~.enCaption #envStack{display:inline-flex}
+ .enExpanded .isSplit:not(.isStacked)~.enCaption #envStack svg{transform:rotate(90deg)}
+ #environmentLab.enExpanded .enObserver.isSplit.isStacked{grid-template:repeat(2,minmax(0,1fr))/minmax(0,1fr)}
+ #labStudio .enExpanded .enViewTools span{display:none}
+}
+@media(max-aspect-ratio:4/5){
+ #environmentLab.enExpanded .enFeed:has(.isSplit:not(.isStacked)) .enRoad{display:block;aspect-ratio:3.3;flex:none}
+}
+@media(orientation:portrait) and (max-width:525px){
+ #labStudio .enExpanded .isSplit~.enCaption #envTracking{width:32px;padding:0;gap:0;font-size:0}
+ #labStudio .enExpanded .isSplit~.enCaption #envTracking svg{display:block}
+}
+@media(orientation:portrait) and (max-width:355px){
+ #labStudio .enExpanded .isSplit~.enCaption #envStack{width:32px;padding:0;gap:0;font-size:0}
 }

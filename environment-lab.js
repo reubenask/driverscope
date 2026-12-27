@@ -245,7 +245,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }));
  let lastPair;
  let playing=false,dirty=true,start,token=0,previousEvent,previousOriginal;
- const observer=bodyViews({stage,memory,params,cards,choices,rigs,invalidate:()=>{dirty=true}});
+ const observer=bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate:()=>{dirty=true}});
  let resumeDrive=false,driveRate=1;
  mode.value=interaction.mode;
  if(params.get('compare')==='views'||sides.includes(params.get('baseline'))||sides.includes(params.get('edit')))data.comparing=true;
@@ -652,7 +652,10 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  get('example').onclick=()=>download('synthetic-environment.json',encodeTrace(syntheticTrace()));
  setView();markers();
  if(params.get('compare')==='data'||params.get('compare')==='1')toggle.click();
- else if(params.get('play')==='1'||resumeDrive)play.click();
+ else{
+  if(params.get('expand')==='1')observer.expand();
+  if(params.get('play')==='1'||resumeDrive)play.click();
+ }
 
  function showScript({state,human,output}){
   const owner=active=>active?'Human':'Machine';
@@ -724,14 +727,16 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   stage.pedals.setPose(script.state);stage.wheel.setSteer(pose.steer);
   const pair=indices.map(i=>rigs.find(r=>r.id===data.lenses[i])),cameras=pair.map(r=>r.camera);
   const observations=assessSet(cameras,pose,stage);
-  if(observer.active)preview.draw(settings[0],()=>observer.draw(pose,script.state,settings[0],distance));
+  if(observer.active)preview.draw(settings[0],()=>observer.draw(pose,script.state,settings[0],distance,script.output.speed));
   else renderFeeds(stage,pose,cameras,indices.map(i=>feeds[i]),null,(i,render)=>preview.draw(settings[i],render));
   for(const [index,i] of indices.entries()){
    const card=cards[i],rig=pair[index],sky=settings[index];
    const road=card.querySelector('.enRoad');
-   const desired=Math.round(road.width*road.clientHeight/Math.max(1,road.clientWidth));
-   if(road.height!==desired)road.height=desired;
-   drawRoad(road,sky,time,distance,drift);
+   if(road.clientWidth){
+    const desired=Math.round(road.width*road.clientHeight/road.clientWidth);
+    if(road.height!==desired)road.height=desired;
+    drawRoad(road,sky,time,distance,drift);
+   }
    card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';
    card.querySelector('.enFov').textContent=rig.meta.fov+'° FOV';
    card.querySelector('.enSky').textContent=sky.period+' · '+conditionLabel(sky);
