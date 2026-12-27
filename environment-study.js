@@ -150,7 +150,7 @@ function number(value, min, max, name) {
 }
 
 const settingNames = Object.keys(preset('Day'));
-function validateSettings(input,observation=false) {
+export function validateSettings(input,observation=false) {
   fields(input, settingNames, 'Settings');
   // Observations may omit any unsupplied fields. A partial observation
   // cannot borrow sun angles, weather or cabin settings from a preset.

@@ -2,19 +2,37 @@ import {icon} from './icons.js';
 import {scenarioCSV} from './environment-analysis.js';
 import {freshScenario} from './environment-clock.js';
 import {maxAnalysisBytes,summarizeCSV} from './environment-summary.js';
+import {analyzeDrive,summarizeDriveCSV,speedComparisonCSV} from './continuous-analysis.js';
+import {renderDriveChart} from './continuous-chart.js';
 
-// Differences always use the same 1,140 simulated samples on both sides.
-const metrics=[
+// Compare equal durations at the scenario's own sample rate.
+const meanSpeed=['meanSpeed','Mean speed','km/h'];
+const scriptMetrics=[
  ['roadSeconds','Looking at the road','s'],
  ['closedSeconds','Eyes closed','s'],
- ['meanSpeed','Mean speed','km/h'],
+ meanSpeed,
  ['steeringTravel','Steering travel','°'],
  ['brakeSeconds','Brake applied','s'],
  ['peakBrake','Peak brake input','%'],
  ['rainSeconds','Time in rain','s']
 ];
+const driveMetrics=[
+ meanSpeed,['meanThrottle','Mean throttle','%'],
+ ...scriptMetrics.filter(([key])=>key!=='meanSpeed')
+];
 const suffix=unit=>unit==='%'||unit==='°'?unit:' '+unit;
 const delta=(a,b)=>Math.sign(b-a)*Math.round(Math.abs(b-a)*100)/100;
+const pad=n=>String(n).padStart(2,'0');
+function describe({name,summary:s}){
+ if(s.kind!=='continuous')return [name,s.period,s.condition,s.mode].filter(Boolean).join(' · ');
+ const weather=s.dry?'Clear':s.target==='Steady'?s.condition:s.target==='Surprise'?'Mixed weather':
+  s.target+' at '+pad(Math.floor(s.start/60))+':'+pad(s.start%60);
+ const response=s.dry?'':s.response==='fixed'?'Weather only':'Modeled';
+ return [name,s.period,weather,response,s.mode].filter(Boolean).join(' · ');
+}
+function metricRows(metrics){
+ return metrics.map(([key,label])=>`${key==='rainSeconds'?'<tr class="enContext"><th colspan="4" scope="rowgroup">Weather exposure</th></tr>':''}<tr data-metric="${key}"><th scope="row">${label}</th><td></td><td></td><td></td></tr>`).join('');
+}
 function chooser(key,title,first,label){
  return `<section class="enChoice labCard">
  <label for="env${key}Run">${title}</label>
@@ -30,24 +48,28 @@ function chooser(key,title,first,label){
 }
 function layout(){
  return `<div class="labIntro">
- <div><h1>Baseline comparison</h1><p>38-second simulation · 1,140 frames per run</p></div>
+ <div><h1>Baseline comparison</h1><p id="envResultsScope"></p></div>
  <div class="enResultActions"><button id="envPin">Use test as baseline</button>
  <button id="envBack" class="primary">${icon('fold')} Back to scenario</button></div>
  </div>
  <div class="enChoosers">${chooser('Base','Baseline','example','Clear day example')}${chooser('Test','Test','current','Current scenario')}</div>
- <p class="enHint">Choose a DriverScope Analysis CSV from either list. A baseline saved here lasts until you reload this tab.</p>
+ <p class="enHint"></p>
  <div id="envDataError" hidden role="alert"></div>
+ <div id="envDriveChart" hidden></div>
  <section class="enReport labCard">
- <div class="enReportHead"><h2>Driving behaviour</h2><button id="envSummaryCSV">${icon('save')} Table CSV</button></div>
+ <div class="enReportHead"><h2>Driving behaviour</h2><div class="enExports">
+ <button id="envSpeedCSV" hidden title="Download both speed curves, differences and rain at 5 Hz">${icon('save')} Speed CSV</button>
+ <button id="envSummaryCSV">${icon('save')} Table CSV</button></div></div>
  <table aria-label="Test minus baseline">
  <thead><tr><th>Measure</th><th>Baseline</th><th>Test</th><th>Change</th></tr></thead>
- <tbody>${metrics.map(([key,label])=>`${key==='rainSeconds'?'<tr class="enContext"><th colspan="4" scope="rowgroup">Weather exposure</th></tr>':''}<tr data-metric="${key}"><th scope="row">${label}</th><td></td><td></td><td></td></tr>`).join('')}</tbody>
+ <tbody></tbody>
  </table>
  <div id="envFinding" role="status"></div>
  </section>
  <details class="enMethod labCard"><summary>How the values are calculated</summary>
- <p>Change equals test minus baseline. Values use the entire 38-second drive at 30 Hz. Each frame counts for 1/30 second. Steering travel adds absolute changes in wheel angle. Time looking ahead uses the scripted road gaze label. Eyes closed excludes blinks. Brake applied and time in rain count frames with a positive input. Peak brake change is in percentage points.</p>
- <p>The example uses manual control, daylight and clear weather. Changing the appearance alone keeps driving behaviour fixed. The summary reflects the supplied simulation fields. It cannot measure how a person would respond to weather.</p>
+ <p id="envBasis"></p>
+ <p>Change equals test minus baseline before rounding. Changes in pedal percentages use percentage points. Steering travel adds absolute changes in wheel angle. Time looking ahead uses the scripted road gaze label. Eyes closed excludes blinks. Brake applied and time in rain count samples with a positive input.</p>
+ <p id="envAssumptions"></p>
  </details>`;
 }
 
@@ -57,12 +79,12 @@ export function mountResults(host,{memory,download,back}){
  panel.innerHTML=layout();
  host.append(panel);
  const get=name=>panel.querySelector('#env'+name);
- const saved=memory.baselineStudy??={base:'example'};
  const slots=['Base','Test'];
  const options=slots.map(name=>get(name+'Run'));
  const error=get('DataError');
- const rows=[...panel.querySelectorAll('[data-metric]')];
- let current,example,compared;
+ const chart=get('DriveChart');
+ const prior=[];
+ let saved,current,example,scriptExample,compared,metrics,rows,continuous;
  const requests=[0,0];
  function showError(message){
   error.hidden=!message;error.textContent=message;
@@ -75,12 +97,19 @@ export function mountResults(host,{memory,download,back}){
  function render(){
   const choices=[{example,pinned:saved.pinned,file:saved.Base},{current,file:saved.Test}];
   compared=options.map((input,i)=>{
-   const entry=choices[i][input.value];
-   const {summary:s,name}=entry;
-   get(slots[i]+'Info').textContent=[name,s.period,s.condition,s.mode].filter(Boolean).join(' · ');
-   return s;
+   prior[i]=input.value;
+   const entry=choices[i][prior[i]];
+   get(slots[i]+'Info').textContent=describe(entry);
+   return entry.summary;
   });
   const [base,test]=compared;
+  if(continuous){
+   renderDriveChart(chart,base,test);
+   options[0].querySelector('[value=example]').textContent=options[1].value==='file'?'Editor dry drive':'Matched dry drive';
+   panel.querySelector('.enHint').textContent=options[0].value==='example'&&options[1].value==='file'?
+    'The dry baseline follows the current setup. Its conditions may differ from the imported test.':
+    'Open a CSV of the same duration from either list. Saved baselines last until you reload this tab.';
+  }
   let changed=0;
   metrics.forEach(([key,,unit],i)=>{
    const cells=rows[i].cells,a=base[key],b=test[key],d=delta(a,b);
@@ -90,23 +119,23 @@ export function mountResults(host,{memory,download,back}){
    rows[i].classList.toggle('different',d!==0);
    if(d&&key!=='rainSeconds')changed++;
   });
-  const result=changed===0?'All six driving measures match at the precision shown.':
+  const result=changed===0?'All driving measures match at the precision shown.':
    changed===1?'One driving measure differs.':changed+' driving measures differ.';
-  get('Finding').textContent=result+' Weather alone does not change the scripted driver.';
+  get('Finding').textContent=result+(continuous?
+   ' The speed model uses throttle changes with zero brake input. Weather only keeps the dry driving pattern.':
+   ' Weather alone does not change the scripted driver.');
   get('Pin').textContent=options[1].value==='current'?'Use current as baseline':'Use test as baseline';
  }
  options.forEach((select,i)=>{
   const name=slots[i],file=get(name+'File');
-  let prior=i?'current':saved.base;
   select.onchange=()=>{
    requests[i]++;
    if(select.value==='browse'){
-    select.value=prior|| (i?'current':saved.base);
+    select.value=prior[i];
     file.click();
     return;
    }
-   prior=select.value;
-   if(!i)saved.base=prior;
+   if(!i)saved.base=select.value;
    showError('');render();
   };
   file.onchange=async()=>{
@@ -117,19 +146,22 @@ export function mountResults(host,{memory,download,back}){
     if(source.size>maxAnalysisBytes)throw Error('Maximum file size is 2 MiB.');
     const text=await source.text();
     if(request!==requests[i])return;
-    const summary=summarizeCSV(text);
+    const summary=continuous?summarizeDriveCSV(text):summarizeCSV(text);
+    if(continuous&&summary.duration!==current.summary.duration){
+     throw Error('Choose a '+current.summary.duration+'-second drive to match the current duration.');
+    }
     saved[name]={summary,name:source.name};
     select.querySelector('[value=file]').hidden=false;
-    prior=select.value='file';
+    select.value='file';
     if(!i)saved.base='file';
     showError('');render();
    }catch(e){
     if(request===requests[i])showError('Could not load '+source.name+'. '+e.message+' The comparison is unchanged.');
    }
   };
-  select.onfocus=()=>{prior=select.value};
  });
  get('Back').onclick=()=>hide();
+ get('SpeedCSV').onclick=()=>download('DriverScope-speed-comparison.csv',speedComparisonCSV(...compared));
  get('Pin').onclick=()=>{
   saved.pinned={summary:compared[1],name:options[1].value==='file'?saved.Test.name:''};
   saved.base='pinned';hide(true);
@@ -143,15 +175,44 @@ export function mountResults(host,{memory,download,back}){
   download('DriverScope-comparison.csv',rows.join('\r\n')+'\r\n');
  };
  return {
-  open(trace,mode,rig){
-   current={summary:summarizeCSV(scenarioCSV(trace,mode,rig))};
-   example??={summary:summarizeCSV(scenarioCSV(freshScenario(),'Manual',rig))};
+  open(trace,mode,rig,run=null){
+   continuous=!!run;
+   if(continuous){
+    current=analyzeDrive(run,mode,rig);
+    example=analyzeDrive(run,mode,rig,{dry:true});
+    const {duration,hz}=current.summary;
+    const baselines=memory.driveBaselines??={};
+    saved=baselines[duration]??={base:'example'};
+    get('ResultsScope').textContent=`${duration/60} min simulation · ${(duration*hz).toLocaleString('en-US')} samples at ${hz} Hz`;
+    get('Basis').textContent=`The chart and table use the same ${hz} Hz simulation. Each sample covers ${1/hz} seconds. The table and peak use the whole drive, even when zoomed in. The peak shows the first sample with the largest speed deficit, or the largest increase if there is no deficit.`;
+    get('Assumptions').textContent='The dry drive matches the current setup with weather cleared. Shading marks positive rain in the run named in the chart legend. Inspect a time by dragging or using the arrow keys. Imported files supply their own simulated values. These comparisons cannot measure human responses.';
+   }else{
+    current={summary:summarizeCSV(scenarioCSV(trace,mode,rig))};
+    scriptExample??={summary:summarizeCSV(scenarioCSV(freshScenario(),'Manual',rig))};
+    example=scriptExample;
+    saved=memory.baselineStudy??={base:'example'};
+    panel.querySelector('.enHint').textContent='Choose a DriverScope Analysis CSV from either list. A baseline saved here lasts until you reload this tab.';
+    get('ResultsScope').textContent='38-second simulation · 1,140 frames per run';
+    get('Basis').textContent='Values use the entire 38-second drive at 30 Hz. Each frame counts for 1/30 second.';
+    get('Assumptions').textContent='The example uses manual control, daylight and clear weather. Changing the appearance alone keeps driving behaviour fixed. The summary reflects the supplied simulation fields. It cannot measure how a person would respond to weather.';
+   }
+   metrics=continuous?driveMetrics:scriptMetrics;
+   panel.querySelector('tbody').innerHTML=metricRows(metrics);
+   rows=panel.querySelectorAll('[data-metric]');
+   panel.querySelector('h1').textContent=continuous?'Drive comparison':'Baseline comparison';
+   get('Back').innerHTML=icon('fold')+(continuous?' Back to drive':' Back to scenario');
+   chart.hidden=!continuous;
+   get('SpeedCSV').hidden=!continuous;
+   if(!continuous)chart.replaceChildren();
+   options[0].querySelector('[value=example]').textContent=continuous?'Matched dry drive':'Clear day example';
+   options[1].querySelector('[value=current]').textContent=continuous?'Current drive':'Current scenario';
    options[0].querySelector('[value=pinned]').hidden=!saved.pinned;
    options.forEach((select,i)=>{
+    requests[i]++;
     select.querySelector('[value=file]').hidden=!saved[slots[i]];
     select.value=i?'current':saved.base;
    });
-   showError('');render();panel.hidden=false;host.scrollTop=0;
+   showError('');panel.hidden=false;render();host.scrollTop=0;
    get('Back').focus({preventScroll:true});
   },
   close(){requests[0]++;requests[1]++}

@@ -33,13 +33,15 @@ export function createLabs(context){
  <button id="labClose" aria-label="Close labs" autofocus>${icon('close')}</button></div><div id="labBody"></div>`;
  document.body.append(dialog);
  const host=dialog.querySelector('#labBody'),tabs=dialog.querySelectorAll('[data-lab]');
- let current=null,selected='cameras',pending=null;
+ let current=null,selected='cameras',pending=null,fromDrive=false;
  const memory={environment:context.environment};
- function showOrbit(frame,playing){
+ function showOrbit(frame,playing,drive){
+  fromDrive=false;
   dialog.close();
-  context.showOrbit(frame,playing);
+  context.showOrbit(frame,playing,drive);
  }
  function edit(config,time,accept){
+  fromDrive=false;
   dialog.close();
   const restore=context.edit(config,time);
   pending=sensors=>{accept(sensors);restore()};
@@ -49,6 +51,10 @@ export function createLabs(context){
  }
  function open(id=selected,params=new URLSearchParams()){
   if(!Object.hasOwn(labs,id))id='cameras';
+  if(!dialog.open&&!pending){
+   memory.incomingDrive=context.getDrive?.();
+   fromDrive=!!memory.incomingDrive&&id==='environment';
+  }
   if(pending){
    pending(context.getSensors());pending=null;
    entry.title='Open research labs';entry.setAttribute('aria-label',entry.title);
@@ -65,8 +71,15 @@ export function createLabs(context){
  dialog.querySelector('#labClose').onclick=()=>dialog.close();
  dialog.onclose=()=>{
   if(dialog.open)return;
+  // Reopening Labs must never replace a changed drive with the pre-dialog
+  // setup. Only resume a session that was already active in the main view.
+  const drive=memory.continuous;
+  if(fromDrive&&drive?.enabled&&document.body.dataset.ready==='yes'){
+   context.resumeDrive(drive.run.config,drive.elapsed,selected==='environment'&&current?.playing);
+  }
+  fromDrive=false;
   current?.close?.();current=null;context.resume();
  };
- entry.onclick=()=>open();
+ entry.onclick=()=>open(!pending&&context.getDrive?.()?'environment':selected);
  return {open,get active(){return dialog.open},tick(now){current?.tick?.(now)},invalidate(){current?.invalidate?.()}};
 }

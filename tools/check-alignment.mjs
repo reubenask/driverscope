@@ -112,6 +112,17 @@ try{
     await inspect('#envResults',width);
    }
    await click('#envBack');
+   await click('#envContinuous');
+   for(const [width,height] of sizes){
+    await page.setViewportSize({width,height});
+    await inspect('#environmentLab',width);
+   }
+   await click('#envCompare');
+   for(const [width,height] of sizes){
+    await page.setViewportSize({width,height});
+    await inspect('#envResults',width);
+   }
+   await click('#envBack');await click('#envScripted');
    await click('.enGuide summary');await click('#envViews');await click('#envBaselineMode');
   }
   for(const [width,height] of sizes){
@@ -130,7 +141,7 @@ try{
  assert.equal(await el('#envReference').evaluate(e=>getComputedStyle(e).appearance),'auto');
  console.log('Checked controls',seen.size,[...seen]);
  if(errors.length)console.table(errors);
- assert.equal(seen.size,25);
+ assert.equal(seen.size,28);
  assert.deepEqual(errors,[]);
  console.log('Control alignment passed in main viewer, weather and five labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

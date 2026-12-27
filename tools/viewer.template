@@ -195,7 +195,7 @@
   <button id="driveCompare" aria-pressed="true"><i data-icon="tune"></i><span>Modeled response</span></button>
   <div class="driveStatus"><b id="drivePhase"></b><span id="driveDistance"></span></div>
   <div class="driveReading"><span id="activeName">Modeled</span><div><strong id="driveSpeed"></strong> km/h</div></div>
-  <div class="driveReference" title="Alternative at the same instant"><span id="comparisonName">Weather only</span> <b id="driveBase"></b></div>
+  <div class="driveReference" title="Other response to the same weather. Use Labs to compare against a dry drive."><span id="comparisonName">Weather only</span> <b id="driveBase"></b></div>
   <button id="driveJump"><i data-icon="next"></i><span>See onset</span></button>
   <button id="driveExit" title="Return to the 38-second demonstration"><i data-icon="left"></i>38 s demo</button>
  </div>

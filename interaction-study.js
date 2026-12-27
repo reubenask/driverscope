@@ -16,19 +16,23 @@ function commands(steeringActive, pedalsActive, output) {
 // The mode assigns ownership of scripted commands. It never changes the pose,
 // infers effort from contact, or predicts a different vehicle response.
 export function authority(mode, t) {
-  if (!modes.includes(mode)) throw new RangeError('Unknown interaction mode');
   if (!Number.isFinite(t) || t < 0 || t > duration) throw new RangeError('Time outside the script');
-  const steering = mode === 'Steering Support' || mode === 'Combined Support';
-  const pedals = mode === 'Pedal Support' || mode === 'Combined Support';
   const state = sample(t);
   // Signed 1 ms forward difference of speed, holding the stopped endpoint.
   const next = pedalsAt(Math.min(t + dt, duration));
+  return allocate(mode,state,(next.speed-state.speed)/(3.6*dt));
+}
+
+export function allocate(mode,state,acceleration=state.acceleration){
+  if (!modes.includes(mode)) throw new RangeError('Unknown interaction mode');
+  const steering = mode === 'Steering Support' || mode === 'Combined Support';
+  const pedals = mode === 'Pedal Support' || mode === 'Combined Support';
   const output = {
     steer: state.steer * 180 / Math.PI,
     throttle: state.throttle * 100,
     brake: state.brake * 100,
     speed: state.speed,
-    acceleration: (next.speed - state.speed) / (3.6 * dt)
+    acceleration
   };
   return {
     state,

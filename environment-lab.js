@@ -11,6 +11,10 @@ import {icon} from './icons.js';
 import {FPS,FRAMES,maxTraceBytes,syntheticTrace,missingWeatherTrace,originalWeatherLabel,captureAt,editAt,decodeTrace,encodeTrace} from './environment-study.js';
 import {cabinPreview} from './environment-light.js';
 import {drawRoad} from './environment-road.js';
+import {createContinuousRun,driveFromQuery,driveTargets,driveSchema,driveJSON,parseDrive} from './continuous-run.js';
+import {analyzeDrive} from './continuous-analysis.js';
+import {defaultStart,latestStart,maxDuration,windTravel} from './weather-sequence.js';
+import {stamp} from './weather-session.js';
 
 const periods=['Day','Dawn','Dusk','Night'];
 const outdoor=[
@@ -54,7 +58,10 @@ function feed(i,rigs){
 function layout(rigs){
  return `<div id="environmentLab">
  <div class="labIntro"><div><h1>Environment &amp; scenario</h1>
- <p id="envIntro"></p></div>
+ <p id="envIntro"></p>
+ <div class="enDriveSwitch" role="group" aria-label="Drive type">
+ <button id="envScripted">38 s replay</button><button id="envContinuous">Continuous drive</button>
+ </div></div>
  <div class="labActions">
  <input id="envImport" type="file" accept=".json,application/json" hidden>
  <div class="enFileBox">
@@ -68,6 +75,12 @@ function layout(rigs){
  <button id="envCompare">${icon('compareData')}<span></span></button>
  <button id="envOrbit" class="primary" title="Show the selected scenario in the main 3D viewer at this frame">${icon('spin')}<span data-editor></span><span id="envOrbitText"></span></button></div></div>
  <div id="envNotice" role="status" hidden></div>
+ <div class="enPlan labCard" hidden>
+ <label>Duration<select id="envDuration">${Array.from({length:maxDuration/60},(_,i)=>`<option value="${i+1}">${i+1} min</option>`).join('')}</select></label>
+ <label>Weather<select id="envTarget">${options(driveTargets)}</select></label>
+ <label>Start after (s)<input id="envAfter" type="number" min="0" step="1" required></label>
+ <label>Driver response<select id="envResponse"><option value="modeled">Modeled</option><option value="fixed">Weather only</option></select></label>
+ </div>
  <div class="enStrategy">
  <div class="enModes" role="group" aria-label="Comparison mode">
  <button id="envExplore" title="Compare without a baseline">Explore</button>
@@ -85,6 +98,7 @@ function layout(rigs){
  <output id="envStamp"></output>
  <div class="enRail"><input id="envScrub" type="range" min="0" max="${FRAMES-1}" step="1" aria-label="Capture frame"><div></div></div>
  <span class="enDuration">38 s</span>
+ <button id="envOnset" title="Seek to two seconds before the change" hidden>${icon('time')} <span></span></button>
  <select id="envChapter" aria-label="Jump to chapter">${options(chapters.map(c=>c[0]))}</select>
  <span class="enSteps"><button id="env119"></button><button id="env120"></button></span>
  <button id="envTop" aria-label="Show camera previews" title="Show camera previews">${icon('toTop')}</button>
@@ -92,6 +106,11 @@ function layout(rigs){
  <div class="enWorkspace">
  <div class="enView">
  <div class="enPair">${[0,1].map(i=>feed(i,rigs)).join('')}</div>
+ <div id="envPace" hidden>
+ <div><span>Simulated speed</span><strong id="envDriveSpeed"></strong></div>
+ <div><span>Matched dry drive</span><strong id="envDrySpeed"></strong></div>
+ <div><span>Difference</span><strong id="envLiveDelta"></strong></div>
+ </div>
  <details class="enCompare labCard">
  <summary><span id="envDifference"></span><span id="envLensNote"></span></summary>
  <table aria-label="Current replay settings by scenario">
@@ -138,14 +157,21 @@ function layout(rigs){
  <section class="labCard enSystem">
  ${tag(3,'Behaviour &amp; system <small>Shared</small>')}
  <div id="envModel">
- <label class="enField">Scripted mode<select id="envMode">${options(modes)}</select></label>
+ <label class="enField"><span id="envCommand">Scripted mode</span><select id="envMode">${options(modes)}</select></label>
  ${['Steering','Pedals','Gaze','Head','Speed'].map(key=>`<div class="enField">${key}<b id="en${key}"></b></div>`).join('')}
  </div>
+ <div id="envDriveNote" hidden><b id="envPhase"></b><p></p></div>
+ <p id="envFixedNote">This replay keeps driving behaviour fixed. Choose Continuous drive for a modeled weather response.</p>
  <p id="envActual">Measured pose, gaze and commands · not recorded</p>
  </section>
  </div>
  </div>
- <div class="labNote">RGB illustration only. Snow and wind are visual effects. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ <div class="labNote">RGB illustration only. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ <details class="enDriveGuide labCard" hidden><summary>Continuous drive method</summary>
+ <p>Scheduled weather lasts 45 seconds with a four-second fade at each end. Surprise uses a repeatable sequence. Steady holds your selected weather throughout. Lighting and cabin settings apply to the whole drive.</p>
+ <p>The modeled driver responds to rain, snow, fog or wind using a preset speed reduction. In rain, the driver eases off the accelerator after 1.1 seconds and reaches a 10 km/h reduction over the next 10.4 seconds. Speed recovers gradually after the rain ends. Steering corrections and glance durations also change. The brake stays released. Weather only keeps the dry driving pattern.</p>
+ <p>The dry drive shares the same clock, cruise variation, lighting, command mode and planned glances. Compare data samples both drives every 0.2 seconds. Values are illustrative and do not predict a real driver’s reactions.</p>
+ <p>Save the setup as JSON to restore timing, weather, lighting, cabin and mode. Camera selection stays in this tab. The analysis CSV includes the current camera geometry and simulated output for the full duration, even if playback is paused.</p></details>
  <details class="enGuide labCard"><summary>Scenario settings &amp; replay method</summary>
  <p>Save JSON to reopen the weather and cabin timeline. Analysis CSV samples the entire 38-second script at 30 Hz with the current camera and control mode, including frames you have not played. These are simulated values. Keep the JSON with the CSV for source details.</p>
  <p>Use the capture frame at 30 Hz to select the latest event. Camera arrival is separate. To try the lighting change at 4 s, download the synthetic example below and import it. In that file, F119 arrives after F120.</p>
@@ -174,6 +200,7 @@ function configure(stage,memory,viewer){
 }
 export function mountEnvironment(host,{stage,memory,params,download,open,getSensors,showOrbit}){
  const data=memory.environment??=initialEnvironment();
+ const drive=memory.continuous??={enabled:false,elapsed:0,run:null};
  const interaction=memory.interaction??={mode:modes[0],t:0};
  const rigs=configure(stage,memory,getSensors());
  const preview=cabinPreview(stage);
@@ -193,6 +220,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const editors=[...host.querySelectorAll('[data-editor]')];
  const baseline=get('baseline'),explore=get('explore'),compare=get('baselineMode');
  const files=get('files'),actions=get('actions'),steps=$('.enSteps');
+ const duration=get('duration'),target=get('target'),after=get('after'),response=get('response');
  function fileMenu(show){
   files.setAttribute('aria-expanded',show);
   actions.hidden=!show&&!data.comparing;
@@ -215,6 +243,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }));
  let lastPair;
  let playing=false,dirty=true,start,token=0,previousEvent,previousOriginal;
+ let resumeDrive=false,driveRate=1;
  mode.value=interaction.mode;
  if(params.get('compare')==='views'||sides.includes(params.get('baseline'))||sides.includes(params.get('edit')))data.comparing=true;
  if(sides.includes(params.get('baseline')))data.baseline=data.preferred=sides.indexOf(params.get('baseline'));
@@ -226,6 +255,16 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }
  if(params.get('example')==='missing')beginExample();
  if(params.has('frame')&&Number.isInteger(+params.get('frame')))data.frame=Math.max(0,Math.min(FRAMES-1,+params.get('frame')));
+ if(params.get('drive')==='continuous'){
+  Object.assign(drive,driveFromQuery(params),{enabled:true});data.comparing=false;
+ }else if(params.has('frame')||params.get('example')==='missing'||params.get('compare')==='views'){
+  drive.enabled=false;
+ }else if(memory.incomingDrive){
+  const {config,elapsed}=memory.incomingDrive;
+  Object.assign(drive,{enabled:true,run:createContinuousRun(config),elapsed});data.comparing=false;
+  resumeDrive=memory.incomingDrive.playing;driveRate=memory.incomingDrive.rate;
+ }
+ delete memory.incomingDrive;
  function message(s,error=false){
   notice.textContent=s;notice.hidden=!s;notice.classList.toggle('error',error);
  }
@@ -241,6 +280,20 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   for(const [i,el] of choices.entries())el.value=data.lenses[i];
   const rail=$('.enRail div');
   rail.replaceChildren();
+  scrub.max=drive.enabled?drive.run.duration:FRAMES-1;
+  scrub.step=drive.enabled?0.1:1;
+  scrub.setAttribute('aria-label',drive.enabled?'Drive elapsed seconds':'Capture frame');
+  $('.enDuration').textContent=drive.enabled?stamp(drive.run.duration):'38 s';
+  if(drive.enabled){
+   for(const event of drive.run.events){
+    const band=document.createElement('i');
+    band.style.left=100*event.start/drive.run.duration+'%';
+    band.style.width=100*(event.end-event.start)/drive.run.duration+'%';
+    band.title=event.name+' · '+stamp(event.start)+' – '+stamp(event.end);
+    rail.append(band);
+   }
+   return;
+  }
   for(const {frame,time,settings} of trace.events){
    if(!frame)continue;
    const mark=document.createElement('i');
@@ -279,6 +332,83 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true');
   showDetails();
  };
+ function updateProgram(){
+  const {run,enabled}=drive;
+  const scheduled=enabled&&run.name!=='Steady';
+  lab.classList.toggle('enContinuous',enabled);
+  $('.enDriveSwitch').hidden=data.comparing;
+  get('intro').hidden=!data.comparing;
+  get('continuous').setAttribute('aria-pressed',enabled);
+  get('scripted').setAttribute('aria-pressed',!enabled);
+  for(const selector of ['.enPlan','#envPace','#envDriveNote','.enDriveGuide'])$(selector).hidden=!enabled;
+  for(const selector of ['.enEvidence','#envChapter','.enGuide'])$(selector).hidden=enabled;
+  get('fixedNote').hidden=enabled||data.comparing;
+  get('command').textContent=enabled?'Control mode':'Scripted mode';
+  get('onset').hidden=!scheduled;
+  get('top').hidden=enabled&&scheduled;
+  for(const side of fields)side.weather.hidden=scheduled;
+  $('.weatherChoices').hidden=scheduled;
+  for(const k of ['rain','wind','cloud','snow','fog'])get(k).closest('label').hidden=scheduled;
+  $('#envFine p').textContent=enabled?'Settings apply to the entire drive.':'Edits change the replay from this frame until the next event.';
+  get('export').title=enabled?'Save continuous drive setup as JSON':'Save replay settings and original source as JSON';
+  get('csv').title=enabled?'Export the full continuous drive at 5 Hz':'Export the full scripted drive at 30 Hz';
+  if(!enabled)return;
+  const {config}=run;
+  duration.value=run.duration/60;target.value=config.target;response.value=config.response;
+  after.max=latestStart(run.duration);after.value=config.start;
+  after.parentElement.hidden=!scheduled||target.value==='Surprise';
+  $('#envOnset span').textContent=target.value==='Surprise'?'Next change':'Preview '+target.value.toLowerCase()+' · '+stamp(config.start);
+  $('#envReset span').textContent='Reset drive';
+  get('reset').title='Reset to a 10-minute drive with rain at 05:00';
+  get('saveText').textContent='Save drive JSON';
+  get('loadText').textContent='Open scenario JSON';
+  $('.enSystem small').textContent='Simulated';
+  $('#envLux b').textContent='not recorded';
+  const timing=target.value==='Surprise'?'Intermittent weather. ':scheduled?
+    target.value+' from '+stamp(config.start)+' to '+stamp(config.start+45)+'. ':'Steady weather. ';
+  const effect=config.response==='fixed'?'The Weather only setting keeps the dry speed profile.':
+   target.value==='Cloudy'||target.value==='Steady'&&run.vehicle(0).response===0?'This setting leaves speed unchanged.':
+   scheduled?'The model reduces throttle to slow down and restores cruise speed as conditions clear.':'The model adjusts cruise speed for the selected weather.';
+  $('#envDriveNote p').textContent=timing+effect;
+  controls(config.settings);
+  setFeed(data.active,config.settings,false);
+ }
+ function switchDrive(enabled,run=drive.run,elapsed=drive.elapsed){
+  pause();token++;message('');
+  if(enabled){
+   drive.run=run??createContinuousRun({settings:captureAt(data.trace,data.frame).event.settings});
+   drive.elapsed=Math.min(elapsed,drive.run.duration);
+   data.comparing=false;
+  }
+  drive.enabled=enabled;
+  setView();markers();
+ }
+ get('continuous').onclick=()=>{if(!drive.enabled)switchDrive(true)};
+ get('scripted').onclick=()=>{if(drive.enabled)switchDrive(false)};
+ function program(patch,elapsed=drive.elapsed){
+  switchDrive(true,createContinuousRun({...drive.run.config,...patch}),elapsed);
+ }
+ duration.onchange=()=>{
+  const seconds=Number(duration.value)*60;
+  program({duration:seconds,start:defaultStart(seconds)},0);
+ };
+ target.onchange=()=>program({target:target.value});
+ response.onchange=()=>program({response:response.value});
+ after.onchange=()=>{
+  if(!after.validity.valid){
+   after.value=drive.run.config.start;
+   message('Enter 0–'+after.max+' whole seconds to leave room for the 45-second event.',true);
+   return;
+  }
+  program({start:after.valueAsNumber});
+ };
+ function seekDrive(t){
+  pause();drive.elapsed=t;dirty=true;
+ }
+ get('onset').onclick=()=>{
+  const next=drive.run.events.find(e=>e.start>drive.elapsed+2)??drive.run.events[0];
+  if(next)seekDrive(Math.max(0,next.start-2));
+ };
  function setView(){
   const {comparing,active}=data;
   lab.classList.toggle('enSingle',!comparing);
@@ -316,7 +446,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    heading.hidden=!visible;
    for(const row of points)row.cells[i+1].hidden=!visible;
   }
-  refreshPair();
+  updateProgram();refreshPair();
  }
  function visualPair(enabled){
   data.comparing=enabled;
@@ -335,7 +465,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   if(data.comparing)return visualPair(false);
   pause();token++;message('');
   try{
-   results.open(data.trace,interaction.mode,activeRig());
+   results.open(data.trace,interaction.mode,activeRig(),drive.enabled?drive.run:null);
    lab.hidden=true;
   }catch(e){message('Unable to compare this scenario. '+e.message,true)}
  };
@@ -415,6 +545,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  compare.onclick=()=>{data.baseline=data.preferred;refreshPair()};
  baseline.onchange=()=>{data.baseline=data.preferred=baseline.selectedIndex;refreshPair()};
  function change(patch){
+  if(drive.enabled)return program({settings:{...drive.run.settings,...patch}});
   pause();message('');token++;
   const before=data.trace;
   data.trace=editAt(before,data.frame,patch);
@@ -444,17 +575,22 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   el.onchange=()=>{data.lenses[i]=el.value;refreshPair()};
  });
  get('top').onclick=()=>{host.scrollTop=0};
- get('orbit').onclick=()=>showOrbit(data.frame,playing);
+ get('orbit').onclick=()=>showOrbit(data.frame,playing,drive.enabled?{config:drive.run.config,elapsed:drive.elapsed}:null);
  reference.onchange=()=>{data.link=reference.value;refreshPair()};
  mode.onchange=()=>{interaction.mode=mode.value;dirty=true};
  get('editCamera').onclick=()=>open('cameras',new URLSearchParams({time:data.frame/FPS}));
  play.onclick=()=>{
   if(playing)return pause();
-  if(data.frame>=FRAMES-1)data.frame=0;
-  start=performance.now()-data.frame*1000/FPS;
+  if(drive.enabled){
+   if(drive.elapsed>=drive.run.duration)drive.elapsed=0;
+   start=performance.now()-drive.elapsed*1000/driveRate;
+  }else{
+   if(data.frame>=FRAMES-1)data.frame=0;
+   start=performance.now()-data.frame*1000/FPS;
+  }
   playing=true;play.innerHTML=icon('pause');play.setAttribute('aria-label','Pause scenario');dirty=true;
  };
- scrub.oninput=()=>seek(scrub.valueAsNumber);
+ scrub.oninput=()=>drive.enabled?seekDrive(scrub.valueAsNumber):seek(scrub.valueAsNumber);
  chapter.onchange=()=>seek(Math.round(chapters[chapter.selectedIndex][1]*FPS));
  get('missing').onclick=()=>{
   token++;message('');
@@ -464,6 +600,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   seek(data.frame);setView();markers();$('.enEvidence').open=false;host.scrollTop=0;
  };
  get('reset').onclick=()=>{
+  if(drive.enabled)return switchDrive(true,createContinuousRun(),0);
   delete data.beforeExample;
   token++;
   if(data.comparing){
@@ -481,26 +618,38 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   const request=++token;
   try{
    if(source.size>maxTraceBytes)throw Error('Maximum size is 2 MiB');
-   const trace=decodeTrace(await source.text());
+   const text=await source.text();
    if(request!==token)return;
+   const doc=JSON.parse(text.replace(/^\uFEFF/,''));
+   if(doc?.schema===driveSchema){
+    const restored=parseDrive(doc);
+    mode.value=interaction.mode=restored.mode;
+    switchDrive(true,restored.run,restored.elapsed);
+    message('Restored continuous drive from '+source.name+'.');
+    return;
+   }
+   const trace=decodeTrace(text);
+   if(drive.enabled)switchDrive(false);
    delete data.beforeExample;
    data.trace=trace;seek(0);markers();
    message(`Loaded ${trace.events.length} replay events from ${source.name}${data.comparing?' into scenario '+sides[data.active]:''}.`);
   }catch(e){if(request===token)message('Import rejected. '+e.message,true)}
  };
  function fileStem(){
+  if(drive.enabled)return 'DriverScope-'+drive.run.name+'-'+duration.value+'min-'+response.value;
   if(data.comparing)return 'DriverScope-environment-'+sides[data.active];
   const {settings}=data.trace.events[0];
   return 'DriverScope-'+settings.period+'-'+conditionLabel(settings)+(data.trace.events.length>1?'-sequence':'');
  }
- get('export').onclick=()=>download(fileStem()+'.json',encodeTrace(data.trace));
+ get('export').onclick=()=>download(fileStem()+'.json',drive.enabled?driveJSON(drive.run,drive.elapsed,interaction.mode):encodeTrace(data.trace));
  get('csv').onclick=()=>{
-  download(fileStem()+'.csv',scenarioCSV(data.trace,interaction.mode,activeRig()));
+  const csv=drive.enabled?analyzeDrive(drive.run,interaction.mode,activeRig(),{csv:true}).csv:scenarioCSV(data.trace,interaction.mode,activeRig());
+  download(fileStem()+'.csv',csv);
  };
  get('example').onclick=()=>download('synthetic-environment.json',encodeTrace(syntheticTrace()));
  setView();markers();
  if(params.get('compare')==='data'||params.get('compare')==='1')toggle.click();
- else if(params.get('play')==='1')play.click();
+ else if(params.get('play')==='1'||resumeDrive)play.click();
 
  function showScript({state,human,output}){
   const owner=active=>active?'Human':'Machine';
@@ -514,6 +663,19 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  }
  function paint(){
   dirty=false;
+  if(drive.enabled){
+   const {run,elapsed}=drive;
+   const script=run.sample(elapsed,false,interaction.mode);
+   const dry=run.fixed(elapsed).speed,change=script.output.speed-dry;
+   setRange(scrub,elapsed);
+   const shown=Math.round(elapsed*10);
+   get('stamp').textContent=stamp(shown/10)+'.'+shown%10+(driveRate===1?'':' · '+driveRate+'×');
+   get('drySpeed').textContent=dry.toFixed(1)+' km/h';
+   get('driveSpeed').textContent=script.output.speed.toFixed(1)+' km/h';
+   get('liveDelta').textContent=(change<-.05?'−':change>.05?'+':'')+Math.abs(change).toFixed(1)+' km/h';
+   get('phase').textContent=script.state.phase==='Holding speed'?'Reduced cruise speed':script.state.phase;
+   return draw(script,[script.settings],[data.active],elapsed,script.state.distance,windTravel(run.settings,run.events,elapsed));
+  }
   const {frame,trace}=data;
   const {time,arrival,event,original,cabinLux}=captureAt(trace,frame);
   const current=event.settings;
@@ -548,9 +710,12 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   get('source').textContent=(comparing?sides[active]+' · ':'')+trace.source+' · '+FPS+' Hz';
   $('#envLux b').textContent=cabinLux==null?'not recorded':cabinLux+' lx';
 
-  // One scripted state drives both cameras. The sky and cabin light never
-  // enter command allocation, motion sampling, speed or camera projection.
+  // The short replay shares an unchanged scripted state across cameras.
   const script=authority(interaction.mode,time);
+  draw(script,settings,indices,time,distanceAt(frame));
+ }
+ function draw(script,settings,indices,time,distance,drift){
+  const {comparing}=data;
   showScript(script);
   const pose=stage.driver.pose(script.state);
   stage.pedals.setPose(script.state);stage.wheel.setSteer(pose.steer);
@@ -562,7 +727,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    const road=card.querySelector('.enRoad');
    const desired=Math.round(road.width*road.clientHeight/Math.max(1,road.clientWidth));
    if(road.height!==desired)road.height=desired;
-   drawRoad(road,sky,time,distanceAt(frame));
+   drawRoad(road,sky,time,distance,drift);
    card.dataset.sky=sky.altitude< -8?'Night':sky.altitude>15?'Day':sky.period==='Dusk'?'Dusk':'Dawn';
    card.querySelector('.enFov').textContent=rig.meta.fov+'° FOV';
    card.querySelector('.enSky').textContent=sky.period+' · '+conditionLabel(sky);
@@ -580,13 +745,17 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
    });
   }
  }
- return {invalidate(){dirty=true},close(){
+ return {get playing(){return playing},invalidate(){dirty=true},close(){
   token++;results.close();preview.dispose();
   document.removeEventListener('pointerdown',dismiss);
   document.removeEventListener('keydown',escape,true);
  },tick(now){
   if(lab.hidden)return;
-  if(playing){
+  if(playing&&drive.enabled){
+   drive.elapsed=Math.max(0,Math.min(drive.run.duration,(now-start)*driveRate/1000));
+   dirty=true;
+   if(drive.elapsed>=drive.run.duration)pause();
+  }else if(playing){
    const n=Math.max(0,Math.floor((now-start)*FPS/1000));
    if(n!==data.frame){data.frame=Math.min(FRAMES-1,n);dirty=true}
    if(n>=FRAMES)pause();

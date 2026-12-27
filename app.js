@@ -613,7 +613,9 @@ async function run(){
   },
   compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
  });
- weather.initialize(params);
+ const orbitParams=new URLSearchParams(params);
+ if(params.get('lab')==='environment'&&params.get('drive')==='continuous')orbitParams.delete('event');
+ weather.initialize(orbitParams);
  if(params.has('weather')){
   if($('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
   if(!weather.session.active&&params.has('time')&&Number.isFinite(+params.get('time')))setTime(+params.get('time'));
@@ -645,11 +647,17 @@ async function run(){
  $('experimental').onclick=()=>experiments.open('posture');
  suite=createLabs({
   stage,environment,getSensors:()=>coverage?.sensors,
-  showOrbit(frame,running){
+  getDrive:()=>weather.session.active?{...weather.session.snapshot(),playing,rate}:null,
+  resumeDrive:(config,t,play)=>weather.session.load(config,t,play),
+  showOrbit(frame,running,drive){
    direct(false);handPreview=false;singleStop=false;
    coverage?.expand(false);
-   weather.select('Trace');
+   if(!drive)weather.select('Trace');
    if(!manualAngle||currentView!=='orbit'){stage.setup('orbit',true);syncView('orbit')}
+   if(drive){
+    selectGrip('timeline',true);
+    return weather.session.load(drive.config,drive.elapsed,running);
+   }
    setTime(frame/FPS);playing=running;syncPlay();
   },
   resume(){last=performance.now();lastState=null;dirty=true;resize()},

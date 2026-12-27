@@ -1,7 +1,6 @@
-import {conditions,conditionLabel,conditionPatch} from './environment-weather.js';
-import {sessionDuration,maxDuration,defaultStart,latestStart,weatherAt,weatherSequence,windTravel} from './weather-sequence.js';
-import {createSpeedProfile} from './continuous-speed.js';
-import {createDrivePose} from './continuous-pose.js';
+import {conditions,conditionLabel} from './environment-weather.js';
+import {sessionDuration,maxDuration,defaultStart,latestStart,weatherAt,windTravel} from './weather-sequence.js';
+import {createContinuousRun} from './continuous-run.js';
 import {icon} from './icons.js';
 
 const targets=['Surprise','Steady',...conditions.filter(n=>n!=='Clear')];
@@ -70,15 +69,12 @@ export function createWeatherSession({base,activate,stop,jump,close,clock}){
  $('driveCompare').onclick=()=>{response.value=adaptive()?'fixed':'modeled';setResponse()};
  response.onchange=setResponse;
  form();
- function begin(name,after,seed,t=0,play=true){
+ function begin(name,after,seed,t=0,play=true,current=base()){
   if(!run)demoTime=clock();
-  const current=base(),duration=length();
-  const settings={...current,...(name==='Steady'?{}:conditionPatch('Clear'))};
-  const events=weatherSequence({target:name,start:after,seed,duration});
-  const fixed=createSpeedProfile(events,false,duration);
-  const modeled=createSpeedProfile(events,true,duration,name==='Steady'?settings:undefined);
-  const pose=createDrivePose(duration);
-  run={settings,events,name,duration,fixed,modeled,vehicle:adaptive()?modeled:fixed,pose};
+  const duration=length();
+  run=createContinuousRun({target:name,start:start.validity.valid?after:defaultStart(duration),
+   seed,duration,response:response.value,settings:current});
+  const {events}=run;
   // Scheduled events are visible immediately. Reveal surprise events only
   // as they occur, including when seeking backwards.
   const bands=$('weatherSpans');
@@ -149,6 +145,14 @@ export function createWeatherSession({base,activate,stop,jump,close,clock}){
  }
  return {
   initialize,refresh,
+  load(config,t,play){
+   target.value=config.target;minutes.value=config.duration/60;response.value=config.response;
+   start.value=config.start;form();
+   begin(config.target,config.start,config.seed,t,play,config.settings);
+  },
+  snapshot(){
+   return run?{config:{...run.config,response:response.value,settings:{...run.settings}},elapsed:clock()}:null;
+  },
   clear(){
    run=null;document.body.classList.remove('weatherRun');$('wxActive').hidden=true;
    panel.open=false;form();jump(demoTime,false);

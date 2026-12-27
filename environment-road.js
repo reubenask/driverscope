@@ -206,7 +206,7 @@ function road(c,w,d,s,{day,stripe}) {
     }
   }
 }
-function weather(c,w,s,time,{day,sunX,sunY,cover}) {
+function weather(c,w,s,time,{day,sunX,sunY,cover},travel) {
   if(s.glare && s.altitude>-2) {
     c.globalAlpha=(s.glare/100)*(1-cover*.8)*clamp((s.altitude+2)/3);
     glow(c,sunX,sunY,104,'#fff2c7',1.8);
@@ -230,7 +230,9 @@ function weather(c,w,s,time,{day,sunX,sunY,cover}) {
     c.beginPath();
     for(let i=1;i<=count;i++) {
       const r=hash(i+293), speed=(.4+r)*(snow?28:135);
-      const x=(hash(i+911)*w+time*wind*speed*.45+(snow?Math.sin(i+time)*2:0)+w)%(w+6)-3;
+      // Accumulate wind as in 360°. Using the current gust for all elapsed
+      // seconds makes drops shoot sideways while a late storm fades in.
+      const x=(hash(i+911)*w+travel*.01*speed*.45+(snow?Math.sin(i+time)*2:0)+w)%(w+6)-3;
       const y=(hash(i+813)*114+time*speed)%114-8;
       if(snow)c.fillRect(x,y,.4+r,.4+r);
       else { c.moveTo(x,y); c.lineTo(x+speed*.016*wind,y+speed*.034); }
@@ -238,7 +240,7 @@ function weather(c,w,s,time,{day,sunX,sunY,cover}) {
     if(!snow) {c.globalAlpha=.55; c.stroke(); c.globalAlpha=1}
   }
 }
-export function drawRoad(canvas,s,time,distance) {
+export function drawRoad(canvas,s,time,distance,travel=time*s.wind) {
   const c=canvas.getContext('2d'),w=canvas.width/canvas.height*100;
   const key=[canvas.width,canvas.height,s.period,s.altitude,s.azimuth,s.cloud,s.rain,s.snow,s.lamps].join('/');
   let scene=layers.get(canvas);
@@ -248,11 +250,11 @@ export function drawRoad(canvas,s,time,distance) {
   c.save();
   c.setTransform(canvas.height/100,0,0,canvas.height/100,0,0);
   c.drawImage(scene.sky,0,0,w,100);
-  const drift=(time*s.wind*.04)%w;
+  const drift=(travel*.04)%w;
   c.drawImage(scene.clouds,drift,0,w,100);
   if(drift)c.drawImage(scene.clouds,drift-w,0,w,100);
   c.drawImage(scene.ground,0,0,w,100);
   road(c,w,distance,s,scene);
-  weather(c,w,s,time,scene);
+  weather(c,w,s,time,scene,travel);
   c.restore();
 }
