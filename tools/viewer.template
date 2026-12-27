@@ -183,14 +183,22 @@
   <button data-icon="prev" id="prev" title="Previous scenario" aria-label="Previous scenario"></button>
   <button data-icon="play" id="play" aria-label="Play" title="Play or pause (Space)"></button>
   <button data-icon="next" id="next" title="Next scenario" aria-label="Next scenario"></button>
-  <div class="clock"><output id="clock">00:00</output> <span>/ 00:38</span></div>
-  <div class="track"><div id="ticks"></div><input type="range" aria-label="Simulation time" min="0" max="38" step=".01" value="0" id="time"></div>
+  <div class="clock"><output id="clock">00:00</output> <span id="driveLength">/ 00:38</span></div>
+  <div class="track"><div id="ticks"></div><div id="weatherSpans" aria-hidden="true"></div><input type="range" aria-label="Simulation time" min="0" max="38" step=".01" value="0" id="time"></div>
   <div id="seekTip" aria-hidden="true" hidden></div>
   <button class="speed" id="speed" title="Change playback speed" aria-label="Playback speed">1×</button>
   <button data-icon="repeat" id="loop" title="Repeat simulation" aria-label="Repeat simulation" aria-pressed="false"></button>
   <button id="foldChapters" aria-controls="chapters" aria-expanded="true" title="Fold scenarios" aria-label="Fold scenarios"><span>Road ahead</span><i data-icon="down"></i></button>
  </div>
  <nav id="chapters" aria-label="Scenarios"></nav>
+ <div id="driveBar" role="group" aria-label="Continuous driving simulation">
+  <button id="driveCompare" aria-pressed="true"><i data-icon="tune"></i><span>Modeled response</span></button>
+  <div class="driveStatus"><b id="drivePhase"></b><span id="driveDistance"></span></div>
+  <div class="driveReading"><span id="activeName">Modeled</span><div><strong id="driveSpeed"></strong> km/h</div></div>
+  <div class="driveReference" title="Alternative at the same instant"><span id="comparisonName">Weather only</span> <b id="driveBase"></b></div>
+  <button id="driveJump"><i data-icon="next"></i><span>See onset</span></button>
+  <button id="driveExit" title="Return to the 38-second demonstration"><i data-icon="left"></i>38 s demo</button>
+ </div>
 </footer>
 <dialog id="experiments" aria-labelledby="exTitle"></dialog>
 <dialog id="concept" aria-labelledby="carTitle">
@@ -201,6 +209,7 @@
 </dialog>
 <dialog id="guide">
  <div class="signals-title"><h1>Explore the driver</h1><button data-icon="close" aria-label="Close" id="close"></button></div>
+ <p>Open the weather icon and choose <b>Continuous drive</b> for a 1–30 minute run. Choose Steady to keep the current conditions, Surprise for intermittent changes or a scheduled event. The response model illustrates easing off and recovering speed. Switch to Weather only to compare at the same moment. Previous and Next move between glance opportunities. The 38 s demo restores the original chapters. Research labs keep their original script.</p>
  <p><b>Experimental (E)</b> opens the posture lab. Compare two seat setups at the same instant, adjust driver height and head restraint in the diagram, inspect the reference driver in 3D or explore a longer hypothetical session. The sensor experiment illustrates timing and missing data. Escape returns to your original simulation.</p>
  <p>Click the driver or choose an icon under <b>Inspect</b> to focus on the head, eyes, arms, hands, upper body, legs or feet. This works while playing and while paused. Use <b>Expand driver</b> to hide the signals or <b>Show signals</b> to bring them back. Fold the labels with the arrow by Inspect. The arrow beside Repeat folds the scenarios while keeping the timeline visible.</p>
  <p>Press <kbd>P</kbd> for interactive 4K presentation. Choose <b>Auto camera</b> for guided camera cuts. Drag or select a body part to take control again. <b>Save 4K PNG</b> captures your angle with the signal panel. Press P again to exit.</p>

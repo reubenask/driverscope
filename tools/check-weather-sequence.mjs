@@ -28,7 +28,15 @@ for(const target of kinds){
   }
  }
 }
-for(const start of [-1,1.5,541,'300',NaN])assert.throws(()=>weatherSequence({target:'Rain',start}),RangeError);
+for(const start of [-1,1.5,556,'300',NaN])assert.throws(()=>weatherSequence({target:'Rain',start}),RangeError);
+for(const duration of [59,60.5,1801,NaN])assert.throws(()=>weatherSequence({duration}),RangeError);
+for(const duration of [60,120,300,420,600,900,1800]){
+ assert.deepEqual(weatherSequence({target:'Steady',duration}),[]);
+ const events=weatherSequence({duration,seed:7});
+ assert.ok(events.length&&events.every(e=>e.end<=duration&&e.start<e.end));
+ assert.equal(weatherSequence({target:'Rain',duration,start:duration-45})[0].end,duration);
+ assert.throws(()=>weatherSequence({target:'Rain',duration,start:duration-44}),RangeError);
+}
 assert.throws(()=>weatherSequence({target:'Unknown'}),RangeError);
 assert.throws(()=>weatherSequence({seed:Infinity}),RangeError);
 

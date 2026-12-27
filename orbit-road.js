@@ -159,12 +159,12 @@ export function createOrbitRoad(){
  plane.raycast=weather.raycast=()=>{};
  group.add(plane,weather);
  const {smoothstep,degToRad}=T.MathUtils;
- function update(s,time,distance,camera,elapsed=time,drift=time*s.wind){
+ function update(s,time,distance,camera,speed,drift=time*s.wind){
   plane.visible=camera.position.y>roadY;
   weather.visible=s.rain>0||s.snow>0;
   const el=degToRad(s.altitude),az=degToRad(s.azimuth);
   u.sun.value.set(-Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
-  u.clock.value=elapsed;
+  u.clock.value=time;
   u.drift.value=drift*.01;
   u.travel.value=distance;
   u.day.value=smoothstep(s.altitude,-14,22);
@@ -176,7 +176,7 @@ export function createOrbitRoad(){
   u.shine.value=(1.-u.overcast.value)*(1.-u.haze.value)*smoothstep(s.altitude,-2,6)*(.28+.011*s.glare);
   u.lamps.value=Number(s.lamps);
   u.wind.value=s.wind*.01;
-  if(weather.visible)u.speed.value=pedalsAt(time).speed/3.6;
+  if(weather.visible)u.speed.value=(speed??pedalsAt(time).speed)/3.6;
  }
  function dispose(){
   noise.dispose();

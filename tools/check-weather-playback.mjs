@@ -27,7 +27,7 @@ async function seek(s){
  await menu();
  await el('#wxSeek').fill(String(s));await paint();
  assert.equal(await el('#play').getAttribute('aria-label'),'Play');
- assert.ok(Math.abs(Number(await el('#time').inputValue())-s%38)<.02,'Driver time at '+s);
+ assert.ok(Math.abs(Number(await el('#time').inputValue())-s)<.02,'Driver time at '+s);
  return el('#wxNow').textContent();
 }
 const signals=()=>page.evaluate(()=>['gaze','eyes','wheelAngle','velocity','gas','brake'].map(id=>document.getElementById(id).textContent));
@@ -56,21 +56,33 @@ try{
  await shot('desktop');
  const rainy=await pixels(),pose=await signals();
  assert.equal(await seek(267),'Clear · Day');
- assert.deepEqual(await signals(),pose);
+ assert.notDeepEqual(await signals(),pose,'Driver repeated the earlier 38s pose');
  assert.ok(delta(rainy,await pixels())>.5);
  assert.equal(await seek(300),'Clear · Day');
  assert.equal(await seek(300.1),'Rain · Day');
  assert.equal(await seek(345),'Clear · Day');
  assert.equal(await seek(305),'Rain · Day');
  assert.ok(delta(rainy,await pixels())<.01);
+ assert.deepEqual(await signals(),pose,'Reverse seek changed motion');
+ await seek(312);
+ const adapted=await signals();
+ assert.equal(await el('#drivePhase').textContent(),'Holding speed');
+ await select('#wxResponse','fixed');
+ assert.equal(await el('#time').inputValue(),'312');
+ const fixed=await signals();
+ assert.ok(Math.abs(Number(fixed[3])-Number(adapted[3])-10)<.01);
+ assert.equal(await el('#wxNow').textContent(),'Rain · Day');
+ await menu(false);await click('#driveCompare');
+ assert.deepEqual(await signals(),adapted);
+ await shot('modeled');
  await seek(303.9);
  const adjacent=await pixels();
  await seek(304);
  const wrap=delta(adjacent,await pixels());
- assert.ok(wrap<50,'Unexpected large change on 38s cycle');
+ assert.ok(wrap<15,'Unexpected large change at former boundary');
  await seek(303.9);await menu(false);
  await click('#play');
- await page.waitForFunction(()=>+document.getElementById('time').value<4);
+ await page.waitForFunction(()=>+document.getElementById('time').value>304.1);
  await click('#play');await menu();
  assert.match(await el('#wxElapsed').textContent(),/^05:0[4-8]/);
  await click('#wxJump');await menu();assert.match(await el('#wxElapsed').textContent(),/^04:5|^05:0/);
@@ -108,7 +120,7 @@ try{
  await click('#envOrbit');await menu();
  await click('#changingWeather summary');
  await select('#wxTarget','Snow');
- await el('#wxStart').fill('541');assert.ok(await el('#wxRun').isDisabled());
+ await el('#wxStart').fill('556');assert.ok(await el('#wxRun').isDisabled());
  await el('#wxStart').fill('300');await click('#wxRun');
  await seek(306);assert.equal(await el('#wxNow').textContent(),'Snow · Day');
  await select('#wxTarget','Surprise');await click('#wxRun');
@@ -119,6 +131,7 @@ try{
  assert.ok(delta(p,await pixels())<.01);
  await click('#wxStop');await click('[data-weather=Trace]');
  assert.equal(await el('#weatherButton').getAttribute('data-mode'),'Trace');
+ await seekDriver(15);
  for(const [width,height] of [[390,844],[320,690],[844,390]]){
   await page.setViewportSize({width,height});
   await menu();
@@ -132,7 +145,7 @@ try{
  }
  async function seekDriver(t){await el('#time').fill(String(t));await paint()}
  assert.deepEqual(errors,[]);
- console.log('Weather playback passed. 5-minute rain, reverse seek, 38s wrap, 10-minute endpoint, surprise replay, matched light and weather, phone and landscape. Wrap mean pixel delta',wrap);
+ console.log('Weather playback passed. 5-minute rain, reverse seek, continuous driver across 304s, 10-minute endpoint, surprise replay, matched light and weather, phone and landscape. Boundary mean pixel delta',wrap);
 } catch(error){
  await shot('failure');console.error(errors);throw error;
 } finally{await browser.close()}

@@ -5,6 +5,7 @@ import {createExperiments} from './experiments.js';
 import {createLabs} from './lab-suite.js';
 import {createOrbitEnvironment} from './orbit-environment.js';
 import {initialEnvironment} from './environment-clock.js';
+import {stamp} from './weather-session.js';
 import {FPS} from './environment-study.js';
 import {showFallback} from './fallback.js';
 import {chapters,duration,sample,pedalsAt} from './motion.js';
@@ -106,7 +107,7 @@ $('leaveShow').onclick=()=>presentation(false);
 // replace the live view with a flat frame or reset the playback position.
 $('snapshot').onclick=()=>{
  if(!stage||!lastPose)return;
- const filename='DriverScope 4K - '+chapters[index][0]+' - '+time.toFixed(2)+'s.png';
+ const filename='DriverScope 4K - '+(lastState.driveDuration?lastState.driveWeather+' '+lastState.phase:chapters[index][0])+' - '+time.toFixed(2)+'s.png';
  try{
   output.begin();
   stage.resize({...frame,capture:true});
@@ -124,9 +125,10 @@ $('snapshot').onclick=()=>{
    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  },'image/png');
 };
+function span(){return weather?.session.duration??duration}
+function driverAt(t){return weather?.session.active?weather.session.sample(t):sample(t)}
 function setTime(t){
- time=Math.max(0,Math.min(duration,t));
- if(weather?.session.active)time=weather.session.seekDrive(time);
+ time=Math.max(0,Math.min(span(),t));
  dirty=true;
 }
 function syncPlay(){
@@ -134,14 +136,14 @@ function syncPlay(){
  $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
 }
 function toggle(){
- if(weather?.session.active&&weather.session.ended&&!playing)return weather.session.replay();
- if(time===duration){
+ if(time===span()){
   if(singleStop){setTime(30);playing=true;syncPlay();return}
   setTime(0);
  }
  playing=!playing;syncPlay();
 }
 function braking(){
+ if(weather?.session.active)return;
  singleStop=true;if(!automatic&&!coverage)view('pedals');setTime(30);playing=true;syncPlay();
 }
 $('replay').onclick=braking;
@@ -151,6 +153,7 @@ function seek(t){
  playing=false;syncPlay();setTime(t)
 }
 function choose(i){
+ if(weather?.session.active)return;
  const dest=(i+chapters.length)%chapters.length;
  closeMenus();
  if(dest===chapters.length-1){braking();return}
@@ -170,25 +173,46 @@ $('time').oninput=e=>seek(+e.target.value);
 // entire exercise once and move just the two cursor elements during playback.
 const trace=$('traceTime');
 const pedalColors={throttle:'#008c7c',brake:'#d96032'};
-for(const [key,color] of Object.entries(pedalColors)){
- const travel=Array.from({length:381},(_,i)=>pedalsAt(i/10)[key]);
- const points=travel.map((v,i)=>(i*.6).toFixed(1)+' '+(41-v*39).toFixed(2));
+let plotModel;
+function refreshTimeline(){
+ const drive=!!weather?.session.active,model=drive?weather.session.vehicle:pedalsAt;
+ if(plotModel===model)return;
+ plotModel=model;
+ const limit=span();
+ $('time').max=trace.max=limit;
+ text('driveLength','/ '+stamp(limit));
+ $('ticks').hidden=drive;
+ $('foldChapters').setAttribute('aria-controls',drive?'driveBar':'chapters');
+ for(const key of ['prev','next']){
+  const title=(key==='prev'?'Previous':'Next')+(drive?' glance':' scenario');
+  $(key).title=title;$(key).setAttribute('aria-label',title);
+ }
+ index=-1;
+ document.querySelectorAll('.pedal-plot span').forEach((node,i)=>node.textContent=drive?stamp(limit*i/2):limit*i/2+'s');
+ const count=drive?900:380;
+ const samples=Array.from({length:count+1},(_,i)=>model(i*limit/count));
+ $('traces').replaceChildren();
+ for(const [key,color] of Object.entries(pedalColors)){
+ const travel=samples.map(s=>s[key]);
+ const points=travel.map((v,i)=>(i*228/count).toFixed(2)+' '+(41-v*39).toFixed(2));
  const fill='M0 41L'+points.join('L')+'V41Z';
  const curve=points.map((p,i)=>{
   if(travel[i-1]||travel[i]&&i>0)return 'L'+p;
   return travel[i]||travel[i+1]?'M'+p:'';
  }).join('');
  $('traces').insertAdjacentHTML('beforeend','<path d="'+fill+'" fill="'+color+'" fill-opacity=".12"/><path d="'+curve+'" fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="1.65"/>');
+ }
 }
+refreshTimeline();
 trace.oninput=e=>seek(+e.target.value);
 const tip=$('seekTip');
 function hint(e){
  const input=e.currentTarget,rect=input.getBoundingClientRect(),inset=input===trace?0:7;
  const portion=Math.max(0,Math.min(1,(e.clientX-rect.left-inset)/(rect.width-2*inset)));
- const t=portion*duration,stamp='00:'+t.toFixed(1).padStart(4,'0');
- const p=pedalsAt(t);
- const detail=input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':p.feet.right.state):chapters.findLast(c=>c[1]<=t)[0];
- tip.textContent=stamp+'  ·  '+detail;
+ const t=portion*span(),at=stamp(Math.round(t*10)/10)+'.'+Math.round(t*10)%10;
+ const p=plotModel(t);
+ const detail=input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':p.feet.right.state):weather.session.active?Math.round(p.speed)+' km/h · '+p.phase:chapters.findLast(c=>c[1]<=t)[0];
+ tip.textContent=at+'  ·  '+detail;
  tip.hidden=false;
  const zoom=document.body.getBoundingClientRect().width/document.body.clientWidth;
  const half=tip.getBoundingClientRect().width/2+8;
@@ -200,7 +224,10 @@ for(const el of [trace,$('time')]){
  el.onpointerleave=el.onpointerup=el.onpointercancel=el.onblur=()=>tip.hidden=true;
 }
 // Consecutive key presses can arrive before the next scene repaint.
-function stepScenario(step){choose(chapters.findLastIndex(c=>time>=c[1])+step)}
+function stepScenario(step){
+ if(weather?.session.active){setTime(weather.session.glance(step));syncPlay();return}
+ choose(chapters.findLastIndex(c=>time>=c[1])+step)
+}
 $('prev').onclick=()=>stepScenario(-1);
 $('next').onclick=()=>stepScenario(1);
 $('foldChapters').onclick=()=>{
@@ -236,7 +263,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar'))clo
 // menu show the requested target, which may still be in transition.
 function selectGrip(id,instant=false){
  if(matchMedia('(max-width:1120px),(max-height:580px)').matches)closeMenus();
- grip.select(id,lastState||sample(time),performance.now(),instant||matchMedia('(prefers-reduced-motion: reduce)').matches?0:720);
+ grip.select(id,lastState||driverAt(time),performance.now(),instant||matchMedia('(prefers-reduced-motion: reduce)').matches?0:720);
  for(const b of document.querySelectorAll('[data-grip]'))b.setAttribute('aria-pressed',String(b.dataset.grip===id));
  $('gripButton').classList.toggle('manual',id!=='timeline');
  dirty=true;
@@ -258,7 +285,7 @@ const handCards=document.querySelectorAll('[data-hand]');
 for(const b of handCards)b.onclick=()=>{
  // Toggle the intended target, so rapid clicks can reverse a movement or
  // release the second hand before the first one has reached the lap.
- const from=grips[grip.mode]||lastState||sample(time);
+ const from=grips[grip.mode]||lastState||driverAt(time);
  const side=b.dataset.hand;
  selectGrip(gripId({...from,[side+'Release']:handOff(from,side)?0:1}));
 };
@@ -400,6 +427,7 @@ window.addEventListener('keydown',e=>{
  if(suite?.active||document.body.dataset.ready==='fallback')return;
  if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
+ if(e.key!=='Escape'&&e.target.closest('#weatherBox input,#weatherBox select,#driveBar button'))return;
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
  if(e.code==='Space'&&e.target.closest('#experimental,#openLabs,#weatherBox'))return;
  if(e.key==='Escape'){
@@ -428,11 +456,11 @@ window.addEventListener('keydown',e=>{
 });
 function ui(s){
  const foot=currentView==='pedals';
- const brakingNow=s.t>=30;
+ const drive=!!s.driveDuration,brakingNow=!drive&&s.t>=30;
  document.body.classList.toggle('footwell',foot);
  document.body.classList.toggle('braking',brakingNow);
- $('stopPanel').hidden=!(foot||brakingNow);
- const speed=s.speed>0?Math.max(1,Math.round(s.speed)):0;
+ $('stopPanel').hidden=drive||!(foot||brakingNow);
+ const speed=drive?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0;
  text('velocity',speed);text('stopSpeed',speed+' km/h');
  text('phoneSpeed',speed+' km/h');
  for(const side of ['left','right']){
@@ -459,17 +487,22 @@ function ui(s){
    readout.removeAttribute('aria-label');
  }
  document.querySelectorAll('.stages i').forEach((el,i)=>el.classList.toggle('on',s.t>=[30.6,31,32,35.6][i]));
- let sec=Math.floor(time);
- text('clock','00:'+String(sec).padStart(2,'0'));
- $('time').value=String(time);$('time').style.setProperty('--fill',(100*time/duration)+'%');
+ text('clock',stamp(time));
+ $('time').value=String(time);$('time').style.setProperty('--fill',(100*time/span())+'%');
  trace.value=$('time').value;
- const x=Math.max(1,Math.min(227,time*6));
+ const x=Math.max(1,Math.min(227,228*time/span()));
  $('cursorLine').setAttribute('transform','translate('+x+' 0)');
  const dot=$('travelDot');
  dot.setAttribute('cx',x);dot.setAttribute('cy',41-Math.max(s.throttle,s.brake)*39);
  dot.setAttribute('fill',s.brake?pedalColors.brake:s.throttle?pedalColors.throttle:'#354c61');
  trace.setAttribute('aria-valuetext',time.toFixed(1)+' seconds, accelerator '+$('gas').textContent+', brake '+$('brake').textContent);
- if(index!==s.chapter){
+ if(drive){
+  text('drivePhase',s.phase);
+  text('driveSpeed',s.speed.toFixed(1));
+  text('driveDistance',(s.distance/1000).toFixed(2)+' km');
+  text('driveBase',s.comparison.toFixed(1)+' km/h');
+  $('foldChapters').querySelector('span').textContent='Drive';
+ }else if(index!==s.chapter){
   index=s.chapter;
   $('foldChapters').querySelector('span').textContent=chapters[index][0];
   Array.from($('chapters').children).forEach((b,i)=>b.setAttribute('aria-current',i===index));
@@ -521,15 +554,9 @@ function tick(now){
   experiments.tick(now);last=now;requestAnimationFrame(tick);return;
  }
  if(doResize)resize();
- if(playing&&weather.session.active){
-  if(!document.hidden){
-   time=weather.session.advance(Math.max(0,Math.min((now-last)/1000,.25))*rate,loop);
-   dirty=true;
-   if(weather.session.ended){playing=false;syncPlay()}
-  }
- }else if(playing){
+ if(playing){
   if(!document.hidden)setTime(time+Math.max(0,Math.min((now-last)/1000,.25))*rate);
-  if(time>=duration){
+  if(time>=span()){
    if(loop){
     if(singleStop)setTime(30);
     else setTime(0)
@@ -542,11 +569,11 @@ function tick(now){
  const moved=stage.update(now);
  if(moved||dirty){
   if(!lastState||lastState.t!==time||grip.moving){
-   lastState=grip.apply(sample(time),now);
+   lastState=grip.apply(driverAt(time),now);
    lastPose=stage.driver.pose(lastState);
    stage.pedals.setPose(lastState);
   }
-  const shot=automatic?follow(stage,time):currentView;
+  const shot=automatic?follow(stage,time,!!lastState.driveDuration):currentView;
   if(automatic&&shot!==currentView)syncView(shot);
   if(dirty)ui(lastState);
   stage.belt.visible=layers.belt;stage.seat.visible=layers.seat;
@@ -580,7 +607,10 @@ async function run(){
  const params=new URLSearchParams(location.search),preset=params.get('hands'),focus=params.get('view');
  weather=createOrbitEnvironment(stage,environment,{
   clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
-  jump(t,run){singleStop=false;time=t;playing=run;syncPlay();dirty=true},
+  jump(t,run){
+   singleStop=handPreview=false;lastState=null;
+   refreshTimeline();setTime(t);playing=run;syncPlay();doResize=true;
+  },
   compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
  });
  weather.initialize(params);

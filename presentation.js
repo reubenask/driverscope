@@ -3,6 +3,7 @@ import {visibleTracking} from './overlay.js';
 // Still and video exports share a clean 16:9 layout independent of the live window.
 // Each layer draws at three physical pixels per layout unit, including text.
 import {chapters,duration} from './motion.js';
+import {stamp} from './weather-session.js';
 const W=1280,H=720,scale=3;
 export const frame={w:W,h:H,scale,width:896,height:560,top:94};
 export const eyes={x:925,y:90,width:302,height:110};
@@ -47,11 +48,11 @@ export function presenter(screen,source){
    c.translate(42,16);c.scale(markScale,markScale);
    c.fillStyle=teal;c.fill(outline,'evenodd');
    c.restore();
-   label(' /   SIMULATION',167,26,14,muted,630);
+   label(s.driveDuration?' /   SIMULATION   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):' /   SIMULATION',167,26,14,muted,630);
    const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):view==='hands'?'Steering correction':chapters[s.chapter][0];
-   label(s.t>=30?s.action:title,40,63,38,ink,680);
-   if(s.t>=30){
-     label((s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',849,55,35,ink,640,'right');
+   label(s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
+   if(s.driveDuration||s.t>=30){
+     label((s.driveDuration?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',849,55,35,ink,640,'right');
    }else if(s.closedTravel){
      label('Travel with eyes closed',849,29,17,muted,540,'right');
      label(s.closedTravel.seconds.toFixed(2)+' s   ·   '+s.closedTravel.metres.toFixed(1)+' m',849,63,27,ink,650,'right');
@@ -85,7 +86,7 @@ export function presenter(screen,source){
      lamp(x+17,438,4.7,col);label(off?'Off wheel':'On wheel',x+30,438,20,col,660);
    });
    label('Pedal travel',925,488,22,ink,640);
-   label((s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',1227,488,18,ink,580,'right');
+   label((s.driveDuration?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',1227,488,18,ink,580,'right');
    const meter=(title,val,y,col)=>{
     row(title,Math.round(val*100)+'%',y,val>0?col:muted);
     box(925,y+14,302,7,3.5,'#e4edf1');
@@ -115,8 +116,9 @@ export function presenter(screen,source){
     }
    }
    }
-   label('00:'+String(Math.floor(s.t)).padStart(2,'0')+'   /   00:38',849,683,18,muted,600,'right');
-   box(0,H-6,W,6,0,'#cbdde5');if(s.t>0)box(0,H-6,W*s.t/duration,6,0,teal);
+   const length=s.driveDuration||duration;
+   label(stamp(s.t)+'   /   '+stamp(length),849,683,18,muted,600,'right');
+   box(0,H-6,W,6,0,'#cbdde5');if(s.t>0)box(0,H-6,W*s.t/length,6,0,teal);
  }
  return {layers,compose,begin};
 }
@@ -141,8 +143,11 @@ export function presenter(screen,source){
   return [t,...a.map((x,i)=>(x+(b[i]-x)*u)*(i<2?Math.PI/180:1)),id];
  }
 
-export function follow(stage,t){
- const [,a,b,span,y,z,id]=pose(t);
+export function follow(stage,t,continuous=false){
+ // Keep the complete driver in frame during a long run. The demonstration's
+ // chapter cuts are specific to its short, scripted maneuvers.
+ const [,a,b,span,y,z,id]=continuous?
+  [t,-1.06+.29*Math.sin(t*.082)+.09*Math.sin(t*.037),.15+.064*Math.cos(t*.12),2+.12*Math.cos(t*.06),.59,.71,'orbit']:pose(t);
  stage.camera.fov=id==='orbit'?23:id==='face'?24:28;stage.camera.updateProjectionMatrix();
  const c=stage.controls;
  c.target.set(id==='pedals'?-.083:0,y,z);

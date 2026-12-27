@@ -158,7 +158,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  const detail=footViews.has(view);
  const miniature=!output&&(w<550||h<280)&&['orbit','top','side'].includes(view);
  const pad=name=>P(scene.pedals.group.getObjectByName(name+'Pad').getWorldPosition(v()));
- const padStrength=detail?1:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
+ const padStrength=detail?1:sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
  const pads=layers.labels&&padStrength>0
      ?{gas:pad('Accelerator'),brake:pad('Brake')}:null;
  if(tracking.legs)legPaths(ctx,pose,sample,P,near,detail,w,camera.position.clone().sub(scene.controls.target).normalize(),pads);

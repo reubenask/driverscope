@@ -1,16 +1,20 @@
 import {conditionPatch} from './environment-weather.js';
 
-// Synthetic appearance on the elapsed session clock, independent of the
-// shorter driver script. Generate the event list once, never during rendering.
+// A single elapsed clock drives the weather and the continuous drive.
 export const sessionDuration=600;
+export const maxDuration=1800;
+export const latestStart=duration=>duration-45;
 const kinds=['Rain','Snow','Windy','Cloudy','Fog'];
 const winds=Object.fromEntries(kinds.map(name=>[name,conditionPatch(name).wind]));
 const fade=4;
 
-export function weatherSequence({target='Surprise',start=300,seed=1}={}){
+export const defaultStart=duration=>Math.min(300,Math.floor(duration/2),latestStart(duration));
+export function weatherSequence({target='Surprise',duration=sessionDuration,start=defaultStart(duration),seed=1}={}){
+ if(!Number.isInteger(duration)||duration<60||duration>maxDuration)throw new RangeError('Duration must be 60–1800 seconds');
+ if(target==='Steady')return [];
  if(target!=='Surprise'){
   if(!kinds.includes(target))throw new RangeError('Unknown weather spell');
-  if(!Number.isInteger(start)||start<0||start>540)throw new RangeError('Start must be 0–540 whole seconds');
+  if(!Number.isInteger(start)||start<0||start>latestStart(duration))throw new RangeError('Allow 45 seconds for the event');
   return [{name:target,start,end:start+45}];
  }
  if(!Number.isSafeInteger(seed))throw new RangeError('Seed must be an integer');
@@ -23,7 +27,7 @@ export function weatherSequence({target='Surprise',start=300,seed=1}={}){
  }
  const events=[];
  let at=7+pick(8),remaining=[];
- while(at<=sessionDuration-18){
+ while(at<=duration-18){
   if(!remaining.length)remaining=[...kinds];
   // Open with precipitation or wind. Draw without replacement, including
   // a guard against repeating a spell when the next group starts.
@@ -31,7 +35,7 @@ export function weatherSequence({target='Surprise',start=300,seed=1}={}){
   const name=options[pick(options.length)];
   remaining.splice(remaining.indexOf(name),1);
   const length=events.length?22+pick(28):16+pick(7);
-  const end=Math.min(at+length,sessionDuration-2);
+  const end=Math.min(at+length,duration-2);
   events.push({name,start:at,end});
   at=end+14+pick(25);
  }

@@ -4,7 +4,7 @@ import {cabinPreview} from './environment-light.js';
 import {captureFrame,distanceAt,lightingPreset} from './environment-clock.js';
 import {conditionButtons,conditionLabel,conditions,conditionPatch,markCondition} from './environment-weather.js';
 import {sessionLayout,createWeatherSession} from './weather-session.js';
-import {FPS,FRAMES,editAt,eventAt,preset} from './environment-study.js';
+import {FPS,editAt,eventAt,preset} from './environment-study.js';
 import {createOrbitSky} from './orbit-sky.js';
 import {createOrbitRoad} from './orbit-road.js';
 
@@ -50,7 +50,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
  const appearance=()=>mode==='Session'?session.appearance:mode==='Trace'?active():mode==='Fixed'?fixed:null;
  const session=createWeatherSession({
   base:()=>appearance()||preset('Day'),activate:()=>{mode='Session';shownMode=null;invalidate()},
-  stop:settings=>{fixed=settings;select('Fixed')},jump,close
+  stop:settings=>{fixed=settings;select('Fixed')},jump,close,clock
  });
  function sync(settings){
   const period=settings?.period??'Studio',frame=captureFrame(clock());
@@ -63,6 +63,8 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
     for(const b of buttons)b.setAttribute('aria-pressed','false');
     markCondition(menu,null);
    }
+   main.dataset.period=period;
+   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.weather===period));
    session.refresh(settings);return;
   }
   if(shown!==settings||mode!==shownMode){
@@ -95,6 +97,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
  }
  function select(value){
   if(periods.includes(value)){
+   if(session.active){session.light(lightingPreset(value));sync(appearance());invalidate();return}
    fixed={...(appearance()||preset(value)),...lightingPreset(value)};mode='Fixed';
   }else if(value==='Trace'||value==='Studio'||value==='Fixed')mode=value;
   else return;
@@ -114,7 +117,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
  get('weatherLamps').onchange=e=>adjust('lamps',e.target.checked);
  get('weatherClose').onclick=()=>{close();main.focus({preventScroll:true})};
  get('weatherLab').onclick=()=>{
-  if(session.active){session.pause();fixed=appearance();select('Fixed');return}
+  if(session.active){fixed=appearance();select('Fixed');return}
   const frame=captureFrame(clock());
   if(mode==='Fixed'){
    data.trace=editAt(data.trace,frame,fixed);
@@ -130,11 +133,11 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   if(!sky){
    sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
   }
-  const elapsed=session.active?session.elapsed:time;
+  const vehicle=session.active?session.vehicle(time):null;
   const drift=session.active?session.drift:time*settings.wind;
-  const distance=distanceAt(time*FPS)+(session.active?session.laps*distanceAt(FRAMES):0);
-  sky.update(settings,elapsed,drift);
-  road.update(settings,time,distance,stage.camera,elapsed,drift);
+  const distance=vehicle?.distance??distanceAt(time*FPS);
+  sky.update(settings,time,drift);
+  road.update(settings,time,distance,stage.camera,vehicle?.speed,drift);
   light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance}));
  }
  function initialize(params){

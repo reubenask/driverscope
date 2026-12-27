@@ -33,8 +33,14 @@
 #weatherMenu.inSession #changingWeather{border-color:#7fc4bb}
 #weatherMenu.inSession #weatherInfo{display:none}
 #weatherMenu.inSession #weatherLab{margin-top:7px}
-#weatherButton[data-mode=Session]{min-width:158px}
-.weatherRun .clock:before{content:'Loop ';color:#516c7c;font-size:.88em}
+#weatherButton[data-mode=Session]{min-width:129px}
+#weatherMenu.inSession .weatherChoices{display:none}
+#weatherMenu.inSession #wxSetup{padding-top:8px;border-top:1px solid #d0e1e4}
+#wxSetup strong{display:none}
+#weatherMenu.inSession #wxSetup strong{display:block;font-size:11px;margin-bottom:3px}
+#weatherMenu .wxProgram{padding-bottom:6px}
+#weatherMenu .wxActions{grid-template-columns:1fr 1.35fr 1fr}
+#weatherMenu .wxActions button:disabled{opacity:.52}
 @media(min-width:950px){
  #labStudio .weatherChoices{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
  #labStudio .weatherChoices button{padding:0 1px;gap:4px;flex-direction:column;height:47px;font-size:11px}
@@ -64,10 +70,7 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
 @media(max-width:1110px){
  #weatherButton span,#weatherButton i:last-child{display:none}
  #weatherButton{padding-inline:8px}
- #toolbar #weatherButton[data-mode=Session]{min-width:31px;flex-direction:column;gap:0;padding:0 3px}
- #weatherButton[data-mode=Session] i svg{width:14px;height:14px}
- #weatherButton[data-mode=Session]:after{content:attr(data-clock);font-size:9.5px;line-height:12px;font-variant-numeric:tabular-nums}
- .weatherRun .clock:before{display:block;font-size:9px;text-align:center;line-height:11px}
+ #toolbar #weatherButton[data-mode=Session]{min-width:31px}
 }
 @media(max-width:960px){
  #toolbar #gripButton span,#toolbar #gripButton i:last-child{display:none}

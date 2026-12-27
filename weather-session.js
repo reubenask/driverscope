@@ -1,118 +1,176 @@
 import {conditions,conditionLabel,conditionPatch} from './environment-weather.js';
-import {sessionDuration,weatherAt,weatherSequence,windTravel} from './weather-sequence.js';
-import {FRAMES,FPS} from './environment-study.js';
+import {sessionDuration,maxDuration,defaultStart,latestStart,weatherAt,weatherSequence,windTravel} from './weather-sequence.js';
+import {createSpeedProfile} from './continuous-speed.js';
+import {createDrivePose} from './continuous-pose.js';
 import {icon} from './icons.js';
 
-const cycle=FRAMES/FPS;
-const targets=['Surprise',...conditions.filter(n=>n!=='Clear')];
+const targets=['Surprise','Steady',...conditions.filter(n=>n!=='Clear')];
 const pad=n=>String(Math.floor(n)).padStart(2,'0');
-const stamp=s=>pad(s/60)+':'+pad(s%60);
+export const stamp=s=>pad(s/60)+':'+pad(s%60);
 export function sessionLayout(){
- return `<details id="changingWeather"><summary>${icon('time')} Changing weather <span>10 min</span></summary>
+ return `<details id="changingWeather"><summary>${icon('time')} Continuous drive <span id="wxLength">10 min</span></summary>
  <div class="wxProgram">
  <div id="wxActive" hidden>
-  <div class="wxTime"><b id="wxNow"></b><span>Run <output id="wxElapsed" for="wxSeek"></output></span></div>
-  <input type="range" id="wxSeek" aria-label="Weather session elapsed seconds" min="0" max="${sessionDuration}" step="0.1">
-  <div class="wxActions"><button id="wxRestart">Replay</button><button id="wxJump">See onset</button><button id="wxStop">End</button></div>
+  <div class="wxTime"><b id="wxNow"></b><output id="wxElapsed" for="wxSeek"></output></div>
+  <input type="range" id="wxSeek" aria-label="Drive elapsed seconds" min="0" max="${sessionDuration}" step="0.1">
+  <div class="wxActions"><button id="wxRestart">Replay</button><button id="wxJump">See onset</button><button id="wxStop">End drive</button></div>
  </div>
- <label>Event<select id="wxTarget">${targets.map(name=>`<option>${name}</option>`).join('')}</select></label>
- <label id="wxStartRow" hidden>Start after (s)<input id="wxStart" type="number" min="0" max="540" step="1" value="300" required></label>
+ <label>Driver response<select id="wxResponse"><option value="modeled">Modeled</option><option value="fixed">Weather only</option></select></label>
+ <p id="wxExplanation"></p>
+ <div id="wxSetup">
+ <strong>New drive</strong>
+ <label>Duration<select id="wxDuration">${Array.from({length:maxDuration/60},(_,i)=>`<option value="${i+1}">${i+1} min</option>`).join('')}</select></label>
+ <label>Weather<select id="wxTarget">${targets.map(name=>`<option>${name}</option>`).join('')}</select></label>
+ <label id="wxStartRow" hidden>Start after (s)<input id="wxStart" type="number" min="0" step="1" value="300" required></label>
  <p id="wxHint"></p>
  <button id="wxRun"></button>
- <p>Starts clear. Driver motion repeats every 38 s. Weather changes the view only.</p>
+ </div>
  </div></details>`;
 }
 
-// The 10-minute demonstration has its own time coordinate. The driving
-// controls address the current 38-second cycle. No trace edits are made.
-export function createWeatherSession({base,activate,stop,jump,close}){
+// The weather and the driver always sample the same absolute time. Changing
+// the comparison mode swaps entire simulated histories at that timestamp.
+export function createWeatherSession({base,activate,stop,jump,close,clock}){
  const $=id=>document.getElementById(id);
  const panel=$('changingWeather'),target=$('wxTarget'),start=$('wxStart'),seek=$('wxSeek');
- let run=null,elapsed=0,displayed;
+ const minutes=$('wxDuration'),response=$('wxResponse');
+ const length=()=>Number(minutes.value)*60;
+ const adaptive=()=>response.value==='modeled';
+ let run=null,displayed,demoTime=0;
+ minutes.value=sessionDuration/60;
  function form(){
-  const surprise=target.value==='Surprise';
-  $('wxStartRow').hidden=surprise;
-  $('wxHint').textContent=surprise?'Intermittent changes at unpredictable times. Replay repeats the same sequence.':
-    start.validity.valid?`${target.value} at ${stamp(start.valueAsNumber)} for 45 s, with a gradual start and finish.`:'Enter a whole number from 0 to 540 seconds.';
-  $('wxRun').textContent=surprise?'Start new surprise run':'Start scheduled run';
-  $('wxRun').disabled=!surprise&&!start.validity.valid;
+  const surprise=target.value==='Surprise',steady=target.value==='Steady',scheduled=!surprise&&!steady;
+  start.max=latestStart(length());
+  $('wxLength').textContent=(run?.duration||length())/60+' min';
+  $('wxStartRow').hidden=!scheduled;
+  $('wxHint').textContent=surprise?'Starts clear. Replay repeats the same sequence.':
+    steady?'Keep the current weather and lighting.':
+    start.validity.valid?`Starts clear. ${target.value} at ${stamp(start.valueAsNumber)} for 45 s, with a gradual start and finish.`:'Enter 0–'+start.max+' whole seconds to leave room for the event.';
+  $('wxRun').textContent='Start '+minutes.value+' min drive';
+  $('wxRun').disabled=scheduled&&!start.validity.valid;
+  $('wxExplanation').textContent=adaptive()?'Simulated changes in speed, steering and gaze.':'The same driving pattern in all weather.';
+  $('driveCompare').setAttribute('aria-pressed',String(adaptive()));
+  $('driveCompare').querySelector('span').textContent=adaptive()?'Modeled response':'Weather only';
+  $('activeName').textContent=adaptive()?'Modeled':'Weather only';
+  $('comparisonName').textContent=adaptive()?'Weather only':'Modeled';
+  $('driveCompare').title=adaptive()?'Pause and compare with weather only':'Pause and show the modeled response';
  }
  target.onchange=start.oninput=form;
- form();
+ minutes.onchange=()=>{start.value=defaultStart(length());form()};
  function move(t,play){
-  elapsed=Math.max(0,Math.min(sessionDuration,t));
-  jump(elapsed%cycle,play);
+  jump(Math.max(0,Math.min(run.duration,t)),play);
  }
+ function setResponse(){
+  form();
+  if(run){
+   run.vehicle=adaptive()?run.modeled:run.fixed;
+   move(clock(),false);
+  }
+ }
+ $('driveCompare').onclick=()=>{response.value=adaptive()?'fixed':'modeled';setResponse()};
+ response.onchange=setResponse;
+ form();
  function begin(name,after,seed,t=0,play=true){
-  const settings={...base(),...conditionPatch('Clear')};
-  run={settings,events:weatherSequence({target:name,start:after,seed}),name,seed};
+  if(!run)demoTime=clock();
+  const current=base(),duration=length();
+  const settings={...current,...(name==='Steady'?{}:conditionPatch('Clear'))};
+  const events=weatherSequence({target:name,start:after,seed,duration});
+  const fixed=createSpeedProfile(events,false,duration);
+  const modeled=createSpeedProfile(events,true,duration,name==='Steady'?settings:undefined);
+  const pose=createDrivePose(duration);
+  run={settings,events,name,duration,fixed,modeled,vehicle:adaptive()?modeled:fixed,pose};
+  // Scheduled events are visible immediately. Reveal surprise events only
+  // as they occur, including when seeking backwards.
+  const bands=$('weatherSpans');
+  bands.replaceChildren(...events.map(e=>{
+   const bar=document.createElement('i');
+   bar.style.left=100*e.start/duration+'%';
+   bar.style.width=100*(e.end-e.start)/duration+'%';
+   return bar;
+  }));
+  bands.classList.toggle('surprise',name==='Surprise');
   displayed=null;
   panel.open=true;
   document.body.classList.add('weatherRun');
   $('wxActive').hidden=false;
+  seek.max=duration;
+  for(const id of ['wxJump','driveJump']){
+   $(id).disabled=!events.length;
+   $(id).title=events.length?'Play from two seconds before the change':'Weather stays constant';
+  }
+  $('wxJump').textContent=name==='Surprise'?'Next change':'See onset';
+  $('driveJump').querySelector('span').textContent=$('wxJump').textContent;
+  form();
   activate();
   move(t,play);
  }
  $('wxRun').onclick=()=>{
   if($('wxRun').disabled)return;
-  begin(target.value,target.value==='Surprise'?300:start.valueAsNumber,crypto.getRandomValues(new Uint32Array(1))[0]);
+  begin(target.value,start.valueAsNumber,crypto.getRandomValues(new Uint32Array(1))[0]);
   close();
  };
  $('wxRestart').onclick=()=>{move(0,true);close()};
- $('wxJump').onclick=()=>{
-  const next=run.events.find(e=>e.start>elapsed+2)??run.events[0];
-  move(Math.max(0,next.start-2),true);close();
+ $('wxJump').onclick=$('driveJump').onclick=()=>{
+  const next=run.events.find(e=>e.start>clock()+2)??run.events[0];
+  if(next){move(Math.max(0,next.start-2),true);close()}
  };
- $('wxStop').onclick=()=>{move(elapsed,false);stop(run.settings)};
+ $('wxStop').onclick=()=>stop(run.settings);
+ $('driveExit').onclick=()=>{stop(run.settings);close()};
  seek.oninput=()=>move(seek.valueAsNumber,false);
  function initialize(params){
   const name=targets.find(v=>v.toLowerCase()===params.get('event')?.toLowerCase());
-  if(!name)return;
-  const integer=(key,limit,fallback)=>{
+  const integer=(key,min,limit,fallback)=>{
    const n=Number(params.get(key));
-   return params.has(key)&&Number.isInteger(n)&&n>=0&&n<=limit?n:fallback;
+   return params.has(key)&&Number.isInteger(n)&&n>=min&&n<=limit?n:fallback;
   };
-  target.value=name;start.value=integer('after',540,300);form();
-  begin(name,start.valueAsNumber,integer('seed',4294967295,1),integer('elapsed',sessionDuration,0),false);
+  minutes.value=integer('minutes',1,maxDuration/60,sessionDuration/60);
+  response.value=params.get('response')==='fixed'?'fixed':'modeled';
+  start.value=integer('after',0,latestStart(length()),defaultStart(length()));
+  target.value=name||'Surprise';form();
+  if(name)begin(name,start.valueAsNumber,integer('seed',0,4294967295,1),integer('elapsed',0,length(),0),false);
  }
+ const appearance=(t=clock())=>weatherAt(run.settings,run.events,t);
+ const labelAt=(settings,t)=>run.events.find(e=>t>e.start&&t<e.end)?.name||conditionLabel(settings);
  function refresh(settings){
-  const label=run.events.find(e=>elapsed>e.start&&elapsed<e.end)?.name||conditionLabel(settings),clock=stamp(elapsed);
-  if(displayed!==label+clock){
-   displayed=label+clock;
-   $('wxNow').textContent=label+' · '+run.settings.period;
-   $('wxElapsed').textContent=clock+' / 10:00';
-   $('wxJump').textContent=run.name==='Surprise'?'Next change':'See onset';
-   $('wxJump').title='Play from two seconds before the change';
-   $('weatherButton').querySelector('span').textContent=label+' · Run '+clock;
-   $('weatherButton').dataset.clock=clock;
-   $('weatherButton').querySelector('i').innerHTML=icon('wx'+(conditions.includes(label)?label:'Clear'));
-   $('weatherButton').setAttribute('aria-label','Changing weather · '+label+' · '+clock);
-   $('weatherButton').title='Changing weather · '+label+' · '+clock+' · 38 s driver loop';
+  const elapsed=clock(),label=labelAt(settings,elapsed),at=stamp(elapsed);
+  if(run.name==='Surprise')$('weatherSpans').style.setProperty('--progress',100*elapsed/run.duration+'%');
+  if(displayed!==label+at+settings.period){
+   displayed=label+at+settings.period;
+   $('wxNow').textContent=label+' · '+settings.period;
+   $('wxElapsed').textContent=at+' / '+stamp(run.duration);
+   $('weatherButton').querySelector('span').textContent=settings.period+' · '+label;
+   $('weatherButton').querySelector('i').innerHTML=icon(conditions.includes(label)?'wx'+label:'weather');
+   $('weatherButton').setAttribute('aria-label','Continuous drive · '+settings.period+' · '+label);
+   $('weatherButton').title=label+' · '+run.duration/60+' min continuous drive';
   }
   if(!panel.open||$('weatherMenu').hidden)return;
   seek.value=elapsed;
-  seek.style.setProperty('--fill',100*elapsed/sessionDuration+'%');
+  seek.style.setProperty('--fill',100*elapsed/run.duration+'%');
  }
  return {
   initialize,refresh,
-  clear(){run=null;document.body.classList.remove('weatherRun');$('wxActive').hidden=true;panel.open=false},
-  pause(){move(elapsed,false)},
+  clear(){
+   run=null;document.body.classList.remove('weatherRun');$('wxActive').hidden=true;
+   panel.open=false;form();jump(demoTime,false);
+  },
+  light(patch){Object.assign(run.settings,patch)},
   get active(){return !!run},
-  get elapsed(){return elapsed},
-  get laps(){return Math.floor(elapsed/cycle)},
-  get drift(){return windTravel(run.settings,run.events,elapsed)},
-  get appearance(){return weatherAt(run.settings,run.events,elapsed)},
-  get ended(){return elapsed>=sessionDuration},
-  seekDrive(time){
-   // Scrubbing to the right edge stays inside this cycle, even on repeated input.
-   elapsed=Math.min(sessionDuration,Math.floor(elapsed/cycle)*cycle+Math.min(time,cycle-.001));
-   return elapsed%cycle;
+  get duration(){return run?.duration},
+  get vehicle(){return run.vehicle},
+  get drift(){return windTravel(run.settings,run.events,clock())},
+  get appearance(){return appearance()},
+  sample(t){
+   const state=run.pose(t,run.vehicle(t));
+   state.driveDuration=run.duration;
+   state.driveWeather=labelAt(appearance(t),t);
+   state.modeled=adaptive();
+  state.comparison=(adaptive()?run.fixed:run.modeled)(t).speed;
+   return state;
   },
-  advance(dt,loop){
-   elapsed+=dt;
-   if(elapsed>=sessionDuration)elapsed=loop?elapsed%sessionDuration:sessionDuration;
-   return elapsed%cycle;
-  },
-  replay(){move(0,true)}
+  glance(step){
+   const at=clock(),g=run.pose.glances;
+   const found=step>0?g.find(x=>x.time>at+.25):g.findLast(x=>x.time<at-.25);
+   return found?.time??(step>0?run.duration:0);
+  }
  };
 }
