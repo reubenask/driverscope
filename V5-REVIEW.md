@@ -120,7 +120,20 @@ The CSV contains metadata, full camera transforms, required flags, per-camera an
 
 ## Driver–system interaction
 
-[Open at the braking event](http://127.0.0.1:5195/?lab=interaction&time=33.2). Switch among Manual, Steering Support, Pedal Support and Combined Support without moving the clock. Each mode assigns one active source per axis. Compare active flags with the script, or export the selected mode at 10 Hz. Inactive contributions are zero in CSV and shown as a dash in the interface. The upper body, pedals, turning and speed remain matched so ownership is the only experimental difference. The animation shows contact independently of authority. Acceleration comes from the signed forward difference of scripted speed over 1 ms. These are illustrative allocations, with no measured effort or performance benefit inferred.
+[Open Combined Support before the first mirror check](http://127.0.0.1:5196/?lab=interaction&mode=Combined%20Support&time=3.7). Press Play and try changing modes as the driver looks around. [Compare the four poses during braking](http://127.0.0.1:5196/?lab=interaction&time=33.2) with the clock paused.
+
+| Mode | Hands | Right foot |
+|---|---|---|
+| Manual | Steer, with one scripted right-hand release | Operates the pedals |
+| Steering Support | Rest on thighs | Operates the pedals |
+| Pedal Support | Steer, with one scripted right-hand release | Rests on the floor |
+| Combined Support | Rest on thighs | Rests on the floor |
+
+Selecting a mode before Play or seeking shows its settled pose immediately. During playback the command source switches immediately and each affected limb eases into position over 0.8 seconds of script time. The wheel follows the applied steering command. In this illustrative arrangement the system can accelerate and brake while the physical pedals remain at rest. All modes preserve the same vehicle response, breathing, blinking, instrument checks and mirror scans. The Interaction lab alone replaces the prolonged eye closure at 26.84 s with another rearview check. These poses illustrate supervision and do not measure attention or effort.
+
+The chart and 10 Hz CSV describe the selected mode over the full 38 seconds. They do not log live switches. Each axis has one active source. Inactive contributions are zero in CSV and shown as a dash in the interface. Acceleration comes from the signed forward difference of scripted speed over 1 ms.
+
+Run `node tools/check-interaction-motion.mjs` for the four pose sequences and interrupted transitions, `node tools/check-rest-foot.mjs` and `node tools/check-hands.mjs` for mesh clearances, and `node tools/check-interaction-poses.mjs` for the two rendered camera feeds, live switches and mobile touch layouts.
 
 ## Driver comprehension
 

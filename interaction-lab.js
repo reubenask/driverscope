@@ -1,7 +1,8 @@
 import {PerspectiveCamera} from 'three';
 import {authority,authorityCSV,modes} from './interaction-study.js';
+import {interactionMotion} from './interaction-pose.js';
 import {chapters,duration} from './motion.js';
-import {pairPresets,aimLens} from './coverage.js';
+import {aimLens} from './coverage.js';
 import {gripName} from './grip.js';
 import {icon} from './icons.js';
 import {renderFeeds} from './lab-feeds.js';
@@ -11,6 +12,22 @@ const channels=[
  ['speed','Speed',' km/h',0,48],['acceleration','Acceleration',' m/s²',-4,4]
 ];
 const format=(k,v,u)=>v.toFixed(k==='acceleration'?2:1)+u;
+const instructions={
+ 'Manual':'The driver steers and operates the pedals.',
+ 'Steering Support':'The system steers. The driver monitors the road and operates the pedals.',
+ 'Pedal Support':'The system controls speed and braking. The driver steers and monitors the road.',
+ 'Combined Support':'The system steers and controls speed. The driver watches the road and checks mirrors.'
+};
+function handLabel(s,assisted){
+ if(s.steeringRest===1)return 'Hands resting';
+ if(s.steeringRest>0)return assisted?'Releasing wheel':'Reaching for wheel';
+ return 'Wheel · '+gripName(s);
+}
+function footLabel(s,assisted){
+ if(s.footRest===1)return 'Right foot resting';
+ if(s.footRest>0)return assisted?'Lifting foot away':'Returning to pedals';
+ return 'Right foot · '+s.feet.right.state;
+}
 function source(id,title){
  return `<div data-owner="${id}"><b>${title}</b>${channels.slice(0,3).map(([k])=>
   `<div><small></small><strong data-value="${k}"></strong></div>`).join('')}</div>`;
@@ -34,15 +51,15 @@ export function mountInteraction(host,{memory,stage,download,params}){
  let playing=false,dirty=true,start;
  host.innerHTML=`<div id="authorityLab">
  <div class="labIntro"><div><h1>Driver–system interaction</h1>
- <p>Switch control authority at the same instant. The drive and its response stay fixed.</p></div>
+ <p id="axInstruction" aria-live="polite"></p></div>
  <button class="primary" id="exportAuthority">${icon('save')} CSV</button></div>
  <div class="axModes">${modes.map(m=>`<button data-mode="${m}">${m}</button>`).join('')}</div>
  <div class="labCard axControls"><button id="authorityPlay" class="primary" aria-label="Play drive">${icon('play')}</button>
  <output></output><input id="authorityScrub" type="range" min="0" max="38" step="0.01" aria-label="Drive time">
- <select id="authorityChapter" aria-label="Jump to scenario">${chapters.map(([name,,,t],i)=>`<option value="${i===7?33.2:t}">${name}</option>`).join('')}</select></div>
+ <select id="authorityChapter" aria-label="Jump to scenario">${chapters.map(([name,,id,t])=>`<option data-chapter="${id}" value="${id==='brake'?33.2:t}">${id==='closed'?'Mirror recheck':name}</option>`).join('')}</select></div>
  <div class="axGrid">
  <div class="labCard axViews">
- <div><canvas class="driverCam" aria-label="Body and wheel" width="640" height="360"></canvas><span id="axGrip"></span></div>
+ <div><canvas class="driverCam" aria-label="Body and wheel" width="640" height="360"></canvas><span id="axGrip"></span><span id="axGaze"></span></div>
  <div><canvas class="pedalCam" aria-label="Footwell" width="640" height="360"></canvas><span id="axFoot"></span></div>
  </div>
  <div class="axData">
@@ -54,39 +71,53 @@ export function mountInteraction(host,{memory,stage,download,params}){
  <div class="axKey"><span>Human</span><span>Machine</span><span>Vehicle</span></div>
  <div class="axTraces">${traces()}</div><div class="axScale"><span>0 s</span><span>19 s</span><span>38 s</span></div>
  </div></div></div>
- <p class="labNote">The selected mode assigns one source to steering and one to both pedals for this replay. The scripted hands and feet remain visible in every mode. Contact does not establish authority or measure effort. Positive steering turns right. Acceleration is derived from scripted speed. This exercise cannot establish workload or safety effects.</p>
+ <p class="labNote">This simulation keeps the same drive and mirror checks in each mode. The system can turn the wheel and brake with the pedals at rest. The chart and CSV show the selected mode for the full drive. These illustrative poses do not measure effort or attention.</p>
  </div>`;
  const $=s=>host.querySelector(s),play=$('#authorityPlay'),scrub=$('#authorityScrub'),chapter=$('#authorityChapter');
- const cameras=[new PerspectiveCamera(34,16/9,.015,8),new PerspectiveCamera(63,16/9,.015,8)];
- cameras[0].position.set(-1.08,1.014,1.015);cameras[0].lookAt(0,.878,.208);cameras[0].updateMatrixWorld();
- aimLens({camera:cameras[1],cfg:pairPresets[1]});
+ const motion=interactionMotion();
+ const settle=()=>motion.set(authority(model.mode,model.t),true);
+ settle();
+ // Keep the lap, resting shoe, and controls in frame in every mode.
+ const cameras=[new PerspectiveCamera(38,16/9,.015,8),new PerspectiveCamera(66,16/9,.015,8)];
+ cameras[0].position.set(-1.32,1.34,.73);cameras[0].lookAt(0,.81,.17);cameras[0].updateMatrixWorld();
+ aimLens({camera:cameras[1],cfg:{x:0,y:56,z:51,fov:66,target:[0,.145,.69]}});
  const feeds=[$('.driverCam'),$('.pedalCam')];
  stage.belt.visible=stage.seat.visible=true;stage.camModel.setVisibility(0);
  function pause(){playing=false;play.innerHTML=icon('play');play.setAttribute('aria-label','Play drive')}
  play.onclick=()=>{
   if(playing)return pause();
-  if(model.t>=duration)model.t=0;
+  if(model.t>=duration){model.t=0;settle()}
   start=performance.now()-model.t*1000;playing=true;
   play.innerHTML=icon('pause');play.setAttribute('aria-label','Pause drive');
  };
- function seek(t){pause();model.t=Math.max(0,Math.min(duration,t));dirty=true}
+ function seek(t){pause();model.t=Math.max(0,Math.min(duration,t));settle();dirty=true}
  scrub.oninput=()=>seek(+scrub.value);
  chapter.onchange=()=>seek(+chapter.value);
- for(const b of host.querySelectorAll('[data-mode]'))b.onclick=()=>{model.mode=b.dataset.mode;dirty=true};
+ for(const b of host.querySelectorAll('[data-mode]'))b.onclick=()=>{
+  model.mode=b.dataset.mode;
+  motion.set(authority(model.mode,model.t),!playing);
+  dirty=true;
+ };
  $('#exportAuthority').onclick=()=>download('DriverScope-'+model.mode.replaceAll(' ','-')+'.csv',authorityCSV(model.mode));
  for(const row of host.querySelectorAll('.axTrace'))row.querySelector('svg').onclick=e=>{
   const r=e.currentTarget.getBoundingClientRect();seek((e.clientX-r.left)*duration/r.width);
  };
  function paint(){
   dirty=false;
-  const {mode,t}=model,frame=authority(mode,t),s=frame.state;
+  const {mode,t}=model,frame=authority(mode,t),s=motion.pose(frame);
+  const note=$('#axInstruction');
+  if(note.textContent!==instructions[mode]){
+   note.textContent=instructions[mode];
+   chapter.querySelector('[data-chapter=hand]').textContent=frame.machine.steeringActive?'Hands resting':'Hand off';
+  }
   for(const b of host.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(mode===b.dataset.mode));
   const progress=t/duration*100+'%';scrub.value=t;scrub.style.setProperty('--fill',progress);
   $('.axTraces').style.setProperty('--progress',progress);
   $('.axControls output').textContent=t.toFixed(2)+' s';
   chapter.selectedIndex=chapters.filter(c=>c[1]<=t).length-1;
-  $('#axGrip').textContent='Wheel · '+gripName(s);
-  $('#axFoot').textContent='Right foot · '+s.feet.right.state;
+  $('#axGrip').textContent=handLabel(s,frame.machine.steeringActive);
+  $('#axFoot').textContent=footLabel(s,frame.machine.pedalsActive);
+  $('#axGaze').textContent=s.eyeState==='Blinking'?'Blink':s.zone;
   for(const owner of ['human','machine']){
    const src=frame[owner],row=$('[data-owner='+owner+']');
    row.dataset.steering=src.steeringActive;row.dataset.pedals=src.pedalsActive;
@@ -109,7 +140,7 @@ export function mountInteraction(host,{memory,stage,download,params}){
  return {invalidate(){dirty=true},tick(now){
   if(playing){
    model.t=Math.max(0,Math.min(duration,(now-start)/1000));
-   if(model.t>=duration)pause();
+   if(model.t>=duration){pause();settle()}
    dirty=true;
   }
   if(dirty)paint();

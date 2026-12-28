@@ -13,8 +13,8 @@ function commands(steeringActive, pedalsActive, output) {
   };
 }
 
-// The mode assigns ownership of scripted commands. It never changes the pose,
-// infers effort from contact, or predicts a different vehicle response.
+// The matched reference and command channels are shared by several labs.
+// Only the Interaction viewer maps authority to an illustrative driver pose.
 export function authority(mode, t) {
   if (!Number.isFinite(t) || t < 0 || t > duration) throw new RangeError('Time outside the script');
   const state = sample(t);

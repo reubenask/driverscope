@@ -57,7 +57,7 @@ export function dress(model){
   const shoulderLocals={Left:b.LeftShoulder.position.clone(),Right:b.RightShoulder.position.clone()};
   const movable=Object.values(b).filter(o=>o.isBone&&(/Hand|ForeArm|Arm$|Eye$|Head$|Neck$|Shoulder$/.test(o.name)));
   for(const o of [...movable,b.Spine1])rests.set(o,o.quaternion.clone());
-  function arm(s,k,release,steer=0,footLift=0,transfer=0,brake=0,throttle=0){
+  function arm(s,k,release,steer=0,footLift=0,transfer=0,brake=0,throttle=0,footRest=0){
     const upper=b[s+'Arm'],lower=b[s+'ForeArm'],palm=b[s+'Hand'];
     const A=pos(upper),B=pos(lower),C=pos(palm);
     const L=A.distanceTo(B),M=B.distanceTo(C);
@@ -76,8 +76,9 @@ export function dress(model){
     wrist.addScaledVector(cross,.063*open*open);
     // The right knee rises and moves inwards during pedal transfer.
     // Follow that motion with the relaxed wrist while preserving the grip.
-    const lapHeight=k>0?.502:.481-.011*throttle+.029*transfer+.030*footLift-.015*brake;
-    wrist.lerp(V(k*(.173-.044*transfer),lapHeight,k>0?.157:.164-.019*footLift),lowerHand);
+    const heelArc=Math.sin(Math.PI*footRest);
+    const lapHeight=k>0?.502:.481-.011*throttle+.029*transfer+.030*footLift-.015*brake+.042*footRest+.042*heelArc;
+    wrist.lerp(V(k*(.173-.044*transfer+.007*footRest),lapHeight,k>0?.157:.164-.019*footLift-.014*footRest),lowerHand);
     wrist.z-=.048*lift;wrist.x+=k*.07*lift;wrist.y+=.05*lift;
     // Analytic two-link inverse kinematics. Both wrists stay pegged to the rim on grip.
     const D=wrist.clone().sub(A),dist=Math.min(D.length(),L+M-.0001);D.normalize();
@@ -89,7 +90,7 @@ export function dress(model){
     aim(upper,lower,elbow.clone().sub(A));
     aim(lower,palm,wrist.clone().sub(pos(lower)));
     const outgoing=normal.clone().addScaledVector(tangent,.651).addScaledVector(cross,-.122);
-    const relaxed=frame(V(-k*(.054+.12*transfer),.206+.22*footLift,1),V(-k,.176,0));
+    const relaxed=frame(V(-k*(.054+.12*transfer),.206+.22*footLift+.18*footRest,1),V(-k,.176,0));
     const knuckleAxis=Y.clone().applyQuaternion(relaxed);
     const wanted=frame(outgoing,tangent).slerp(relaxed,roll);
     const desired=wanted.multiply(hands[s].basis.clone().invert()).multiply(hands[s].local);
@@ -150,7 +151,7 @@ export function dress(model){
     // Compute this before solving the arms, so contact points never drift.
     const t=scenario.t??0;
     const breath=.0048*Math.sin(1.43*t)+.0014*Math.sin(2.86*t);
-    const load=.015*brake*(1-T.MathUtils.smoothstep(t,34.8,36.25));
+    const load=.015*(scenario.vehicleBrake??brake)*(1-T.MathUtils.smoothstep(t,34.8,36.25));
     // Pivot the thorax about the lumbar joint. The leg roots are children of
     // Spine on this rig, so rotate its upper branch alone.
     if(fit?.tilt){
@@ -158,7 +159,8 @@ export function dress(model){
       const upper=pos(b.Spine1).sub(lumbar).applyAxisAngle(X,fit.tilt).add(lumbar);
       b.Spine1.position.copy(b.Spine.worldToLocal(upper));
     }
-    const chest=Q().setFromEuler(new T.Euler(breath+load+(fit?.tilt||0),.024*yaw+.045*steer,.067*steer,'YXZ'));
+    const humanTurn=steer*(1-(scenario.steeringRest??0));
+    const chest=Q().setFromEuler(new T.Euler(breath+load+(fit?.tilt||0),.024*yaw+.045*humanTurn,.067*humanTurn,'YXZ'));
     turn(b.Spine1,chest);
     const shoulders={Left:pos(b.LeftShoulder),Right:pos(b.RightShoulder)};
     for(const [side,k,fraction] of [['Left',1,leftRelease],['Right',-1,rightRelease]]){
@@ -166,7 +168,8 @@ export function dress(model){
      turn(b[side+'Shoulder'],rot(Y,k*.09*relax));
      turn(b[side+'Shoulder'],rot(Z,-k*.052*relax));
     }
-    const left=arm('Left',1,leftRelease,steer),right=arm('Right',-1,rightRelease,steer,lift,transfer,brake,throttle);
+    const onPedals=1-(scenario.footRest??0);
+    const left=arm('Left',1,leftRelease,steer),right=arm('Right',-1,rightRelease,steer,lift*onPedals,transfer*onPedals,brake,throttle,scenario.footRest);
     const q=Q().setFromEuler(new T.Euler(-pitch,yaw,0,'YXZ'));
     const n=Q().slerp(q,.29);
     // The head translates with the neck but retains the scripted gaze.

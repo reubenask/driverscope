@@ -163,6 +163,18 @@ export function scriptedVariation({path,blinks,hold,steering,delay}){
  };
 }
 export function sample(t){return poseAt(t,states,originalBlinks,held,closedTravel,t)}
+// In the Interaction lab, keep the same attentive scan in all four modes.
+// Replace the extended closure and nod with another rearview check. The
+// original script, including its drowsiness exercise, stays available elsewhere.
+const monitorPath=[
+ ...states.filter(([t])=>t<=24.8),
+ [25.84,forward,0,0,'Road ahead'],[26.46,rear,-10,4,'Rearview mirror'],
+ [27.16,rear,-10,4,'Rearview mirror'],[27.82,forward,0,0,'Road ahead'],states.at(-1)
+];
+const noTravel=()=>null;
+export function supervisedSample(t){
+ return poseAt(t,monitorPath,originalBlinks,null,noTravel,t);
+}
 function poseAt(t,path,blinks,hold,travel,stopTime){
  const i=Math.max(1,path.findIndex(f=>f[0]>=t)),a=path[i-1],b=path[i],k=ramp(t,a[0],b[0]);
  let progress=a[1]===b[1]?k:ramp(t,a[0],b[0]-.15);

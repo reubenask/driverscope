@@ -61,12 +61,23 @@ function makeLeg(bones,side){
   };
 }
 
-function heelAt(transfer,lift){
+// When the machine owns the pedals the driver withdraws the right shoe
+// onto the floor. The heel sits on the carpet and the toe on the raised
+// tread. Keep this independent of both moving pedal linkages.
+const parkedHeel=V(-.175,.02395,.449),parkedPitch=.022;
+function heelAt(transfer,lift,footRest=0){
+  if(footRest===1)return parkedHeel.clone();
   // Lift and withdraw the sole to clear the taller brake before sweeping
   // across. The heel replants for each press, so only the ankle rocks.
   const heel=throttle.heel.clone().lerp(brake.heel,transfer);
   heel.y+=.032*lift;
   heel.z-=.054*lift;
+  if(footRest){
+    heel.lerp(parkedHeel,footRest);
+    const arc=Math.sin(footRest*Math.PI);
+    heel.z-=.006*arc;
+    heel.y+=.009*(1-lift)*arc;
+  }
   return heel;
 }
 
@@ -75,8 +86,10 @@ export function createLegPose(bones){
   return function legPose(s={}){
     const transfer=clamp(s.transfer),lift=clamp(s.lift);
     const acc=lever(throttle,s.throttle),stop=lever(brake,s.brake);
-    const heel=heelAt(transfer,lift);
-    const pitch=T.MathUtils.lerp(acc.pitch,stop.pitch,transfer)+.062*lift;
+    const footRest=clamp(s.footRest),heel=heelAt(transfer,lift,footRest);
+    const active=T.MathUtils.lerp(acc.pitch,stop.pitch,transfer)+.062*lift;
+    // Withdraw the toe clear of the pad before lowering it toward the mat.
+    const pitch=footRest?T.MathUtils.lerp(active,parkedPitch,footRest*footRest):active;
     leftLeg(rest.heel,left.pitch);
     rightLeg(heel,pitch);
   };
@@ -251,7 +264,7 @@ export function createPedals(){
   const setBrake=suspension(brake),setAccelerator=suspension(throttle);
   frame.finish();
   function setPose(s={}){
-    rightHeel.value.copy(heelAt(clamp(s.transfer),clamp(s.lift)));
+    rightHeel.value.copy(heelAt(clamp(s.transfer),clamp(s.lift),clamp(s.footRest)));
     setBrake(s.brake);setAccelerator(s.throttle);
   }
   setPose();

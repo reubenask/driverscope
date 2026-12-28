@@ -1,7 +1,10 @@
 .axModes,.axControls,.axKey,.axScale{display:flex;align-items:center;gap:8px}
 .axModes{display:grid;grid-template-columns:repeat(4,1fr)}
-#labStudio .axModes button{height:38px;font-size:13px}
+#labStudio .axModes button{height:38px;font-size:13px;transition:none}
 #labStudio .axModes button[aria-pressed=true]{background:#183a52;color:white;border-color:#183a52}
+@media(hover:none){
+ #labStudio .axModes button[aria-pressed=false]:hover{color:#324c61;border-color:#d5e0e6;background:white}
+}
 .axControls{margin:12px 0;padding:9px 12px;gap:16px}
 .axControls output{min-width:56px;font-weight:580}
 #labStudio .axControls button{width:32px;flex:none;border-radius:50%;padding:0}
@@ -13,6 +16,8 @@
 .axViews>div{display:grid;place-items:center;border-radius:9px;overflow:hidden;position:relative;background:#deeaef}
 .axViews canvas{width:100%;display:block;background:radial-gradient(ellipse,#fff,#deeaef)}
 .axViews span{position:absolute;bottom:8px;left:9px;background:#122d41e6;color:white;border-radius:6px;padding:5px 9px;font-size:12px}
+.axViews #axGaze{top:8px;right:9px;bottom:auto;left:auto;color:#065c55;background:#f7fffeee;display:flex;align-items:center;gap:6px}
+#axGaze:before{content:'';height:7px;width:7px;border-radius:50%;background:#00867a}
 .axOwners,.axChart{padding:15px 18px}
 .axOwners>div{display:grid;grid-template-columns:.88fr 1fr 1fr 1fr;gap:5px;align-items:center;text-align:center;margin-top:6px}
 .axOwners>div>:first-child{text-align:left}
@@ -38,13 +43,14 @@
 @media(max-width:880px){
  .axGrid{grid-template-columns:1fr}
  .axViews{grid-template-columns:1fr 1fr;grid-template-rows:auto;gap:6px;padding:6px}
- .axViews span{font-size:10px;bottom:2px;left:2px;padding:3px 5px}
+ .axViews span{font-size:11px;bottom:3px;left:3px;padding:3px 5px}
+ .axViews #axGaze{top:3px;right:3px}
 }
 @media(max-width:620px){
  .axModes{grid-template-columns:1fr 1fr;gap:4px}
  #labStudio .axModes button{font-size:12px;height:32px}
  .axControls{gap:7px;padding:6px;margin:8px 0}
- #labStudio #authorityChapter{width:106px;padding-left:7px;--arrow-inset:5px}
+ #labStudio #authorityChapter{width:124px;padding-left:7px;--arrow-inset:5px}
  .axControls output{min-width:48px;font-size:12px}
  .axOwners,.axChart{padding:11px}
  .axGrid,.axData{gap:8px}
@@ -52,4 +58,35 @@
  .axOwners strong{font-size:13px}
  .axChart{--label:78px;--value:76px}
  .axTrace{font-size:11px}
+ #authorityLab .labIntro{display:grid;grid-template-columns:1fr auto;align-items:start;gap:0 6px}
+ #authorityLab .labIntro>div{display:contents}
+ #axInstruction{grid-column:1/-1;grid-row:2;min-height:36px;font-size:12px}
+ #authorityLab .axViews>div{display:flex;flex-direction:column;justify-content:center;align-items:stretch}
+ #authorityLab .axViews span{position:static;border-radius:0;text-align:center;line-height:1.35}
+ .axViews #axGaze{order:-1;justify-content:center}
+ .axViews>div:last-child:before{content:'Pedals';display:block;padding:3px 5px;font-weight:550;font-size:11px;line-height:1.35;text-align:center;background:#f7fffe;color:#065c55}
+ #labStudio #authorityLab h1{font-size:17px;align-self:center}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #labStudio[data-lab=interaction]{width:100%;height:100dvh;border-radius:0}
+ #labStudio[data-lab=interaction] .labBar{padding-block:3px}
+ #labStudio[data-lab=interaction] #labBody{padding:5px 10px 12px}
+ #authorityLab .labIntro{margin-bottom:5px;align-items:center}
+ #labStudio #authorityLab h1{font-size:16px}
+ #labStudio #authorityLab .labIntro p{font-size:11px;margin:0}
+ #labStudio .axModes button{height:30px;font-size:12px}
+ .axControls{padding:3px 8px;margin:5px 0}
+ .axGrid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .axViews{grid-template-columns:1fr 1fr;grid-template-rows:auto;padding:4px;gap:5px}
+ .axViews canvas{max-height:max(128px,calc(100dvh - 184px));object-fit:contain}
+}
+@media(orientation:landscape) and (max-height:540px) and (max-width:720px){
+ #labStudio[data-lab=interaction] .labBar>strong{display:none}
+ #labStudio[data-lab=interaction] .labBar{flex-wrap:nowrap}
+ #labStudio[data-lab=interaction] .labTabs{order:0}
+ #labStudio[data-lab=interaction] .labTabs button{height:26px}
+ #authorityLab #axInstruction{display:none}
+ #authorityLab .axModes{grid-template-columns:repeat(4,1fr);gap:3px}
+ #labStudio #authorityLab .axModes button{padding-inline:3px;font-size:11px}
+ .axViews canvas{max-height:max(108px,calc(100dvh - 209px))}
 }

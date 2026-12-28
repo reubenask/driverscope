@@ -2,6 +2,8 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {dress,wheelOrigin,tilt,radius} from '../rig.js';
 import {sample} from '../motion.js';
+import {authority} from '../interaction-study.js';
+import {interactionMotion} from '../interaction-pose.js';
 import fs from 'node:fs';
 const b=fs.readFileSync('assets/driver.glb');let j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));const bin=28+b.readUInt32LE(12);
 j.buffers[0].uri='data:application/octet-stream;base64,'+b.subarray(bin).toString('base64');
@@ -77,3 +79,31 @@ for(let i=0;i<=45;i++){
 }
 console.log('Maximum compression during opening (mm)',Math.max(0,-worst*1000).toFixed(2));
 assert.ok(worst>-.0025,'Finger went through the rim while opening');
+
+// Holding the hands on the lap while the right foot retracts or reaches
+// forward is the tightest clearance case for the raised right thigh.
+let handGap=Infinity;
+for(const t of [1.62,8.5,9.5,10.55,21.75,31,31.25,31.5,31.75,33.2]){
+ for(const blend of [0,.15,.25,.35,.45,.55,.65,.75,.85,1]){
+  const motion=interactionMotion(),at=t-blend*.8;
+  motion.set(authority('Steering Support',at),true);
+  motion.set(authority('Combined Support',at),false);
+  const s=motion.pose(authority('Combined Support',t));
+  pose(s);skin.skeleton.update();pants.skeleton.update();
+  const p=legs.attributes.position;
+  for(let i=0;i<p.count;i++){
+   pants.getVertexPosition(i,v).applyMatrix4(pants.matrixWorld);p.setXYZ(i,v.x,v.y,v.z);
+  }
+  const mesh=new MeshBVH(legs);
+  let gap=Infinity;
+  for(const id of handVertices[1]){
+   skin.getVertexPosition(id,v).applyMatrix4(skin.matrixWorld);
+   const hit=mesh.closestPointToPoint(v,{},0,gap);
+   if(hit)gap=Math.min(gap,hit.distance);
+  }
+  if(gap<.0005)console.log('Close contact',t,blend,gap);
+  handGap=Math.min(handGap,gap);
+ }
+}
+console.log('Right hand clearance during pedal handovers (mm)',handGap*1000);
+assert.ok(handGap>.0005&&Number.isFinite(handGap),'Right hand intersects trousers during a pedal handover');
