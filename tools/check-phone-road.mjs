@@ -32,10 +32,22 @@ async function road(){
  assert.ok(new Set(data).size>30,'Blank road');
  return data;
 }
+async function cockpitSky(){
+ const sky=await el('#phoneCockpit').evaluate(el=>{
+  const gl=document.querySelector('#webgl'),box=gl.getBoundingClientRect(),r=el.getBoundingClientRect();
+  const c=document.createElement('canvas');c.width=96;c.height=12;
+  const ctx=c.getContext('2d');
+  ctx.drawImage(gl,0,0,gl.width*r.width/box.width,gl.height*r.height/box.height*.16,0,0,c.width,c.height);
+  return btoa(String.fromCharCode(...ctx.getImageData(0,0,c.width,c.height).data));
+ });
+ return Buffer.from(sky,'base64');
+}
 async function split(at,weather,speed){
  assert.equal(await time(),at);
  await tap('#full');await el('body.phone-focus').waitFor();
- await tap('#splitToggle');await el('#phoneRoad').waitFor();
+ await tap('#splitToggle');
+ if(await el('#phoneCockpit').isVisible())await tap('#phonePerspective');
+ await el('#phoneRoad').waitFor();
  const [r,left,right]=await Promise.all(['#phoneRoad','#phoneUpper','#phoneFeet'].map(s=>el(s).boundingBox()));
  const {width,height}=page.viewportSize();
  assert.ok(r.y<=1&&r.height>=32&&r.x<=1&&r.x+r.width>=width-1,'Road must span the top');
@@ -72,10 +84,17 @@ try{
  assert.ok(clear.equals(await road()),'Hiding controls changed the road');
  await tap('#phoneFeet');
  assert.ok(await el('#phoneRoadInfo').isVisible());
+ await tap('#phonePerspective');
+ const blue=await cockpitSky();
+ await shot('cockpit-clear');
  await tap('#play');
  await page.waitForFunction(()=>document.querySelector('#time').valueAsNumber>301);
  assert.match(await el('#phoneWeather').innerText(),/Rain/i);
  await tap('#play');
+ const cloud=await cockpitSky();
+ assert.ok(cloud.reduce((sum,n,i)=>sum+Math.abs(n-blue[i]),0)/cloud.length>3,'Sky unchanged in the driver’s-eye render');
+ await shot('cockpit-rain');
+ await tap('#phonePerspective');
  const paused=await time(),during=await road();
  for(const pane of ['#phoneUpper','#phoneFeet']){
   await el(pane).press('ArrowRight');await paint();

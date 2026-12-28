@@ -275,23 +275,29 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   renderer.setScissorTest(false);renderer.clear();
   renderer.setScissorTest(true);
   try{
-   for(const {camera:eye,controls:{target},surface,pane,whole} of views){
+   for(const {camera:eye,controls:{target},surface,pane,whole,world} of views){
     const d=eye.position.distanceTo(target);
     backrest(T.MathUtils.smoothstep((target.z-eye.position.z)/d,.40,.94));
-    cabin.group.visible=visible&&whole;
+    cabin.group.visible=visible&&(whole||!!world);
     if(cabin.group.visible){
-     cabin.focus(2*d*Math.tan(eye.fov*Math.PI/360)/eye.zoom,target.y);
-     cabin.roadAppearance({settings,distance,hazardsOn});
+     // Keep the dashboard repeaters, excluding the exterior lamps
+     // that otherwise shine through the transparent cabin.
+     cabin.focus(world?1.5:2*d*Math.tan(eye.fov*Math.PI/360)/eye.zoom,target.y);
+     cabin.roadAppearance({settings,distance,hazardsOn},!!world);
     }
     // Fit into the shared drawing buffer at the display's pixel ratio.
     const w=surface.clientWidth,h=surface.clientHeight;
     if(!w||!h)continue;
-    // Keep both full-screen halves on the GPU. Copying and immediately
+    // Keep the split views on the GPU. Copying and immediately
     // clearing a shared WebGL buffer can leave a blank second frame in WebKit.
     if(direct){
      const x=pane.offsetLeft,y=surfaceHeight-pane.offsetTop-h;
      renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);
-     renderer.render(scene,eye);
+     if(world){
+      scene.add(world);
+      try{renderer.render(scene,eye)}
+      finally{scene.remove(world)}
+     }else renderer.render(scene,eye);
      continue;
     }
     const maxWidth=expanded?3840/views.length:1600;

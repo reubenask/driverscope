@@ -490,6 +490,18 @@ function syncView(id){
 Object.entries(views).forEach(([id,[name,key]],i)=>{
  const b=document.createElement('button');b.innerHTML=icon(key)+name;b.onclick=()=>view(id);b.dataset.view=id;if(i<8)b.dataset.key=i+1;b.setAttribute('aria-pressed',i===0);$('viewMenu').append(b);
 });
+// Split uses three linked views. Keep the previous single-camera choice
+// intact so exiting restores the exact angle the viewer was inspecting.
+const splitView=document.createElement('button');
+splitView.id='openSplitView';
+splitView.innerHTML=icon('split')+'Split view';
+splitView.onclick=()=>{
+ if(!stage)return;
+ if(coverage)coverageMode(false);
+ if(showing)presentation(false);
+ focusPlayer.openSplit();
+};
+$('viewMenu').prepend(splitView);
 for(const [id,name,key] of parts){
  const b=document.createElement('button');
  b.innerHTML=icon(key)+'<span>'+name+'</span>';
@@ -941,6 +953,8 @@ async function run(){
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   showFallback();
  });
+ // This link fills the tab. Native full screen still requires a user tap.
+ if(focus==='split'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.openSplit();
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'));

@@ -28,8 +28,8 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
   host.hidden=!on;
   toggle.setAttribute('aria-pressed',String(on));
   toggle.querySelector('span').textContent=on?'Single':'Split';
-  toggle.title=on?'Return to previous single view':'Show the road above the upper body and pedals';
-  toggle.setAttribute('aria-label',on?'Return to single view':'Split view, road ahead, upper body and pedals');
+  toggle.title=on?'Return to previous single view':'Show the driver’s eye above the upper body and pedals';
+  toggle.setAttribute('aria-label',on?'Return to single view':'Split view, driver’s eye, upper body and pedals');
   updateBody();
   refreshLines();
   invalidate();
@@ -151,6 +151,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
  document.addEventListener('webkitfullscreenchange',changed);
  landscape.addEventListener('change',()=>{if(!landscape.matches)exit()});
  return {
+  openSplit(){layout(true);setSplit(true)},
   get active(){return active},
   get layers(){return layers},
   get split(){return split},

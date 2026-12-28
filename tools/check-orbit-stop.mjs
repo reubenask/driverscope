@@ -21,7 +21,7 @@ const shot=name=>p.screenshot({path:dir+engine+'-'+p.viewportSize().width+'-'+na
 const read=()=>p.evaluate(()=>[document.getElementById('time').valueAsNumber,+document.getElementById('velocity').textContent]);
 const indicator=()=>el('#orbitWarning').getAttribute('data-hazards');
 // Read the actual WebGL pixels, excluding HTML warning and tracking overlays.
-// In split view the exterior is hidden, so only the rim can flash.
+// The lower split region excludes the driver's-eye pane and its dashboard.
 const regions={front:[.58,.27,.42,.53],split:[.24,.43,.20,.32],rim:[.22,.04,.56,.47]};
 async function exposure(state,region){
  const result=await p.waitForFunction(([want,rect])=>{
@@ -68,7 +68,7 @@ async function exercise(phone){
  await tap('#speed');await tap('#speed');
  assert.equal(await el('#speed').textContent(),'2×');
  if(phone){
-  await tap('#full');await tap('#splitToggle');await el('#phoneRoad').waitFor();
+  await tap('#full');await tap('#splitToggle');await el('#phoneCockpit').waitFor();
  }else{
   await tap('#loop');assert.equal(await el('#loop').getAttribute('aria-pressed'),'true');
  }
@@ -115,6 +115,8 @@ async function exercise(phone){
  if(phone){
   assert.equal(parseFloat(await el('#phoneRoadSpeed').textContent()),0);
   assert.equal(await el('#alertPrompt').textContent(),'Stopped in '+await el('#driveBase').textContent());
+  await tap('#phonePerspective');await el('#phoneRoad').waitFor();
+  assert.ok(await el('#phoneRoad').evaluate(c=>c.width>=c.clientWidth),'Road showed before its first draw');
   const road=()=>el('#phoneRoad').evaluate(c=>c.toDataURL());
   const feet=()=>el('#webgl').evaluate(gl=>{
    const c=document.createElement('canvas');

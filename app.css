@@ -1397,19 +1397,34 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 .phone-pair main[data-sky=Night]{background:radial-gradient(ellipse at 48% 45%,#37506a,#132239)}
 .phone-pair main[data-sky=Dawn]{background:linear-gradient(165deg,#8d9fbe,#f7ddc9)}
 .phone-pair main[data-sky=Dusk]{background:linear-gradient(15deg,#eba278,#544c70)}
+.phone-pair main{--road-height:38%}
 #phoneSplit{
- --road-height:clamp(82px,29%,36%);
  position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
  grid-template-rows:var(--road-height) minmax(0,1fr);
 }
 #phoneSplit::after{content:"";position:absolute;inset:var(--road-height) auto 0 50%;width:1px;background:#a7bac5;pointer-events:none}
-#phoneRoadStrip{position:relative;grid-column:1/-1;min-height:0;overflow:hidden;background:#30465a}
-#phoneRoad{display:block;width:100%;height:100%}
+#phoneRoadStrip{position:relative;grid-column:1/-1;min-height:0;overflow:hidden}
+#phoneCockpit,#phoneRoad{display:block;width:100%;height:100%}
+#phoneRoad{background:#30465a}
 #phoneRoadInfo{
  position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;
  padding:0 calc(var(--edge) + env(safe-area-inset-right,0px)) clamp(6px,2.4dvh,12px) calc(var(--edge) + env(safe-area-inset-left,0px));
  font-size:12px;line-height:1.2;color:white;text-shadow:0 1px 3px #0e2338;
- background:linear-gradient(0deg,#071a2bc9,transparent 46%);
+ background:radial-gradient(ellipse 40% 40% at 8% 100%,#05192be6,transparent),
+            radial-gradient(ellipse 40% 40% at 92% 100%,#05192be6,transparent);
+}
+#phonePerspective{
+ position:absolute;left:calc(var(--edge) + env(safe-area-inset-left,0px));top:52%;
+ transform:translateY(-50%);height:36px;border-radius:20px;gap:7px;padding:0 12px;
+ color:white;background:#10293edb;border:1px solid #ffffff73;font-size:12px;
+ font-weight:550;touch-action:manipulation;box-shadow:0 2px 6px #091c2c24
+}
+#phonePerspective>svg{opacity:.83;width:15px;height:15px}
+@media(max-height:370px){
+ #phonePerspective{height:32px;top:56%;font-size:11px;padding-inline:9px}
+}
+@media(max-height:310px){
+ #phonePerspective{top:8px;left:50%;transform:translateX(-50%)}
 }
 #phoneRoadInfo>span{display:flex;align-items:center;gap:8px}
 #phoneRoadInfo svg{width:17px;height:17px}
@@ -1580,4 +1595,37 @@ body:not(.phone-pair) #focusControls :is(#feetSpin,#upperSpin),.phone-pair #focu
  #focusControls #supportButton{min-width:94px;gap:3px;padding-inline:9px}
  #focusControls #supportLabel{display:none}
  #focusControls #supportButton:before{content:attr(data-short);flex:1}
+}
+/* A direct split link can open in a narrow review panel or on an upright
+   phone. Stack the two touch surfaces rather than cutting each in half. */
+@media(max-aspect-ratio:4/5){
+ .phone-pair main{--road-height:32%;--status-room:0px}
+ .phone-pair main:has(#orbitWarning:not([hidden])){--status-room:50px}
+ #phoneSplit{
+  grid-template-columns:100%;
+  grid-template-rows:var(--road-height) var(--status-room) repeat(2,minmax(0,1fr));
+ }
+ #phoneSplit .enPane:has(#phoneUpper){grid-row:3}
+ #phoneSplit .enPane:has(#phoneFeet){grid-row:4}
+ #phoneSplit:after{
+  inset:calc(50% + (var(--road-height) + var(--status-room)) / 2) 0 auto;
+  width:100%;height:1px
+ }
+ .phone-pair #focusControls #upperSpin,.phone-pair #focusControls #feetSpin{
+  position:absolute;left:0;right:auto;bottom:auto
+ }
+ .phone-pair #focusControls #upperSpin{top:calc(var(--road-height) + var(--status-room) + 6px)}
+ .phone-pair #focusControls #feetSpin{top:calc(50% + (var(--road-height) + var(--status-room)) / 2 + 14px)}
+ .phone-pair #focusControls #splitToggle{left:34%}
+ #phoneRoadInfo{background:linear-gradient(0deg,#071a2bd9,transparent 20%)}
+ #phonePerspective{top:calc(74px + env(safe-area-inset-top,0px))}
+}
+@media(max-width:460px){
+ #phoneAction,#phoneResponse{display:none}
+ .phone-focus #focusControls #bodyButton{width:93px;padding-inline:7px}
+ .phone-focus #focusControls #bodyBox{left:49px}
+ .phone-focus #focusControls #bodyMenu{left:-49px}
+ .phone-focus #focusControls #supportButton{min-width:84px;padding-inline:5px}
+ .phone-focus #focusControls #alertButton{right:calc(100% + 4px)}
+ .phone-focus #focusControls #focusTracking{font-size:0;gap:0;padding:0 12px}
 }

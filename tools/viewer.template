@@ -32,10 +32,12 @@
  <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
   <canvas id="graphics"></canvas>
  </div>
- <div id="phoneSplit" role="group" aria-label="Synchronized road ahead, upper body and pedals" hidden>
+ <div id="phoneSplit" role="group" aria-label="Synchronized driver's view, upper body and pedals" hidden>
   <div id="phoneRoadStrip">
-   <canvas id="phoneRoad" aria-label="Illustrated road ahead"></canvas>
+   <div id="phoneCockpit" role="img" aria-label="Driver’s eye · head movement, steering wheel and road"></div>
+   <canvas id="phoneRoad" aria-label="Illustrated road ahead" hidden></canvas>
    <div id="phoneRoadInfo">
+    <button id="phonePerspective" aria-label="Driver’s eye" aria-pressed="true" aria-controls="phoneCockpit phoneRoad" title="Switch to road only"><i data-icon="eye"></i><span>Driver’s eye</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg></button>
     <span><i aria-hidden="true"></i><b id="phoneWeather"></b><span id="phoneResponse"></span></span>
     <span><span id="phoneAction"></span><b id="phoneRoadSpeed"></b></span>
    </div>
@@ -43,7 +45,7 @@
  </div>
  <div id="focusControls" role="group" aria-label="Full-screen driving controls" hidden>
   <button id="focusExit" data-icon="shrink" aria-label="Exit full screen" title="Exit full screen"></button>
-  <button id="splitToggle" aria-label="Split view, road ahead, upper body and pedals" aria-pressed="false" aria-controls="phoneSplit" title="Show the road above the upper body and pedals"><i data-icon="split"></i><span>Split</span></button>
+  <button id="splitToggle" aria-label="Split view, driver’s eye, upper body and pedals" aria-pressed="false" aria-controls="phoneSplit" title="Show the driver’s eye above the upper body and pedals"><i data-icon="split"></i><span>Split</span></button>
   <button id="upperSpin" aria-pressed="false" aria-label="Rotate upper body automatically" title="Rotate upper body"><i data-icon="spin"></i>360°</button>
   <button id="feetSpin" aria-pressed="false" aria-label="Rotate feet and pedals automatically" title="Rotate feet and pedals"><i data-icon="spin"></i>360°</button>
   <div id="bodyBox">
@@ -305,7 +307,8 @@
   <p>Choose <b>Orbit view → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
   <p>Open <b>Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
-  <p>Tap <b>Split</b> to see the road ahead above the upper body and pedals. The road follows the drive’s weather, distance and speed. For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
+  <p>Choose <b>Orbit view → Split view</b> or tap <b>Split</b> in full screen to see the wheel and road from between the driver’s eyes while watching the upper body and feet. The top camera follows the head. Tap <b>Driver’s eye</b> to switch to the forward road alone. Tap <b>Road only</b> to return.</p>
+  <p>For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
   <p>Drag, pinch or use <b>360°</b> in either lower view to move just that camera. Double-tap a view to reset its angle. Tap <b>Single</b> to return to the previous view.</p>
   <p>Tap the arrow beside <b>Tracking</b> to choose lines and markers for the current view. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
   <p>Tap the scene to dismiss the picker, then tap to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>

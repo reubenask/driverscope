@@ -1,3 +1,4 @@
+import {MathUtils,PerspectiveCamera,Vector3} from 'three';
 import {observer} from './environment-views.js';
 import {drawRoad} from './environment-road.js';
 import {preset} from './environment-study.js';
@@ -5,7 +6,7 @@ import {conditionLabel,conditions} from './environment-weather.js';
 import {icon} from './icons.js';
 
 // Each observer owns its own camera and OrbitControls. The simulator still
-// advances once per frame, even when both panels are moving.
+// advances once per frame, even when both lower panels are moving.
 const cameras=[
  {id:'Upper',surfaceId:'phoneUpper',title:'Upper body',view:'torso',dir:[-.89,.17,.75],
   center:[0,.838,.15],span:1,fit:1.05,fov:28,spin:'upperSpin'},
@@ -13,13 +14,26 @@ const cameras=[
   center:[-.055,.057,.686],span:.70,fit:1.14,fov:27,spin:'feetSpin'}
 ];
 
-function roadAhead(host){
+function roadAhead(host,invalidate,closeMenus){
  const road=host.querySelector('#phoneRoad'),weather=host.querySelector('#phoneWeather');
+ const surface=host.querySelector('#phoneCockpit'),toggle=host.querySelector('#phonePerspective');
+ const camera=new PerspectiveCamera(56,1,.122,25),target=new Vector3();
+ const eye={camera,controls:{target},surface,pane:surface.parentElement,direct:true};
+ let driverView=true;
+ toggle.onclick=()=>{
+  closeMenus();
+  driverView=!driverView;
+  toggle.setAttribute('aria-pressed',String(driverView));
+  toggle.title=driverView?'Switch to road only':'Switch to driver’s eye';
+  toggle.querySelector('span').textContent=driverView?'Driver’s eye':'Road only';
+  toggle.querySelector('i').innerHTML=icon(driverView?'eye':'road');
+  invalidate();
+ };
  // Studio has no outdoor recording. Supply a daylight illustration only
  // for the strip, keeping the existing studio light rig on the driver.
  const daylight={...preset('Day'),cloud:0};
  let lastFrame;
- return (state,{settings,distance,drift})=>{
+ return (pose,state,{settings,distance,drift,outdoors})=>{
   const sky=settings??daylight;
   const name=state.driveWeather??conditionLabel(sky);
   const label=sky.period+' · '+name;
@@ -27,6 +41,21 @@ function roadAhead(host){
    weather.textContent=label;
    const symbol=name!=='Clear'&&conditions.includes(name)?'wx'+name:'sky'+sky.period;
    weather.previousElementSibling.innerHTML=icon(symbol);
+  }
+  // Swap the visible surface on the render frame so a tap cannot expose
+  // a blank or stale panorama before the new camera has drawn.
+  if(road.hidden!==driverView){surface.hidden=!driverView;road.hidden=driverView}
+  if(driverView){
+   // Follow the same eye midpoint and head orientation as the single
+   // cockpit view. A shallower tilt keeps the horizon and rim in frame.
+   const dir=pose.faceDir,yaw=Math.atan2(dir.x,dir.z);
+   const pitch=Math.asin(MathUtils.clamp(dir.y,-1,1))-MathUtils.degToRad(15);
+   camera.position.copy(pose.center);
+   target.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).add(pose.center);
+   camera.aspect=surface.clientWidth/Math.max(1,surface.clientHeight);
+   camera.updateProjectionMatrix();camera.lookAt(target);camera.updateMatrixWorld();
+   eye.world=outdoors(camera,sky);
+   return eye;
   }
   const w=road.clientWidth,h=road.clientHeight;
   if(!w||!h)return;
@@ -43,7 +72,7 @@ function roadAhead(host){
 }
 
 export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus}){
- const road=roadAhead(host);
+ const road=roadAhead(host,invalidate,closeMenus);
  const panes=cameras.map(preset=>{
   const c=observer(preset,host,invalidate);
   const {controls,surface}=c;
@@ -100,11 +129,11 @@ export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus})
   },
   draw(stage,pose,state,frame,layers,tracking){
    const {settings,distance}=frame;
-   road(state,frame);
+   const eye=road(pose,state,frame);
    const sky=!settings?'Studio':settings.altitude< -8?'Night':settings.altitude>15?'Day':settings.period==='Dusk'?'Dusk':'Dawn';
    if(host.parentElement.dataset.sky!==sky)host.parentElement.dataset.sky=sky;
    for(const pane of panes)pane.fitView();
-   stage.renderObservers(pose,panes,settings,distance,true,state.hazardsOn);
+   stage.renderObservers(pose,eye?[...panes,eye]:panes,settings,distance,true,state.hazardsOn);
    for(const pane of panes)pane.track(pose,state,tracking,true,layers);
   }
  };

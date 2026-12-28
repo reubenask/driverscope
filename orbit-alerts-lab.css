@@ -123,7 +123,7 @@
  right:calc(var(--edge) + env(safe-area-inset-right,0px))
 }
 .phone-pair #orbitWarning{
- top:calc(clamp(8px,2.4vmin,22px) + env(safe-area-inset-top,0px));
+ top:calc(var(--road-height) + 6px);
  right:50%;transform:translateX(50%)
 }
 @media(max-height:345px){
@@ -142,10 +142,13 @@
 /* On compact screens the driver sits directly under the toolbar. Stack
    the response below the prompt to keep the head clear and drag area open. */
 @media(max-width:440px) and (orientation:portrait){
- #orbitWarning{
+ body:not(.phone-pair) #orbitWarning{
   display:grid;grid-template-columns:24px auto;gap:6px 8px;padding:8px;
  }
- #orbitWarning #alertRespond{grid-column:1/-1;height:30px}
+ body:not(.phone-pair) #orbitWarning #alertRespond{grid-column:1/-1;height:30px}
+}
+@media(max-aspect-ratio:4/5){
+ .phone-pair #orbitWarning{top:calc(var(--road-height) + 3px);min-height:43px;padding-block:4px}
 }
 @media(max-width:680px) and (max-height:580px) and (orientation:landscape){
  /* Use the signals title row, keeping the fold button and eye feed clear. */
@@ -172,8 +175,5 @@
  .phone-pair #focusControls #supportButton{min-width:94px;gap:3px;padding-inline:9px}
  .phone-pair #focusControls #supportButton i:first-child,.phone-pair #supportLabel{display:none}
  .phone-pair #focusControls #supportButton:before{content:attr(data-short);flex:1}
-}
-@media(max-width:556px){
- .phone-pair #orbitWarning{top:calc(29% + 6px)}
 }
 main:has(#coverage.enlarged) #orbitWarning{z-index:7;right:50%;transform:translateX(50%);top:56px}

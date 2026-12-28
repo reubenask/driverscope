@@ -136,19 +136,24 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   if(mode==='Trace')data.frame=captureFrame(time);
   sync(settings);
   // Both presentations use the same integrated distance and cloud drift.
-  // The split panorama stays facing forward as the detail cameras orbit.
   const drift=session.active?session.drift:time*(settings?.wind??0);
   const distance=state.distance??distanceAt(time*FPS);
   if(!settings&&!details){stage.render(pose,box,coverage,{distance,hazardsOn});return}
+  // Build the outdoor scene once. A split view asks for this frame only
+  // when its driver's-eye camera is visible, using that camera's position.
+  function outdoors(camera,skySettings){
+   if(!sky){
+    sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
+   }
+   sky.update(skySettings,time,drift);
+   road.update(skySettings,time,distance,camera,state.speed,drift);
+   return group;
+  }
   if(details){
-   const draw=()=>details({settings,distance,drift});
+   const draw=()=>details({settings,distance,drift,outdoors});
    return settings?light.draw(settings,draw):draw();
   }
-  if(!sky){
-   sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
-  }
-  sky.update(settings,time,drift);
-  road.update(settings,time,distance,stage.camera,state.speed,drift);
+  outdoors(stage.camera,settings);
   light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance,hazardsOn}));
  }
  function initialize(params){
