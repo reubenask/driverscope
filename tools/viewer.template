@@ -121,9 +121,9 @@
     <label for="alertDelay">Hands reminder<select id="alertDelay"><option value="5">5 s</option><option value="10">10 s</option></select></label>
     <div class="alertChoices">
      <button id="alertSound" aria-label="Warning chime"></button>
-     <button id="alertPulse" aria-label="Pulsing warning light"><i data-icon="pulse"></i>Pulse</button>
+     <button id="alertPulse" aria-label="Pulsing warning light" title="Blink warnings and hazard lights, or keep them steady"><i data-icon="pulse"></i>Pulse</button>
     </div>
-    <p id="alertInfo">Gaze alerts start at 5 s. Ignore the warnings to see the system brake to a stop. Seeking resets the exercise.</p>
+    <p id="alertInfo">Gaze alerts start at 5 s. Ignore the warnings to see the system brake and turn on the hazard lights. Seeking resets the exercise.</p>
     <button id="alertLab" aria-haspopup="dialog">Explore timing in the warning lab<i data-icon="right"></i></button>
    </section>
   </div>
@@ -315,6 +315,7 @@
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
   <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking clears the exercise. Sound and Pulse can be switched off independently.</p>
   <p>Without a response, the system brakes after 25 seconds with both hands off (30 seconds with the longer reminder) or 18 seconds looking away. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
+  <p>Amber hazard lights start with emergency braking and continue at standstill. Drag to see the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Seeking or restarting clears them.</p>
   <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. The <b>Warning lab</b> offers separate timing examples. All warning and braking behaviour is simulated.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>

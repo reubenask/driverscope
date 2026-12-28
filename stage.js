@@ -138,6 +138,9 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  const full=V(0,.57,.745);
  const views={
    orbit:[[-.955,.187,.55],full,2.05],
+   // Wider pivot for the shared hazard preview only. A live intervention
+   // never moves the user's camera, including on a phone.
+   corner:[[-.68,.17,1],V(.074,.59,.902),1.99],
    front:[[0,.013,1],V(0,.843,.03),1.114],
    side:[[-1,.005,0],V(0,.589,.779),1.90],
    top:[[0,1,.008],V(0,.77,.38),1.85],
@@ -157,7 +160,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  let phone=false;
  // Fit the selected body region in a portrait viewport without altering
  // the orbit angle or losing a user's zoom when the signals panel folds.
- const aspect={side:1.73,orbit:1.51,torso:1.42,pedals:1.32,face:.93,eyes:1.29,arms:1.53,hands:1.36,legs:1.55};
+ const aspect={side:1.73,orbit:1.51,corner:1.43,torso:1.42,pedals:1.32,face:.93,eyes:1.29,arms:1.53,hands:1.36,legs:1.55};
  function fit(id,w,h){
   if(phone&&id==='orbit')return views.orbit[2]/1.52*Math.min(1,w/h/.96);
   return Math.min(1,w/h/(aspect[id]||1.02));
@@ -166,7 +169,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   transition=null;view=id;const [dir,pivot,h]=views[id];
   const t=phone&&id==='orbit'?seated:pivot;
   const ratio=fit(id,width,height);
-  const fov=id==='sensor'?55:id==='front'?22:id==='orbit'?23:id==='legs'?10:28;
+  const fov=id==='sensor'?55:id==='front'?22:id==='orbit'||id==='corner'?23:id==='legs'?10:28;
   const d=h/(2*Math.tan(fov*Math.PI/360)*ratio);
   const p=id==='sensor'?V(...dir):V(...dir).setLength(d).add(t);
   if(id==='orbit'&&document.body.classList.contains('outdoor')){

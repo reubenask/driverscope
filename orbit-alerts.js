@@ -1,6 +1,7 @@
 import {icon} from './icons.js';
 import {engagementMonitor,lapseMotion} from './orbit-monitor.js';
 import {emergencyStop,speedLabel} from './orbit-stop.js';
+import {warningThresholds} from './warning-study.js';
 import {pedalsAt} from './motion.js';
 import {warningChime,pulseIntensity} from './warning-chime.js';
 
@@ -18,7 +19,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,takeWheel,restart,
  const motion=lapseMotion(),monitor=engagementMonitor();
  const delay=$('alertDelay'),respond=$('alertRespond');
  const info=$('alertInfo'),explanation=info.textContent;
- let enabled=false,warning,taking,previous,stopped=false,stop=null;
+ let enabled=false,warning,taking,previous,stopped=false,stop=null,flashStart=null;
  const sound=warningChime((on,available)=>{
   $('alertSound').innerHTML=icon(on?'sound':'mute')+(available?'Sound':'Unavailable');
   $('alertSound').disabled=!available;
@@ -60,6 +61,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,takeWheel,restart,
  function reset(){
   motion.clear(clock(),true);monitor.reset();sound.silence();
   warning=taking=previous=stop=null;stopped=false;
+  flashStart=null;delete banner.dataset.hazards;
   respond.hidden=respond.disabled=false;
   banner.hidden=true;box.dataset.color='green';
   controls();
@@ -76,10 +78,13 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,takeWheel,restart,
   $('gripBox').hidden=active;
   if(active&&playing())sound.unlock();
  }
- function simulate(id,initial=false){
+ function simulate(id,initial=false,inspectStop=false){
   if(!enabled||stop||stopped||!actions.includes(id)||taking!=null)return;
   if(playing())sound.unlock();
-  motion[id].set(!motion[id].held,clock(),!initial&&!playing());
+  motion[id].set(!motion[id].held,clock(),inspectStop||!initial&&!playing());
+  // A shareable still of the short demo assumes a confirmed lapse from
+  // zero. Use the same deadlines and braking curve without playing audio.
+  if(inspectStop)stop=emergencyStop(warningThresholds(id,+delay.value).intervention,pedalsAt);
   controls();
   if(!initial)dismiss();
   refresh();
@@ -123,9 +128,19 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,takeWheel,restart,
   if(playing()&&enabled)sound.unlock();
   else sound.silence();
  }
+ // Keep a single real-time flasher across takeover, pause and brake hold.
+ // It starts lit on the first braking frame, even at 2× playback.
+ function hazards(now){
+  if(!stop)return false;
+  flashStart??=now;
+  const lit=!(prefs.pulse??!reduce.matches)||(now-flashStart)%800<400;
+  const value=lit?'on':'off';
+  if(banner.dataset.hazards!==value)banner.dataset.hazards=value;
+  return lit;
+ }
  function indicate(phase,age,audible=true){
   const intensity=pulseIntensity(phase,age,prefs.pulse??!reduce.matches);
-  lamp.style.setProperty('--intensity',intensity.toFixed(3));
+  if(!stop)lamp.style.setProperty('--intensity',intensity.toFixed(3));
   box.style.setProperty('--intensity',intensity.toFixed(3));
   if(playing()&&!document.hidden&&audible)sound.play(phase,age);
   else sound.silence();
@@ -137,9 +152,10 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,takeWheel,restart,
    previous=phase;
    banner.hidden=false;banner.dataset.phase=phase;
    box.dataset.color=banner.dataset.color=stopped?'amber':'red';
-   lamp.innerHTML=icon(stopped?'brake':'alert');
+   lamp.style.removeProperty('--intensity');
+   lamp.innerHTML=icon('hazards');
    write($('alertPrompt'),stopped?'Stopped in '+s.travel.toFixed(1)+' m':'Emergency stop');
-   banner.title='Speed and distance since automatic braking began';
+   banner.title='Hazard lights active · Speed and distance since automatic braking began';
    controls();
   }
   const speed=speedLabel(s)+' km/h';
@@ -198,7 +214,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,takeWheel,restart,
  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.silence()});
  window.addEventListener('pagehide',sound.silence);
  lighting();
- return {mode,reset,simulate,syncPlay,beforePose,update,paint,restoreSettings,labParams,silence:sound.silence,
+ return {mode,reset,simulate,syncPlay,beforePose,update,hazards,paint,restoreSettings,labParams,silence:sound.silence,
   get stop(){return stop},
   get label(){
    if(stop)return stopped?'Vehicle stopped':'Emergency stop';

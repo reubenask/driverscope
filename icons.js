@@ -1,5 +1,6 @@
 const paths={
   alert:'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3ZM12 9v5m0 3v.2',
+  hazards:'M1 12l6-6v4h3v4H7v4ZM23 12l-6-6v4h-3v4h3v4Z',
   sound:'M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
   mute:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6',
   check:'M4 13l5 5L20 6',

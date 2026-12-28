@@ -745,6 +745,13 @@ function tick(now){
    }
    playing=false;syncPlay();focusPlayer.reveal();
   }
+ }
+ // At standstill only the lamps change. Reuse the held pose, road and
+ // shadow map and skip the full scene draw between flash edges.
+ const hazardsOn=alerts.hazards(now);
+ const relight=hazardsOn!==lastState.hazardsOn;
+ lastState.hazardsOn=hazardsOn;
+ if(moved||dirty||(relight&&!focusPlayer.split)){
   const shot=automatic?follow(stage,time,!!lastState.driveDuration):currentView;
   if(automatic&&shot!==currentView)syncView(shot);
   if(dirty)ui(lastState);
@@ -830,7 +837,14 @@ async function run(){
  const start=params.get('time')?.trim();
  if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
  setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true);
- if(!params.has('lab')&&!params.has('experiment'))alerts.simulate(params.get('warning'),true);
+ if(!params.has('lab')&&!params.has('experiment')){
+  const inspect=params.get('inspect')==='stop'&&!weather.session.active&&time===0;
+  alerts.simulate(params.get('warning'),true,inspect);
+  if(alerts.stop){
+   setTime(alerts.stop.end,true);
+   if(currentView==='orbit')stage.setup('corner',true);
+  }
+ }
  experiments=createExperiments(stage,()=>{
   closeMenus();return currentView;
  },()=>{

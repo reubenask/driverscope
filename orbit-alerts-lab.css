@@ -65,6 +65,9 @@
 }
 #alertLamp:after{inset:0;background:currentColor;opacity:calc(.18 * var(--intensity))}
 #alertLamp svg{width:19px;height:19px}
+#orbitWarning[data-hazards] #alertLamp{color:#ffbd42}
+#orbitWarning[data-hazards] #alertLamp svg{fill:currentColor;stroke-width:1}
+#orbitWarning[data-hazards=off] #alertLamp{--intensity:0;color:#ab8954}
 #orbitWarning>div{display:grid;gap:2px;min-width:113px}
 #alertStage{font-weight:550;color:var(--lamp);font-size:11.5px}
 #alertPrompt{font-size:14px;line-height:1.2;font-weight:600;letter-spacing:-.01em}

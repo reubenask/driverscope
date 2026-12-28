@@ -131,7 +131,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   close();compare(frame);
  };
  function render(pose,box,coverage,state,details){
-  const time=state.t;
+  const {t:time,hazardsOn}=state;
   const settings=appearance();
   if(mode==='Trace')data.frame=captureFrame(time);
   sync(settings);
@@ -139,7 +139,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   // The split panorama stays facing forward as the detail cameras orbit.
   const drift=session.active?session.drift:time*(settings?.wind??0);
   const distance=state.distance??distanceAt(time*FPS);
-  if(!settings&&!details){stage.render(pose,box,coverage,{distance});return}
+  if(!settings&&!details){stage.render(pose,box,coverage,{distance,hazardsOn});return}
   if(details){
    const draw=()=>details({settings,distance,drift});
    return settings?light.draw(settings,draw):draw();
@@ -149,7 +149,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   }
   sky.update(settings,time,drift);
   road.update(settings,time,distance,stage.camera,state.speed,drift);
-  light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance}));
+  light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance,hazardsOn}));
  }
  function initialize(params){
   const requested=params.get('weather')?.toLowerCase();

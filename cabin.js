@@ -50,8 +50,8 @@ export function createCabin() {
   // When orbiting across a panel, reduce only the fragments between
   // the camera and the head, arms and moving right foot. Far surfaces
   // stay at the selected opacity. The cabin hides as the camera enters it.
-  function preserveSightline(shader) {
-    const surfaceShader=shader.vertexShader.includes('#include <beginnormal_vertex>');
+  function preserveSightline(shader,lit) {
+    const surfaceShader=!lit&&shader.vertexShader.includes('#include <beginnormal_vertex>');
     const decl = 'varying vec3 bodyPanel;\n'+(surfaceShader?'varying vec3 panelNormal;\n':'');
     shader.vertexShader=decl+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
@@ -84,13 +84,13 @@ export function createCabin() {
       diffuseColor.rgb*=.53+.38*abs(N.y)+.13*fill;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.96,1.),(.20+.56*steel)*strip+.105*fill);
       diffuseColor.a*=1.04+.43*grazing+.13*strip;
-      `:'diffuseColor.a*=.88;'}
+      `:lit?'':'diffuseColor.a*=.88;'}
       diffuseColor.a*=(1.-mask*(.998-.14*opacity))*smoothstep(.15,.67,length(bodyPanel-cameraPosition));
     `);
   }
   // One surface and one contour draw call per assembly. Vertex gradients
   // reproduce highlights without a screen texture or overlapping body shells.
-  function finish(name,order) {
+  function finish(name,order,lit=false) {
     for (const edge of [false,true]) {
       if(!(edge?outlines:vertices).length)continue;
       const g = new T.BufferGeometry();
@@ -100,9 +100,9 @@ export function createCabin() {
       const Material = edge ? T.LineBasicMaterial : T.MeshBasicMaterial;
       const m = new Material({vertexColors:true, transparent:true, side:T.DoubleSide,
         depthWrite:false, forceSinglePass:true, toneMapped:false});
-      m.onBeforeCompile = preserveSightline;
-      m.customProgramCacheKey=()=>edge?'cutawayContours':'cutawayPearl';
-      materials.push(m);
+      m.onBeforeCompile = shader=>preserveSightline(shader,lit);
+      m.customProgramCacheKey=()=>lit?'cutawayIndicator':edge?'cutawayContours':'cutawayPearl';
+      if(!lit)materials.push(m);
       const obj = edge ? new T.LineSegments(g,m) : new T.Mesh(g,m);
       obj.renderOrder = order+(edge ? 1 : 0);
       obj.name = name+(edge ? ' · contours' : '');
@@ -513,6 +513,7 @@ export function createCabin() {
   function roadAppearance(weather){
     headlight.visible=!!weather?.settings?.lamps;
     if(headlight.visible)headlight.material.opacity=Math.min(.93,headlight.material.opacity*2.4);
+    indicators.visible=!!weather?.hazardsOn;
     // The scrolling road and alloy share the same integrated script distance.
     // Rotate around the axle without rebuilding or changing the source mesh.
     for(const obj of wheelParts){
@@ -541,11 +542,37 @@ export function createCabin() {
     line(t=>anchor(.5,t),mid,.6,8);
     line(t=>anchor(t,1),ink,.52,24);
     finish(name,7);
+    return (angle,y)=>at(w*.5*cos(angle),y,depth*sin(angle));
   }
   mirror('Interior mirror',[-.32,1.205,.5],.237,.074,.018,.031,-.205,.059,
     [-.31,1.25,.592]);
-  mirror('Left mirror',[.554,.97,.592],.184,.107,.034,.065,.36,-.057,
+  const housing=mirror('Left mirror',[.554,.97,.592],.184,.107,.034,.065,.36,-.057,
     [.438,.756,.683]);
+  // One luminous assembly, fixed to the body rather than the spinning axle.
+  // Normal blending keeps the amber visible over both white LEDs and daylight.
+  const indicatorStart=group.children.length;
+  function ribbon(point,n=40){
+    surface((u,v)=>point(u,2*v-.5),'#ff8300',(u,v)=>.58*sin(PI*v)**2,n,10);
+    surface(point,(u,v)=>v===.5?'#fff3a7':Math.abs(v-.5)<=.25?'#ffb20e':'#ff6600',1,n,8);
+  }
+  const front=(u,v)=>led(u,.036+.306*v);
+  const flank=(u,v)=>lampSide(u,.023+.41*v);
+  // The lens and fender end at slightly different heights. Ease both
+  // ribbons onto the same seam so their thin cores line up in close-up.
+  for(const [a,b] of [[front,flank],[flank,front]])ribbon((u,v)=>{
+    const end=a(1,v),other=b(1,v),k=.5*ramp(u,.73,1);
+    return a(u,v).map((x,i)=>x+k*(other[i]-end[i]));
+  });
+  // Sweep from the outboard rim around the curved mirror cap.
+  ribbon((u,v)=>housing(.045+1.94*u,.019*(v-.5)*(1-.7*u**5)),30);
+  for(const s of [-1,1]){
+    const arrow=(x,y)=>cluster.at(s*(.012+x),.036+y,-.003);
+    stripe(t=>arrow(.015*t,-.005),t=>arrow(.015*t,.005),'#ffad17',1,1);
+    stripe(t=>arrow(.015,.013*(2*t-1)),()=>arrow(.029,0),'#ffad17',1,1);
+  }
+  finish('Hazard lights · corner, mirror and cluster',16,true);
+  const indicators=group.children[indicatorStart];
+  indicators.visible=false;
   let opacity=.32;
   function setOpacity(value) {
     const a=T.MathUtils.clamp(value,0,1);
@@ -556,6 +583,7 @@ export function createCabin() {
   function focus(span,height){
     // In a close inspection avoid projecting the road wheel and grille
     // through the dashboard, face or pedals. Restore on a wide orbit.
+    indicators.material.opacity=ramp(opacity,0,.12)*ramp(span,1.25,1.48);
     for(const m of materials){
       const outside=/^(Front axle|Bonnet)/.test(m.name);
       const instruments=m.name.startsWith('Touch display');
