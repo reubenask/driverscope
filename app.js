@@ -5,6 +5,7 @@ import {createExperiments} from './experiments.js';
 import {createLabs} from './lab-suite.js';
 import {createOrbitEnvironment} from './orbit-environment.js';
 import {orbitSupport} from './orbit-support.js';
+import {phoneFocus} from './phone-focus.js';
 import {modes} from './interaction-study.js';
 import {initialEnvironment} from './environment-clock.js';
 import {stamp} from './weather-session.js';
@@ -52,8 +53,6 @@ guide.querySelector('pre').textContent=$('licenses').content.textContent;
 $('close').onclick=()=>guide.close();
 $('help').onclick=()=>{playing=false;syncPlay();guide.showModal()};
 guide.onclick=e=>{if(e.target===guide&&e.offsetX<0)guide.close()};
-$('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else document.documentElement.webkitRequestFullscreen?.()};
-document.addEventListener('fullscreenchange',()=>{$('full').title=document.fullscreenElement?'Exit full screen':'Full screen'});
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
 const support=orbitSupport(grip),interaction={mode:support.mode,t:0};
@@ -247,6 +246,10 @@ function foldChapters(hidden){
  doResize=true;
 }
 const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
+const focusPlayer=phoneFocus({
+ eligible:()=>stage&&phoneView.matches&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
+ closeMenus,resize
+});
 const shortTimeline=matchMedia('(max-height:599px) and (orientation:landscape), (max-width:700px) and (max-height:740px) and (orientation:portrait)');
 // Remember the user's choice for each layout and timeline. Continuous
 // drives have their own controls, including the exit button, in this row.
@@ -281,7 +284,7 @@ for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
  if(open&&t==='weather')weather?.refresh();
 };
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar'))closeMenus()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focusControls #supportBox'))closeMenus()});
 function chapterName(i){
  const [name,,id]=chapters[i];
  if(id==='closed'&&support.mode!==modes[0])return 'Mirror recheck';
@@ -489,6 +492,11 @@ window.addEventListener('keydown',e=>{
  if(suite?.active||document.body.dataset.ready==='fallback')return;
  if(guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
+ if(focusPlayer.active){
+  if(e.key==='Escape'&&$('supportMenu').hidden){focusPlayer.exit();return}
+  if(e.key==='Tab')focusPlayer.reveal();
+  if(e.code!=='Space'&&e.key!==' '&&e.key!=='Escape')return;
+ }
  // Let the browser activate the focused control on keyup. A held key in
  // the 3D view should toggle playback just once, even on a slow frame.
  if(e.code==='Space'||e.key===' '){
@@ -597,9 +605,10 @@ function resize(capture=false){
   const canvas=$('webgl'),v=$('viewer');
   const zoom=canvas.getBoundingClientRect().width/canvas.clientWidth;
   liveScale=showing?Math.min(3840/canvas.clientWidth,2160/canvas.clientHeight):Math.min(devicePixelRatio*zoom,4);
-  const phone=phoneView.matches&&!coverage&&!showing;
+  const phone=focusPlayer.active||(phoneView.matches&&!coverage&&!showing);
   // The tighter full-body framing already fills the height on phones.
-  stage.camera.zoom=!coverage&&$('signals').hidden?(phone&&currentView==='orbit'?1.035:1.13):1;
+  const expanded=focusPlayer.active||(!coverage&&$('signals').hidden);
+  stage.camera.zoom=expanded?(phone&&currentView==='orbit'?1.035:1.13):1;
   stage.resize({scale:liveScale,top:v.offsetTop,capture,phone});
   measureEye();
  }
@@ -632,7 +641,7 @@ function tick(now){
    if(loop){
     if(singleStop)setTime(30);
     else setTime(0)
-   }else{playing=false;syncPlay()}
+   }else{playing=false;syncPlay();focusPlayer.reveal()}
   }
  }
  last=now;
@@ -661,7 +670,7 @@ function tick(now){
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
   weather.render(lastPose,eyeBox,coverage,lastState.t);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
-  else draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
+  else if(!focusPlayer.active)draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
   dirty=false;
  }
@@ -672,7 +681,15 @@ async function run(){
  stage=await buildStage($('webgl'),$('viewer'),(message,progress='')=>{
   text('loadPhase',message);text('loadProgress',progress);
  });
- resize();opacity();$('signals').addEventListener('scroll',measureEye);stage.controls.addEventListener('start',()=>{if(!experiments?.active){direct(false);spin(false);manualAngle=true}});stage.controls.addEventListener('change',()=>{dirty=true});
+ resize();opacity();$('signals').addEventListener('scroll',measureEye);
+ stage.controls.addEventListener('start',()=>{
+  if(experiments?.active)return;
+  direct(false);manualAngle=true;
+  // A tap on the clean scene only toggles the controls. Wait for a drag
+  // before handing the camera over from automatic rotation.
+  if(!focusPlayer.active)spin(false);
+ });
+ stage.controls.addEventListener('change',()=>{dirty=true});
  const observer=new ResizeObserver(()=>{if(!exporting)doResize=true});
  observer.observe($('webgl'));observer.observe($('viewer'));observer.observe($('eyeFrame'));
  observer.observe($('sensorMarks'));observer.observe($('coverage'));
@@ -757,6 +774,7 @@ async function run(){
   }
  });
  $('webgl').addEventListener('webglcontextlost',()=>{
+  focusPlayer.exit();
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   showFallback();
  });
@@ -785,13 +803,14 @@ function installPicking(viewer){
  }
  viewer.addEventListener('pointerdown',e=>{
   clearHover();
-  if(experiments?.active){tap=null;return}
+  if(experiments?.active||(focusPlayer.active&&!$('supportMenu').hidden)){tap=null;return}
   tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
  },true);
  viewer.addEventListener('pointermove',e=>{
   if(experiments?.active)return;
   if(tap&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)tap=null;
-  if(e.buttons||e.pointerType!=='mouse'||hover||performance.now()<nextCheck)return;
+  if(focusPlayer.active&&e.buttons&&!tap&&stage.controls.autoRotate)spin(false);
+  if(focusPlayer.active||e.buttons||e.pointerType!=='mouse'||hover||performance.now()<nextCheck)return;
   hover=requestAnimationFrame(()=>{
    hover=null;nextCheck=performance.now()+65;
    const id=hit(e.clientX,e.clientY);
@@ -806,6 +825,7 @@ function installPicking(viewer){
   const moved=Math.hypot(tap.x-e.clientX,tap.y-e.clientY);
   tap=null;
   if(moved>5)return;
+  if(focusPlayer.active){focusPlayer.toggleControls();return}
   const id=hit(e.clientX,e.clientY);
   if(id)view(id);
  });

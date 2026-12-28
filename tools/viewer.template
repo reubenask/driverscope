@@ -30,6 +30,9 @@
  <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
   <canvas id="graphics"></canvas>
  </div>
+ <div id="focusControls" role="group" aria-label="Full-screen driving controls" hidden>
+  <button id="focusExit" data-icon="shrink" aria-label="Exit full screen" title="Exit full screen"></button>
+ </div>
  <button id="cameraPin" hidden title="Drag to move the camera" aria-label="Move camera. Drag or use arrow keys." data-icon="camera"></button>
  <button id="lowerPin" hidden title="Drag to move the footwell camera" aria-label="Move camera B, feet and pedals. Drag or use arrow keys.">B</button>
  <div id="toolbar">
@@ -242,6 +245,7 @@
   <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select a scenario or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes. The arrow beside Repeat folds the scenario row.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
+  <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap the scene to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
   <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use the <b>Inspect</b> icons while playing or paused. Press <kbd>R</kbd> to return to Orbit view or <kbd>D</kbd> to hide or show Driver signals.</p>
   <p>Click a legend item to hide its line. Click again to restore it. Teal shows the gaze target, amber shows head direction and dashed yellow lines follow each leg. Toggle all marks under <b>Layers → Tracking overlays</b> or press <kbd>T</kbd>.</p>
  </details>
