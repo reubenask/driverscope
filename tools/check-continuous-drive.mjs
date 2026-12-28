@@ -111,10 +111,12 @@ try{
  await click('toolsButton');
  await click('coverageToggle');await el('[data-mount=dual]').click();await paint();
  await seek(165);await shot('dual');
- await click('spin');await click('play');
+ await click('viewButton');await click('spin');await click('play');
  await page.waitForFunction(()=>Number(document.getElementById('time').value)>165.45);
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
- await click('play');await click('spin');
+ await click('play');assert.ok(await el('#viewMenu').isVisible());
+ await click('spin');await click('viewClose');
+ assert.equal(await el('#spin').getAttribute('aria-pressed'),'false');
  assert.deepEqual(errors,[]);
  console.log('Continuous drive passed. Durations, synchronized speed, distance and pose controls, responsive layouts, late automatic camera, 4K, steady conditions, dual orbit and 38s restore.');
 }catch(e){await shot('failure');console.error(errors);throw e}finally{await browser.close()}

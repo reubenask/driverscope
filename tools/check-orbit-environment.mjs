@@ -21,6 +21,7 @@ const delta=(a,b)=>a.reduce((sum,value,i)=>sum+Math.abs(value-b[i]),0)/a.length;
 const spin=async()=>await el('#spin').getAttribute('aria-pressed')==='true';
 const playing=async()=>await el('#play').getAttribute('aria-label')==='Pause';
 async function click(s){await el(s).click();await paint()}
+async function toggleSpin(){await click('#viewButton');await click('#spin');await click('#viewClose')}
 async function fill(s,value){await el(s).fill(String(value));await paint()}
 async function seek(t){await fill('#time',t);assert.equal(await time(),t)}
 async function menu(wanted){
@@ -30,6 +31,7 @@ async function menu(wanted){
 async function mode(expected,period){
  const actual=await el('#weatherButton').evaluate(b=>[b.dataset.mode,b.dataset.period]);
  assert.deepEqual(actual,[expected,period]);
+ assert.equal((await el('#weatherButton span').textContent()).trim(),'Weather');
 }
 async function choose(period){
  await menu(true);
@@ -78,7 +80,7 @@ async function layout(width,height,dual=false){
   const panel=document.getElementById('weatherMenu');
   if(panel.scrollWidth>panel.clientWidth+2)errors.push('Menu scrolls horizontally');
   const a=b('#weatherButton');
-  for(const s of ['#viewButton','#layerButton','#spin','#expandDriver','#gripButton']){
+  for(const s of ['#viewButton','#layerButton','#supportButton','#alertButton','#expandDriver','#gripButton']){
    const r=b(s);
    if(Math.min(a.right,r.right)>Math.max(a.left,r.left)+1&&Math.min(a.bottom,r.bottom)>Math.max(a.top,r.top)+1)errors.push('Button overlaps '+s);
   }
@@ -116,7 +118,7 @@ async function returnToOrbit(frame,period){
  assert.ok(Math.abs(await time()-frame/30)<.011,'Frame lost when opening 360°');
  assert.equal(await playing(),false);
  await mode('Trace',period);
- if(await spin())await click('#spin');
+ if(await spin())await toggleSpin();
 }
 
 try{
@@ -194,15 +196,15 @@ try{
  await click('#play');await drag();
  assert.equal(await playing(),true,'Orbit paused playback');
  assert.ok(await time()>6);
- await click('#spin');assert.ok(await spin());
+ await toggleSpin();assert.ok(await spin());
  const running=await time();
  await page.waitForFunction(t=>document.getElementById('time').valueAsNumber>t+.3,running);
  assert.ok(await spin()&&await playing(),'Auto rotation interrupted playback');
- await click('#spin');await click('#play');
+ await toggleSpin();await click('#play');
  const paused=await time();await paint();assert.equal(await time(),paused);
  await menu(true);await click('#weatherLab');await click('#envPlay');await click('#envOrbit');
  assert.equal(await playing(),true,'Playback did not carry over from lab');
- await click('#play');if(await spin())await click('#spin');
+ await click('#play');if(await spin())await toggleSpin();
  await click('#home');await choose('Night');await seek(20.8);
  await click('#toolsButton');
  await click('#coverageToggle');await click('[data-mount=dual]');

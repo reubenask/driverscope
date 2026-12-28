@@ -41,10 +41,9 @@ async function checkMenu(){
  assert.deepEqual(blocked,[],'Unreachable controls: '+blocked.join(', '));
 }
 async function choose(id){
- await tap('#bodyButton');
  await tap('#bodyMenu [data-body="'+id+'"]');
- assert.equal(await el('#bodyButton').getAttribute('aria-expanded'),'false');
- assert.ok(await el('#bodyMenu').isHidden());
+ assert.equal(await el('#bodyButton').getAttribute('aria-expanded'),'true');
+ assert.ok(await el('#bodyMenu').isVisible());
  assert.equal(await el('#bodyMenu [aria-pressed=true]').getAttribute('data-body'),id);
  if(id!=='cockpit')assert.equal(await el('#partList [aria-pressed=true]').getAttribute('data-part'),id);
  assert.equal(await el('body').getAttribute('data-view'),id);
@@ -94,6 +93,7 @@ async function check(width,height,support){
  assert.equal(await time(),1);
  await tap('#play');
  let before=await scene();
+ await tap('#bodyButton');
  for(const id of ['torso','face','eyes','arms','hands','legs','pedals','cockpit','orbit']){
   const t=await time();
   await choose(id);
@@ -109,10 +109,13 @@ async function check(width,height,support){
   before=after;
   await shot(id);
  }
+ await tap('#bodyButton');
+ assert.equal(await el('#bodyButton').getAttribute('aria-expanded'),'false');
+ assert.ok(await el('#bodyMenu').isHidden());
  await tap('#play');
  const paused=await time();
  await tap('#spin');
- await choose('hands');
+ await tap('#bodyButton');await choose('hands');await tap('#bodyButton');
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
  const spinning=await scene();
  if(engine==='chromium'){
@@ -127,7 +130,7 @@ async function check(width,height,support){
   assert.equal(await el('#spin').getAttribute('aria-pressed'),'false','Drag should take over the hands view');
   assert.ok(!(await scene()).equals(spinning),'Dragging the paused hands view did not rotate it');
  }else await tap('#spin');
- await choose('pedals');
+ await tap('#bodyButton');await choose('pedals');await tap('#bodyButton');
  assert.equal(await time(),paused);
  assert.equal(await el('#play').getAttribute('aria-label'),'Play');
  await tap('#focusExit');

@@ -27,6 +27,8 @@ async function click(locator,touch=false){
 }
 async function selected(i){
  assert.deepEqual(await el('#supportMenu [aria-pressed=true]').evaluateAll(nodes=>nodes.map(b=>b.dataset.support)),[modes[i]]);
+ assert.ok(await el('#supportLabel').isVisible());
+ assert.equal((await el('#supportButton').innerText()).trim().replace(/\s+/g,' '),modes[i]);
  assert.equal(await el('#partList [aria-pressed=true]').getAttribute('data-part'),'orbit');
 }
 async function menu(touch=false){
@@ -96,7 +98,7 @@ async function mobile(width,height){
   if(viewLabel.offsetWidth<2&&!viewIcon.offsetWidth)errors.push('Missing view label and icon');
   const last=document.querySelector('#supportMenu button:last-child').getBoundingClientRect();
   if(last.bottom>document.querySelector('footer').getBoundingClientRect().top+1)errors.push('Last mode underneath playback controls');
-  for(const s of ['#supportButton','#supportMenu','#spin','#time','#gripButton','#expandDriver','#layerButton','#weatherButton','#viewButton']){
+  for(const s of ['#supportButton','#supportMenu','#alertButton','#time','#gripButton','#expandDriver','#layerButton','#weatherButton','#viewButton']){
    const node=document.querySelector(s),r=node.getBoundingClientRect();
    if(r.left< -2||r.top< -2||r.right>innerWidth+2||r.bottom>innerHeight+2||r.width<8||r.height<8||node.scrollWidth>node.clientWidth+2)errors.push([s,r.toJSON(),node.scrollWidth,node.clientWidth]);
   }
@@ -152,13 +154,13 @@ try{
  await choose(1);await progress(1);await pose(1);
  assert.ok(delta(before,await pixels())>moved*.45,'Mode change reset the manually chosen angle');
  await shot('dragged-steering');
- await click(el('#spin'));assert.ok(await spin());
+ await click(el('#viewButton'));await click(el('#spin'));assert.ok(await spin());
  for(const i of [2,3,0]){
   await choose(i);await progress(1);await pose(i);
   assert.ok(await spin(),'Spin stopped after '+modes[i]);
  }
  await click(el('#play'));assert.equal(await playing(),false);
- await click(el('#spin'));assert.equal(await spin(),false);
+ await click(el('#viewButton'));await click(el('#spin'));assert.equal(await spin(),false);
  await el('#time').fill('26.84');await paint();
  assert.equal(await el('#eyes').textContent(),'Closed');
  await choose(3);
@@ -191,6 +193,31 @@ try{
  await shot('continuous-combined');
  await click(el('#play'));await choose(0);await progress(1);await pose(0);
  assert.ok(await time()>150);await click(el('#play'));
+ // A mode selection at the end of a run must survive the next Play.
+ // Test the ordinary drive and auto-orbit using the same two wheel turns.
+ for(const rotate of [false,true]){
+  await page.goto(new URL('?mode=Combined%20Support&time=38',root).href,{timeout:90000});
+  await el('body[data-ready=yes]').waitFor({timeout:90000});
+  await choose(0);
+  if(rotate){await click(el('#viewButton'));await click(el('#spin'));await click(el('#viewClose'))}
+  await click(el('#play'));
+  await page.waitForFunction(()=>+document.querySelector('#time').value<3&&document.querySelector('#wheelAngle').textContent.includes('6°'));
+  await selected(0);assert.equal(await spin(),rotate);await pose(0);
+  const first=await el('#wheelAngle').textContent();
+  await page.waitForFunction(()=>+document.querySelector('#time').value>5&&document.querySelector('#wheelAngle').textContent.includes('5°'));
+  const second=await el('#wheelAngle').textContent();
+  assert.ok(first.includes('right')&&second.includes('left'),first+' then '+second);
+  await selected(0);assert.equal(await spin(),rotate);await pose(0);
+  await click(el('#play'));
+  console.log('Manual restart',rotate?'360°':'fixed',first,second);
+ }
+ // A two-hand demonstration followed by a steering handover must not
+ // leave the rim centered indefinitely when the driver resumes command.
+ await click(el('#gripButton'));await click(el('[data-grip=both]'));
+ await page.waitForFunction(()=>document.querySelector('#gripLabel').textContent==='Both off');
+ await choose(3);await choose(0);await el('#time').fill('11.24');await paint();
+ assert.equal(await el('#gripLabel').textContent(),'Both on');
+ assert.match(await el('#wheelAngle').textContent(),/6° right/);
  assert.deepEqual(errors,[]);
  console.log('Orbit support passed at',root,'Captures in',dir);
 }finally{await browser.close()}

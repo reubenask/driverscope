@@ -23,6 +23,21 @@ const belt=seatbelt(scene),update=createSeatFit(new Group(),belt);
 const [strap,lap]=['Shoulder','Lap'].map(name=>belt.getObjectByName(name+' webbing').geometry);
 const positions=g=>g.attributes.position.array.slice();
 const neutral=positions(strap),originalLap=positions(lap);
+// Exercise the live journal -> rig path, independently of camera rotation.
+// Check each wrist and actual rim contact, not just the command readout.
+for(const mode of ['Manual','Pedal Support','Steering Support','Combined Support']){
+ const drive=driveJournal();
+ drive.reset({mode:'Combined Support'});
+ drive.command(.5,'mode',mode);
+ const a=pose(drive.read(1.62).physical),b=pose(drive.read(6.37).physical);
+ assert.ok(a.steer>.11&&b.steer<-.09,'Wheel failed to reverse');
+ const active=mode==='Manual'||mode==='Pedal Support';
+ for(const side of ['left','right']){
+  const wrist=a[side][2].distanceTo(b[side][2]),contact=a[side][3].distanceTo(b[side][3]);
+  assert.ok(active?wrist>.04&&contact>.035:wrist<1e-5&&contact<1e-5,mode+' '+side);
+  console.log(mode,side,'wrist mm',(wrist*1000).toFixed(2),'rim travel mm',(contact*1000).toFixed(2));
+ }
+}
 const face=scene.getObjectByName('Body');
 const lid=()=>face.morphTargetInfluences[face.morphTargetDictionary.eyeBlinkLeft];
 const point=name=>bones[name].getWorldPosition(new Vector3());

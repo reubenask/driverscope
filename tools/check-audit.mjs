@@ -24,10 +24,15 @@ try{
  await open('?time=5.45');
  assert.equal(await value(),5.45);
  assert.equal(await el('#gaze').innerText(),'Rearview mirror');
+ await el('#viewButton').press('Space');
  await el('#spin').press('Space');
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
  await playback('Play');
- await el('#spin').press('Space');
+ assert.equal(await el('#viewButton').getAttribute('aria-expanded'),'true');
+ await page.keyboard.press('Space');
+ assert.equal(await el('#spin').getAttribute('aria-pressed'),'false');
+ await page.keyboard.press('Escape');
+ assert.ok(await el('#viewButton').evaluate(b=>b===document.activeElement));
  await el('#layerButton').press('Space');
  await el('#tracking').press('Space');
  assert.equal(await el('#tracking').isChecked(),false);

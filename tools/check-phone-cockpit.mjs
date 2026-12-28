@@ -131,7 +131,9 @@ try{
   await page.setViewportSize({width,height});await paint();await layout();
   await frame('on');await shot('linked');
  }
- await tap('#focusExit');await tap('#viewButton');await tap('#openSplitView');
+ await tap('#focusExit');await tap('#viewButton');
+ assert.ok(await el('#openSplitView').isHidden());
+ await tap('#viewCamerasToggle');await tap('#openSplitView');
  await layout();assert.equal(await time(),30);
  assert.deepEqual(errors,[]);
  console.log(engine,'Driver’s-eye split passed. Matched hazard flashes, independent lower cameras, live toggling, support switch and phone layouts.');

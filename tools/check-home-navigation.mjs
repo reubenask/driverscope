@@ -7,7 +7,7 @@ const root=process.env.PREVIEW_URL||new URL('../DriverScope.html',import.meta.ur
 const dir=fileURLToPath(new URL('./.checks/home-navigation/',import.meta.url));
 mkdirSync(dir,{recursive:true});
 const browser=await studioBrowser();
-const main=['#brandHome','#toolsButton','#full','#viewButton','#spin','#weatherButton','#supportButton',
+const main=['#brandHome','#toolsButton','#full','#viewButton','#weatherButton','#supportButton','#alertButton',
  '#gripButton','#expandDriver','#foldParts','#showSignals','.legend #layerButton','#play','#foldChapters'];
 const tools=['openLabs','experimental','coverageToggle','toolsReview','present','vehicle','help'];
 
@@ -37,7 +37,50 @@ async function check(width,height,mobile){
   await el('body[data-ready=yes]').waitFor({timeout:90000});
   await paint();await shot('home');
   await reachable(main);
-  for(const s of ['#signals','#chapters','#toolsMenu','#layerMenu'])assert.ok(await el(s).isHidden(),s+' open by default');
+  for(const s of ['#signals','#chapters','#toolsMenu','#layerMenu','#viewMenu','#spin','#alertMenu'])assert.ok(await el(s).isHidden(),s+' open by default');
+  await activate('#viewButton');
+  const viewHead=['#viewMenu #spin','#viewClose','#viewCamerasToggle','#viewPartsToggle'];
+  const group=async id=>{
+   assert.ok(await open('#viewButton'));
+   for(const name of ['viewCameras','viewParts']){
+    assert.equal(await open('#'+name+'Toggle'),id===name);
+    assert.equal(await el('#'+name).isVisible(),id===name);
+   }
+  };
+  await group(null);await reachable(viewHead);
+  await activate('#spin');await group(null);await shot('view');
+  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
+  await activate('#spin');
+  assert.equal(await el('#spin').getAttribute('aria-pressed'),'false');
+  await activate('#viewCamerasToggle');await group('viewCameras');
+  await activate('#viewCameras [data-view=side]');
+  await activate('#viewCameras [data-view=top]');
+  assert.equal(await el('body').getAttribute('data-view'),'top');
+  await group('viewCameras');await shot('angles');
+  await activate('#viewPartsToggle');await group('viewParts');
+  await activate('#play');
+  const start=await clock();
+  for(const id of ['face','arms','legs','hands','eyes','pedals','torso','orbit']){
+   await activate('#viewParts [data-view='+id+']');
+   await group('viewParts');
+   assert.equal(await el('body').getAttribute('data-view'),id);
+   assert.equal(await el('#viewParts [aria-pressed=true]').getAttribute('data-view'),id);
+   assert.equal(await el('#play').getAttribute('aria-label'),'Pause');
+   if(['face','legs','orbit'].includes(id))await shot('selection-'+id);
+  }
+  assert.ok(await clock()>start,'Switching views stalled playback');
+  await activate('#play');
+  const frozen=await clock();
+  await activate('#spin');await activate('#viewParts [data-view=torso]');
+  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
+  await activate('#spin');await group('viewParts');
+  await activate('#viewPartsToggle');await group(null);
+  await activate('#viewClose');assert.ok(await el('#viewMenu').isHidden());
+  await activate('#viewButton');await group(null);
+  await activate('#viewCamerasToggle');await activate('#viewCameras [data-view=orbit]');
+  assert.equal(await clock(),frozen);
+  await activate('#viewButton');assert.ok(await el('#viewMenu').isHidden());
+  await el('#time').fill('0');await paint();
   const inspect=await el('#foldParts').boundingBox(),signals=await el('#showSignals').boundingBox();
   assert.ok(inspect.x<width/2&&signals.x>width/2,'Inspect and signals should flank the model');
   if(!mobile)assert.ok(await open('#foldParts'),'Desktop Inspect collapsed by default');
@@ -60,10 +103,20 @@ async function check(width,height,mobile){
   await activate('#foldSignals');
   assert.ok(await el('#signals').isHidden());
 
-  await activate('#supportButton');await activate('#supportMenu [data-support="Combined Support"]');
-  await reachable(main.map(s=>s==='#gripButton'?'#alertButton':s));
-  await shot('support');
-  await activate('#supportButton');await activate('#supportMenu [data-support="Manual"]');
+  for(const mode of ['Steering Support','Combined Support','Pedal Support','Manual']){
+   await activate('#supportButton');await activate('#supportMenu [data-support="'+mode+'"]');
+   const auto=mode==='Steering Support'||mode==='Combined Support';
+   await reachable(main.filter(s=>!auto||s!=='#gripButton'));
+   assert.equal(await el('#gripButton').isHidden(),auto,'Wrong grip visibility in '+mode);
+   assert.equal(await el('#supportMenu [aria-pressed=true]').getAttribute('data-support'),mode);
+   const drive=await el('#supportButton').boundingBox(),alert=await el('#alertButton').boundingBox();
+   const gap=alert.x-(drive.x+drive.width);
+   assert.ok(Math.abs(drive.y-alert.y)<2&&gap>=-1&&gap<24,'Warnings should sit beside the mode picker in '+mode);
+   assert.ok(await el('#supportLabel').isVisible());
+   assert.equal((await el('#supportButton').innerText()).replace(/\s+/g,' ').trim(),mode);
+   assert.ok(await el('#supportLabel').evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.scrollHeight<=b.parentElement.clientHeight));
+   if(mode==='Combined Support')await shot('support');
+  }
 
   await activate('#layerButton');
   await el('#layerMenu').waitFor();await shot('layers');
@@ -83,7 +136,7 @@ async function check(width,height,mobile){
   if(!unfolded)await activate('#foldParts');
   await activate('#partList [data-part=face]');
   assert.equal(await el('body').getAttribute('data-view'),'face');
-  if(!await open('#foldParts'))await activate('#foldParts');
+  assert.ok(await open('#foldParts'),'Inspect closed after a single selection');
   await activate('#partList [data-part=orbit]');
   if(await open('#foldParts')!==unfolded)await activate('#foldParts');
 

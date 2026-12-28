@@ -27,7 +27,7 @@ homeUrl.search=homeUrl.hash='';
 $('brandHome').href=homeUrl.href;
 const layers={gaze:true,head:true,face:true,arms:true,legs:true,hands:true,labels:true,belt:true,camera:true,seat:true};
 const layerNames=['Gaze ray','Head direction','Eye markers','Arm tracking','Leg tracking','Wheel contact','Target label','Seat belt','Dashboard camera','Driver seat'];
-const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','down'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye']};
+const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','overhead'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye']};
 const parts=[
  ['orbit','Whole driver','body'],['face','Head','head'],['eyes','Eyes','eye'],['torso','Upper body','torso'],
  ['arms','Arms','arms'],['hands','Hands','hand'],['legs','Lower body','legs'],['pedals','Feet & pedals','pedal']
@@ -62,6 +62,7 @@ $('close').onclick=()=>guide.close();
 $('help').onclick=()=>{playing=false;syncPlay();guide.showModal()};
 guide.onclick=e=>{if(e.target===guide&&e.offsetX<0)guide.close()};
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
+let nextDriveMode=null;
 const grip=gripControl();
 const journal=driveJournal(),support={mode:modes[0],machine:systemControls(modes[0])},interaction={mode:support.mode,t:0};
 const warningPrefs={};
@@ -98,7 +99,7 @@ function coverageMode(on){
  $('coverageToggle').setAttribute('aria-pressed',String(on));
  $('coverage').hidden=$('coverageTools').hidden=!on;
  // Coverage replaces the legend but still uses the seat and opacity controls.
- if(on)$('spin').before($('layerBox'));
+ if(on)$('weatherBox').before($('layerBox'));
  else legend.append($('layerBox'));
  layoutPanels();
  if(!on)$('toolsButton').focus({preventScroll:true});
@@ -151,10 +152,11 @@ $('snapshot').onclick=()=>{
 function span(){return journal.plan?.end??weather?.session.duration??duration}
 function vehicleModel(){return weather?.session.active?weather.session.vehicle:pedalsAt}
 function driverAt(t){return weather?.session.active?weather.session.sample(Math.min(t,weather.session.duration)):sample(t)}
-function resetJournal(){
+function resetJournal(legacyExample=false){
+ nextDriveMode=null;
  const session=weather?.session,config=session?.snapshot()?.config;
  journal.reset({vehicle:vehicleModel(),limit:session?.duration??duration,mode:support.mode,
-  grip:grip.mode,delay:+$('alertDelay').value,drive:config?driverAt:null,
+  grip:grip.mode,...alerts.settings(legacyExample),drive:config?driverAt:null,
   scenario:config?['continuous',config.duration,config.target,config.start,config.seed,config.response].join('-'):'script-38'});
  alerts.reset();lastState=null;refreshTimeline();
 }
@@ -163,7 +165,7 @@ function freshDrive(run){
 }
 function setTime(t,advancing=false){
  time=Math.max(0,Math.min(span(),t));
- if(!advancing)lastState=null;
+ if(!advancing){lastState=null;nextDriveMode=null}
  dirty=true;
 }
 function syncPlay(){
@@ -172,6 +174,9 @@ function syncPlay(){
  $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
 }
 function toggle(){
+ // A mode chosen at rest is a setup for the next drive. A plain replay
+ // or an explicit history seek still follows the original command log.
+ if(!playing&&nextDriveMode===support.mode){freshDrive(true);return}
  if(time===span()||time===alerts.stop?.end){
   if(singleStop){setTime(30);playing=true;syncPlay();return}
   setTime(0);
@@ -193,7 +198,7 @@ function choose(i){
  if(weather?.session.active)return;
  const dest=(i+chapters.length)%chapters.length;
  if(journal.plan)resetJournal();
- closeMenus();
+ if($('viewMenu').hidden)closeMenus();
  if(dest===chapters.length-1){braking();return}
  if(singleStop&&currentView==='pedals'&&!automatic)view('orbit');
  singleStop=false;
@@ -304,7 +309,7 @@ $('foldChapters').onclick=()=>{
  foldChapters(!$('chapters').hidden);
  timelineFolds.set(timelineKey(),$('chapters').hidden);
 };
-phoneView.addEventListener('change',()=>{doResize=true});
+phoneView.addEventListener('change',()=>{layoutPanels();doResize=true});
 $('speed').onclick=()=>{const speeds=[1,1.5,2,.25,.5,.75];rate=speeds[(speeds.indexOf(rate)+1)%speeds.length];text('speed',rate+'×')};
 $('loop').onclick=()=>{$('loop').setAttribute('aria-pressed',loop=!loop)};
 chapters.forEach(([name,t,key],i)=>{
@@ -324,16 +329,24 @@ const menuIds=['tools','view','layer','grip','weather',...focusMenus];
 installHomeTools({closeMenus});
 function closeMenus(){
  if(openFocusMenu())dirty=true;
+ const restoreSignals=!$('viewMenu').hidden&&signalsOpen;
  for(const t of menuIds){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
+ if(restoreSignals)layoutPanels();
 }
 for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
  if(focusMenus.includes(t))dirty=true;
+ if(open&&t==='view'){showViewGroup(null);layoutPanels()}
+ if(open&&t==='alert')$('alertMenu').scrollTop=0;
  if(open&&t==='weather')weather?.refresh();
  if(open&&t==='layer')placeLayers();
 };
 document.addEventListener('pointerdown',e=>{
  const open=menuIds.find(id=>!$(id+'Menu').hidden);
+ // View is a demonstration panel. Leave it in place for playback, scrubbing
+ // and direct manipulation. Switching tools still dismisses it via closeMenus.
+ if(open==='view'||(open==='body'&&$('play').contains(e.target))||
+    (open==='lines'&&$('focusTracking').contains(e.target)))return;
  if(open&&!$(open+'Button').contains(e.target)&&!$(open+'Menu').contains(e.target))closeMenus();
 });
 function chapterName(i){
@@ -350,13 +363,13 @@ function setSupport(mode,immediate,record=true){
  const button=$('supportButton');
  text('supportLabel',mode);
  button.dataset.short=mode.split(' ')[0];
- button.title='Driving mode · '+mode;
- button.setAttribute('aria-label','Driving mode, '+mode);
+ button.title='Driver mode · '+mode;
+ button.setAttribute('aria-label','Driver mode, '+mode);
  for(const b of $('supportMenu').querySelectorAll('[data-support]')){
   b.setAttribute('aria-pressed',String(mode===b.dataset.support));
  }
  // A hands preset in a shared URL can open this menu before mode selection.
- if(steeringActive&&!$('gripMenu').hidden||!steeringActive&&!$('alertMenu').hidden)closeMenus();
+ if(steeringActive&&!$('gripMenu').hidden)closeMenus();
  alerts.mode(steeringActive);
  $('gripButton').disabled=steeringActive;
  $('gripButton').classList.toggle('manual',!steeringActive&&grip.mode!=='timeline');
@@ -374,13 +387,21 @@ function setSupport(mode,immediate,record=true){
  lastState=null;dirty=true;
 }
 for(const b of $('supportMenu').querySelectorAll('[data-support]'))b.onclick=()=>{
- setSupport(b.dataset.support,!playing||matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const mode=b.dataset.support;
+ const parked=time>=span()||lastState?.speed===0;
+ // End an explicit both-off exercise when handing the wheel to support,
+ // or reselecting Manual to drive again. Never let a suspended exercise
+ // silently centre the rim when control comes back to the driver.
+ if(grip.mode==='both'&&(parked||!support.machine.steeringActive&&
+    (systemControls(mode).steeringActive||mode===modes[0])))selectGrip('timeline',parked||!playing);
+ setSupport(mode,!playing||matchMedia('(prefers-reduced-motion: reduce)').matches);
+ nextDriveMode=parked?mode:null;
  closeMenus();$('supportButton').focus({preventScroll:true});
 };
 // The contact indicator describes the pose on screen. Buttons in the
 // menu show the requested target, which may still be in transition.
 function selectGrip(id,instant=false,record=true){
- if(matchMedia('(max-width:1120px),(max-height:580px)').matches)closeMenus();
+ if(!$('gripMenu').hidden&&matchMedia('(max-width:1120px),(max-height:580px)').matches)closeMenus();
  const smooth=!instant&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(record)journal.command(time,'grip',id,!playing||!smooth);
  grip.select(id,lastState||driverAt(time),performance.now(),!playing&&smooth?720:0);
@@ -432,21 +453,22 @@ function spin(on){
 }
 $('spin').onclick=()=>{
  if(!stage)return;
- closeMenus();
  if(currentView==='cockpit')view('orbit');
  if(stage.controls.autoRotate){spin(false);return}
  direct(false);handPreview=false;manualAngle=true;
  spin(true);
 };
-function view(id){
+function view(id,keepRotation=false){
  if(!stage)return;
  focusPlayer.single();
  handPreview=false;
  direct(false);
- if(!focusPlayer.active||id==='cockpit')spin(false);
+ if((!focusPlayer.active&&!keepRotation)||id==='cockpit')spin(false);
  manualAngle=id!=='orbit';
  stage.setup(id,matchMedia('(prefers-reduced-motion: reduce)').matches);
- syncView(id);closeMenus();dirty=true;
+ syncView(id);
+ if($('viewMenu').hidden&&$('bodyMenu').hidden)closeMenus();
+ dirty=true;
 }
 const legend=document.querySelector('.legend');
 const legendButtons=legend.querySelectorAll('button[data-track]');
@@ -507,32 +529,46 @@ function syncView(id){
  for(const el of $('partList').children)el.setAttribute('aria-pressed',el.dataset.part===id);
  $('inspect').querySelector('span').textContent=id==='pedals'?'Whole driver':'Footwell';
  $('inspect').querySelector('i').innerHTML=icon(id==='pedals'?'torso':'pedal');
- for(let el of $('viewMenu').children)el.setAttribute('aria-pressed',el.dataset.view===id);
- $('viewButton').querySelector('span').textContent=views[id][0];$('viewButton').querySelector('i').innerHTML=icon(views[id][1]);
+ for(const el of $('viewMenu').querySelectorAll('[data-view]'))el.setAttribute('aria-pressed',el.dataset.view===id);
+ $('viewButton').title='View · '+views[id][0];
+ $('viewButton').setAttribute('aria-label','View, '+views[id][0]);
+ $('viewButton').querySelector('i').innerHTML=icon(views[id][1]);
 }
-Object.entries(views).forEach(([id,[name,key]],i)=>{
- const b=document.createElement('button');b.innerHTML=icon(key)+name;b.onclick=()=>view(id);b.dataset.view=id;if(i<8)b.dataset.key=i+1;b.setAttribute('aria-pressed',i===0);$('viewMenu').append(b);
-});
+// Both headings stay still while switching groups. Rotation is independent
+// so the presenter can orbit one close-up after another without restarting.
+const viewGroups=['viewCameras','viewParts'];
+function showViewGroup(group){
+ for(const id of viewGroups){
+  $(id).hidden=id!==group;
+  $(id+'Toggle').setAttribute('aria-expanded',id===group);
+ }
+ $('viewMenu').scrollTop=0;
+}
+for(const id of viewGroups)$(id+'Toggle').onclick=()=>showViewGroup($(id).hidden?id:null);
+$('viewClose').onclick=()=>{closeMenus();$('viewButton').focus({preventScroll:true})};
+function viewChoice(group,id,[name,key]=views[id]){
+ const b=document.createElement('button'),i=Object.keys(views).indexOf(id);
+ b.innerHTML=icon(key)+'<span>'+name+'</span>';
+ b.dataset.view=id;
+ b.onclick=()=>view(id,group==='viewParts');
+ if(i<8)b.dataset.key=i+1;
+ $(group).append(b);
+}
+for(const id of ['orbit','cockpit','front','side','top','sensor'])viewChoice('viewCameras',id);
+for(const [id,name,key] of parts)viewChoice('viewParts',id,id==='face'?views.face:[name,key]);
 // Split uses three linked views. Keep the previous single-camera choice
 // intact so exiting restores the exact angle the viewer was inspecting.
-const splitView=document.createElement('button');
-splitView.id='openSplitView';
-splitView.innerHTML=icon('split')+'Split view';
-splitView.onclick=()=>{
+$('openSplitView').onclick=()=>{
  if(!stage)return;
  if(coverage)coverageMode(false);
  if(showing)presentation(false);
  focusPlayer.openSplit();
 };
-$('viewMenu').prepend(splitView);
 for(const [id,name,key] of parts){
  const b=document.createElement('button');
  b.innerHTML=icon(key)+'<span>'+name+'</span>';
  b.title=name;b.dataset.part=id;b.setAttribute('aria-label',name);
- b.onclick=()=>{
-  view(id);
-  if(phoneView.matches&&!coverage)foldParts(true);
- };
+ b.onclick=()=>view(id);
  $('partList').append(b);
 }
 // Use the Inspect cameras so a switch changes only the framing, never the clock.
@@ -547,7 +583,7 @@ for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals','c
  b.innerHTML=icon(key)+label;
  b.onclick=()=>{
   view(id);
-  $('bodyButton').focus({preventScroll:true});
+  if($('bodyMenu').hidden)$('bodyButton').focus({preventScroll:true});
  };
  $('bodyMenu').append(b);
 }
@@ -568,7 +604,10 @@ $('foldParts').onclick=()=>foldParts(!document.body.classList.contains('folded')
 // Coverage temporarily owns the right rail without changing either choice.
 function layoutPanels(){
  const expanded=expandedDriver&&!coverage;
- const visible=signalsOpen&&!expanded&&!coverage;
+ // On a phone the two open panels would leave no room for the driver.
+ // Borrow the signals space without losing the user's prior preference.
+ const choosing=phoneView.matches&&!$('viewMenu').hidden;
+ const visible=signalsOpen&&!expanded&&!coverage&&!choosing;
  document.body.classList.toggle('solo',!coverage&&!visible);
  document.body.classList.toggle('driver-expanded',expanded);
  $('signals').hidden=!visible;
@@ -765,7 +804,7 @@ function resize(capture=false){
   // The tighter full-body framing already fills the height on phones.
   const expanded=focusPlayer.active||(!coverage&&expandedDriver);
   stage.camera.zoom=expanded?(phone&&currentView==='orbit'?1.035:1.13):1;
-  stage.resize({scale:liveScale,top:v.offsetTop,capture,phone});
+  stage.resize({scale:liveScale,top:v.offsetTop,left:v.offsetLeft,capture,phone});
   measureEye();
  }
  dirty=true;doResize=false;
@@ -827,6 +866,7 @@ function tick(now){
   if(playing&&(time===alerts.stop?.end||time>=span())){
    // A standstill stays available for inspection even with Repeat enabled.
    if(loop&&!alerts.stop){
+    if(nextDriveMode===support.mode){singleStop=false;resetJournal()}
     setTime(singleStop?30:0);requestAnimationFrame(tick);return;
    }
    playing=false;syncPlay();focusPlayer.reveal();
@@ -922,7 +962,8 @@ async function run(){
  const start=params.get('time')?.trim();
  if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
  setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true,false);
- resetJournal();
+ // Keep prior demonstration links at their original event times.
+ resetJournal(['hands','gaze'].includes(params.get('warning'))&&!params.has('lab')&&!params.has('experiment'));
  if(!params.has('lab')&&!params.has('experiment')){
   const inspect=params.get('inspect')==='stop'&&!weather.session.active&&time===0;
   const inspectEnd=alerts.simulate(params.get('warning'),true,inspect);
@@ -987,10 +1028,6 @@ async function run(){
    };
   }
  });
- $('openWarnings').onclick=()=>{
-  closeMenus();
-  suite.open('warnings',alerts.labParams());
- };
  $('webgl').addEventListener('webglcontextlost',()=>{
   alerts.reset();
   focusPlayer.exit();
@@ -1001,7 +1038,7 @@ async function run(){
  if(focus==='split'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.openSplit();
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
  if(params.has('lab'))suite.open(params.get('lab'),params);
- else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'));
+ else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'));
 }
 run().catch(err=>{
  console.error(err);

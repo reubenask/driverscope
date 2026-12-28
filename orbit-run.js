@@ -1,6 +1,6 @@
 import {gripControl,gripId,grips} from './grip.js';
 import {orbitSupport} from './orbit-support.js';
-import {engagementMonitor,lapseMotion} from './orbit-monitor.js';
+import {engagementMonitor,inDriveThresholds,lapseMotion} from './orbit-monitor.js';
 import {emergencyStop} from './orbit-stop.js';
 import {duration,pedalsAt} from './motion.js';
 import {modes} from './interaction-study.js';
@@ -13,8 +13,23 @@ const eps=1e-9;
 const round=t=>Math.round(t*1e9)/1e9;
 const triggerLabel=id=>id==='gaze'?'Gaze away':'Both hands off';
 
+function checkedWarnings(value){
+ if(typeof value!=='boolean')throw new TypeError('Warnings must be on or off');
+ return value;
+}
+function checkedTiming(value){
+ if(value===null)return null;
+ if(!Array.isArray(value)||value.length!==3||![...value].every(Number.isInteger)||
+    value[0]<1||value[2]>30||value[0]>=value[1]||value[1]>=value[2]){
+  throw new RangeError('Choose three increasing whole seconds between 1 and 30');
+ }
+ // Keep the command history stable if the editor reuses its array.
+ return Object.freeze([...value]);
+}
+
 function cursor(config,commands,emit){
  const {vehicle,drive,limit}=config;
+ let {warnings,timing}=config;
  const grip=gripControl(),support=orbitSupport(grip),motion=lapseMotion(),monitor=engagementMonitor();
  let delay=config.delay,pos=0,grid=0,clock=-1,warning,stop,trigger,taking,phase,scheduled=false,watchUntil=-1;
  grip.select(config.grip,{},0,0);
@@ -46,11 +61,22 @@ function cursor(config,commands,emit){
    emit(t,type,grips[value]?.name??'Follow scripted grip');
   }else if(type==='delay'){
    delay=value;emit(t,type,'Hands reminder · '+value+' s');
+  }else if(type==='warnings'){
+   if(warnings===value||stop)return;
+   warnings=value;
+   // Keep the simulated pose. Re-enabling during a held lapse starts
+   // monitoring at this instant, never at the earlier input time.
+   monitor.reset();warning=phase=null;
+   emit(t,type,value?'Warnings on':'Warnings off');
+  }else if(type==='timing'){
+   if(warning||stop)return;
+   timing=value;
+   emit(t,type,timing?'Warnings · '+timing.join(' / ')+' s':'Default warning times');
   }else if(type==='respond'){
    emit(t,type,value?'Takeover requested':'Response pressed');
    motion.clear(t,instant);
    if(value)taking=instant?t:round(t+.8);
-   else if(instant){clear(t);emit(t,'recovered','Return confirmed')}
+   else if(instant&&warning?.phase!=='direct'){clear(t);emit(t,'recovered','Return confirmed')}
    watchUntil=t+1;
   }else{
    motion[type].set(value,t,instant);watchUntil=t+1;
@@ -72,10 +98,10 @@ function cursor(config,commands,emit){
    emit(at,'takeover','Steering returned to driver');
    taking=null;
   }
-  if(stop||!support.machine.steeringActive)return;
+  if(stop||!warnings||!support.machine.steeringActive)return;
   const {signals:s}=pose(t);
   const old=warning;
-  warning=monitor.read(s,delay);
+  warning=monitor.read(s,delay,timing);
   if(!warning){
    if(old&&phase&&s.speed)emit(t,'recovered','Return confirmed');
    phase=null;return;
@@ -93,17 +119,18 @@ function cursor(config,commands,emit){
   // Active detection always walks an absolute grid plus exact input times.
   while(true){
    const next=commands[pos]?.t??Infinity;
-   const watching=(!stop&&support.machine.steeringActive&&
+   const watching=(!stop&&warnings&&support.machine.steeringActive&&
     (motion.hands.held||motion.gaze.held||warning||grid/monitorHz<=watchUntil));
    if(!watching)grid=Math.max(grid,Math.floor(Math.min(target,next,taking??Infinity)*monitorHz));
-   const at=Math.min(grid/monitorHz,next,taking??Infinity);
+   const deadline=watching&&warning?warning.nextAt:Infinity;
+   const at=Math.min(grid/monitorHz,next,taking??Infinity,deadline);
    if(at>target+eps||stop&&at>stop.end+eps)break;
    // An action triggered from a displayed instant occurs *after* due
    // deadlines at that instant. This matters when responding on the
    // first braking frame, including a paused event inspection.
    const due=at>=grid/monitorHz-eps;
    if(due)grid++;
-   if(due||taking!=null&&taking<=at+eps)check(at);
+   if(due||deadline<=at+eps||taking!=null&&taking<=at+eps)check(at);
    while(commands[pos]?.t<=at+eps){
     apply(commands[pos++]);check(at);
    }
@@ -118,7 +145,7 @@ function cursor(config,commands,emit){
   const s=frame.signals;
   s.warningPhase=stop?(s.speed?'braking':'stopped'):warning?.phase??'';
   s.warningTrigger=trigger??warning?.trigger??'';
-  return {...frame,warning,stop,taking,delay,grip:grip.mode,hands:motion.hands.held,gaze:motion.gaze.held};
+  return {...frame,warning,stop,taking,delay,warnings,timing,grip:grip.mode,hands:motion.hands.held,gaze:motion.gaze.held};
  }
  return {read};
 }
@@ -128,8 +155,8 @@ export function driveJournal(){
  function log(t,type,label,trigger){
   events.push({t,type,label,trigger});serial++;
  }
- function reset({vehicle=pedalsAt,limit=duration,mode=modes[0],grip='timeline',delay=5,drive=null,scenario='script-38'}={}){
-  config={vehicle,limit,mode,grip,delay,drive,scenario};
+ function reset({vehicle=pedalsAt,limit=duration,mode=modes[0],grip='timeline',delay=5,drive=null,scenario='script-38',warnings=true,timing=null}={}){
+  config={vehicle,limit,mode,grip,delay,drive,scenario,warnings:checkedWarnings(warnings),timing:checkedTiming(timing)};
   commands=[];events=[];current=null;end=0;plan=null;
   log(0,'start',mode+' · Start');
   reader=cursor(config,commands,log);
@@ -148,6 +175,8 @@ export function driveJournal(){
   return current;
  }
  function command(t,type,value,instant=false){
+  if(type==='timing')value=checkedTiming(value);
+  if(type==='warnings')value=checkedWarnings(value);
   if(t>end+eps)t=read(t).signals.t;
   if(t<end-eps){
    commands=commands.filter(c=>c.t<=t+eps);
@@ -166,6 +195,8 @@ export function driveJournal(){
  }
  function csv(){
   const columns=['source','scenario','monitor_hz','time_s','events','mode','steering_owner','pedal_owner','warning_trigger','warning_stage','hazards_active','brake_hold','speed_kmh','stop_travel_m','steering_deg','throttle_pct','brake_pct','physical_throttle_pct','physical_brake_pct','wheel_contact','right_foot','gaze','eyes','head_yaw_deg','head_pitch_deg','hands_reminder_s','weather'];
+  columns.push('warnings_enabled','warning_timing','hands_urgent_s','hands_takeover_s','hands_braking_s',
+   'gaze_reminder_s','gaze_urgent_s','gaze_takeover_s','gaze_braking_s');
   // Match events at the precision written to the file. Retain the original
   // instant for reconstruction, including the exact brake-hold endpoint.
   const rows=[columns.join(',')],ticks=new Map([[0,0]]);
@@ -182,12 +213,15 @@ export function driveJournal(){
   }
   ticks.set(round(end),end);
   for(const [stamp,t] of [...ticks].sort((a,b)=>a[0]-b[0])){
-   const {signals:s,physical:p,delay}=replay.read(t);
+   const {signals:s,physical:p,delay,warnings,timing}=replay.read(t);
+   const hands=inDriveThresholds('hands',delay,timing),gaze=inDriveThresholds('gaze',delay,timing);
    rows.push(['simulation-v5.1',config.scenario,monitorHz,stamp,at.get(stamp)?.join(' | ')??'',s.mode,
     owner(s.systemSteering),owner(s.systemPedals),s.warningTrigger,s.warningPhase,!!s.emergency,
     !!s.emergency&&!s.speed,num(s.speed),num(s.travel),num(s.steer*180/Math.PI),
     num(s.throttle*100),num(s.brake*100),num(p.throttle*100),num(p.brake*100),gripId(s),
-    s.feet.right.state,s.zone,s.eyeState,num(s.yaw*180/Math.PI),num(s.pitch*180/Math.PI),delay,s.driveWeather??''].map(quote).join(','));
+    s.feet.right.state,s.zone,s.eyeState,num(s.yaw*180/Math.PI),num(s.pitch*180/Math.PI),hands.first,s.driveWeather??'',
+    warnings,timing?'custom':'default',hands.escalation,num(hands.direct),hands.intervention,
+    gaze.first,gaze.escalation,gaze.direct,gaze.intervention].map(quote).join(','));
   }
   return rows.join('\r\n')+'\r\n';
  }

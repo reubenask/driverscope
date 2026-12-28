@@ -65,10 +65,10 @@ try{
  await load('?mode=Combined%20Support&time=2');
  await tap('#alertButton');
  if(engine==='chromium'){
-  await el('#alertDelay').press('ArrowDown');await paint();
+  await el('#alertFirst').press('ArrowDown');await paint();
   assert.equal(await time(),2,'Changing a reminder jumped to a different chapter');
  }
- await el('#alertDelay').selectOption('5');
+ await el('#alertFirst').selectOption('3');
  await tap('#alertButton');
  await tap('#play');await until(10);
  assert.ok(await el('#orbitWarning').isHidden(),'Ordinary mirror checks triggered a warning');
@@ -79,24 +79,24 @@ try{
  await tap('#alertHands');await phase('monitor');
  assert.ok(await el('#alertMenu').isHidden());
  assert.equal(await el('#play').getAttribute('aria-label'),'Pause');
- await until(start+3);await hands(true);
+ await until(start+2);await hands(true);
  assert.equal(await tones(),0,'Early chime');
  await phase('request');
- assert.ok(await time()>=start+5);
+ assert.ok(await time()>=start+3);
  const lamp=await intensity();
  await p.waitForFunction(value=>document.querySelector('#alertLamp').style.getPropertyValue('--intensity')!==value,lamp);
  await p.waitForFunction(()=>window.probe.tones>=4&&window.probe.peak>.001);
  await tap('#play');await shot('hands');
  const paused=await time(),count=await tones(),frozen=await intensity();
  await p.waitForFunction(()=>window.probe.level<.0001);
- await tap('#spin');await paint();
+ await tap('#viewButton');await tap('#spin');await tap('#viewClose');await paint();
  assert.equal(await time(),paused);assert.equal(await intensity(),frozen);assert.equal(await tones(),count);
  await tap('#play');await tap('#alertRespond');
  await el('#orbitWarning').waitFor({state:'hidden'});await hands(false);
  const quiet=await tones();await until(await time()+3.2);
  assert.equal(await tones(),quiet,'Chime continued after response');
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
- await tap('#play');await tap('#spin');
+ await tap('#play');await tap('#viewButton');await tap('#spin');await tap('#viewClose');
  await el('#time').fill('2');
  await tap('#alertButton');await tap('#alertGaze');await tap('#play');await phase('monitor');
  await until(4);assert.match(await el('#gaze').textContent(),/away/i);
@@ -123,11 +123,12 @@ try{
  assert.ok(await el('#focusControls').isHidden());
  await phase('direct');await shot('hidden-controls');
  await tap('#phoneUpper');await tap('#supportButton');await tap('[data-support="Pedal Support"]');
- assert.ok(await el('#alertButton').isHidden()&&await el('#orbitWarning').isHidden());
+ assert.ok(await el('#alertButton').isVisible()&&await el('#orbitWarning').isHidden());
+ assert.equal(await el('#alertBox').getAttribute('data-status'),'Standby');
  const off=await tones();await until(await time()+2);
  assert.equal(await tones(),off,'Chime continued without steering assistance');
  await tap('#supportButton');await tap('[data-support="Manual"]');
- assert.ok(await el('#alertButton').isHidden());
+ assert.equal(await el('#alertBox').getAttribute('data-status'),'Standby');
  await tap('#focusExit');await el('body.phone-focus').waitFor({state:'detached'});
 
  await resize(568,320);
@@ -147,7 +148,9 @@ try{
  await tap('#alertRespond');await el('#orbitWarning').waitFor({state:'hidden'});await hands(false);
  await tap('#play');
  await tap('#alertButton');await tap('#alertGaze');
- await tap('#alertButton');await tap('#alertLab');
+ await tap('#focusExit');await el('body.phone-focus').waitFor({state:'detached'});
+ await tap('#toolsButton');await tap('#openLabs');await tap('.labTabs [data-lab=warnings]');
+ await tap('#warningLab [data-trigger=gaze]');
  assert.equal(await el('#warningLab').getAttribute('data-trigger'),'gaze');
  assert.equal(await el('#wrSound').getAttribute('aria-pressed'),'false');
  assert.equal(await el('#wrPulse').getAttribute('aria-pressed'),'false');

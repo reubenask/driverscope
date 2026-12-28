@@ -10,8 +10,9 @@ import {mountSynthetic} from './synthetic-lab.js';
 const labs={
  cameras:['Camera coverage',mountCameras],
  interaction:['Interaction',mountInteraction],
- comprehension:['Comprehension',mountComprehension],
+ warnings:['Warnings',mountWarnings],
  sync:['Signal sync',mountSync],
+ comprehension:['Comprehension',mountComprehension],
  environment:['Environment & scenario',mountEnvironment],
  synthetic:['Synthetic drivers',mountSynthetic],
 };
@@ -23,14 +24,14 @@ export function download(name,text){
 }
 export function createLabs(context){
  const entry=document.createElement('button');
- entry.id='openLabs';entry.title='Open research labs';entry.setAttribute('aria-label',entry.title);
+ entry.id='openLabs';entry.title='Open labs';entry.setAttribute('aria-label',entry.title);
  entry.setAttribute('aria-haspopup','dialog');
  const brand='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>';
  const label=brand+'<span>Labs</span>';
  entry.innerHTML=label;
  document.getElementById('experimental').before(entry);
  const dialog=document.createElement('dialog');
- dialog.id='labStudio';dialog.setAttribute('aria-label','DriverScope research labs');
+ dialog.id='labStudio';dialog.setAttribute('aria-label','DriverScope labs');
  dialog.innerHTML=`<div class="labBar"><strong>${brand}Labs <small>v5</small></strong>
  <div class="labTabs">${Object.entries(labs).map(([id,[title]])=>`<button data-lab="${id}">${title}</button>`).join('')}</div>
  <button id="labClose" aria-label="Close labs" autofocus>${icon('close')}</button></div><div id="labBody"></div>`;
@@ -53,22 +54,21 @@ export function createLabs(context){
   entry.innerHTML=brand+'<span>Apply to lab</span>';entry.classList.add('applying');
  }
  function open(id=selected,params=new URLSearchParams()){
-  const warnings=id==='warnings';
-  if(!warnings&&!Object.hasOwn(labs,id))id='cameras';
+  if(!Object.hasOwn(labs,id))id='cameras';
   if(!dialog.open&&!pending){
    memory.incomingDrive=context.getDrive?.();
    fromDrive=!!memory.incomingDrive&&id==='environment';
   }
   if(pending){
    pending(context.getSensors());pending=null;
-   entry.title='Open research labs';entry.setAttribute('aria-label',entry.title);
+   entry.title='Open labs';entry.setAttribute('aria-label',entry.title);
    entry.innerHTML=label;entry.classList.remove('applying');
   }
   current?.close?.();current=null;
-  selected=warnings?'interaction':id;host.replaceChildren();dialog.dataset.lab=id;
+  selected=id;host.replaceChildren();dialog.dataset.lab=id;
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.lab===id));
   if(!dialog.open)dialog.showModal();
-  const mount=warnings?mountWarnings:labs[id][1];
+  const mount=labs[id][1];
   current=mount(host,{...context,edit,params,memory,download,open,showOrbit});
   host.scrollTop=0;
  }
@@ -76,6 +76,7 @@ export function createLabs(context){
  dialog.querySelector('#labClose').onclick=()=>dialog.close();
  dialog.onclose=()=>{
   if(dialog.open)return;
+  if(selected==='warnings')selected='interaction';
   // Reopening Labs must never replace a changed drive with the pre-dialog
   // setup. Only resume a session that was already active in the main view.
   const drive=memory.continuous;

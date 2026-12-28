@@ -32,15 +32,23 @@ export function lapseMotion(){
  return {hands,gaze,apply,clear};
 }
 
+// Custom stages are elapsed seconds from confirmed loss, not delays
+// between stages. The extra five seconds are a simulation choice.
+export function inDriveThresholds(trigger,delay=5,timing=null){
+ if(!timing)return warningThresholds(trigger,delay);
+ const [first,escalation,direct]=timing;
+ return {first,escalation,direct,intervention:direct+5};
+}
+
 // Use simulated seconds, with a separate uninterrupted interval per signal.
 // A brief blink never starts a gaze lapse. A driving-related mirror/cluster
 // check is intentionally distinct from the passenger-side distraction.
 export function engagementMonitor(){
- let handsAt,gazeAt,returnAt,direct,delay,shortenedAt;
+ let handsAt,gazeAt,returnAt,directGaze,directHands,delay,shortenedAt;
  function reset(){
-  handsAt=gazeAt=returnAt=direct=delay=shortenedAt=undefined;
+  handsAt=gazeAt=returnAt=directGaze=directHands=delay=shortenedAt=undefined;
  }
- function read(s,firstHands=5){
+ function read(s,firstHands=5,timing=null){
   const t=s.t;
   if(!s.systemSteering||!(s.speed>0)){reset();return null}
   const away=s.zone==='Away from road'||s.eyeState==='Closed';
@@ -55,7 +63,7 @@ export function engagementMonitor(){
   // The extended hands interval requires continued visual engagement.
   if(gripId(s)==='both'){
    handsAt??=t;delay??=firstHands;
-   if(gazeAt!==undefined&&delay>5){
+   if(!timing&&gazeAt!==undefined&&delay>5){
     // Removing an extension can make braking due now, never several
     // seconds ago. Keep the original deadline if this frame passed it.
     shortenedAt=Math.min(t,handsAt+warningThresholds('hands',delay).intervention);
@@ -64,22 +72,25 @@ export function engagementMonitor(){
   }else handsAt=delay=shortenedAt=undefined;
   function channel(trigger,start){
    if(start===undefined)return null;
-   const {first,escalation,direct:take,intervention}=warningThresholds(trigger,delay);
+   const {first,escalation,direct:take,intervention}=inDriveThresholds(trigger,delay,timing);
    const elapsed=Math.round((t-start)*1e9)/1e9;
    const [rank,phase,at]=elapsed>=take?[3,'direct',take]:
     elapsed>=escalation?[2,'escalated',escalation]:elapsed>=first?[1,'request',first]:[0,'monitor',0];
    const brakeAt=trigger==='hands'?Math.max(start+intervention,shortenedAt??0):start+intervention;
-   return {trigger,rank,phase,elapsed,age:elapsed-at,first,brakeAt};
+   // A paused lapse or reactivation can occur between monitor samples.
+   // Check its custom deadlines exactly, even when seeking across them.
+   const nextAt=timing&&elapsed<intervention?start+(timing[rank]??intervention):Infinity;
+   return {trigger,rank,phase,elapsed,age:elapsed-at,first,brakeAt,nextAt};
   }
-  const hands=channel('hands',handsAt),gaze=channel('gaze',direct??gazeAt);
-  // A direct-control alert stays active even if the eyes return. The user
-  // must explicitly resume steering. Never mix two chimes at the same time.
-  if(gaze?.phase==='direct')direct??=gazeAt;
+  const hands=channel('hands',directHands??handsAt),gaze=channel('gaze',directGaze??gazeAt);
+  // Looking back or touching the wheel alone cannot transfer steering.
+  if(gaze?.phase==='direct')directGaze??=gazeAt;
+  if(hands?.phase==='direct')directHands??=handsAt;
   if(!hands||!gaze)return hands||gaze;
   // The most urgent prompt need not own the earliest braking deadline.
   const cue=gaze.rank>hands.rank||gaze.rank===hands.rank&&gaze.age>=hands.age?gaze:hands;
   const earliest=hands.brakeAt<gaze.brakeAt?hands:gaze;
-  return {...cue,brakeAt:earliest.brakeAt,brakeTrigger:earliest.trigger};
+  return {...cue,brakeAt:earliest.brakeAt,brakeTrigger:earliest.trigger,nextAt:Math.min(hands.nextAt,gaze.nextAt)};
  }
  return {read,reset};
 }

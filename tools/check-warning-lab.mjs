@@ -71,7 +71,7 @@ await p.addInitScript(()=>{
 });
 try{
  await navigate('?mode=Steering%20Support&time=2.25');
- await tap('#supportButton');await tap('#openWarnings');await phase('ready');
+ await tap('#toolsButton');await tap('#openLabs');await tap('.labTabs [data-lab=warnings]');await phase('ready');
  assert.equal(await el('#wrMode').inputValue(),'Steering Support');
  assert.equal(await el('#warningLab').getAttribute('data-color'),'green');
  await tap('#wrBack');await tap('#axWarnings');await phase('ready');
@@ -122,8 +122,11 @@ try{
  await tap('#wrClose');
  assert.equal(await el('#time').inputValue(),'2.25');
  await p.setViewportSize({width:844,height:390});await tap('#full');await tap('#splitToggle');
- await tap('#supportButton');await tap('#openWarnings');await phase('ready');
- await tap('#wrClose');assert.ok(await el('#phoneRoad').isVisible());
+ await tap('#alertButton');assert.ok(await el('#alertActive').isVisible());
+ assert.ok(await el('#warningLab').isHidden());await tap('#alertClose');
+ assert.ok(await el('#phoneCockpit').isVisible());
+ await tap('#phonePerspective');assert.ok(await el('#phoneRoad').isVisible());
+ await tap('#phonePerspective');assert.ok(await el('#phoneCockpit').isVisible());
  await tap('#focusExit');
  await p.setViewportSize({width:1280,height:760});
  await navigate('?lab=warnings&trigger=gaze&profile=un&time=4.8');

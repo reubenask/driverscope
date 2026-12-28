@@ -66,9 +66,14 @@ try{
  assert.equal(await page.isChecked('#toggle-legs'),false);
  assert.equal(await page.isChecked('#toggle-arms'),true);
  await page.click('#toggle-legs');await page.click('#layerButton');
+ await page.click('#viewButton');await page.click('#viewCamerasToggle');
  for(const id of ['top','side']){
-  await page.click('#viewButton');await page.click('[data-view="'+id+'"]');await shot(id);
+  await page.click('#viewMenu [data-view="'+id+'"]');
+  assert.equal(await page.getAttribute('#viewMenu [aria-pressed=true][data-view]','data-view'),id);
+  assert.ok(await page.isVisible('#viewMenu [data-view=top]'));
+  await shot(id);
  }
+ await page.click('#viewClose');
  await part('face');await time(26.84);await page.keyboard.press('t');await shot('relaxed');
  await page.keyboard.press('t');
  await part('eyes');await time(26.84);await shot('eyes-closed');
@@ -84,6 +89,22 @@ try{
     if(height>=690)assert.ok(dy<2,sel+' overflows vertically at '+width);
   }
   await shot('size-'+width);
+  if(width===768){
+   // The eye camera sits below the signals grid. Inspect the composite,
+   // since the iris markers still render if a solid panel hides the face.
+   const clip=await page.locator('#eyeFrame').boundingBox();
+   const png=await page.screenshot({clip});
+   const pixels=await page.evaluate(async data=>{
+    const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=32;canvas.height=12;
+    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,32,12);
+    const rgba=ctx.getImageData(0,0,32,12).data;
+    let dark=0;
+    for(let i=0;i<rgba.length;i+=4)if(rgba[i+1]<185)dark++;
+    return dark;
+   },png.toString('base64'));
+   assert.ok(pixels>96,'Tablet eye camera obscured by signals card');
+  }
  }
  await page.setViewportSize({width:1440,height:900});await wait(350);
  await page.click('#toolsButton');

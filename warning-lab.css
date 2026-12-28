@@ -1,7 +1,18 @@
-#supportMenu #openWarnings{color:#006e65;background:#e8f6f3;grid-column:1/-1}
-#openWarnings span{display:flex;gap:6px;align-items:center}
-#openWarnings svg{width:16px;height:16px}
 #labStudio #axWarnings{color:#06685f;border-color:#aad3cd}
+/* Keep all seven lab destinations reachable in two rows on narrow screens. */
+@media(min-width:721px) and (max-width:1070px){
+ #labStudio .labBar{gap:6px;padding-inline:9px}
+ #labStudio .labBar .labTabs{gap:1px}
+ #labStudio .labBar .labTabs button{padding-inline:5px;font-size:11px}
+}
+@media(min-width:721px) and (max-width:910px){
+ #labStudio .labBar>strong{display:none}
+}
+@media(max-width:720px){
+ #labStudio .labBar .labTabs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
+ #labStudio .labBar .labTabs button{grid-column:span 3;padding:1px 2px;white-space:normal}
+ #labStudio .labBar .labTabs button:nth-child(n+5){grid-column:span 4}
+}
 @media(orientation:landscape) and (max-height:540px) and (max-width:1100px){
  body:not(.show,.covering) #toolbar #supportMenu button{height:clamp(25px,calc(20dvh - 38px),40px)}
  #focusControls #supportMenu button{height:clamp(31px,calc(20dvh - 23px),43px)}

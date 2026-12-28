@@ -180,6 +180,9 @@ export function createCabin() {
   line(v=>wall(1,v),ink,.42);
   stripe(t=>wall(t,0),t=>wall(t,.069),ink,.32);
   stripe(t=>wall(t,.583),t=>dash(.136+.864*t,.1),mid,.39);
+  // The visibility study can extend just this panel to the other side
+  // of the cabin. The pedal brackets and steering column are driver-only.
+  const dashPanel={surface:faces.length,outline:outlines.length/3};
   // The pedal hanger fastens to the lower dash cross-member.
   const crossMember=(u,v)=>[mix(-.345,.315,u),.593+.056*v,.706+.024*v];
   surface(crossMember,ink,.52,18,2);
@@ -599,5 +602,5 @@ export function createCabin() {
     }
   }
   setOpacity(.32);
-  return {group,setOpacity,focus,roadAppearance};
+  return {group,setOpacity,focus,roadAppearance,dashPanel};
 }

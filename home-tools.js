@@ -13,7 +13,7 @@ export function installHomeTools({closeMenus}){
    </svg>Tools ${icon('down')}
   </button>
   <section id="toolsMenu" aria-labelledby="toolsButton" hidden>
-   <section id="toolsResearch"><h2>Research</h2></section>
+   <section id="toolsResearch" aria-label="Simulation tools"></section>
    <section id="toolsPresentation"><h2>Presentation</h2></section>
    <section id="toolsInfo"><h2>Information</h2></section>
   </section>`;

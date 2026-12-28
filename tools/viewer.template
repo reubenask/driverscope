@@ -74,25 +74,63 @@
  <button id="lowerPin" hidden title="Drag to move the footwell camera" aria-label="Move camera B, feet and pedals. Drag or use arrow keys.">B</button>
  <div id="toolbar">
   <div class="tool-box">
-   <button class="pill" id="viewButton" aria-expanded="false" aria-controls="viewMenu"><i data-icon="cube"></i><span>Orbit view</span><i data-icon="down"></i></button>
-   <div class="menu" id="viewMenu" hidden></div>
+   <button class="pill" id="viewButton" aria-expanded="false" aria-controls="viewMenu"><i data-icon="cube"></i><span>View</span><i data-icon="down"></i></button>
+   <div class="menu" id="viewMenu" role="group" aria-label="View controls" hidden>
+    <div class="viewRotation">
+     <button class="pill" id="spin" aria-label="Automatic 360 degree orbit" aria-pressed="false" title="Rotate continuously around the driver"><i data-icon="spin"></i><span>360°</span><span class="spinLabel">Auto-rotate</span></button>
+     <button id="viewClose" aria-label="Close view controls" title="Close view controls (Esc)"><i data-icon="close"></i></button>
+    </div>
+    <div class="viewGroups">
+     <button id="viewCamerasToggle" aria-expanded="false" aria-controls="viewCameras">Camera views<i data-icon="down"></i></button>
+     <button id="viewPartsToggle" aria-expanded="false" aria-controls="viewParts">Body close-ups<i data-icon="down"></i></button>
+    </div>
+    <div class="viewChoices" id="viewCameras" role="group" aria-labelledby="viewCamerasToggle" hidden>
+     <button id="openSplitView"><i data-icon="split"></i>Split view</button>
+    </div>
+    <div class="viewChoices" id="viewParts" role="group" aria-labelledby="viewPartsToggle" hidden></div>
+   </div>
   </div>
-  <button class="pill" id="spin" aria-label="Automatic 360 degree orbit" aria-pressed="false" title="Rotate continuously around the driver"><i data-icon="spin"></i><span>360°</span></button>
   <div class="tool-box" id="weatherBox">
    <button class="pill" id="weatherButton" title="Weather and lighting" aria-label="Weather and lighting" aria-expanded="false" aria-controls="weatherMenu"><i data-icon="weather"></i><span>Weather</span><i data-icon="down"></i></button>
    <section id="weatherMenu" aria-label="Weather and lighting" class="menu" hidden></section>
   </div>
   <div class="tool-box" id="supportBox">
-   <button class="pill" id="supportButton" data-short="Manual" aria-label="Driving mode, Manual" aria-expanded="false" aria-controls="supportMenu" title="Driving mode">
+   <button class="pill" id="supportButton" data-short="Manual" aria-label="Driver mode, Manual" aria-expanded="false" aria-controls="supportMenu" title="Driver mode">
     <i data-icon="tune"></i><span id="supportLabel">Manual</span><i data-icon="down"></i>
    </button>
-   <section class="menu" id="supportMenu" aria-label="Driving mode" hidden>
-    <h2>Driving mode</h2>
+   <section class="menu" id="supportMenu" aria-label="Driver mode" hidden>
+    <h2>Driver mode</h2>
     <button data-support="Manual" aria-pressed="true"><span>Manual</span><small>Driver steers and uses the pedals</small></button>
     <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and keeps both hands on the wheel.</small></button>
     <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed.</small></button>
     <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver keeps both hands on the wheel.</small></button>
-    <button id="openWarnings" aria-haspopup="dialog"><span><i data-icon="alert"></i>Warning lab</span><i data-icon="right"></i></button>
+   </section>
+  </div>
+  <div class="tool-box" id="alertBox" data-color="idle">
+   <button class="pill" id="alertButton" aria-label="Warnings" title="Warnings" aria-expanded="false" aria-controls="alertMenu">
+    <i data-icon="alert"></i><span>Warnings</span><i data-icon="down"></i>
+   </button>
+   <section class="menu" id="alertMenu" aria-label="Warnings in this drive" hidden>
+    <div class="grip-title">
+     <button id="alertActive" aria-label="Enable warnings" aria-pressed="true"><i aria-hidden="true"></i><span>Active</span></button>
+     <button id="alertSound" aria-label="Warning chime" title="Warning chime"></button>
+     <button id="alertPulse" aria-label="Pulsing warning light" title="Pulse warning and hazard lights"><i data-icon="pulse"></i></button>
+     <button id="alertClose" data-icon="close" aria-label="Close warning controls"></button>
+    </div>
+    <div id="alertSettings">
+     <h2>Seconds from hands off or looking away</h2>
+     <div id="alertTimes">
+      <label>Reminder<select id="alertFirst" aria-label="First warning, reminder in seconds"></select></label>
+      <label>Urgent<select id="alertSecond" aria-label="Second warning, urgent in seconds"></select></label>
+      <label>Take over<select id="alertThird" aria-label="Third warning, take over in seconds"></select></label>
+     </div>
+     <p id="alertTiming"></p>
+    </div>
+    <p id="alertInfo" role="status"></p>
+    <div class="alertChoices" role="group" aria-label="Simulate a lapse">
+     <button id="alertHands" aria-pressed="false"><i data-icon="hand"></i><span>Both hands off</span></button>
+     <button id="alertGaze" aria-pressed="false"><i data-icon="eye"></i><span>Look away</span></button>
+    </div>
    </section>
   </div>
   <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="viewer" aria-pressed="false" title="Enlarge the driver and hide side controls"><i data-icon="expand"></i><span>Expand driver</span></button>
@@ -105,25 +143,6 @@
     <div id="gripChoices" role="group" aria-label="Hand positions"></div>
     <button id="followGrip" aria-pressed="true" data-grip="timeline"><i data-icon="reset"></i>Follow timeline</button>
     <p>Manual positions stay selected until you choose Follow timeline.</p>
-   </section>
-  </div>
-  <div class="tool-box" id="alertBox" data-color="green" hidden>
-   <button class="pill" id="alertButton" aria-label="Warnings" title="Simulate driver warnings in this view (H)" aria-expanded="false" aria-controls="alertMenu">
-    <i data-icon="alert"></i><span>Warnings</span><i data-icon="down"></i>
-   </button>
-   <section class="menu" id="alertMenu" aria-label="Warnings in this drive" hidden>
-    <div class="grip-title"><h2>Warnings in this drive</h2><button id="alertClose" data-icon="close" aria-label="Close warning controls"></button></div>
-    <div class="alertChoices">
-     <button id="alertHands" aria-pressed="false"><i data-icon="hand"></i>Both hands off</button>
-     <button id="alertGaze" aria-pressed="false"><i data-icon="eye"></i>Look away</button>
-    </div>
-    <label for="alertDelay">Hands reminder<select id="alertDelay"><option value="5">5 s</option><option value="10">10 s</option></select></label>
-    <div class="alertChoices">
-     <button id="alertSound" aria-label="Warning chime"></button>
-     <button id="alertPulse" aria-label="Pulsing warning light" title="Blink warnings and hazard lights, or keep them steady"><i data-icon="pulse"></i>Pulse</button>
-    </div>
-    <p id="alertInfo">Gaze alerts start at 5 s. Ignore the warnings to see the system brake and turn on the hazard lights. Tap the clock to review events.</p>
-    <button id="alertLab" aria-haspopup="dialog">Explore timing in the warning lab<i data-icon="right"></i></button>
    </section>
   </div>
  </div>
@@ -310,28 +329,29 @@
   <p>Open <b>Tools</b> at the top right for labs, camera coverage, run history, CSV export, 4K presentation, the vehicle and help.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
-  <p>Choose <b>Orbit view → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
+  <p>Open <b>View → Body close-ups</b> to switch between body parts as the simulation plays. Select <b>Whole driver</b> to zoom back out. Tap the section name again to fold it, or use <b>View</b>, the × button or <kbd>Esc</kbd> to close the panel.</p>
+  <p>Choose <b>View → Camera views → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
   <p>Open <b>Tools → Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
-  <p>Choose <b>Orbit view → Split view</b> or tap <b>Split</b> in full screen to see the wheel and road from between the driver’s eyes while watching the upper body and feet. The top camera follows the head. Tap <b>Driver’s eye</b> to switch to the forward road alone. Tap <b>Road only</b> to return.</p>
+  <p>Choose <b>View → Camera views → Split view</b> or tap <b>Split</b> in full screen to see the wheel and road from between the driver’s eyes while watching the upper body and feet. The top camera follows the head. Tap <b>Driver’s eye</b> to switch to the forward road alone. Tap <b>Road only</b> to return.</p>
   <p>For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
   <p>Drag the horizontal divider up or down to resize the top view. Double-tap it to reset the layout. With the divider selected, use <kbd>↑</kbd> and <kbd>↓</kbd> to adjust it or <kbd>Home</kbd> to reset.</p>
   <p>Drag, pinch or use <b>360°</b> in either lower view to move just that camera. Double-tap a view to reset its angle. Tap <b>Single</b> to return to the previous view.</p>
   <p>Tap the arrow beside <b>Tracking</b> to choose lines and markers for the current view. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
   <p>Tap the scene to dismiss the picker, then tap to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
   <p>Tap the DriverScope logo to open the home view and restart the simulation.</p>
-  <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use <b>Inspect</b> on the left while playing or paused. Press <kbd>R</kbd> to return to Orbit view.</p>
+  <p>Pinch or scroll to zoom. Choose <b>View → 360° Auto-rotate</b> for automatic rotation and drag to stop. Use <b>Inspect</b> on the left while playing or paused. Press <kbd>R</kbd> to return to Orbit view.</p>
   <p>Open <b>Driver signals</b> on the right or press <kbd>D</kbd> to see live readings. <b>Expand driver</b> hides both side panels. <b>Restore view</b> brings them back as you left them.</p>
   <p>The settings icon beside the tracking legend opens <b>Layers</b>. The icon stays available when tracking is off.</p>
   <p>Click a legend item to hide its line. Click again to restore it. Teal shows the gaze target, amber shows head direction and dashed yellow lines follow each leg. Toggle all marks under <b>Layers → Tracking overlays</b> or press <kbd>T</kbd>.</p>
  </details>
  <details><summary>Driving modes, eyes, hands and pedals</summary>
-  <p>Open <b>Manual</b> in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
+  <p>Open the mode button (initially <b>Manual</b>) in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
   <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking restores earlier events. Editing a control in the past replaces later events. Sound and Pulse can be switched off independently.</p>
-  <p>Without a response, the system brakes after 25 seconds with both hands off (30 seconds with the longer reminder) or 18 seconds looking away. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
+  <p>Set the reminder, urgent warning and takeover request in <b>Warnings</b>. All three timers start when the driver loses contact with the wheel or looks away. The defaults are 3, 5 and 10 seconds. With no response, simulated braking starts 5 seconds after the takeover request. Older warning replay links keep their original timing. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
   <p>Amber hazard lights start with emergency braking and continue at standstill. Choose <b>Hands</b> to see the two light strips on the steering wheel. They blink with the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Restart clears the exercise.</p>
-  <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. The <b>Warning lab</b> offers separate timing examples. All warning and braking behaviour is simulated.</p>
+  <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. Open <b>Tools → Labs → Warnings</b> for separate timing examples and trials. All warning and braking behaviour is simulated.</p>
   <p>Small posture changes, breathing, contact, braking motion and light reflections are illustrative animation. They do not measure physical forces, perception or fatigue.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>

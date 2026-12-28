@@ -106,8 +106,8 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
   }else{
    setSplit(false);
    graphics.hidden=false;
-   get('gripBox').after(get('alertBox'));
    for(const {node,slot} of moved)slot.replaceWith(node);
+   get('supportBox').after(get('alertBox'));
    moved.length=0;
    viewer.setAttribute('aria-label',label);
   }

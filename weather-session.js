@@ -134,10 +134,9 @@ export function createWeatherSession({base,activate,stop,jump,close,clock}){
    displayed=label+at+settings.period;
    $('wxNow').textContent=label+' · '+settings.period;
    $('wxElapsed').textContent=at+' / '+stamp(run.duration);
-   $('weatherButton').querySelector('span').textContent=settings.period+' · '+label;
    $('weatherButton').querySelector('i').innerHTML=icon(conditions.includes(label)?'wx'+label:'weather');
-   $('weatherButton').setAttribute('aria-label','Continuous drive · '+settings.period+' · '+label);
-   $('weatherButton').title=label+' · '+run.duration/60+' min continuous drive';
+   $('weatherButton').setAttribute('aria-label','Weather · Continuous drive · '+settings.period+' · '+label);
+   $('weatherButton').title=settings.period+' · '+label+' · '+run.duration/60+' min continuous drive';
   }
   if(!panel.open||$('weatherMenu').hidden)return;
   seek.value=elapsed;

@@ -180,6 +180,8 @@ async function inspect(){
  await shot('rotated');
  await tap('#bodyButton');await tap('#bodyMenu [data-body=hands]');
  await el('body[data-view=hands]').waitFor({state:'attached'});
+ assert.ok(await el('#bodyMenu').isVisible());
+ await tap('#bodyButton');
  // The picker updates before the 570 ms camera transition finishes.
  // Compare successive flashes from the same settled projection.
  await p.evaluate(()=>new Promise(done=>{

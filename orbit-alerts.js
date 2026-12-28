@@ -1,21 +1,25 @@
 import {icon} from './icons.js';
 import {speedLabel} from './orbit-stop.js';
-import {warningThresholds} from './warning-study.js';
+import {inDriveThresholds} from './orbit-monitor.js';
 import {warningChime,pulseIntensity} from './warning-chime.js';
 
 const $=id=>document.getElementById(id);
 const write=(node,value)=>{if(node.textContent!==value)node.textContent=value};
 const actions=['hands','gaze'];
+const defaults=[3,5,10];
 const colors={monitor:'blue',request:'amber',escalated:'red',direct:'red'};
 export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,journal}){
  const box=$('alertBox'),banner=$('orbitWarning'),lamp=$('alertLamp');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let hands=false,gaze=false;
- const delay=$('alertDelay'),respond=$('alertRespond');
- const info=$('alertInfo'),explanation=info.textContent;
+ const respond=$('alertRespond'),active=$('alertActive'),info=$('alertInfo');
+ const fields=['alertFirst','alertSecond','alertThird'].map($);
+ const tests=box.querySelector('.alertChoices');
+ let warnings=true,timing=defaults,lastControls;
  let enabled=false,warning,taking,previous,stopped=false,stop=null,flashStart=null;
  const sound=warningChime((on,available)=>{
-  $('alertSound').innerHTML=icon(on?'sound':'mute')+(available?'Sound':'Unavailable');
+  $('alertSound').innerHTML=icon(on?'sound':'mute');
+  $('alertSound').title=available?(on?'Mute warning chime':'Enable warning chime'):'Sound unavailable';
   $('alertSound').disabled=!available;
   $('alertSound').setAttribute('aria-pressed',String(on));
  });
@@ -34,44 +38,88 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   if(!$('alertSound').disabled&&muted!==!!prefs.muted)sound.toggle();
   lighting();
  }
- function labParams(){
-  const trigger=warning?.trigger??(gaze?'gaze':'hands');
-  return new URLSearchParams({trigger,delay:gaze?'5':delay.value});
+ // Only expose increasing deadlines. The user can set any whole-second
+ // sequence up to 30 seconds, without typing numbers or submitting a form.
+ for(const field of fields){
+  field.onchange=()=>{
+   const next=fields.map(f=>+f.value);
+   journal.command(clock(),'timing',next);refresh();
+  };
  }
- delay.onchange=()=>{journal.command(clock(),'delay',+delay.value);refresh()};
+ active.onclick=()=>{
+  if(playing()&&!warnings&&enabled)sound.unlock();
+  journal.command(clock(),'warnings',!warnings);
+  if(warnings)sound.silence();
+  refresh();
+ };
  $('alertClose').onclick=dismiss;
- $('alertLab').onclick=()=>$('openWarnings').click();
  function dismiss(){
   closeMenus();$('alertButton').focus({preventScroll:true});
  }
  function controls(){
+  const key=[enabled,warnings,timing,hands,gaze,warning?.trigger,warning?.phase,!!stop,stopped,taking].join('|');
+  if(key===lastControls)return;
+  lastControls=key;
+  const held=hands||gaze||!!warning;
+  const busy=!!stop||taking!=null;
+  const locked=busy||held;
+  active.disabled=busy;
+  active.setAttribute('aria-pressed',String(warnings));
+  const status=!warnings?'Off':!enabled||stopped?'Standby':'Active';
+  write(active.querySelector('span'),status==='Standby'?'On · Standby':status);
+  box.dataset.status=status;
+  $('alertButton').title='Warnings · '+status;
+  $('alertButton').setAttribute('aria-label','Warnings, '+status);
+  const legacy=!timing&&locked;
+  const limits=inDriveThresholds(warning?.trigger??(gaze?'gaze':'hands'),5,timing??(legacy?null:defaults));
+  $('alertSettings').hidden=!warnings;
+  $('alertTimes').hidden=legacy;
+  const values=timing??defaults;
+  fields.forEach((f,i)=>{
+   const low=i?values[i-1]+1:1,high=i===2?30:values[i+1]-1;
+   if(f.options.length!==high-low+1||+f.options[0]?.value!==low){
+    f.replaceChildren(...Array.from({length:high-low+1},(_,n)=>new Option((low+n)+' s',String(low+n))));
+   }
+   f.value=values[i];
+   f.disabled=locked;
+  });
+  write($('alertTiming'),legacy?'Replay · Reminder '+limits.first+' s, urgent '+limits.escalation+' s, braking '+limits.intervention+' s.':
+   'Without a response, braking starts at '+limits.intervention+' s.');
   $('alertHands').setAttribute('aria-pressed',String(hands));
   $('alertGaze').setAttribute('aria-pressed',String(gaze));
-  delay.disabled=hands||gaze||!!warning||!!stop;
-  $('alertHands').disabled=$('alertGaze').disabled=stopped||!!stop||taking!=null;
-  write(info,stopped?'Drive stopped. Restart playback to try a warning.':stop?
-   'The system is braking. Taking the wheel returns steering to the driver while braking continues.':explanation);
+  write($('alertHands').querySelector('span'),hands?'Return hands':'Both hands off');
+  write($('alertGaze').querySelector('span'),gaze?'Look ahead':'Look away');
+  tests.hidden=!enabled||busy||stopped||(!warnings&&!held)||warning?.phase==='direct';
+  $('alertHands').disabled=!warnings&&!hands;
+  $('alertGaze').disabled=!warnings&&!gaze;
+  write(info,stopped?'Restart the drive to try a warning.':stop?'Emergency braking is in progress.':
+   !warnings?'Warnings are off for this drive.':!enabled?'Choose Steering Support or Combined Support to try a warning.':
+   taking!=null?'Returning control to the driver.':warning?.phase==='direct'?'Take over on the main screen to resume steering.':
+   held?'Respond before changing the times.':'Try a warning');
  }
  function reset(){
   sound.silence();warning=taking=previous=stop=null;stopped=hands=gaze=false;
   flashStart=null;delete banner.dataset.hazards;
   respond.hidden=respond.disabled=false;
   banner.hidden=true;box.dataset.color='green';
+  lastControls=null;
   controls();
  }
  function mode(active){
   enabled=active;
-  box.hidden=!active;
   $('gripBox').hidden=active;
-  if(active&&playing())sound.unlock();
+  if(active&&warnings&&playing())sound.unlock();
+  controls();
  }
  function simulate(id,initial=false,inspectStop=false){
   if(!enabled||stop||stopped||!actions.includes(id)||taking!=null)return;
-  if(playing())sound.unlock();
+  if(playing()&&warnings)sound.unlock();
+  // Old shared exercises keep their original clock until a fresh example.
+  if(!initial&&!timing&&!hands&&!gaze&&!warning)journal.command(clock(),'timing',defaults);
   journal.command(clock(),id,!(id==='hands'?hands:gaze),inspectStop||!initial&&!playing());
   if(!initial)dismiss();
   refresh();
-  return inspectStop?warningThresholds(id,+delay.value).intervention+5:null;
+  return inspectStop?inDriveThresholds(id,5,journal.current.timing).intervention+5:null;
  }
  $('alertHands').onclick=()=>simulate('hands');
  $('alertGaze').onclick=()=>simulate('gaze');
@@ -82,8 +130,8 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  };
  function update(frame){
   const was=stop;
-  ({warning,stop,taking,hands,gaze}=frame);
-  if(was&&!stop||!enabled&&!stop){
+  ({warning,stop,taking,hands,gaze,warnings,timing}=frame);
+  if(was&&!stop||(!enabled||!warnings)&&!stop){
    if(was||previous||!banner.hidden){
     sound.silence();previous=flashStart=null;
     delete banner.dataset.hazards;banner.hidden=true;box.dataset.color='green';
@@ -91,11 +139,10 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
    }
   }
   stopped=frame.signals.speed<=0;
-  if(+delay.value!==frame.delay)delay.value=String(frame.delay);
   controls();
  }
  function syncPlay(){
-  if(playing()&&enabled)sound.unlock();
+  if(playing()&&enabled&&warnings)sound.unlock();
   else sound.silence();
  }
  // Keep a single real-time flasher across takeover, pause and brake hold.
@@ -139,7 +186,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  }
  function paint(s){
   if(stop){paintStop(s);return}
-  if(!enabled)return;
+  if(!enabled||!warnings)return;
   if(stopped){
    sound.silence();previous=null;banner.hidden=true;box.dataset.color='idle';return;
   }
@@ -152,7 +199,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
    previous=null;sound.silence();return;
   }
   const {trigger,phase,age,first,elapsed}=warning??{
-   trigger:queued,phase:'monitor',age:0,first:queued==='hands'?+delay.value:5,elapsed:0
+   trigger:queued,phase:'monitor',age:0,first:timing?.[0]??5,elapsed:0
   };
   const manualCue=trigger==='hands',direct=phase==='direct';
   const id=trigger+phase;
@@ -181,11 +228,12 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.silence()});
  window.addEventListener('pagehide',sound.silence);
  lighting();
- return {mode,reset,simulate,syncPlay,update,hazards,paint,restoreSettings,labParams,silence:sound.silence,
+ return {mode,reset,simulate,syncPlay,update,hazards,paint,restoreSettings,silence:sound.silence,
+  settings(legacy){return {warnings,timing:legacy?null:timing??defaults}},
   get stop(){return stop},
   get label(){
    if(stop)return stopped?'Vehicle stopped':'Emergency stop';
-   if(!enabled||stopped)return '';
+   if(!enabled||!warnings||stopped)return '';
    if(warning?.phase==='direct')return 'Take control';
    return gaze?'Looking away':hands?'Both hands off':'';
   }};

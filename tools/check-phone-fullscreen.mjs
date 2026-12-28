@@ -152,7 +152,9 @@ async function check(width,height,signals){
  else await page.setViewportSize({width:height,height:width});
  await el('body.phone-focus').waitFor({state:'detached'});
  await paint();
- await reachable(['#full','#time','#play','#spin','#supportButton']);
+ await reachable(['#full','#time','#play','#viewButton','#supportButton','#alertButton']);
+ assert.ok(await el('#spin').isHidden());
+ await tap('#viewButton');await reachable(['#viewMenu #spin']);await tap('#viewButton');
  for(const s of ['body > header','body > footer','.parts','#graphics'])assert.ok(await el(s).isVisible(),s+' missing after exit');
  assert.equal(await el('#signals').isVisible(),signals);
  assert.ok(await el('#tracking').isChecked(),'Normal tracking was lost');

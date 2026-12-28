@@ -78,7 +78,6 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
    const label=settings&&conditionLabel(settings);
    main.querySelector('i').innerHTML=icon(!settings?'weather':conditions.includes(label)&&label!=='Clear'?'wx'+label:'sky'+period);
    const prefix=mode==='Trace'?(side||'Replay')+' · ':'';
-   main.querySelector('span').textContent=mode==='Studio'?'Weather':prefix+period+(mode==='Fixed'?' · '+label:'');
    main.title='Weather and lighting · '+prefix+period+(label?' · '+label:'');
    main.setAttribute('aria-label',main.title);
    document.body.classList.toggle('outdoor',!!settings);

@@ -4,6 +4,7 @@ import {createIllustration,postureFit} from './posture-illustration.js';
 import {configurations,postureAt,periodSummary,studyCSV,phases,phaseAt} from './posture-study.js';
 import {eyeTest,visibilityState} from './driver-visibility.js';
 import {createEyeStudy} from './driver-visibility-view.js';
+import {createGazeView} from './gaze-view.js';
 import {createSignalExperiment} from './signal-experiment.js';
 
 const $=id=>document.getElementById(id);
@@ -48,6 +49,14 @@ function contents(){
   <button id="exClose" aria-label="Close Experimental" title="Return to simulation (Esc)">${icon('close')}</button>
  </div>
  <div class="exTabs" role="group" aria-label="Experiments">${Object.entries(pages).map(([id,[label,symbol]])=>`<button data-expage="${id}">${icon(symbol)}${label}</button>`).join('')}</div>
+ <div id="exVisibilityBar" hidden>
+  <div class="exGroup" role="group" aria-label="Driver visibility study">
+   <button id="exSightMode" aria-pressed="true">${icon('cone')}Sightlines</button>
+   <button id="exGazeMode" aria-pressed="false">${icon('focus')}Gaze analysis</button>
+  </div>
+  <div id="gzTools" hidden></div>
+ </div>
+ <div id="gzLab" hidden></div>
  <div class="exScroll">
  <div class="exBody">
   <section class="exMain">
@@ -210,6 +219,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  const pressed=(key,value)=>all('[data-'+key+']').forEach(b=>b.setAttribute('aria-pressed',b.getAttribute('data-'+key)===String(value)));
  const bind=(key,handler)=>all('[data-'+key+']').forEach(b=>b.onclick=()=>handler(b.getAttribute('data-'+key)));
  const scene=orbitExperiment(stage);
+ let gaze,analysing=false;
  let page='posture',slot=1,configs=configurations(),time=31.6,minutes=15,interval=30,speed=.5;
  let renderDiagram,signals,previous=0,playing=false,dirty=true,savedView;
  const active=()=>configs[slot];
@@ -274,20 +284,37 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  }
  function scrub(t){play(false);time=Math.min(38,Math.max(30,t));dirty=true}
  function rate(s){speed=s;set('exRate',speed+'×')}
- function select(which){
+ function select(which,study,at){
   const wasPeriod=page==='period';
-  if(page==='driver'||page==='visibility')scene.exit();
+  if(analysing)gaze.exit();
+  else if(page==='driver'||page==='visibility')scene.exit();
   page=which;modal.dataset.page=page;
   const period=page==='period',twin=page==='signals',fit=page==='fit',visible=page==='visibility',driver=page==='driver'||visible;
+  analysing=visible&&study==='gaze';
+  modal.classList.toggle('analysing',analysing);
+  show('exVisibilityBar',visible);show('gzTools',analysing);show('gzLab',analysing);
+  modal.querySelector('.exScroll').hidden=analysing;
+  $('exSightMode').setAttribute('aria-pressed',!analysing);
+  $('exGazeMode').setAttribute('aria-pressed',analysing);
+  const reset=analysing?'Reset gaze replay and both cameras':'Reset both setups';
+  $('exReset').setAttribute('aria-label',reset);$('exReset').title=reset;
+  pressed('expage',page);
+  $('exExport').disabled=false;
+  if(analysing){
+   play(false);
+   $('exExport').title='Export the full 38-second simulated gaze trace';
+   $('exExport').setAttribute('aria-label','Export simulated gaze CSV');
+   $('exExport').querySelector('span').textContent='Gaze ';
+   gaze??=createGazeView(stage);
+   gaze.enter(at);return;
+  }
   show('exEyeControls',visible);show('exBlockers',visible);
   show('exSupport',!visible);
-  $('exExport').disabled=false;
   $('exExport').title=visible?'Export the active eye position and all 24 rays at this frame':'Export both posture setups and the stop sequence';
   $('exExport').setAttribute('aria-label',visible?'Export sightlines CSV':'Export posture CSV');
   $('exExport').querySelector('span').textContent=visible?'Sightlines ':'Posture ';
   if(period)play(false);
   set('exHeading',pages[page][2]);set('exHint',pages[page][3]);
-  pressed('expage',page);
   show('exDiagram',!period&&!twin&&!driver);show('exStage',driver);
   show('exSignals',twin);show('exSources',twin);show('exAdjust',!twin);
   show('exPeriod',period);show('exDuration',period);show('exPlayback',!period);show('exReadings',!period&&!twin);
@@ -309,6 +336,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
   if(wasPeriod||period)previous=performance.now();
  }
  function draw(now){
+  if(analysing){gaze.tick(now);return}
   if(playing){
    if(!document.hidden)time=Math.min(38,time+Math.max(0,Math.min((now-previous)/1000,.25))*speed);
    if(time>=38)play(false);
@@ -348,7 +376,9 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  $('exTurn').oninput=e=>{trials[slot].turn=e.target.valueAsNumber;controls()};
  $('exEyeHeight').oninput=e=>{trials[slot].height=e.target.valueAsNumber;controls()};
  bind('slot',v=>{slot=+v;controls()});
- bind('expage',select);
+ bind('expage',which=>{if(which!==page)select(which)});
+ $('exGazeMode').onclick=()=>{if(!analysing)select('visibility','gaze')};
+ $('exSightMode').onclick=()=>{if(analysing)select('visibility')};
  bind('moment',v=>scrub(+v));
  bind('interval',v=>{interval=+v;controls()});
  bind('pad',v=>{active().supportType=v;controls()});
@@ -373,23 +403,26 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  $('exScrub').oninput=e=>scrub(+e.target.value);
  $('exRate').onclick=()=>{const rates=[.25,.5,1,2];rate(rates[(rates.indexOf(speed)+1)%rates.length])};
  $('exReset').onclick=()=>{
+  if(analysing){gaze.reset();return}
   configs=configurations();trials=[eyeTest(),eyeTest()];minutes=15;interval=30;slot=1;
   scrub(31.6);rate(.5);signals?.reset();controls();
   if(page==='driver'||page==='visibility')$('exSide').click();
  };
  $('exExport').onclick=()=>{
   const visible=page==='visibility';
-  if(visible){play(false);draw(performance.now())}
-  const data=visible?scene.csv():studyCSV(configs,minutes,interval);
+  if(visible&&!analysing){play(false);draw(performance.now())}
+  const data=analysing?gaze.csv():visible?scene.csv():studyCSV(configs,minutes,interval);
   if(!data)return;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
-  a.download=visible?'DriverScope-simulated-sightlines.csv':'DriverScope-simulated-postures.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  a.download='DriverScope-simulated-'+(analysing?'gaze':visible?'sightlines':'postures')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  };
  function close(){
   if(!modal.open)return;
-  scene.exit();play(false);modal.close();onClose();
-  $('experimental').focus({preventScroll:true});
+  if(analysing){gaze.exit();analysing=false}
+  else scene.exit();
+  play(false);modal.close();onClose();
+  $('toolsButton').focus({preventScroll:true});
  }
  $('exClose').onclick=close;
  $('openSync').onclick=()=>{
@@ -401,16 +434,18 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  modal.onclick=e=>{if(e.target===modal){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()}};
  return {
   get active(){return modal.open},
-  open(which,at){
+  open(which,at,study){
    savedView=onOpen();modal.showModal();
-   if(at!==null&&at!==undefined&&Number.isFinite(+at)&&+at>=30&&+at<=38)time=+at;
-   play(false);select(Object.hasOwn(pages,which)?which:'posture');
+   if(!(which==='visibility'&&study==='gaze')&&at!=null&&Number.isFinite(+at)&&+at>=30&&+at<=38)time=+at;
+   play(false);select(Object.hasOwn(pages,which)?which:'posture',study,at);
    modal.querySelector('[data-expage][aria-pressed=true]').focus({preventScroll:true});
    draw(performance.now());
   },
   tick:draw,
   key(e){
+   if(analysing&&gaze.key(e))return;
    if(e.key==='Escape'){e.preventDefault();close();return}
+   if(analysing)return;
    if(page==='period'||e.target.tagName==='INPUT')return;
    if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();toggle()}
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();scrub(time+(e.key==='ArrowLeft'?-.05:.05))}

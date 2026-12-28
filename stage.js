@@ -204,13 +204,13 @@ export async function buildStage(canvas,viewer,report=()=>{}){
      f0:Math.tan(camera.fov*Math.PI/360),f1:Math.tan(fov*Math.PI/360)};
   }
  }
- let surfaceHeight,surfaceWidth,top=0;
+ let surfaceHeight,surfaceWidth,top=0,left=0;
  function resize(frame){
   const oldFit=width?fit(view,width,height):0;
   const wasPhone=phone;
   if(!frame?.capture)phone=frame?.phone??phone;
   width=Math.max(1,frame?.width||viewer.clientWidth);height=Math.max(1,frame?.height||viewer.clientHeight);
-  surfaceHeight=frame?.h||canvas.clientHeight;top=frame?.top||0;
+  surfaceHeight=frame?.h||canvas.clientHeight;top=frame?.top||0;left=frame?.left||0;
   const ratio=frame?.scale||Math.min(devicePixelRatio,4);
   surfaceWidth=frame?.w||canvas.clientWidth;
   if(canvas.width!==Math.floor(surfaceWidth*ratio)||canvas.height!==Math.floor(surfaceHeight*ratio)||renderer.getPixelRatio()!==ratio)
@@ -325,8 +325,8 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   cabin.roadAppearance(weather,view==='cockpit');
   wheel.setSteer(pose.steer,weather?.wheelTest||weather?.hazardsOn);
   updateGroom?.();updateHandShadows();
-  renderer.setScissorTest(false);renderer.setViewport(0,surfaceHeight-top-height,width,height);renderer.clear();
-  renderer.setScissor(0,surfaceHeight-top-height,width,height);renderer.setScissorTest(true);
+  renderer.setScissorTest(false);renderer.setViewport(left,surfaceHeight-top-height,width,height);renderer.clear();
+  renderer.setScissor(left,surfaceHeight-top-height,width,height);renderer.setScissorTest(true);
   const back=T.MathUtils.smoothstep((controls.target.z-camera.position.z)/Math.max(.01,camera.position.distanceTo(controls.target)),.40,.94);
   backrest(back);
   // Always refresh a moving pose, but reuse its map while orbiting a still.
@@ -340,7 +340,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    // subject scale, projection for picking, and the independent inset feeds.
    renderer.setScissor(0,0,surfaceWidth,surfaceHeight);
    renderer.setViewport(0,0,surfaceWidth,surfaceHeight);
-   camera.setViewOffset(width,height,0,-top,surfaceWidth,surfaceHeight);
+   camera.setViewOffset(width,height,-left,-top,surfaceWidth,surfaceHeight);
    scene.add(weather.group);
    try{renderer.render(scene,camera)}
    finally{scene.remove(weather.group);camera.clearViewOffset()}

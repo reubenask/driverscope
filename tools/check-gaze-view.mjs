@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,readFileSync} from 'node:fs';
+import {studioBrowser} from './studio.mjs';
+
+const root=process.env.PREVIEW_URL||new URL('../DriverScope.html',import.meta.url);
+const dir='tools/.checks/gaze-view/';
+mkdirSync(dir,{recursive:true});
+const browser=await studioBrowser();
+const panes=['gzDriver','gzObserver'];
+const delta=(a,b)=>a.reduce((s,n,i)=>s+Math.abs(n-b[i]),0)/a.length;
+
+async function check(phone){
+ const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1366,height:840},
+  hasTouch:phone,isMobile:phone,deviceScaleFactor:1,reducedMotion:'reduce'});
+ const touch=phone?await page.context().newCDPSession(page):null;
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|shader error/i.test(m.text()))errors.push(m.text())});
+ page.setDefaultTimeout(15000);
+ const el=s=>page.locator(s);
+ const paint=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+ const activate=async s=>{if(phone)await el(s).tap();else await el(s).click();await paint()};
+ const shot=name=>page.screenshot({path:dir+page.viewportSize().width+'-'+name+'.png',scale:'css'});
+ const clock=()=>el('#gzStage').evaluate(e=>Number(e.dataset.time));
+ const advancing=t=>page.waitForFunction(t=>Number(document.getElementById('gzStage').dataset.time)>t+.05,t);
+ async function seek(t){
+  await el('#gzScrub').fill(String(t));await paint();
+  assert.equal(await clock(),t,'3D scene did not seek to '+t);
+ }
+ async function layout(){
+  const {width,height}=page.viewportSize();
+  const [a,b]=await Promise.all(panes.map(id=>el('#'+id).boundingBox()));
+  assert.ok(a&&b&&[a,b].every(r=>r.width>110&&r.height>90),'Both panes must have usable dimensions');
+  const pair=a.x+a.width<=b.x+1&&Math.abs(a.y-b.y)<2;
+  const stack=a.y+a.height<=b.y+1;
+  assert.ok(pair||(width<height&&stack),'Expected adjacent views at '+width+'×'+height);
+  const blocked=await page.evaluate(ids=>ids.filter(id=>{
+   const e=document.getElementById(id),r=e.getBoundingClientRect();
+   return r.width<12||r.height<10||r.left< -1||r.top< -1||r.right>innerWidth+1||r.bottom>innerHeight+1||
+    !e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+  }),[...panes,'gzScrub','gzPlay','exClose']);
+  assert.deepEqual(blocked,[],'Clipped or covered controls at '+width+'×'+height+': '+blocked.join(', '));
+  assert.ok(await el('#experiments').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Modal has horizontal overflow');
+ }
+ // Sample the two WebGL viewports directly. Moving an HTML gaze marker
+ // or changing a readout alone cannot pass the independent camera tests.
+ async function frames(){
+  const images=await page.evaluate(ids=>{
+   const source=document.querySelector('#gzStage #webgl'),base=source.getBoundingClientRect();
+   const sx=source.width/base.width,sy=source.height/base.height;
+   const c=document.createElement('canvas');c.width=96;c.height=64;
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   return ids.map(id=>{
+    const r=document.getElementById(id).getBoundingClientRect();
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.drawImage(source,(r.x-base.x)*sx,(r.y-base.y)*sy,r.width*sx,r.height*sy,0,0,c.width,c.height);
+    return btoa(String.fromCharCode(...ctx.getImageData(0,0,c.width,c.height).data));
+   });
+  },panes);
+  return images.map((v,i)=>{
+   const bytes=Buffer.from(v,'base64');
+   assert.ok(new Set(bytes).size>40,'Blank viewport '+panes[i]);
+   return bytes;
+  });
+ }
+ async function drag(index){
+  const r=await el('#'+panes[index]).boundingBox(),x=r.x+r.width*.43,y=r.y+r.height*.54;
+  const dx=Math.min(r.width*.19,r.height*.14);
+  if(touch){
+   for(let i=0;i<=5;i++)await touch.send('Input.dispatchTouchEvent',{
+    type:i?'touchMove':'touchStart',touchPoints:[{x:x+dx*i/5,y,id:1}]
+   });
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{
+   await page.mouse.move(x,y);await page.mouse.down();
+   await page.mouse.move(x+dx,y,{steps:5});await page.mouse.up();
+  }
+  await paint();
+ }
+ try{
+  const link=phone?'?experiment=visibility&study=gaze&time=5.45':'?view=torso&time=12.34';
+  await page.goto(new URL(link,root).href,{timeout:90000});
+  await el('body[data-ready=yes]').waitFor({state:'attached',timeout:90000});
+  if(!phone){
+   await activate('#toolsButton');await activate('#experimental');await activate('[data-expage=visibility]');
+   assert.ok(await el('#exScrub').isVisible());
+   await el('#exScrub').fill('32.52');await paint();
+   await activate('#exGazeMode');
+  }
+  await el('#gzStage[data-time] #webgl').waitFor();await paint();
+  assert.equal(await el('#experiments').getAttribute('data-page'),'visibility');
+  assert.ok(await el('#exScrub').isHidden());
+  assert.deepEqual(await el('#gzScrub').evaluate(e=>[+e.min,+e.max,+e.step]),[0,38,.01]);
+  if(phone)assert.equal(await clock(),5.45,'Deep link did not preserve the glance time');
+  await layout();await shot('entry');
+  await seek(3.9);
+  const road=await frames();await shot('road');
+  await seek(3.91);const adjacent=await frames();
+  await seek(3.9);const replay=await frames();
+  for(const i of [0,1]){
+   assert.ok(delta(road[i],adjacent[i])<6,panes[i]+' jumped between adjacent road frames');
+   assert.ok(delta(road[i],replay[i])<.3,panes[i]+' failed to restore the previous frame');
+  }
+  const marks=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#gzStage .enOverlay'),c=>{
+   const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+   return bytes.some((v,i)=>i%4===3&&v>0);
+  }));
+  assert.deepEqual(await marks(),[true,true]);
+  await activate('#gzOptions');
+  await el('#gzStrength').fill('0');await paint();
+  assert.deepEqual(await marks(),[false,false]);
+  await el('#gzStrength').fill('50');await paint();
+  await activate('#gzOptions');
+  assert.equal(await clock(),3.9);
+  assert.deepEqual(await marks(),[true,true]);
+  await seek(17.55);
+  assert.match(await el('#gzGaze').innerText(),/down/);
+  await seek(4.21);
+  assert.equal(await el('#gzFix').innerText(),'—');
+  await shot('transition');
+  await seek(5.45);
+  const mirror=await frames();
+  assert.ok(delta(road[0],mirror[0])>.5,'Driver’s view failed to follow the scripted mirror check');
+  // The observer stays fixed, and most of its pixels are stationary cabin.
+  // Compare just the head in the two known starting camera projections.
+  const head=bytes=>bytes.filter((_,i)=>{
+   const x=(i>>2)%96,y=Math.floor(i/(96*4));
+   return x>=23&&x<=40&&(phone?y>=25&&y<=31:y>=10&&y<=27);
+  });
+  const change=delta(head(road[1]),head(mirror[1]));
+  console.log('Observer head change',change.toFixed(2));
+  assert.ok(change>3,'Observer head failed to follow the scripted mirror check');
+  await activate('#gzMap');
+  assert.equal(await clock(),5.45,'Changing the mapping moved the playhead');
+  await shot('rearview');
+  if(!phone){
+   const request=page.waitForEvent('download');await activate('#exExport');
+   const [header,...rows]=readFileSync(await (await request).path(),'utf8').trim().split(/\r?\n/);
+   const field=(i,key)=>rows[i].split(',')[header.split(',').indexOf(key)];
+   assert.equal(rows.length,3800);
+   assert.equal(field(545,'source'),'simulation');
+   assert.match(field(545,'area'),/rearview/i);
+   assert.ok(field(545,'fixation_id')&&field(545,'visit_id'));
+   assert.ok(field(222,'blink_id'));
+   assert.ok(field(2684,'closure_id')&&!field(2684,'visit_id')&&!field(2684,'fixation_id'));
+  }
+  await seek(2.22);await shot('blink');
+  assert.deepEqual(await marks(),[false,false]);
+  await seek(17.55);await shot('instruments');
+  await seek(26.84);await shot('closed');
+  assert.deepEqual(await marks(),[false,false]);
+  assert.match(await el('#experiments').innerText(),/closed|closure|unavailable/i);
+  await seek(38);await seek(0);
+  if(phone){
+   await activate('#gzPlay');await advancing(0);
+   await page.setViewportSize({width:844,height:390});await paint();await layout();
+   await advancing(await clock());await activate('#gzPlay');
+   await seek(0);await shot('landscape');
+  }
+  for(const i of [0,1]){
+   const before=await frames();await drag(i);const after=await frames();
+   assert.ok(delta(before[i],after[i])>1,'Drag failed on '+panes[i]);
+   assert.ok(delta(before[1-i],after[1-i])<.3,'Drag also moved '+panes[1-i]);
+   assert.equal(await clock(),0,'Drag changed paused time');
+  }
+  await activate('#gzPlay');await advancing(0);
+  await activate('#gzExpand');
+  const enlarged=await clock();await advancing(enlarged);
+  await activate('#gzExpand');
+  for(const i of [0,1]){
+   await drag(i);await advancing(await clock());
+  }
+  await shot('playing');await activate('#gzPlay');
+  const stopped=await clock();await paint();assert.equal(await clock(),stopped);
+  await activate('#exReset');
+  assert.equal(await clock(),0);
+  assert.equal(await el('#gzMap').getAttribute('aria-pressed'),'false');
+  assert.equal(await el('#gzRate').textContent(),'1×');
+  await activate('#exSightMode');
+  await el('#exStage #webgl').waitFor();
+  assert.match(await el('#exBlockers').textContent(),/clear/);
+  if(!phone)assert.equal(await el('#exScrub').inputValue(),'32.52','Gaze altered the sightline clock');
+  await activate('#exGazeMode');await activate('#exClose');
+  await el('main #webgl').waitFor();assert.ok(await el('#experiments').isHidden());
+  if(!phone){
+   assert.equal(await el('#time').inputValue(),'12.34');
+   assert.equal(await el('body').getAttribute('data-view'),'torso');
+  }
+  assert.deepEqual(errors,[]);
+  console.log(phone?'Phone':'Desktop','Gaze views, seeking, independent camera drags, playback and return passed');
+ }catch(error){
+  console.error(errors);await shot('failure').catch(()=>{});throw error;
+ }finally{await page.close()}
+}
+try{await check(false);await check(true)}finally{await browser.close()}

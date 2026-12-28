@@ -81,6 +81,7 @@ try{
  assert.ok(await el('#graphics').isHidden());
  await tap('#focusTracking');
  assert.deepEqual(await chosen(),['arms','legs']);
+ await checkMenu();
  // Switching between GPU and software antialiasing can change edge pixel counts.
  const restored=await overlay();
  console.log('Restored',restored);

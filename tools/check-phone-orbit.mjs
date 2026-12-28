@@ -19,6 +19,7 @@ const time=async()=>Number(await el('#time').inputValue());
 const paint=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
 const shot=name=>page.screenshot({path:dir+name+'.png',scale:'css'});
 const tap=async s=>{await el(s).tap();await paint()};
+const toggleSpin=async()=>{await tap('#viewButton');await tap('#spin');await tap('#viewClose')};
 let last=3.7,mode=modes[3];
 
 async function running(){
@@ -80,7 +81,7 @@ async function rotate(width,height){
  assert.equal(await page.evaluate(()=>matchMedia('(orientation: landscape)').matches),width>height);
  await page.waitForFunction(t=>document.querySelector('#time').valueAsNumber>t+.1,t);
  await running();
- await reachable(['#play','#time','#supportButton','#spin','#expandDriver']);
+ await reachable(['#play','#time','#supportButton','#alertButton','#viewButton','#expandDriver']);
  await pixels();
  await shot(width+'x'+height);
 }
@@ -101,7 +102,7 @@ async function switchModes(width){
 }
 
 async function touchOrbit(){
- await tap('#spin');
+ await toggleSpin();
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
  const before=await pixels();
  const r=await el('#viewer').boundingBox(),x=r.x+r.width*.4,y=r.y+r.height*.54;
@@ -141,10 +142,10 @@ try{
   await running();
   await shot(show?'844-signals':'844-expanded');
   if(!show){
-   await tap('#spin');
+   await toggleSpin();
    await switchModes('844-expanded');
    assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
-   await tap('#spin');
+   await toggleSpin();
   }
  }
  await touchOrbit();
@@ -175,7 +176,7 @@ try{
  // foot itself is moving back and forth between the pedal and floor.
  const expanded=await bodySpan();
  assert.equal(await time(),3.7);
- await reachable(['#play','#time','#supportButton','#spin','#expandDriver']);
+ await reachable(['#play','#time','#supportButton','#alertButton','#viewButton','#expandDriver']);
  await shot('shared-landscape');
  await tap('#showSignals');
  assert.ok(await el('#signals').isVisible());

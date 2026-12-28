@@ -26,10 +26,9 @@ try{
  const frame=()=>page.locator('#graphics').evaluate(c=>c.toDataURL().slice(-16000));
  const part=id=>click('[data-part="'+id+'"]');
  async function checkControls(){
-  // Inspect collapses after a phone camera selection. Exercise the
-  // disclosure before measuring the controls in its expanded layout.
+  // Inspect starts folded on compact screens. Measure it open.
   if(!await page.isVisible('#partList'))await click('#foldParts');
-  for(const sel of ['#viewButton','#layerButton','#expandDriver','#spin','#time','#prev','#next','#play','#clock','#speed','#loop','#partList','#chapters']){
+  for(const sel of ['#viewButton','#layerButton','#expandDriver','#alertButton','#time','#prev','#next','#play','#clock','#speed','#loop','#partList','#chapters']){
    assert.ok(await page.isVisible(sel),sel);
   }
   const clipped=await page.evaluate(()=>{
@@ -86,13 +85,15 @@ try{
  const a=await frame();await drag(521,405);await wait(300);
  assert.notEqual(await frame(),a);
  assert.equal(await selected(),'torso');assert.equal(await value(),'5.45');
- await click('#spin');await wait(350);
+ await click('#viewButton');await click('#spin');await wait(350);
  assert.equal(await selected(),'torso');assert.equal(await value(),'5.45');
  await click('#play');await wait(500);
  assert.equal(await active(),'Pause');
  await drag(570,400);
  assert.equal(await page.getAttribute('#spin','aria-pressed'),'false');
  assert.equal(await active(),'Pause');assert.ok(+await value()>5.45);
+ assert.ok(await page.isVisible('#viewMenu'),'Playback or dragging dismissed View');
+ await click('#viewClose');
  await part('arms');const start=+await value();
  await click('#expandDriver');await shot('large-arms');assert.ok(+await value()>start);
  assert.ok(!await page.isVisible('#signals')&&!await page.isVisible('#foldParts'));
@@ -135,6 +136,10 @@ try{
   await checkControls();
   if(width===390){
    await page.tap('[data-part="hands"]');assert.equal(await selected(),'hands');
+   assert.ok(await page.isVisible('#partList'));
+   await page.tap('[data-part="legs"]');assert.equal(await selected(),'legs');
+   await page.tap('[data-part="hands"]');assert.equal(await selected(),'hands');
+   await page.tap('#foldParts');assert.ok(!await page.isVisible('#partList'));
    await page.tap('#expandDriver');await shot('touch-390');
    await page.tap('#expandDriver');await page.tap('#toolsButton');await page.tap('#present');
    await wait(300);await checkControls();

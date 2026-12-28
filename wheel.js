@@ -164,8 +164,10 @@ export function createWheel() {
     section(i%2 ? leather:grip,a,a+PI/2);
     section(bezel,a-.006,a+.006,.32,2);
   }
-  section(smoked,PI/2-.025,PI/2+.025,.26,4);
-  section(ceramic,PI/2-.018,PI/2+.018,.53,4);
+  // Keep the witness mark legible in whole-driver view, inside the 16 mm
+  // gap between the two light guides. It rotates with the physical rim.
+  section(smoked,PI/2-.036,PI/2+.036,.26,6);
+  section(ceramic,PI/2-.029,PI/2+.029,.53,6);
   // The seam follows the changing grip diameter. Separate short diagonal
   // stitches sit flush with the leather instead of bridging the palm swell.
   const lip=new T.CatmullRomCurve3(Array.from({length:150},(_,i)=>
