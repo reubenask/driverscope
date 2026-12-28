@@ -13,6 +13,9 @@ const presets=[
 const modes=['full','split','camera'];
 const keySteps={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]};
 
+export function fullBodyObserver(container,invalidate){
+ return observer(presets[0],container,invalidate);
+}
 function observer(preset,container,invalidate){
  const {id,title,view,dir,center,span,fit,fov}=preset;
  const whole=id==='Whole';

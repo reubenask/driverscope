@@ -4,6 +4,7 @@ import {mountInteraction} from './interaction-lab.js';
 import {mountComprehension} from './comprehension-lab.js';
 import {mountSync} from './sync-lab.js';
 import {mountEnvironment} from './environment-lab.js';
+import {mountSynthetic} from './synthetic-lab.js';
 
 const labs={
  cameras:['Camera coverage',mountCameras],
@@ -11,6 +12,7 @@ const labs={
  comprehension:['Comprehension',mountComprehension],
  sync:['Signal sync',mountSync],
  environment:['Environment & scenario',mountEnvironment],
+ synthetic:['Synthetic drivers',mountSynthetic],
 };
 export function download(name,text){
  const link=document.createElement('a');

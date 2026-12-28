@@ -6,14 +6,16 @@ import assert from 'node:assert/strict';
 
 const server=createServer((req,res)=>{
  const resource=decodeURIComponent(req.url.split('?')[0]).replace(/^\/driverscope\//,'')||'index.html';
- if(!['index.html','assets/driver.glb','assets/seat.glb','assets/driver-portrait.png','DriverScope vehicle concept.png'].includes(resource)){
+ if(!['index.html','assets/driver.glb','assets/seat.glb','assets/driver-portrait.png','DriverScope vehicle concept.png','assets/favicon.svg','assets/preview.png'].includes(resource)){
   res.writeHead(404).end();return;
  }
- res.writeHead(200,{'Content-Type':resource.endsWith('html')?'text/html; charset=utf-8':resource.endsWith('glb')?'model/gltf-binary':'image/png'}).end(readFileSync(resource));
+ const mime={html:'text/html; charset=utf-8',glb:'model/gltf-binary',svg:'image/svg+xml',png:'image/png'};
+ res.writeHead(200,{'Content-Type':mime[resource.split('.').at(-1)]}).end(readFileSync(resource));
 });
 const live=process.argv.includes('--live');
 if(!live){server.listen(0,'127.0.0.1');await once(server,'listening')}
-const url=live?'https://reubenask.github.io/driverscope/':'http://127.0.0.1:'+server.address().port+'/driverscope/';
+const publicUrl='https://reubenask.github.io/driverscope/';
+const url=live?publicUrl:'http://127.0.0.1:'+server.address().port+'/driverscope/';
 const browser=await studioBrowser();
 try{
  const errors=[],files=[];
@@ -32,6 +34,22 @@ try{
  }), 'Roboto must load and apply to controls and readouts');
  assert.equal(files.filter(url=>url.endsWith('.glb')).length,2);
  assert.ok(!files.some(url=>url.endsWith('.png')));
+ // The previous live release predates sharing cards. Always test new local builds.
+ const card=await page.evaluate(()=>Object.fromEntries([...document.head.querySelectorAll('meta[property^="og:"]')].map(m=>[m.getAttribute('property'),m.content])));
+ if(!live||card['og:image']){
+   assert.equal(await page.getAttribute('link[rel=icon]','href'),'./assets/favicon.svg');
+   assert.equal(card['og:title'],'DriverScope');
+   assert.ok(card['og:description']&&card['og:image:alt']);
+   assert.equal(card['og:image'],publicUrl+'assets/preview.png');
+   assert.deepEqual([card['og:image:width'],card['og:image:height']],['1200','630']);
+   // Decode both files on the tested host, never fetch production from a local check.
+   const sizes=await page.evaluate(async()=>Promise.all(['assets/favicon.svg','assets/preview.png'].map(async path=>{
+     const image=new Image();image.src=path;await image.decode();
+     return [image.naturalWidth,image.naturalHeight];
+   })));
+   assert.ok(sizes[0][0]>0&&sizes[0][1]>0);
+   assert.deepEqual(sizes[1],[1200,630]);
+ }
  mkdirSync('tools/.checks',{recursive:true});
  const shot=name=>page.screenshot({path:'tools/.checks/'+(live?'live':'web')+'-'+name+'.png',scale:'css'});
  const parts=page.locator('#partList button');

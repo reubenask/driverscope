@@ -58,7 +58,7 @@ export function showFallback(){
    <button id="fallbackRetry">${icon('reset')}Retry 3D</button></div>
   <section>
    <h1 id="fallbackTitle">3D unavailable · 2D camera overview</h1>
-   <p>These are example mounts. The 3D scene is needed to check your placements, compare sightlines and export coverage.</p>
+   <p>The 3D scene could not load. ${window.BIN?.models?'Check your connection and choose':'Choose'} <strong>Retry 3D</strong>. If it still fails, try a browser with WebGL 2 enabled.</p>
    <div class="fbCard">
     <div class="fbGrid">
      <div class="fbDiagram"></div>
@@ -76,7 +76,7 @@ export function showFallback(){
     </div>
    </div>
    <p>Playback follows the 38-second simulation. The diagram is schematic. The six eye, palm and instep points cannot establish body-area visibility, sensor detection or compliance.</p>
-   <p>To restore 3D, check your connection and retry in a browser with WebGL 2 enabled.</p>
+   <p>These are example mounts. The 3D scene is needed to check your placements, compare sightlines and export coverage.</p>
   </section>`;
  const find=q=>root.querySelector(q);
  const brand=find('.fbBrand');

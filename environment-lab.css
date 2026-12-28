@@ -126,7 +126,6 @@
  #labStudio .labBar .labTabs button{font-size:11px;padding:0 3px}
  #labStudio .labBar .labTabs{grid-template-columns:repeat(6,minmax(0,1fr))}
  .labTabs button{grid-column:span 2}
- .labTabs button:nth-last-child(-n+2){grid-column:span 3}
  .enPanels{grid-template-columns:1fr;gap:8px}
  .enPanels section{grid-column:1;grid-row:auto;min-height:0;padding:12px}
  #envModel{display:block}

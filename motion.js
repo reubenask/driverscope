@@ -48,9 +48,9 @@ const transfers=[
  [20,20.76,'brake'],[22.20,22.93,'gas'],
  [31,31.98,'brake']
 ];
-function footAt(t){
+function footAt(t,steps=transfers){
  let acceleratorCount=1,brakeCount=0,transfer=0,pedalTarget='gas',state='Accelerator';
- for(const [leave,land,target] of transfers){
+ for(const [leave,land,target] of steps){
   if(t<leave)break;
   pedalTarget=target;
   if(t<land){
@@ -122,20 +122,49 @@ function crossed(a,b){
  }
  return hi;
 }
-const shut=crossed(held[0],held[1]),open=held[2]+held[3]-crossed(held[2],held[3]);
 // Integrate the scripted speed only over the sustained closure. The
 // integral is indexed by time so it is independent of playback rate.
-const rate=240,travel=[0];
-for(let i=1;i<=Math.ceil((open-shut)*rate);i++){
- travel.push(travel[i-1]+pedalsAt(shut+(i-.5)/rate).speed/(rate*3.6));
+function travelFor(window){
+ if(!window)return ()=>null;
+ const [a,b,c,d]=window,shut=crossed(a,b),open=c+d-crossed(c,d);
+ const rate=240,travel=[0];
+ for(let i=1;i<=Math.ceil((open-shut)*rate);i++){
+  travel.push(travel[i-1]+pedalsAt(shut+(i-.5)/rate).speed/(rate*3.6));
+ }
+ return t=>{
+  if(t<shut)return null;
+  const seconds=Math.min(t,open)-shut,at=seconds*rate,i=Math.floor(at);
+  return {seconds,metres:MathUtils.lerp(travel[i],travel[i+1]??travel[i],at-i)};
+ };
 }
-export function closedTravel(t){
- if(t<shut)return null;
- const seconds=Math.min(t,open)-shut,at=seconds*rate,i=Math.floor(at);
- return {seconds,metres:MathUtils.lerp(travel[i],travel[i+1]??travel[i],at-i)};
+export const closedTravel=travelFor(held);
+const originalBlinks=[2.12,6.97,11.25,15.4,19.45,22.63,25.08,29.28,33.58,36.69]
+ .map(x=>[x,x+.093,x+.126,x+.235]);
+
+// The optional lab keeps the same pedal travel curves and wheel geometry.
+// Shorten the foot crossing only after the cue, then shift the stop and
+// head nod together. Reintegrate the changed coast time for the speed.
+export function scriptedVariation({path,blinks,hold,steering,delay}){
+ const travel=travelFor(hold),shift=delay-2,leave=30+delay*.4,release=30+delay*.18;
+ const steps=[...transfers.slice(0,-1),[leave,32+shift-.02,'brake']];
+ const gain=(36-.28*gasGain*area(35.6+shift,release,leave))/brakingArea(35.6);
+ return t=>{
+  const stopTime=t>=30?t-shift:t;
+  const s=poseAt(t,path,blinks,hold,travel,stopTime);
+  s.steer=steeringAt(t-shift*ramp(t,30,32))*steering;
+  if(t>=30){
+   const stop=pedalsAt(stopTime);
+   const throttle=.28*(1-ramp(t,release,leave));
+   const speed=stopTime>=35.6?0:36-.28*gasGain*area(t,release,leave)-gain*brakingArea(stopTime);
+   Object.assign(s,footAt(t,steps),{speed,throttle,brake:stop.brake,
+    action:t<release?'Cruising':t<leave?'Lifting off':stop.action==='Pressing brake'&&!stop.brake?'Brake contact':stop.action});
+  }
+  return s;
+ };
 }
-export function sample(t){
- const i=Math.max(1,states.findIndex(f=>f[0]>=t)),a=states[i-1],b=states[i],k=ramp(t,a[0],b[0]);
+export function sample(t){return poseAt(t,states,originalBlinks,held,closedTravel,t)}
+function poseAt(t,path,blinks,hold,travel,stopTime){
+ const i=Math.max(1,path.findIndex(f=>f[0]>=t)),a=path[i-1],b=path[i],k=ramp(t,a[0],b[0]);
  let progress=a[1]===b[1]?k:ramp(t,a[0],b[0]-.15);
  const target=a[1].clone().lerp(b[1],progress);
  // A small independent eye movement while keeping the head forward.
@@ -143,15 +172,15 @@ export function sample(t){
  target.x+=.105*glance;target.y-=.025*glance;
  // Slight head settling on the approach and a small nod as braking builds.
  const yaw=(MathUtils.lerp(a[2],b[2],k)+.31*Math.sin(2.65*t)+.14*Math.sin(t*4.83))*rad;
- const pitch=(MathUtils.lerp(a[3],b[3],k)+.37*Math.sin(1.84*t)-1.65*pulse(t,32.1,32.66,32.7,33.64)-1.2*pulse(t,35.28,35.72,35.78,36.48))*rad;
+ const pitch=(MathUtils.lerp(a[3],b[3],k)+.37*Math.sin(1.84*t)-1.65*pulse(stopTime,32.1,32.66,32.7,33.64)-1.2*pulse(stopTime,35.28,35.72,35.78,36.48))*rad;
  const leftRelease=0,rightRelease=pulse(t,20.04,21.26,23.15,24.48);
- const closure=pulse(t,...held);
+ const closure=hold?pulse(t,...hold):0;
  let blink=closure;
- for(let x of [2.12,6.97,11.25,15.4,19.45,22.63,25.08,29.28,33.58,36.69])blink=Math.max(blink,pulse(t,x,x+.093,x+.126,x+.235));
- const jaw=.22*pulse(t,25.42,26.74,27.29,28.52),brow=.018+.14*pulse(t,4,4.53,5.88,6.4)+jaw*.45;
+ for(const event of blinks)blink=Math.max(blink,pulse(t,...event));
+ const jaw=hold ? .22*pulse(t,25.42,26.74,27.29,28.52) : 0,brow=.018+.14*pulse(t,4,4.53,5.88,6.4)+jaw*.45;
  const chapter=chapters.findLastIndex(c=>c[1]<=t);
  const eyeState=closure>closedThreshold?'Closed':blink>.20?'Blinking':'Open';
  const changing=a[1]!==b[1],settled=changing?1-pulse(progress,.002,.06,.94,.998):1;
  const zone=closure>closedThreshold?'Unavailable':changing&&progress>.06&&progress<.94?'Scanning':progress<.5?a[4]:b[4];
- return {...pedalsAt(t),steer:steeringAt(t),yaw,pitch,target,blink,closure,eyeState,settled,leftRelease,rightRelease,jaw,brow,chapter,zone,t,closedTravel:closedTravel(t)};
+ return {...pedalsAt(t),steer:steeringAt(t),yaw,pitch,target,blink,closure,eyeState,settled,leftRelease,rightRelease,jaw,brow,chapter,zone,t,closedTravel:travel(t)};
 }

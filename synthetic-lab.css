@@ -1,0 +1,131 @@
+/* Keep the sixth lab accessible without a hidden overflow menu. */
+@media(min-width:721px) and (max-width:980px){
+ #labStudio .labBar{gap:7px;padding:8px 10px}
+ #labStudio .labBar .labTabs{gap:2px}
+ #labStudio .labBar .labTabs button{padding-inline:5px;font-size:11px}
+}
+@media(min-width:721px) and (max-width:805px){
+ #labStudio .labBar>strong{display:none}
+}
+@media(max-width:720px){
+ #labStudio .labBar .labTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #labStudio .labTabs button{grid-column:auto;white-space:normal;line-height:1.04}
+}
+#syLab .labIntro p{font-size:12px}
+#syLab .labActions label{display:flex;align-items:center;gap:8px;font-size:12px;color:#40586b;font-weight:550}
+#syLab .labActions{gap:6px}
+#syProfile{margin-right:6px}
+#sySeed{width:85px;height:32px;border-radius:8px;padding:0 6px 0 10px;border:1px solid #d5e0e6;background:white;cursor:text}
+#sySeed:invalid{border-color:#b92246}
+#labStudio #syError{margin:0 0 8px;color:#992541}
+#sySeed:disabled{background:transparent}
+#labStudio #syNext,#labStudio #syReset,#labStudio #syPlay{width:32px;padding:0;flex:none}
+#labStudio #syExport{margin-left:6px}
+.syGrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,26vw,336px);gap:12px}
+.syScene{display:flex;flex-direction:column;overflow:hidden}
+#syRoad{position:relative;height:clamp(92px,13dvh,137px);overflow:hidden;background:#d7eaf6}
+#syRoad canvas{display:block;width:100%;height:100%}
+#syCar{position:absolute;top:51%;left:50%;transform:translateX(-50%)}
+.syBraking .syLamps{fill:#ff3434;stroke:#ffada2;stroke-width:1;filter:drop-shadow(0 0 6px red)}
+#syRoad span,#syRoad strong,#syView>span{display:flex;align-items:center;gap:6px;position:absolute;top:11px;padding:4px 9px;border-radius:6px;line-height:1.5;font-size:12px;font-weight:550;color:white;background:#193245db;pointer-events:none}
+#syCue,#syGaze{left:12px}
+#syCue:before,#syGaze:before{content:'';display:block;width:7px;height:7px;background:#51ded2;border-radius:50%}
+#syRoad.syBraking #syCue{background:#a62539}
+.syBraking #syCue:before{background:white}
+#sySpeed,#syGrip{right:12px}
+#syBrake{position:absolute;top:42px;right:12px;background:#823c17;color:white;font-size:11.5px;font-weight:550;padding:4px 8px;border-radius:6px}
+#syView{flex:1;min-height:clamp(282px,34dvh,404px);height:auto;position:relative;background:radial-gradient(ellipse,#fff,#d9e5ed);border-top:2px solid white}
+#syView>span{background:#ffffffed;color:#2d4d62;z-index:1;box-shadow:0 1px 5px #1323340c}
+#syGaze:before{background:#00887b}
+#labStudio #syReset{position:absolute;right:12px;bottom:10px;z-index:1}
+.syPlayer{display:flex;align-items:center;gap:11px;padding:8px 13px;font-size:12px;font-weight:550}
+.syPlayer span{white-space:nowrap;color:#526c7c}
+.syPlayer #syStamp{min-width:49px;color:#17364a}
+.syPlayer input{flex:1;min-width:0}
+#labStudio #syPlay{border-radius:50%}
+#syLab aside{padding:15px 17px}
+#syLab h2{display:flex;align-items:center;justify-content:space-between;font-size:15px;letter-spacing:-.02em;margin-bottom:8px}
+#syLab h2 small{color:#516c7d;font-weight:460;font-size:12px;letter-spacing:0}
+#sySummary>div{display:flex;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px solid #e8eef2;min-height:31px;color:#415c70}
+#sySummary b{color:#102d40;font-weight:620}
+#sySummary>div:last-of-type b{color:#006e64}
+#syLab :is(#sySummary p,#syNote){font-size:11.5px;line-height:1.4;margin:8px 0 13px}
+#syLab #syNote{margin-bottom:0}
+#syEvents{display:grid;gap:5px}
+#labStudio #syEvents button{justify-content:space-between;text-align:left}
+#syEvents b{font-weight:550;color:#006e64}
+.syPlots{display:grid;grid-template-columns:65px minmax(0,1fr) 88px;padding:8px 15px 25px;align-items:center;gap:10px;margin-top:12px;font-size:12px}
+.syPlots>div:not(.syTracks){display:grid;grid-template-rows:repeat(3,26px);align-items:center;color:#455f72}
+.syPlots b,.syPlots strong{font-weight:550}
+#syNow{text-align:right}
+.syTracks{position:relative;cursor:crosshair}
+.syTracks svg{display:block;width:100%;height:78px}
+.syScale{position:absolute;top:100%;width:100%;color:#526a7c;font-size:11px}
+.syScale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.syScale span:last-child:after{content:' s'}
+.syTracks i{position:absolute;height:100%;width:2px;background:#132638;box-shadow:0 0 0 1px white;top:0;left:var(--cursor);pointer-events:none}
+.syKey{display:flex;gap:13px;font-size:11.5px;color:#435e70;flex-wrap:wrap;padding:9px 4px 12px}
+.syKey span{display:flex;gap:5px;align-items:center}
+.syKey span:not(:last-child):before{content:'';width:9px;height:9px;border-radius:3px;background:#007b70}
+.syKey span:nth-child(2):before{background:#4780ba}
+.syKey span:nth-child(3):before{background:#c06424}
+.syKey span:nth-child(4):before{background:#cdd8e1}
+.syKey #syMarker:before{border-left:2px dashed #ac203c;background:none;width:1px;border-radius:0}
+#syFrame{margin-left:auto}
+.syMethods{padding:11px 15px;font-size:13px}
+.syMethods summary{cursor:pointer;font-weight:560}
+#syLab .syMethods p{margin:9px 0 4px;line-height:1.55;max-width:100ch}
+.syMethods a{color:#006d65}
+@media(max-width:805px){
+ #syLab .labIntro{gap:8px}
+ .syGrid{grid-template-columns:1fr}
+ #syView{min-height:clamp(224px,53vw,324px)}
+ #syRoad{height:clamp(70px,19vw,108px)}
+ #syEvents{grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr))}
+ #syLab aside{padding:13px}
+ #syLab #sySummary p{margin-bottom:13px}
+}
+@media(max-width:530px){
+ #syLab .labIntro{display:grid;grid-template-columns:minmax(0,1fr)}
+ #syLab .labIntro>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #syLab .labIntro h1{font-size:17px}
+ #syLab .labIntro p{max-width:132px;text-align:right;font-size:11px}
+ #syLab .labActions{display:grid;grid-template-columns:1.3fr minmax(61px,1fr) auto auto;gap:5px;align-items:end}
+ #syLab .labActions label{display:grid;gap:3px;font-size:11px;min-width:0}
+ #syProfile,#sySeed{margin:0;width:100%;min-width:0}
+ #labStudio #syExport{margin:0;padding:0 7px}
+ #syRoad span,#syRoad strong,#syView>span{font-size:11px;top:7px;padding:3px 6px}
+ #syCue,#syGaze{left:7px}
+ #sySpeed,#syGrip{right:7px}
+ #syCue:before{display:none}
+ #syBrake{top:33px;right:7px;font-size:11px;padding:3px 6px}
+ .syPlots{grid-template-columns:48px minmax(0,1fr) 68px;padding:7px 8px 24px;gap:7px;font-size:11px}
+ .syKey{gap:5px 9px;font-size:11px}
+ .syKey span{gap:3px}
+ .syPlayer{padding:7px 9px;gap:8px}
+}
+@media(max-width:370px){
+ #syView .enPane{margin-top:19px}
+ #labStudio #syExport svg{display:none}
+ #labStudio #syProfile{font-size:11px;padding-left:4px;--arrow-inset:5px;--arrow-space:21px}
+}
+@media(max-height:540px) and (min-width:640px){
+ #labStudio[data-lab=synthetic]{height:100dvh;width:100%;border-radius:0}
+ #labStudio[data-lab=synthetic] #labBody{padding:7px 11px}
+ #labStudio #syLab h1{font-size:16px}
+ #syLab .labIntro{gap:4px;margin-bottom:6px}
+ #syLab .labIntro p{font-size:11px;margin:0}
+ #syLab .syGrid{grid-template-columns:minmax(0,1fr) 248px;align-items:start;gap:8px}
+ .syScene{height:max(236px,calc(100dvh - 112px))}
+ #syView{min-height:0}
+ #syRoad{height:clamp(58px,16dvh,86px)}
+ #syRoad span,#syRoad strong,#syBrake{top:5px;font-size:11px;padding:2px 6px}
+ #syBrake{top:29px}
+ .syPlayer{padding:4px 10px}
+ #syLab aside{padding:8px 12px}
+ #sySummary>div{min-height:24px}
+}
+@media(max-height:540px) and (min-width:640px) and (max-width:720px){
+ .syScene{height:max(226px,calc(100dvh - 184px))}
+ #syLab .labIntro p{max-width:166px}
+}

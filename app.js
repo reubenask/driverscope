@@ -425,11 +425,18 @@ $('zoomIn').onclick=()=>zoom(.83);
 $('zoomOut').onclick=()=>zoom(1.2);
 window.addEventListener('keydown',e=>{
  if(suite?.active||document.body.dataset.ready==='fallback')return;
- if(guide.open||concept.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
+ // Let the browser activate the focused control on keyup. A held key in
+ // the 3D view should toggle playback just once, even on a slow frame.
+ if(e.code==='Space'||e.key===' '){
+  if(e.target.closest('button,input,select,textarea,summary,a[href],[contenteditable]'))return;
+  e.preventDefault();
+  if(!e.repeat)toggle();
+  return;
+ }
  if(e.key!=='Escape'&&e.target.closest('#weatherBox input,#weatherBox select,#driveBar button'))return;
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
- if(e.code==='Space'&&e.target.closest('#experimental,#openLabs,#weatherBox'))return;
  if(e.key==='Escape'){
   if(menuIds.some(id=>!$(id+'Menu').hidden))closeMenus();
   else if(coverage?.expanded)coverage.expand(false);
@@ -438,7 +445,6 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(e.key.toLowerCase()==='c'&&!e.repeat){e.preventDefault();coverageMode(!coverage);return}
- if(e.code==='Space'&&e.target.closest('#coverage button,#coverageTools button,#coverageToggle,#cameraPin,#lowerPin'))return;
  if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();coverage?.expand(false);$('gripButton').click();return}
  if(e.key.toLowerCase()==='t'&&!e.repeat){
   e.preventDefault();
@@ -449,7 +455,6 @@ window.addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT'&&e.target.id!=='time'&&e.target!==trace)return;
  if(e.key.toLowerCase()==='p'&&!e.repeat){e.preventDefault();presentation(!showing);return}
  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();stepScenario(e.key==='ArrowUp'?-1:1);return}
- if(e.code==='Space'&&!e.target.closest('.legend button')){e.preventDefault();toggle()}
  if(e.key==='r'||e.key==='R')view('orbit');
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(time+(e.key==='ArrowLeft'?-.1:.1))}
  if(/^[1-8]$/.test(e.key))view(Object.keys(views)[+e.key-1]);
@@ -596,7 +601,9 @@ function tick(now){
 }
 async function run(){
  await document.fonts.ready;
- stage=await buildStage($('webgl'),$('viewer'));
+ stage=await buildStage($('webgl'),$('viewer'),(message,progress='')=>{
+  text('loadPhase',message);text('loadProgress',progress);
+ });
  resize();opacity();$('signals').addEventListener('scroll',measureEye);stage.controls.addEventListener('start',()=>{if(!experiments?.active){direct(false);spin(false);manualAngle=true}});stage.controls.addEventListener('change',()=>{dirty=true});
  const observer=new ResizeObserver(()=>{if(!exporting)doResize=true});
  observer.observe($('webgl'));observer.observe($('viewer'));observer.observe($('eyeFrame'));
@@ -616,10 +623,13 @@ async function run(){
  const orbitParams=new URLSearchParams(params);
  if(params.get('lab')==='environment'&&params.get('drive')==='continuous')orbitParams.delete('event');
  weather.initialize(orbitParams);
- if(params.has('weather')){
-  if($('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
-  if(!weather.session.active&&params.has('time')&&Number.isFinite(+params.get('time')))setTime(+params.get('time'));
+ // Make room once at startup, preserving later user choices and keeping
+ // continuous drive controls reachable even in a short landscape window.
+ if(matchMedia('(max-height:599px)').matches){
+  if(weather.session.active||matchMedia('(orientation:portrait)').matches)togglePanel();
+  else $('foldChapters').click();
  }
+ if(params.has('weather')&&$('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
  if(params.get('tracking')==='off')showTracking(false);
  if(Object.hasOwn(grips,preset)){
   choose(chapters.findIndex(c=>c[2]==='hand'));
@@ -627,17 +637,17 @@ async function run(){
  }
  if(Object.hasOwn(views,focus)){
   view(focus);stage.setup(focus,true);
-  const at=Number(params.get('time'));
-  if(params.has('time')&&Number.isFinite(at))setTime(at);
  }
  if(params.has('coverage')){
   coverageMode(true);
   coverage.preset(params.get('coverage'));
   if(params.get('coverage')==='dual'&&params.get('expand')==='1')coverage.expand(true);
   coverage.trace(params.get('point'));
-  const at=Number(params.get('time'));
-  if(params.has('time')&&Number.isFinite(at))setTime(at);
  }
+ // Apply the shared script clock after presets, which can select a chapter.
+ // Labs and experiments own their own clocks. Continuous drives use elapsed.
+ const start=params.get('time')?.trim();
+ if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
  experiments=createExperiments(stage,()=>{
   closeMenus();return currentView;
  },()=>{

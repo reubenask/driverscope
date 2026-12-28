@@ -18,6 +18,7 @@ const original=!pages&&fs.existsSync('assets/driver-reference.png');
 const portrait=original?'assets/driver-reference.png':'assets/driver-portrait.png';
 const image=path=>pages?'data-src="./'+encodeURI(path)+'"':'src="data:image/png;base64,'+b64(path)+'"';
 const html=read('tools/viewer.template')
+ .replace('./assets/favicon.svg',path=>pages?path:'data:image/svg+xml;base64,'+b64('assets/favicon.svg'))
  .replace('<!--wordmark-->',()=>read('assets/wordmark.svg').trim())
  .replace('<!--reference-->',()=>image(portrait)+(original?'':' data-rendered'))
  .replace('<!--concept-->',()=>image('DriverScope vehicle concept.png'))

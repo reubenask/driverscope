@@ -1,5 +1,16 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore an interactive 3D driving simulation with synchronized gaze, steering, hand contact and pedal movement."><meta name="theme-color" content="#ffffff"><title>DriverScope · E-Class sedan study</title><!--css--></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore an interactive 3D driving simulation with synchronized gaze, steering, hand contact and pedal movement.">
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DriverScope">
+<meta property="og:description" content="Explore a simulated driver in 3D and follow gaze, steering, hands and pedals on one timeline.">
+<meta property="og:image" content="https://reubenask.github.io/driverscope/assets/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="DriverScope showing a simulated driver, gaze direction and joint tracking in a transparent sedan.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff"><title>DriverScope · E-Class sedan study</title><!--css--></head>
 <body>
 <header>
  <div class="identity">
@@ -176,7 +187,7 @@
   <button data-track="legs" aria-label="Leg tracking"><em class="leg"></em><span>Leg<span class="suffix"> tracking</span></span></button>
   <button data-track="hands" aria-label="Wheel contact markers" hidden><em class="held"></em>On wheel <em class="free"></em>Off wheel</button>
  </div>
- <div id="loading"><div></div><span>Preparing the driver…</span></div>
+ <div id="loading"><div></div><span><span id="loadPhase" role="status">Preparing the driver…</span><span id="loadProgress" aria-hidden="true"></span></span></div>
 </main>
 <footer>
  <div class="play-row">
@@ -207,22 +218,42 @@
  <img id="portraitReference" alt="Driver portrait" <!--reference--> hidden>
  <div class="compare"><p id="carCaption">The same 3D driver is shown here in a full sedan at rest. Switch to the interactive side view to inspect the current pose.</p><button id="referenceSwitch">Driver reference</button><button id="compare">View in 3D<i data-icon="right"></i></button></div>
 </dialog>
-<dialog id="guide">
- <div class="signals-title"><h1>Explore the driver</h1><button data-icon="close" aria-label="Close" id="close"></button></div>
- <p>Open the weather icon and choose <b>Continuous drive</b> for a 1–30 minute run. Choose Steady to keep the current conditions, Surprise for intermittent changes or a scheduled event. The response model illustrates easing off and recovering speed. Switch to Weather only to compare at the same moment. Previous and Next move between glance opportunities. The 38 s demo restores the original chapters. Research labs keep their original script.</p>
- <p><b>Experimental (E)</b> opens the posture lab. Compare two seat setups at the same instant, adjust driver height and head restraint in the diagram, inspect the reference driver in 3D or explore a longer hypothetical session. The sensor experiment illustrates timing and missing data. Escape returns to your original simulation.</p>
- <p>Click the driver or choose an icon under <b>Inspect</b> to focus on the head, eyes, arms, hands, upper body, legs or feet. This works while playing and while paused. Use <b>Expand driver</b> to hide the signals or <b>Show signals</b> to bring them back. Fold the labels with the arrow by Inspect. The arrow beside Repeat folds the scenarios while keeping the timeline visible.</p>
- <p>Press <kbd>P</kbd> for interactive 4K presentation. Choose <b>Auto camera</b> for guided camera cuts. Drag or select a body part to take control again. <b>Save 4K PNG</b> captures your angle with the signal panel. Press P again to exit.</p>
- <p>Drag the scene to look around the driver. Scroll or pinch to zoom. Choose 360° for an automatic orbit. Drag to stop it. The seat fades as you move behind the driver. Pick a fixed view to inspect wheel alignment or see the dashboard camera’s perspective.</p>
- <p>The angle beside <b>Wheel contact</b> shows the steering wheel turn from the driver’s perspective. Select <b>Hand off</b> for an example, or press <kbd>H</kbd> at any time. Choose <b>Both on</b>, <b>Left off</b>, <b>Right off</b> or <b>Both off</b>. Click a hand in Driver signals to switch just that hand. Manual positions remain selected until you choose <b>Follow timeline</b>.</p>
- <p>Choose a scenario to jump to its key moment. Use ↑ or ↓ to switch scenarios. Braking plays an eight-second stop. Follow the right foot from the accelerator to the brake, then switch between Footwell and Whole driver. The bars show pedal travel. The simulated speed decreases from 36 km/h to zero. Press <kbd>Space</kbd> to play, use <kbd>←</kbd> and <kbd>→</kbd> to step through time, or press <kbd>R</kbd> to reset the view.</p>
- <p>Click a <b>legend item</b> to hide its line. Click the crossed-out item to bring it back. The teal ray follows the gaze target and the dashed amber arrow follows the head. Use <b>Layers → Tracking overlays</b> or press <kbd>T</kbd> to hide all marks and restore your previous selection.</p>
- <p>The dashed yellow lines follow both legs. Select <b>Lower body</b> or <b>Feet &amp; pedals</b> to identify each ankle. The left foot rests on a fixed support. The right foot varies accelerator pressure, taps the brake near 9 and 21 seconds, and returns to the accelerator each time. The final stop starts at 30 seconds. Each new pedal touch counts once, including the initial contact. Holding a pedal adds no touches. Counts follow the timeline as you rewind or replay.</p>
- <p>The gaze target is the scripted direction of attention. The ray fades during blinks. During <b>Eyes closed</b> the scenario button shows the time and distance travelled while the lids are closed. Brief blinks are excluded. Rewind to see the values change.</p>
- <p><b>Camera coverage (C)</b> shows a fixed 16:9 virtual camera beside the 3D model. Choose a mount, then drag the camera icon or use the position controls. The aim stays on a fixed point in the cabin. The cone illustrates the viewing angles. Its far edge is a visual guide. Select a result to inspect its sightline. Left and right follow the driver.</p>
- <p><b>Dual</b> shows two synchronized cameras. A covers the eyes and hands. B covers both feet and pedals. Drag A or B independently and use Reset to restore both positions. The expand button beside Reset enlarges both views. Counts show how many target points each camera can see. The values underneath describe the simulated driver even if a camera loses sight of a point. Corner marks indicate the pedal under the right foot.</p>
- <p>Coverage estimates whether six points on the eye regions, hands and shoes fit in the frame and have a clear sightline. A blink can leave the eye region in frame. The test approximates obstructions using the driver and equipment and ignores the transparent shell. Free placement can put the lens inside geometry. Use Reset to return to the selected mount.</p>
- <p class="note">This E-Class-inspired study uses scripted motion and contact states. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
+<dialog id="guide" aria-labelledby="guideTitle">
+ <div class="signals-title"><h1 id="guideTitle">Explore the driver</h1><button data-icon="close" aria-label="Close help" id="close"></button></div>
+ <ol class="guideStart">
+  <li>Press <b>Play</b> to start the drive.</li>
+  <li>Drag the scene to look around.</li>
+  <li>Click a body part to inspect it.</li>
+ </ol>
+ <details><summary>Playback and keyboard shortcuts</summary>
+  <p>Click the 3D view, then press <kbd>Space</kbd> to play or pause. With a button in focus, <kbd>Space</kbd> activates that button.</p>
+  <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select a scenario or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes. The arrow beside Repeat folds the scenario row.</p>
+ </details>
+ <details><summary>Views and tracking lines</summary>
+  <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use the <b>Inspect</b> icons while playing or paused. Press <kbd>R</kbd> to return to Orbit view or <kbd>D</kbd> to hide or show Driver signals.</p>
+  <p>Click a legend item to hide its line. Click again to restore it. Teal shows the gaze target, amber shows head direction and dashed yellow lines follow each leg. Toggle all marks under <b>Layers → Tracking overlays</b> or press <kbd>T</kbd>.</p>
+ </details>
+ <details><summary>Eyes, hands and pedals</summary>
+  <p>The gaze ray fades during blinks. In the 38 s demo, <b>Eyes closed</b> shows time and distance during the long closure. It excludes brief blinks.</p>
+  <p>Press <kbd>H</kbd> to take one or both hands off the wheel, or click a hand in Driver signals. Choose <b>Follow timeline</b> to restore scripted contact. The wheel angle follows the driver’s perspective.</p>
+  <p>Choose <b>Braking</b> to watch the right foot move to the brake. The left foot rests on its support. Bars show pedal travel. Each new touch counts once, including initial contact.</p>
+ </details>
+ <details><summary>Weather and continuous driving</summary>
+  <p>Open the weather menu and choose <b>Continuous drive</b> for 1–30 minutes. Use <b>Steady</b> to keep the current conditions, choose a timed change or try <b>Surprise</b>. Previous and Next jump between glances.</p>
+  <p>Switch between <b>Modeled</b> and <b>Weather only</b> to compare speeds at the same instant. Choose <b>38 s demo</b> to return to the original chapters.</p>
+ </details>
+ <details><summary>Camera placement and coverage</summary>
+  <p>Press <kbd>C</kbd>, choose a mount and drag the camera pin or adjust its position. Select a result to inspect the sightline. Choose <b>Dual</b> for simultaneous upper body and footwell views. Move each pin independently, expand the pair or use <b>Reset</b> to restore their positions.</p>
+  <p>Counts describe six sampled points on the eyes, hands and shoes. A blink can leave an eye point visible. The test approximates obstructions and ignores the transparent shell. A clear sightline alone cannot establish sensor performance.</p>
+ </details>
+ <details><summary>Present and save in 4K</summary>
+  <p>Press <kbd>P</kbd> to enter or exit presentation mode. <b>Auto camera</b> follows the scenario. Drag or select a body part to take control. <b>Save 4K PNG</b> captures the current frame.</p>
+ </details>
+ <details><summary>Labs and Experimental</summary>
+  <p>Open <b>Labs → Synthetic drivers</b> to replay a seeded simulation and export all 38 seconds as a CSV. Other labs explore camera coverage, control, comprehension, signal timing and weather.</p>
+  <p>Open <b>Experimental</b> with <kbd>E</kbd> to compare seat settings, adjust height and head support, inspect posture in 3D or explore a longer session. Press Escape to return.</p>
+ </details>
+ <p class="note">This simulation uses scripted motion. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
  <details><summary>Model credits and licenses</summary><p>Driver adapted from Microsoft Rocketbox via <a href="https://github.com/memoriesrohit/avatar-studio" target="_blank" rel="noopener">Avatar Studio</a>. User-supplied portrait with landmarks from <a href="https://github.com/directed-games/charbaby" target="_blank" rel="noopener">CharBaby</a>. Seat adapted from the supplied Blender scene. Passenger compartment inspired by the Mercedes-Benz E-Class sedan. Dimensions and controls are illustrative. Visualization built with Three.js.</p><pre></pre></details>
 </dialog>
 <!--notice--><!--js-->

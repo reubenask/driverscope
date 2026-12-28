@@ -37,7 +37,8 @@ function lens(){
  };
  return a;
 }
-export async function buildStage(canvas,viewer){
+export async function buildStage(canvas,viewer,report=()=>{}){
+ report('Preparing 3D graphics…');
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,4));
  renderer.outputColorSpace=T.SRGBColorSpace;
@@ -60,14 +61,28 @@ export async function buildStage(canvas,viewer){
  const bounce=new T.PointLight(0xfff2df,.42,1.12,2);
  bounce.position.set(-.564,.545,.696);scene.add(bounce);
  const loader=new GLTFLoader();
+ // Only report a percentage for the model downloads, and only when both
+ // response lengths are known. Embedded models have no download phase.
+ const transfers={driver:{},seat:{}};
+ function progress(name,{loaded,total,lengthComputable}){
+  transfers[name]={loaded,total:lengthComputable&&loaded<=total?total:0};
+  const {driver,seat}=transfers;
+  const bytes=(driver.loaded||0)+(seat.loaded||0);
+  const amount=driver.total&&seat.total
+    ?Math.floor(100*bytes/(driver.total+seat.total))+'%'
+    :(bytes/1e6).toFixed(1)+' MB';
+  report('Downloading 3D models…',' '+amount);
+ }
  function get(name){
-  if(window.BIN.models)return loader.loadAsync(window.BIN.models[name]).then(gltf=>gltf.scene);
+  if(window.BIN.models)return loader.loadAsync(window.BIN.models[name],event=>progress(name,event)).then(gltf=>gltf.scene);
   const data=atob(window.BIN[name]);const bytes=new Uint8Array(data.length);
   for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
   return loader.parseAsync(bytes.buffer,'').then(o=>o.scene)
  }
  const ao=window.BIN.occlusion;
+ report(window.BIN.models?'Downloading 3D models…':'Reading embedded 3D models…');
  const [model,seatModel]=await Promise.all([get('driver'),get('seat')]);delete window.BIN;
+ report('Preparing the first frame…');
  const driver=dress(model);
  driver.pose(sample(0));
  const seat=prepSeat(seatModel),belt=seatbelt(model);

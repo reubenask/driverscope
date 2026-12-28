@@ -96,7 +96,7 @@ try{
  }
  await click('#openLabs');
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
- for(const view of ['cameras','interaction','comprehension','sync','environment']){
+ for(const view of ['cameras','interaction','comprehension','sync','synthetic','environment']){
   if(view!=='cameras')await click('[data-lab="'+view+'"]');
   if(view==='environment'){
    for(const mode of ['split','camera','full']){
@@ -144,7 +144,8 @@ try{
  assert.equal(await el('#envReference').evaluate(e=>getComputedStyle(e).appearance),'auto');
  console.log('Checked controls',seen.size,[...seen]);
  if(errors.length)console.table(errors);
- assert.equal(seen.size,29);
+ assert.ok(seen.has('syProfile'));
+ assert.equal(seen.size,30);
  assert.deepEqual(errors,[]);
- console.log('Control alignment passed in main viewer, weather and five labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
+ console.log('Control alignment passed in main viewer, weather and six labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

@@ -1,4 +1,6 @@
-# DriverScope 360° · E-Class sedan study · v4
+# DriverScope 360° · E-Class sedan study
+
+**Local v5 research preview.** See the [feedback audit and methods](V5-AUDIT.md) and [earlier v5 lab guide](V5-REVIEW.md). The public v4 links below describe the published viewer. For the new lab, open the rebuilt local viewer and select **Labs → Synthetic drivers**. Choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
 
 [Open DriverScope](https://reubenask.github.io/driverscope/) on a phone, tablet or computer with a WebGL 2 browser. Press **Play** to begin. The viewer is a scripted demonstration and uses no webcam or live driver data.
 
