@@ -118,7 +118,7 @@
      <button id="alertClose" data-icon="close" aria-label="Close warning controls"></button>
     </div>
     <div id="alertSettings">
-     <h2>Seconds from both hands off or looking away</h2>
+     <h2>Hand and gaze timing</h2>
      <div id="alertTimes">
       <label>Reminder<select id="alertFirst" aria-label="First warning, reminder in seconds"></select></label>
       <label>Urgent<select id="alertSecond" aria-label="Second warning, urgent in seconds"></select></label>

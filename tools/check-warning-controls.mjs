@@ -58,16 +58,21 @@ async function check(width,height,touch){
   assert.equal(await el('#supportMenu [aria-pressed=true]').getAttribute('data-support'),'Manual');
   assert.equal(await el('#supportMenu [data-support]').count(),4);
   assert.ok(await el('#alertMenu').isHidden());
-  await menu();await on(true);await reachable('#alertActive');await shot('manual');
-  await activate('#alertButton');
-  await mode('Combined Support');
-  await menu();await on(true);await timings(defaults);
+  await menu();await on(true);await reachable('#alertActive',...times);await timings(defaults);await shot('manual');
+  assert.match(await el('#alertTiming').textContent(),/Steering Support and Combined Support/);
+  assert.ok(await el('#alertHands').isHidden());
+  await activate('#alertActive');await on(false);await reachable(...times);await shot('off');
+  await el('#alertFirst').selectOption('2');await paint();
+  await activate('#alertButton');await mode('Pedal Support');
+  await menu();await on(false);await reachable(...times);await timings([2,5,10]);
+  await activate('#alertActive');await on(true);await shot('pedal');
+  assert.match(await el('#alertInfo').textContent(),/0\.50 m/);
+  assert.ok(await el('#alertGaze').isHidden());
+  await el('#alertSecond').selectOption('4');await paint();
+  await activate('#alertButton');await mode('Combined Support');
+  await menu();await on(true);await timings([2,4,10]);
   await reachable('#alertActive',...times,'#alertHands','#alertGaze');
-  await activate('#alertActive');await menu();await on(false);await shot('off');
-  await activate('#alertActive');await menu();await on(true);
-  for(const [i,id] of times.entries()){
-   await el(id).selectOption(String(custom[i]));await paint();
-  }
+  await el('#alertThird').selectOption('8');await paint();
   await timings(custom);await shot('settings');
   assert.equal(await clock(),0,'Configuring warnings moved the simulation');
 
@@ -75,6 +80,9 @@ async function check(width,height,touch){
   await activate('#alertHands');
   assert.ok(await el('#alertMenu').isHidden());
   await phase('monitor');await hands(true);
+  await menu();await timings(custom);await reachable(...times);
+  for(const id of times)assert.ok(await el(id).isDisabled());
+  await activate('#alertButton');
   await reachable('#alertRespond','#play','#supportButton','#alertButton');
   assert.equal(await el('#play').getAttribute('aria-label'),'Play');
   await activate('#play');
@@ -95,7 +103,7 @@ async function check(width,height,touch){
 
   // Disable monitoring partway through a separate gaze lapse. Rewinding
   // restores both the previous alert and the previous switch position.
-  await mode('Steering Support');await menu();await timings(custom);
+  await mode('Steering Support');await menu();await timings(custom);await reachable(...times);
   await activate('#alertGaze');await seek(16,'request');
   assert.match(await el('#gaze').textContent(),/away/i);await hands(false);
   await menu();await activate('#alertActive');await on(false);
@@ -110,6 +118,20 @@ async function check(width,height,touch){
   await el('#warningLab').waitFor({state:'visible'});await shot('lab');
   await activate('#wrClose');
   assert.equal(await clock(),24,'Lab navigation moved the main clock');
+  if(!touch){
+   // Original shared replays used separate calendars. Hands had no
+   // takeover stage. Neither one should display the new 3 / 5 / 10 s.
+   for(const [trigger,values] of [['hands',['5','15','']],['gaze',['5','8','13']]]){
+    await page.goto(new URL('?mode=Combined%20Support&warning='+trigger,root).href,{timeout:90000});
+    await el('body[data-ready=yes]').waitFor({state:'attached',timeout:90000});
+    await paint();await menu();await reachable(...times);
+    for(const [i,id] of times.entries()){
+     assert.ok(await el(id).isDisabled());
+     assert.equal(await el(id).inputValue(),values[i]);
+    }
+    await shot('legacy-'+trigger);
+   }
+  }
   assert.deepEqual(errors,[]);
   console.log(width+'×'+height,'Warning settings, hands and gaze, timed stages, playback, rewind, response and Labs passed');
  }catch(error){
