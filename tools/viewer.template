@@ -28,6 +28,7 @@
 </header>
 <main>
  <canvas id="projector" aria-label="4K presentation of simulated driver signals" hidden></canvas>
+ <canvas id="aerial" hidden role="img" aria-label="Aerial view of the simulated sedan and lane markings"></canvas>
  <canvas aria-label="Animated three-dimensional driver" id="webgl"></canvas>
  <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
   <canvas id="graphics"></canvas>
@@ -342,6 +343,7 @@
   <p>Open <b>Tools</b> at the top right for labs, camera coverage, run history, CSV export, 4K presentation, the vehicle and help.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
+  <p>Choose <b>View → Camera views → Aerial</b> to see the whole sedan. The dotted center guide stays fixed while the driver drifts. The numbers above the bonnet measure each outer tyre to its line. “Over” means a tyre crossed. The lower reading gives distance from lane center and any added steering. Choose <b>Overhead</b> for the driver alone.</p>
   <p>Open <b>View → Body close-ups</b> to switch between body parts as the simulation plays. Select <b>Whole driver</b> to zoom back out. Tap the section name again to fold it, or use <b>View</b>, the × button or <kbd>Esc</kbd> to close the panel.</p>
   <p>Choose <b>View → Camera views → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
   <p>Open <b>Tools → Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
@@ -362,6 +364,7 @@
   <p>Open the mode button (initially <b>Manual</b>) in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
   <p><b>Pedal Support</b> includes automatic steering corrections in this 360° demo. The driver steers while the system gently guides the car and responds more strongly near the line. The small car shows lateral position and the distance from the nearest tyre to the line. Warnings controls the alert at 0.50 m or less, independently of the correction. <b>Manual</b> simulates the same drift silently. Review the clock at 11 seconds to compare runs started at zero. Choose Day and Driver’s eye to see the road. These are illustrative settings.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
+  <p>Open <b>Warnings → Hand and gaze timing</b> in any driving mode to check or change Reminder, Urgent and Take over. Each time counts from the beginning of a lapse. Timing locks during an active warning.</p>
   <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking restores earlier events. Editing a control in the past replaces later events. Sound and Pulse can be switched off independently.</p>
   <p>Set the reminder, urgent warning and takeover request in <b>Warnings</b>. All three timers start when the driver loses contact with the wheel or looks away. The defaults are 3, 5 and 10 seconds. With no response, simulated braking starts 5 seconds after the takeover request. Older warning replay links keep their original timing. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
   <p>Amber hazard lights start with emergency braking and continue at standstill. Choose <b>Hands</b> to see the two light strips on the steering wheel. They blink with the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Restart clears the exercise.</p>

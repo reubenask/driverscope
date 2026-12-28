@@ -1,5 +1,5 @@
-/* One wide option at the bottom of the full-screen body picker. */
-#focusControls #bodyMenu [data-body=cockpit]{grid-column:1/-1;justify-content:center}
+/* Driver’s eye and Aerial share the final row of the picker. */
+#focusControls #bodyMenu [data-body=cockpit]{gap:3px;padding-inline:5px;white-space:nowrap}
 #focusControls #bodyMenu button{height:clamp(34px,calc(20dvh - 34px),44px)}
 #exBlockers{font-size:12px;margin:9px auto 0;color:#435e70;font-weight:520;text-align:center}
 [data-page=visibility] #exReadings{margin-top:7px;grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -1,0 +1,17 @@
+#aerial{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body.phone-focus main #aerial:not([hidden]){display:block!important}
+body[data-view=aerial]:not(.phone-pair,.covering) main #viewer{cursor:default}
+body[data-view=aerial]:not(.phone-pair,.covering) main :is(#graphics,.drag-hint,.orbit-tools,#linesBox,#stopPanel),
+body[data-view=aerial]:not(.phone-pair,.covering) .legend{display:none!important}
+body[data-view=aerial]:not(.phone-pair,.covering) #focusControls #spin{display:none!important}
+/* The two dimension lines already show clearance on the full vehicle. */
+body[data-view=aerial]:not(.phone-pair,.covering) main #lanePanel:not([hidden]){display:none!important}
+#toolbar #viewCameras #openSplitView{grid-column:auto}
+body[data-view=aerial] #viewButton{background:#e3f7f3;color:#075e57;border-color:#94d8c8}
+@media(max-width:700px) and (orientation:portrait){
+ body[data-view=aerial]:not(.covering,.phone-focus) main #viewer{top:146px}
+ body.solo[data-view=aerial]:not(.covering,.phone-focus) main #viewer{bottom:0}
+}
+@media(orientation:landscape) and (max-height:580px){
+ body.solo[data-view=aerial]:not(.covering,.phone-focus) main #viewer{bottom:0}
+}

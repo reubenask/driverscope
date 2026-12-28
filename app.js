@@ -1,4 +1,5 @@
 import {presenter,frame,eyes,follow} from './presentation.js';
+import {drawAerial} from './aerial.js';
 import {buildStage} from './stage.js';
 import {createCoverage} from './coverage.js';
 import {createExperiments} from './experiments.js';
@@ -28,7 +29,7 @@ homeUrl.search=homeUrl.hash='';
 $('brandHome').href=homeUrl.href;
 const layers={gaze:true,head:true,face:true,arms:true,legs:true,hands:true,labels:true,belt:true,camera:true,seat:true};
 const layerNames=['Gaze ray','Head direction','Eye markers','Arm tracking','Leg tracking','Wheel contact','Target label','Seat belt','Dashboard camera','Driver seat'];
-const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','overhead'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye']};
+const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','overhead'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye'],aerial:['Aerial','aerial']};
 const parts=[
  ['orbit','Whole driver','body'],['face','Head','head'],['eyes','Eyes','eye'],['torso','Upper body','torso'],
  ['arms','Arms','arms'],['hands','Hands','hand'],['legs','Lower body','legs'],['pedals','Feet & pedals','pedal']
@@ -88,6 +89,7 @@ function coverageMode(on){
  if(!stage||on===!!coverage)return;
  closeMenus();
  if(on){
+  if(currentView==='aerial')view('orbit');
   direct(false);handPreview=false;
   lab??=createCoverage(stage,()=>{dirty=true},()=>{spin(false);direct(false);stage.zoom(1)},()=>{doResize=true});
   coverage=lab;coverage.invalidate();
@@ -97,6 +99,7 @@ function coverageMode(on){
   $('cameraPin').hidden=$('lowerPin').hidden=true;
  }
  document.body.classList.toggle('covering',on);
+ $('aerial').hidden=currentView!=='aerial'||on;
  $('coverageToggle').setAttribute('aria-pressed',String(on));
  $('coverage').hidden=$('coverageTools').hidden=!on;
  // Coverage replaces the legend but still uses the seat and opacity controls.
@@ -114,7 +117,7 @@ function direct(on){
  $('autoCamera').setAttribute('aria-pressed',String(on));
  dirty=true;
 }
-$('autoCamera').onclick=()=>{if(currentView==='cockpit')view('orbit');direct(!automatic)};
+$('autoCamera').onclick=()=>{if(currentView==='cockpit'||currentView==='aerial')view('orbit');direct(!automatic)};
 const output=presenter($('projector'),$('webgl'));
 function presentation(enabled){
  if(!stage||enabled===showing)return;
@@ -138,6 +141,7 @@ $('snapshot').onclick=()=>{
   stage.resize({...frame,capture:true});
   weather.render(lastPose,coverage?coverage.captureBoxes:eyes,coverage,lastState);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,frame.scale,output.layers,weather.occluder);
+  else if(currentView==='aerial')paintAerial(output.layers);
   else draw(stage,lastPose,lastState,layers,currentView,output.layers);
   output.compose(lastState,layers,currentView,coverage);
  }finally{
@@ -189,7 +193,7 @@ function toggle(){
 function braking(){
  if(weather?.session.active)return;
  if(journal.plan)resetJournal();
- singleStop=true;if(!automatic&&!coverage)view('pedals');setTime(30);playing=true;syncPlay();
+ singleStop=true;if(!automatic&&!coverage&&currentView!=='aerial')view('pedals');setTime(30);playing=true;syncPlay();
 }
 $('replay').onclick=braking;
 $('inspect').onclick=()=>view(currentView==='pedals'?'orbit':'pedals');
@@ -490,17 +494,18 @@ function spin(on){
 }
 $('spin').onclick=()=>{
  if(!stage)return;
- if(currentView==='cockpit')view('orbit');
+ if(currentView==='cockpit'||currentView==='aerial')view('orbit');
  if(stage.controls.autoRotate){spin(false);return}
  direct(false);handPreview=false;manualAngle=true;
  spin(true);
 };
 function view(id,keepRotation=false){
  if(!stage)return;
+ if(id==='aerial'&&coverage)coverageMode(false);
  focusPlayer.single();
  handPreview=false;
  direct(false);
- if((!focusPlayer.active&&!keepRotation)||id==='cockpit')spin(false);
+ if((!focusPlayer.active&&!keepRotation)||id==='cockpit'||id==='aerial')spin(false);
  manualAngle=id!=='orbit';
  stage.setup(id,matchMedia('(prefers-reduced-motion: reduce)').matches);
  syncView(id);
@@ -550,6 +555,7 @@ for(const button of legendButtons){
 }
 function updateBody(){
  const id=focusPlayer.split?'split':currentView;
+ $('aerial').hidden=id!=='aerial'||!!coverage;
  const [label,key]=id==='split'?['Split view','split']:bodyViews.get(id)??views[id];
  text('bodyLabel',label);
  $('bodyButton').setAttribute('aria-label','Body view, '+label);
@@ -560,6 +566,9 @@ function syncView(id){
  if(id!==currentView&&phoneView.matches&&!showing)doResize=true;
  currentView=id;
  document.body.dataset.view=id;
+ $('viewer').setAttribute('aria-label',id==='aerial'?'Fixed aerial view. Both measurements use the outer tyres and lane marking centers.':
+  focusPlayer.active?'Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.':
+  '3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.');
  syncLegend();
  updateBody();
  focusPlayer.refreshLines();
@@ -591,7 +600,7 @@ function viewChoice(group,id,[name,key]=views[id]){
  if(i<8)b.dataset.key=i+1;
  $(group).append(b);
 }
-for(const id of ['orbit','cockpit','front','side','top','sensor'])viewChoice('viewCameras',id);
+for(const id of ['aerial','orbit','cockpit','front','side','top','sensor'])viewChoice('viewCameras',id);
 for(const [id,name,key] of parts)viewChoice('viewParts',id,id==='face'?views.face:[name,key]);
 // Split uses three linked views. Keep the previous single-camera choice
 // intact so exiting restores the exact angle the viewer was inspecting.
@@ -611,7 +620,7 @@ for(const [id,name,key] of parts){
 // Use the Inspect cameras so a switch changes only the framing, never the clock.
 const shortParts={orbit:'Full body',legs:'Legs',pedals:'Pedals'};
 const bodyViews=new Map();
-for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals','cockpit']){
+for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals','cockpit','aerial']){
  const [,name,key]=parts.find(part=>part[0]===id)??[id,...views[id]];
  const label=shortParts[id]??name;
  bodyViews.set(id,[label,key]);
@@ -881,6 +890,10 @@ function readDrive(now){
  alerts.update(sampleFrame);
  return sampleFrame;
 }
+function paintAerial(output){
+ drawAerial(output?.graphics||$('aerial'),lastState,weather.appearance(),output,liveScale);
+ draw(stage,lastPose,lastState,layers,'aerial',output,liveScale);
+}
 function tick(now){
  if(document.body.dataset.ready==='fallback')return;
  if(suite?.active||experiments?.active)alerts.silence();
@@ -950,6 +963,7 @@ function tick(now){
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
   weather.render(lastPose,eyeBox,coverage,lastState);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
+  else if(shot==='aerial')paintAerial(exporting?output.layers:null);
   else if(!$('graphics').hidden)draw(stage,lastPose,lastState,focusPlayer.active?focusPlayer.layers:layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
   dirty=false;
@@ -1111,6 +1125,7 @@ run().catch(err=>{
 function installPicking(viewer){
  let tap,hover,nextCheck=0;
  const hit=(x,y)=>{
+  if(currentView==='aerial')return null;
   const r=viewer.getBoundingClientRect(),u=(x-r.left)/r.width,v=(y-r.top)/r.height;
   if(u<0||u>1||v<0||v>1)return null;
   return pickPart(stage,u,v);

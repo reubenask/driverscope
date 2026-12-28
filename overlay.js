@@ -6,6 +6,7 @@ const v=(...p)=>new T.Vector3(...p);
 const footViews=new Set(['legs','pedals']);
 // A view can offer a line even while the user has switched it off.
 export function trackingForView(view){
+ if(view==='aerial')return {};
  if(view==='cockpit')return {gaze:false,head:false,arms:false,legs:false,hands:true};
  const feet=footViews.has(view),hands=view==='hands',portrait=view==='face'||view==='eyes';
  return {
@@ -137,6 +138,7 @@ function tag(c,pt,label,col,w,h,output,anchored=false){
  dot(c,[x+12,y+13.5],3.1,col);c.fillStyle='#193344';c.textBaseline='middle';c.fillText(label,x+21,y+13.9);c.restore()
 }
 export function draw(scene,pose,sample,layers,view,output,liveScale){
+ if(view==='aerial')return drawIrises(scene,pose,layers,output,liveScale);
  const [ctx,w,h]=size(output?.graphics||document.querySelector('#graphics'),output,output?.scale||liveScale),camera=scene.camera;
  const P=pt=>project(pt,camera,w,h);
  const dist=camera.position.distanceTo(scene.controls.target),close=dist<1;
@@ -318,6 +320,9 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
    }
    ctx.restore();
  }
+ drawIrises(scene,pose,layers,output,liveScale);
+}
+function drawIrises(scene,pose,layers,output,liveScale){
  if(output?.observer||(!output&&!document.querySelector('#irises').clientWidth))return;
  const [c,ew,eh]=size(output?.irises||document.querySelector('#irises'),output?.eyes,output?.scale||liveScale);
  if(layers.face&&pose.blink<.65){

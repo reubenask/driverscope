@@ -146,6 +146,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    cockpit:true,
    front:[[0,.013,1],V(0,.843,.03),1.114],
    side:[[-1,.005,0],V(0,.589,.779),1.90],
+   aerial:[[0,1,.008],V(0,.77,.38),1.85],
    top:[[0,1,.008],V(0,.77,.38),1.85],
    face:[[-.34,.04,1],V(0,1.091,-.075),.442],
    sensor:[[0,.98,.68],V(0,.986,0),.82],
@@ -175,6 +176,8 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    instant=true;
   }
   view=id;
+  controls.enabled=id!=='aerial';
+  if(id==='aerial')instant=true;
   if(id==='cockpit'){
    controls.enableDamping=false;controls.update();controls.enableDamping=true;
    eyeView.enter();
@@ -318,6 +321,9 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   }
  }
  function render(pose,eyeBox,coverage=null,weather=null){
+  if(view==='aerial'&&!coverage&&!eyeBox?.width){
+   renderer.setScissorTest(false);renderer.clear();return;
+  }
   updateSeat(pose.fit);
   if(view==='cockpit')eyeView.align(pose,weather?.eyeHeight);
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
@@ -335,7 +341,11 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey||shadowWeather!==weather?.settings;
   shadowPose=pose;shadowKey=nextKey;shadowWeather=weather?.settings;
   if(coverage)for(const sensor of coverage.sensors)sensor.volume.visible=coverage.showVolume;
-  if(weather?.group){
+  if(view==='aerial'&&!coverage){
+   // The lane drawing sits behind this transparent surface. Keep only the
+   // eye camera in the signal panel and in full-resolution captures.
+   shadowPose=null;
+  }else if(weather?.group){
    // Extend only the main frustum under the floating UI. Keep the original
    // subject scale, projection for picking, and the independent inset feeds.
    renderer.setScissor(0,0,surfaceWidth,surfaceHeight);
@@ -392,5 +402,5 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views};
+ return {scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
 }

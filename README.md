@@ -148,6 +148,10 @@ Single-hand choices persist through mode changes. **Follow timeline** restores t
 
 ## Automatic response in Pedal Support
 
+Open **View → Camera views → Aerial** to watch the entire sedan from a fixed point above the lane. In landscape full screen choose **Aerial** in the top-left view picker. **Overhead** keeps its existing close view of the driver. This is a scale illustration of the simulated geometry. Each upper dimension is the smallest gap between an outer tyre and the corresponding paint centre across both axles. **Over** marks a crossing. The lower reading gives the vehicle centre offset, steering assistance when applicable and speed. Aerial uses the same position, heading and distance as the main drive, including on rewind. Runs without modeled lane position omit the lane markings and measurements.
+
+Play [Manual](https://reubenask.github.io/driverscope/?view=aerial&mode=Manual&time=7) and [Pedal Support](https://reubenask.github.io/driverscope/?view=aerial&mode=Pedal%20Support&time=7) from the same point. Watch the right edge at 11 seconds and the left edge at 25.5 seconds. For a matched comparison start each mode at zero. A mid-drive switch retains the position and heading reached so far.
+
 Select **Pedal Support** in the main 360° drive. The system controls the pedals and automatically helps the driver steer. One continuous response gently counters drift and strengthens as an outer tyre approaches either line. There is no second selection. The driver supplies the base steering command. **Driver signals** shows **Driver + assist** when a correction is applied. The wheel icon remains available for changing hand contact.
 
 Try [Pedal Support at 10 seconds](https://reubenask.github.io/driverscope/?mode=Pedal%20Support&weather=Day&view=cockpit&time=10) and [Manual at 11 seconds](https://reubenask.github.io/driverscope/?mode=Manual&weather=Day&view=cockpit&time=11). At 11 seconds on the standard drive, the right tyre is about 0.46 m inside the line with Pedal Support and 0.11 m over it in Manual. Manual follows the same scripted drift silently. Review **This run** for the current clearance in either mode.
@@ -161,6 +165,8 @@ The illustration assumes a 3.60 m lane between marking centres, 1.80 m outer tyr
 ## Driver warnings
 
 ### During a 360° drive
+
+Open **Warnings → Hand and gaze timing** in any of the four driving modes, even with alerts off. The default Reminder, Urgent and Take over stages start 3, 5 and 10 seconds after a lapse begins. The times carry into Steering Support and Combined Support. During an active warning you can review the deadlines and change them after resolving the event. Older replay links retain their original deadlines.
 
 Open the current mode beside **Warnings** and select **Steering Support** or **Combined Support**. Open **Warnings** beside it to switch monitoring on or off. With Manual or Pedal Support, hand and gaze monitoring stays on standby. Pedal Support has its own edge warning as described above. The switch and timing preferences follow the simulation clock. The review CSV includes the setting and each warning deadline. Switching off ends monitoring without moving the driver's hands or eyes. Switching it back on starts a new timer for any continuing lapse. A stop already underway always finishes.
 

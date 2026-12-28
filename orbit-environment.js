@@ -137,6 +137,10 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   // Both presentations use the same integrated distance and cloud drift.
   const drift=session.active?session.drift:time*(settings?.wind??0);
   const distance=state.distance??distanceAt(time*FPS);
+  if(!details&&!coverage&&stage.aerial){
+   const eyes=()=>stage.render(pose,box,null,{settings,distance,hazardsOn});
+   return settings&&box?.width?light.draw(settings,eyes):eyes();
+  }
   if(!settings&&!details){stage.render(pose,box,coverage,{distance,hazardsOn});return}
   // Build the outdoor scene once. A split view asks for this frame only
   // when its driver's-eye camera is visible, using that camera's position.
@@ -169,6 +173,6 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   }
   session.initialize(params);
  }
- return {initialize,render,select,session,refresh(){displayedFrame=-1;sync(appearance())},
+ return {initialize,render,select,session,appearance,refresh(){displayedFrame=-1;sync(appearance())},
   get occluder(){return appearance()?.visor?light:null}};
 }

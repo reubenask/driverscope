@@ -24,7 +24,7 @@ const selected=()=>el('#linesMenu [aria-pressed=true]').evaluateAll(list=>list.m
 const lines={
  orbit:['gaze','head','arms','legs','face','hands'],torso:['gaze','head','arms','face','hands'],
  face:['gaze','head','face'],eyes:['gaze','head','face'],arms:['arms','hands'],
- hands:['arms','hands'],legs:['legs'],pedals:['legs'],cockpit:['hands']
+ hands:['arms','hands'],legs:['legs'],pedals:['legs'],cockpit:['hands'],aerial:[]
 };
 async function checkMenu(){
  assert.equal(await el('#bodyButton').getAttribute('aria-expanded'),'true');
