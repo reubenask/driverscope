@@ -91,6 +91,10 @@ try{
  near(corrected.offset,.43289);near(corrected.clearance,.46012);
  assert.ok(difference(crossing,await image())>.25,'Matched Manual and Pedal Support frames are identical');
  await shot('pedal-right');
+ await resize(1280,720);await tap('#alertButton');await shot('warning-dimensions');
+ const panel=await el('#alertMenu').boundingBox();
+ assert.ok(panel.x>900&&panel.x+panel.width<=1280,'Warning panel covers the right dimension or exceeds the viewport');
+ await tap('#alertClose');await resize(1366,840);
  await seek(25.5);const correctedLeft=await sample(pedal,25.5);
  near(correctedLeft.offset,-.44474);near(correctedLeft.clearance,.45517);await shot('pedal-left');
  await seek(11);await view('top');await view('cockpit');await view('aerial');
