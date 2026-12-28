@@ -1,6 +1,6 @@
 # DriverScope 360° · E-Class sedan study
 
-**Local v5 research preview.** See the [feedback audit and methods](V5-AUDIT.md) and [earlier v5 lab guide](V5-REVIEW.md). The public v4 links below describe the published viewer. For the new lab, open the rebuilt local viewer and select **Labs → Synthetic drivers**. Choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
+See the [feedback audit and methods](V5-AUDIT.md) and [earlier v5 lab guide](V5-REVIEW.md). Select **Labs → Synthetic drivers** and choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
 
 [Open DriverScope](https://reubenask.github.io/driverscope/) on a phone, tablet or computer with a WebGL 2 browser. Press **Play** to begin. The viewer is a scripted demonstration and uses no webcam or live driver data.
 
@@ -93,6 +93,29 @@ In **Manual** or **Pedal Support**, select **Hand off** for the demonstration. F
 While the driver steers, press **H** or click the wheel icon to choose **Both on**, **Left off**, **Right off** or **Both off**. The two hand cards in Driver signals also work as independent switches. A teal marker follows a grip, and an amber marker follows an open hand. Left and right refer to the driver.
 
 Your choice persists during playback, camera changes, scrubbing and braking. Select **Follow timeline** to restore the original right-hand example between 20 and 25 seconds. Changing the hands while paused animates only the reach and keeps the scenario clock fixed.
+
+## Driver warnings
+
+Open **Driving mode → Driver warnings** in the main view or **Labs → Interaction → Warnings**. Choose [Both hands off](https://reubenask.github.io/driverscope/?lab=warnings&trigger=hands) or [Look away](https://reubenask.github.io/driverscope/?lab=warnings&trigger=gaze). The camera can rotate during playback. Closing the trial returns to the previous drive. The trial runs on its own clock and does not change the original script, exports or weather.
+
+Press **Start trial**. Green indicates engagement. After a one-second lead-in the simulated lapse starts at 0 s. Blue shows the observation timer, amber prompts a response and red signals urgency. A short two-part chime repeats every 3 s, 2 s and 1.6 s of playback as urgency increases. **Sound** and **Pulse** are independent. The pulse follows the browser's reduced-motion preference initially. Pausing, scrubbing, leaving the view or hiding the tab silences the alert.
+
+Choose **Return hands** or **Look ahead** to simulate a response. Returning the hands takes 0.65 s. The gaze moves back in 0.4 s and stays on the road for 0.2 s before confirmation. Once a direct control alert appears, looking ahead alone leaves the alert active. **Take the wheel** transfers steering to the driver in 0.8 s. If braking has already begun, the system continues the simulated stop while the driver can resume steering. The slider replays the chosen response. Reset clears it for a new trial.
+
+The table gives elapsed seconds since a single confirmed lapse at 36 km/h. Each example uses selected warning deadlines. The first reminder can move to 10 s only in the hands-only trial with continued visual engagement.
+
+| Example | Reminder | Urgent | Take steering | Begin braking | Simulated standstill |
+|---|---:|---:|---:|---:|---:|
+| Both hands off, either profile | 5 | 15 | — | 25 | 30 |
+| Hands off, verified road monitoring in the script | 10 | 20 | — | 30 | 35 |
+| Eyes away, UN example | 5 | 8 | 13 | 18 | 23 |
+| Eyes away, GB example | 5 | 8 | 13 | 23 | 28 |
+
+The [UN R171 01 series, §§5.5.4.2.3–6](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22) example counts 10 s from the first escalated request. The GB example uses the direct control alert or escalated hands warning as the start of that interval, following [the public consultation text, §4.8.3, pp. 21–22](https://picpolicy.mofcom.gov.cn/file/20250918/28361758181717694.pdf#page=21). [China's official record](https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=A606486C4B8AFC2BE009FE3705E31B2E) identifies GB 47955-2026. The final official wording has not been independently authenticated for this simulation.
+
+The trial assumes a combined-capable system with risk mitigation. **Steering Support** is an illustrative steering-only phase. Independent steering products may have different monitoring and deactivation rules, including [UN R79 §5.6.2.2.5](https://eur-lex.europa.eu/eli/reg/2025/3/oj/eng/pdf#page=25). The example activates a hazard indicator at the start of braking. A smooth five-second speed curve travels 25 m with peak deceleration of 3 m/s². The standstill time, motion, colors and audio design are illustrative. No driver monitoring hardware, physical vibration, simultaneous lapses, repeat-event lockouts or approval tests are simulated. No claim of regulatory compliance.
+
+Run `node tools/check-warning-study.mjs`, then build and run `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
 
 ## Present on a large screen
 

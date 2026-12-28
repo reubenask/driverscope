@@ -833,6 +833,10 @@ async function run(){
    return ()=>{selectGrip(mode,true);setSupport(prior.support,true);setEquipment({seat:prior.seat,belt:prior.belt})};
   }
  });
+ $('openWarnings').onclick=()=>{
+  closeMenus();
+  suite.open('warnings');
+ };
  $('webgl').addEventListener('webglcontextlost',()=>{
   focusPlayer.exit();
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());

@@ -43,7 +43,7 @@ function traces(){
   <b data-value="${key}"></b></div>`;
  }).join('');
 }
-export function mountInteraction(host,{memory,stage,download,params}){
+export function mountInteraction(host,{memory,stage,download,params,open}){
  const model=memory.interaction??={mode:modes[0],t:0};
  if(modes.includes(params.get('mode')))model.mode=params.get('mode');
  if(params.has('time')&&Number.isFinite(+params.get('time')))model.t=Math.min(duration,Math.max(0,+params.get('time')));
@@ -51,7 +51,8 @@ export function mountInteraction(host,{memory,stage,download,params}){
  host.innerHTML=`<div id="authorityLab">
  <div class="labIntro"><div><h1>Driver–system interaction</h1>
  <p id="axInstruction" aria-live="polite"></p></div>
- <button class="primary" id="exportAuthority">${icon('save')} CSV</button></div>
+ <div class="labActions"><button id="axWarnings" aria-label="Driver warnings">${icon('alert')} Warnings</button>
+ <button class="primary" id="exportAuthority">${icon('save')} CSV</button></div></div>
  <div class="axModes">${modes.map(m=>`<button data-mode="${m}">${m}</button>`).join('')}</div>
  <div class="labCard axControls"><button id="authorityPlay" class="primary" aria-label="Play drive">${icon('play')}</button>
  <output></output><input id="authorityScrub" type="range" min="0" max="38" step="0.01" aria-label="Drive time">
@@ -74,6 +75,7 @@ export function mountInteraction(host,{memory,stage,download,params}){
  </div>`;
  const $=s=>host.querySelector(s),play=$('#authorityPlay'),scrub=$('#authorityScrub'),chapter=$('#authorityChapter');
  const motion=interactionMotion();
+ $('#axWarnings').onclick=()=>open('warnings');
  const settle=()=>motion.set(authority(model.mode,model.t),true);
  settle();
  // Keep the lap, resting shoe, and controls in frame in every mode.

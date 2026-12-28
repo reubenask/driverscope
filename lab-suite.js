@@ -1,6 +1,7 @@
 import {icon} from './icons.js';
 import {mountCameras} from './camera-lab.js';
 import {mountInteraction} from './interaction-lab.js';
+import {mountWarnings} from './warning-lab.js';
 import {mountComprehension} from './comprehension-lab.js';
 import {mountSync} from './sync-lab.js';
 import {mountEnvironment} from './environment-lab.js';
@@ -52,7 +53,8 @@ export function createLabs(context){
   entry.innerHTML=brand+'<span>Apply to lab</span>';entry.classList.add('applying');
  }
  function open(id=selected,params=new URLSearchParams()){
-  if(!Object.hasOwn(labs,id))id='cameras';
+  const warnings=id==='warnings';
+  if(!warnings&&!Object.hasOwn(labs,id))id='cameras';
   if(!dialog.open&&!pending){
    memory.incomingDrive=context.getDrive?.();
    fromDrive=!!memory.incomingDrive&&id==='environment';
@@ -63,10 +65,11 @@ export function createLabs(context){
    entry.innerHTML=label;entry.classList.remove('applying');
   }
   current?.close?.();current=null;
-  selected=id;host.replaceChildren();dialog.dataset.lab=id;
+  selected=warnings?'interaction':id;host.replaceChildren();dialog.dataset.lab=id;
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.lab===id));
   if(!dialog.open)dialog.showModal();
-  current=labs[id][1](host,{...context,edit,params,memory,download,open,showOrbit});
+  const mount=warnings?mountWarnings:labs[id][1];
+  current=mount(host,{...context,edit,params,memory,download,open,showOrbit});
   host.scrollTop=0;
  }
  for(const tab of tabs)tab.onclick=()=>{if(tab.dataset.lab!==selected)open(tab.dataset.lab)};

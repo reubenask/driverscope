@@ -93,6 +93,7 @@
     <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and keeps both hands on the wheel.</small></button>
     <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed.</small></button>
     <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver keeps both hands on the wheel.</small></button>
+    <button id="openWarnings" aria-haspopup="dialog"><span><i data-icon="alert"></i>Driver warnings</span><i data-icon="right"></i></button>
    </section>
   </div>
   <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="signals" aria-expanded="true" title="Enlarge the driver and hide signals (D)"><i data-icon="expand"></i><span>Expand driver</span></button>
@@ -288,6 +289,7 @@
  <details><summary>Driving modes, eyes, hands and pedals</summary>
   <p>Open <b>Manual</b> in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
+  <p>Choose <b>Driver warnings</b> in the driving mode menu or <b>Warnings</b> in Labs → Interaction. Select both hands off or looking away. Play the example and let the alerts escalate, or use the response button to change the outcome. The sound and pulsing light can be switched off independently.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>
   <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>

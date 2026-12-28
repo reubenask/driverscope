@@ -59,7 +59,10 @@
  .axChart{--label:78px;--value:76px}
  .axTrace{font-size:11px}
  #authorityLab .labIntro{display:grid;grid-template-columns:1fr auto;align-items:start;gap:0 6px}
- #authorityLab .labIntro>div{display:contents}
+ #authorityLab .labIntro>div:first-child{display:contents}
+ #authorityLab .labActions{flex-wrap:nowrap}
+ #labStudio #authorityLab .labActions button{padding-inline:6px}
+ #labStudio #authorityLab #axWarnings svg{display:none}
  #axInstruction{grid-column:1/-1;grid-row:2;min-height:36px;font-size:12px}
  #authorityLab .axViews>div{display:flex;flex-direction:column;justify-content:center;align-items:stretch}
  #authorityLab .axViews span{position:static;border-radius:0;text-align:center;line-height:1.35}

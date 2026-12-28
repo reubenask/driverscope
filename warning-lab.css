@@ -1,0 +1,206 @@
+#supportMenu #openWarnings{color:#006e65;background:#e8f6f3;grid-column:1/-1}
+#openWarnings span{display:flex;gap:6px;align-items:center}
+#openWarnings svg{width:16px;height:16px}
+#labStudio #axWarnings{color:#06685f;border-color:#aad3cd}
+@media(orientation:landscape) and (max-height:540px) and (max-width:1100px){
+ body:not(.show,.covering) #toolbar #supportMenu button{height:clamp(25px,calc(20dvh - 38px),40px)}
+ #focusControls #supportMenu button{height:clamp(31px,calc(20dvh - 23px),43px)}
+}
+@media(max-width:395px){
+ #labStudio #authorityLab .labIntro h1{font-size:15px}
+ #labStudio #authorityLab .labActions{gap:3px}
+ #labStudio #authorityLab .labActions button{font-size:11px;padding-inline:5px}
+ #labStudio #authorityLab .labActions svg{display:none}
+}
+#labStudio[data-lab=warnings] .labBar{display:none}
+#labStudio[data-lab=warnings]{height:min(840px,96dvh);width:min(1140px,96vw)}
+#labStudio[data-lab=warnings] #labBody{padding:0 20px 14px}
+#warningLab{--gap:13px;display:flex;flex-direction:column;min-height:100%;gap:var(--gap);font-size:13px}
+.wrHead,.wrConfig,.wrPlayback,.wrSignals,.wrSignals span,.wrHead>span,.wrTabs,.wrConfig label,.wrTelemetry,.wrResponse,.wrProgress>div,.wrAlert,#wrEvents,#wrHazard{display:flex;align-items:center}
+.wrHead{background:white;margin:0 -20px;padding:12px 20px;gap:8px;border-bottom:1px solid #d5e0e6}
+.wrHead>span{font-size:11px;font-weight:600;letter-spacing:.03em;padding:3px 8px;background:#e9f4f3;color:#046b63;border-radius:6px}
+#labStudio #wrSound{margin-left:auto}
+#labStudio :is(#wrClose,#wrBack,#wrHelp,#wrRestart,#wrCamera){width:32px;padding:0;flex:none}
+#labStudio :is(#wrBack,#wrHelp,#wrClose,#wrRestart){border-color:transparent}
+#labStudio #wrClose svg{width:21px;height:21px}
+#labStudio #wrGuide{display:grid;gap:8px;padding:14px 18px;font-size:13px}
+#wrGuide a{color:#007067}
+.wrConfig{gap:10px}
+.wrConfig label{font-size:12px;gap:7px;white-space:nowrap;color:#486075}
+#labStudio .wrConfig select{height:36px;font-size:13px}
+#labStudio #wrDelay:disabled{opacity:1;color:#586b78;background-color:#e9eff3;background-image:none;padding:0 12px}
+#wrDelay{width:71px}
+.wrTabs{border:1px solid #cfdee5;border-radius:10px;padding:3px;background:white;gap:2px}
+#labStudio .wrTabs button{border:none;height:30px;font-size:13px}
+#labStudio .wrTabs [aria-pressed=true]{background:#15394f;color:white;box-shadow:0 1px 3px #102f4922}
+#wrProfile{margin-left:auto}
+.wrStage{flex:1;display:grid;grid-template-columns:1.55fr 1fr;gap:var(--gap);min-height:380px}
+.wrView{display:grid;overflow:hidden;grid-template-rows:24% 1fr auto}
+#wrRoad{display:block;width:100%;height:100%;min-height:0}
+.wrDriver{position:relative}
+#wrScene{position:absolute;inset:0}
+#labStudio #wrCamera,.wrDriver small{position:absolute;bottom:12px;right:12px}
+.wrDriver small{left:12px;right:auto;color:#486379;font-size:11px;pointer-events:none;display:flex;gap:5px;align-items:center}
+.wrDriver small svg{width:16px;height:16px}
+.wrSignals{justify-content:space-around;min-height:39px;border-top:1px solid #d7e3e9}
+.wrSignals span{justify-content:center;gap:7px;color:#29495b;width:50%}
+.wrSignals b{font-weight:550}
+.wrSignals span+span{border-left:1px solid #dbe5e8}
+.wrSignals svg{width:18px;height:18px;color:#06796d}
+#warningLab[data-color=green]{--lamp:#63ebbc}
+#warningLab[data-color=blue]{--lamp:#9dd6f8}
+#warningLab[data-color=amber]{--lamp:#ffca66}
+#warningLab[data-color=red]{--lamp:#ff7971}
+.wrInstrument{background:radial-gradient(ellipse at 50% 20%,#1d3b51,#0d2132 76%);color:white;display:flex;flex-direction:column;padding:18px 22px 22px;border-radius:14px;min-width:0}
+.wrTelemetry{font-size:12px;justify-content:space-between;color:#c2d6e4;border-bottom:1px solid #ffffff24;padding-bottom:13px;gap:6px}
+.wrTelemetry b{color:#fff;font-size:24px;letter-spacing:-.03em}
+#wrHazard{gap:4px;color:#ffada5;font-weight:570}
+#wrHazard svg{width:17px;height:17px}
+.wrAlert{flex-direction:column;flex:1;justify-content:center;text-align:center;padding:15px 0;gap:clamp(10px,2.2vh,22px)}
+#wrLamp{width:clamp(66px,12vh,112px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;color:var(--lamp);background:#102335;border:1px solid currentColor}
+#wrLamp:before,#wrLamp:after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none}
+#wrLamp:before{box-shadow:0 0 42px -4px currentColor,inset 0 0 25px -6px currentColor;opacity:calc(.12 + var(--intensity)*.38)}
+#wrLamp:after{inset:-6px;border:3px solid currentColor;opacity:calc(.12 + var(--intensity)*.87)}
+#wrLamp svg{width:60%;height:60%;opacity:calc(.66 + var(--intensity)*.34)}
+#wrStatus{display:block;font-size:12px;font-weight:620;letter-spacing:.105em;text-transform:uppercase;color:var(--lamp);margin-bottom:4px}
+#labStudio #wrPrompt{font-size:clamp(19px,2.15vw,28px);line-height:1.15;letter-spacing:-.03em}
+.wrProgress>div{justify-content:space-between;gap:6px;color:#ccdeea}
+.wrProgress b{color:white;white-space:nowrap}
+.wrMeter{background:#ffffff26;overflow:hidden;margin-top:8px;height:5px;border-radius:4px}
+.wrMeter div{height:100%;width:100%;background:var(--lamp);transform-origin:left}
+.wrResponse{gap:8px;margin-top:18px}
+#labStudio .wrResponse button{flex:1;background:#f3f9fc;color:#143144;height:43px;font-weight:650;font-size:14px;border:0}
+#labStudio .wrResponse button:hover{background:#c9f5ee}
+#labStudio #wrTake{background:var(--lamp);color:#152331}
+#labStudio #wrTake:not(:disabled):hover{background:#ffa09a}
+.wrTransport{padding:12px 16px}
+.wrPlayback{gap:10px}
+#labStudio #wrPlay{width:38px;height:38px;flex:none;padding:0;border-radius:50%;background:#13364e;border:0}
+#labStudio #wrPlay:hover{background:#006b62}
+#labStudio #wrRate{width:50px;flex:none}
+#wrScrub{min-width:38px;flex:1;margin:0 9px 0 4px;height:30px}
+#wrTime{width:50px;font-weight:650}
+#wrEvents{margin-top:11px;gap:6px}
+#labStudio #wrEvents button{flex:1;position:relative;background:#f1f5f8;border-color:transparent;height:39px;font-size:12px;gap:7px}
+#wrEvents i{width:7px;height:7px;background:#8ca3b2;border-radius:50%}
+#wrEvents b{font-size:13px;flex:none}
+#labStudio #wrEvents button:is([data-state=active],:hover){border-color:#85bfb7;color:#055750;background:#dcf4ef}
+#wrEvents button:is([data-state=past],[data-state=active]) i{background:#01877a}
+#labStudio #wrEvents button[data-state=skipped]{color:#637484;text-decoration:line-through}
+#labStudio #wrNote{font-size:12px;line-height:1.38;text-align:center}
+@media(max-width:1010px){
+ .wrStage{grid-template-columns:1.25fr 1fr}
+ .wrConfig{gap:6px}
+ #labStudio .wrConfig button,#labStudio .wrConfig select{font-size:12px;padding-left:7px}
+ #labStudio .wrConfig button{padding-right:7px}
+ #labStudio #wrEvents button{gap:4px;padding-inline:3px}
+ .wrInstrument{padding:15px}
+ #wrEvents i{display:none}
+}
+@media(max-width:850px),(max-height:700px){
+ #labStudio[data-lab=warnings]{width:100%;height:100dvh;border-radius:0}
+ #labStudio[data-lab=warnings] #labBody{padding:0 12px 10px}
+ .wrHead{margin:0 -12px;padding:7px 12px}
+ #warningLab{--gap:8px}
+ .wrStage{min-height:337px}
+ .wrTransport{padding:8px}
+ #labStudio #wrEvents button{flex-direction:column;height:42px;gap:1px;font-size:11px}
+ #wrEvents button b{font-size:12px}
+ #wrEvents{margin-top:6px;gap:4px}
+ .wrTelemetry{font-size:11px;padding-bottom:7px}
+ .wrTelemetry b{font-size:19px}
+ .wrInstrument{font-size:12px;padding:13px}
+ .wrResponse{margin-top:12px}
+ #labStudio .wrResponse button{font-size:13px;height:38px}
+ #wrHazard svg{display:none}
+ #wrLamp{width:70px}
+ #labStudio #wrNote{font-size:11px}
+}
+@media(max-width:759px) and (min-height:541px),(orientation:portrait) and (max-width:759px){
+ #labStudio[data-lab=warnings] #labBody{padding:0 8px 8px}
+ .wrHead{margin-inline:-8px;gap:4px;padding:6px 8px}
+ .wrHead>span,.wrHead button span,.wrDriver small,.wrTabs svg{display:none}
+ #labStudio #warningLab h1{font-size:17px}
+ #labStudio .wrHead button{padding-inline:0;width:31px;height:32px}
+ .wrConfig{display:grid;grid-template-columns:1.15fr 1fr;gap:5px}
+ #labStudio .wrConfig select{height:32px;width:100%}
+ #wrProfile{grid-column:2;grid-row:1}
+ .wrTabs{padding:2px}
+ #labStudio .wrTabs button{flex:1;height:28px;padding:0 6px}
+ .wrConfig label{justify-content:flex-end;gap:5px}
+ #labStudio .wrConfig label select{width:66px}
+ .wrStage{display:grid;grid-template-columns:100%;grid-template-rows:minmax(230px,1fr) auto;min-height:420px}
+ .wrAlert{flex-direction:row;gap:20px;text-align:left;justify-content:flex-start;padding:12px 6px}
+ .wrInstrument{padding:8px 13px 10px}
+ #wrLamp{width:48px;flex:none}
+ #wrStatus{font-size:11px;margin-bottom:1px}
+ .wrTelemetry{padding-bottom:4px}
+ .wrResponse{margin-top:8px}
+ .wrMeter{margin-top:4px;height:3px}
+ .wrSignals{min-height:30px;font-size:12px}
+ .wrPlayback{gap:4px}
+ #wrEvents button span{white-space:normal;line-height:1.1}
+ #labStudio #wrEvents button{height:48px}
+ #labStudio #wrRate{width:41px}
+}
+@media(max-width:370px){
+ #labStudio .wrHead button{width:28px}
+ #labStudio #warningLab h1{font-size:15px}
+ #labStudio .wrTabs button{font-size:11px;padding-inline:3px}
+ .wrConfig label{font-size:11px}
+ #labStudio #wrPrompt{font-size:17px}
+ #labStudio #wrEvents button{font-size:11px;min-height:50px}
+ #wrEvents{gap:2px}
+ .wrTransport{padding-inline:3px}
+ #labStudio #wrEvents button{padding-inline:0}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #labStudio[data-lab=warnings] #labBody{padding:0 8px 5px}
+ #warningLab{--gap:5px;min-height:0}
+ .wrHead{margin-inline:-8px;padding:3px 8px;gap:5px}
+ #labStudio .wrHead button{height:28px}
+ #labStudio #warningLab h1{font-size:16px}
+ #labStudio .wrConfig select{height:30px}
+ #labStudio .wrTabs button{height:26px}
+ .wrTabs{padding:2px}
+ .wrStage{grid-template-columns:1.1fr 1fr;height:max(152px,calc(100dvh - 172px));flex:none;min-height:0}
+ .wrInstrument{padding:6px 11px 9px;font-size:11px}
+ .wrTelemetry{padding-bottom:4px}
+ .wrTelemetry b{font-size:17px}
+ .wrAlert{flex-direction:row;gap:18px;text-align:left;justify-content:flex-start;padding:9px 7px}
+ #wrLamp{width:clamp(40px,13dvh,68px);flex:none}
+ #wrStatus{font-size:11px;margin-bottom:2px}
+ #labStudio #wrPrompt{font-size:18px}
+ .wrMeter{margin-top:4px;height:3px}
+ .wrResponse{margin-top:8px}
+ #labStudio .wrResponse button{height:33px;font-size:12px}
+ .wrSignals{min-height:25px;font-size:11px}
+ .wrSignals svg{width:14px;height:14px}
+ .wrDriver small{display:none}
+ .wrTransport{padding:4px 7px}
+ #labStudio #wrPlay{height:31px;width:31px}
+ #wrEvents{margin-top:8px}
+ #labStudio #wrEvents button{height:32px;flex-direction:row;gap:6px}
+}
+@media(orientation:landscape) and (max-width:750px) and (max-height:540px){
+ .wrTabs svg,.wrHead>span,.wrHead button span{display:none}
+ #labStudio .wrConfig select,#labStudio .wrConfig button{font-size:11px;padding-left:5px}
+ #labStudio .wrConfig button{padding-right:5px}
+ .wrConfig label{font-size:11px}
+ #labStudio #wrDelay{width:58px}
+ #labStudio #wrPrompt{font-size:16px}
+ #labStudio #wrEvents button{height:42px;flex-direction:column}
+ #wrHazard{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:374px){
+ #warningLab{--gap:3px}
+ .wrHead{padding-block:2px}
+ .wrStage{height:max(152px,calc(100dvh - 164px))}
+ #wrEvents{margin-top:3px}
+ .wrView{grid-template-rows:21% 1fr auto}
+ #labStudio #wrEvents button{height:33px;gap:0;line-height:1.05}
+ .wrInstrument{padding:5px 9px}
+ .wrAlert{padding-block:6px}
+ .wrResponse{margin-top:5px}
+ #labStudio .wrResponse button{height:31px}
+}
