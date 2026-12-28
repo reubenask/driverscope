@@ -511,7 +511,7 @@ export function createCabin() {
   const wheelParts=group.children.slice(lampStart+1);
   const hub=new T.Vector3(0,cy,axle);
   function roadAppearance(weather){
-    headlight.visible=!!weather?.settings.lamps;
+    headlight.visible=!!weather?.settings?.lamps;
     if(headlight.visible)headlight.material.opacity=Math.min(.93,headlight.material.opacity*2.4);
     // The scrolling road and alloy share the same integrated script distance.
     // Rotate around the axle without rebuilding or changing the source mesh.

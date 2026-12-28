@@ -310,7 +310,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   renderer.shadowMap.needsUpdate=shadowPose!==pose||shadowKey!==nextKey||shadowWeather!==weather?.settings;
   shadowPose=pose;shadowKey=nextKey;shadowWeather=weather?.settings;
   if(coverage)for(const sensor of coverage.sensors)sensor.volume.visible=coverage.showVolume;
-  if(weather){
+  if(weather?.group){
    // Extend only the main frustum under the floating UI. Keep the original
    // subject scale, projection for picking, and the independent inset feeds.
    renderer.setScissor(0,0,surfaceWidth,surfaceHeight);
@@ -326,7 +326,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   function selectInset(box){
    const {x,y,width,height}=box,bot=surfaceHeight-y-height;
    renderer.setScissor(x,bot,width,height);renderer.setViewport(x,bot,width,height);
-   if(weather&&coverage&&weather.settings.altitude<0){
+   if(coverage&&weather?.settings?.altitude<0){
     renderer.setClearColor(0x2f455d,1);
     renderer.clear();
     renderer.setClearColor(0x000000,0);

@@ -4,6 +4,7 @@ import {visibleTracking} from './overlay.js';
 // Each layer draws at three physical pixels per layout unit, including text.
 import {chapters,duration} from './motion.js';
 import {stamp} from './weather-session.js';
+import {speedLabel} from './orbit-stop.js';
 const W=1280,H=720,scale=3;
 export const frame={w:W,h:H,scale,width:896,height:560,top:94};
 export const eyes={x:925,y:90,width:302,height:110};
@@ -52,9 +53,9 @@ export function presenter(screen,source){
    label(' /   SIMULATION'+mode+(s.driveDuration?'   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):''),167,26,14,muted,630);
    const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):
      mode&&chapters[s.chapter][2]==='closed'?'Mirror recheck':view==='hands'?'Steering correction':chapters[s.chapter][0];
-   label(s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
-   if(s.driveDuration||s.t>=30){
-     label((s.driveDuration?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',849,55,35,ink,640,'right');
+   label(s.emergency?(s.speed?'Emergency stop':'Vehicle stopped'):s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
+   if(s.emergency||s.driveDuration||s.t>=30){
+     label(speedLabel(s)+' km/h',849,55,35,ink,640,'right');
    }else if(s.closedTravel){
      label('Travel with eyes closed',849,29,17,muted,540,'right');
      label(s.closedTravel.seconds.toFixed(2)+' s   ·   '+s.closedTravel.metres.toFixed(1)+' m',849,63,27,ink,650,'right');
@@ -88,9 +89,9 @@ export function presenter(screen,source){
      lamp(x+17,438,4.7,col);label(off?'Off wheel':'On wheel',x+30,438,20,col,660);
    });
    label(s.systemPedals?'System input':'Pedal travel',925,488,22,ink,640);
-   label((s.driveDuration?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',1227,488,18,ink,580,'right');
+   label(speedLabel(s)+' km/h',1227,488,18,ink,580,'right');
    const meter=(title,val,y,col)=>{
-    row(title,Math.round(val*100)+'%',y,val>0?col:muted);
+    row(title,title==='Brake'&&s.emergency&&!s.speed?'Hold':Math.round(val*100)+'%',y,val>0?col:muted);
     box(925,y+14,302,7,3.5,'#e4edf1');
     if(val>0)box(925,y+14,val*302,7,3.5,col);
    };

@@ -9,16 +9,26 @@ import {systemControls} from './interaction-study.js';
 const ease=MathUtils.smoothstep;
 const away=new Vector3(-.5,.57,.45);
 const road=new Vector3(0,1.114,1.064);
-const brakeTime=5;
+export const brakeTime=5;
 const after=(t,seconds)=>Math.round((t+seconds)*1e9)/1e9;
 
 // Both viewers count from loss of contact or sustained non-driving gaze.
-// Only the separate trial changes vehicle speed and simulates a stop.
-export function warningThresholds(trigger,delay=5){
+export function warningThresholds(trigger,delay=5,profile='un'){
  const hands=trigger==='hands';
  const first=hands?delay:5;
  const escalation=first+(hands?10:3);
- return {first,escalation,direct:hands?Infinity:escalation+5};
+ const direct=hands?Infinity:escalation+5;
+ return {first,escalation,direct,intervention:(hands||profile==='un'?escalation:direct)+10};
+}
+
+// Both viewers use the same normalized five-second stop. Entry speed is
+// in km/h, elapsed time in seconds, travel in metres, deceleration in m/s².
+// Integrate the cubic speed curve analytically, independent of frame rate.
+export function brakingMotion(entrySpeed,elapsed){
+ const x=MathUtils.clamp(elapsed/brakeTime,0,1);
+ const v=entrySpeed/3.6;
+ return {progress:x,speed:entrySpeed*(1-ease(x,0,1)),
+  travel:v*brakeTime*(x-x**3+.5*x**4),deceleration:v*6*x*(1-x)/brakeTime};
 }
 
 // Blend into the same passenger-side glance from any current head pose.
@@ -36,8 +46,7 @@ export function warningTrial({mode,profile,trigger,delay=5}){
   throw new RangeError('Choose a supported warning example');
  const hands=trigger==='hands';
  // Only the hands-only trial assumes uninterrupted driving-related gaze.
- const {first,escalation,direct}=warningThresholds(trigger,delay);
- const intervention=(hands||profile==='un'?escalation:direct)+10;
+ const {first,escalation,direct,intervention}=warningThresholds(trigger,delay,profile);
  const stop=intervention+brakeTime;
  const end=stop+1;
  const events=[
@@ -66,10 +75,8 @@ export function warningTrial({mode,profile,trigger,delay=5}){
   const eyesAway=!hands&&t>=0&&t<after(recover,.4);
   // Smoothstep speed, analytically integrated distance. At 10 m/s the
   // simulated stop covers 25 m with peak deceleration of 3 m/s².
-  const x=mitigating?Math.min(1,(t-intervention)/brakeTime):0;
-  const speed=36*(1-ease(x,0,1));
-  const distance=10*(mitigating?intervention+brakeTime*(x-x**3+.5*x**4):t);
-  const deceleration=12*x*(1-x);
+  const {progress:x,speed,travel,deceleration}=brakingMotion(36,mitigating?t-intervention:0);
+  const distance=mitigating?10*intervention+travel:10*t;
   const pose=supervisedSample(t+1);
   // Keep the normal scan during a hands-only lapse. A mirror check is
   // task related. Aim down into the passenger area in the gaze trial.

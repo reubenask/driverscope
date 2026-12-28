@@ -130,16 +130,16 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   }
   close();compare(frame);
  };
- function render(pose,box,coverage,time,details){
+ function render(pose,box,coverage,state,details){
+  const time=state.t;
   const settings=appearance();
   if(mode==='Trace')data.frame=captureFrame(time);
   sync(settings);
-  if(!settings&&!details){stage.render(pose,box,coverage);return}
   // Both presentations use the same integrated distance and cloud drift.
   // The split panorama stays facing forward as the detail cameras orbit.
-  const vehicle=session.active?session.vehicle(time):null;
   const drift=session.active?session.drift:time*(settings?.wind??0);
-  const distance=vehicle?.distance??distanceAt(time*FPS);
+  const distance=state.distance??distanceAt(time*FPS);
+  if(!settings&&!details){stage.render(pose,box,coverage,{distance});return}
   if(details){
    const draw=()=>details({settings,distance,drift});
    return settings?light.draw(settings,draw):draw();
@@ -148,7 +148,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
    sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
   }
   sky.update(settings,time,drift);
-  road.update(settings,time,distance,stage.camera,vehicle?.speed,drift);
+  road.update(settings,time,distance,stage.camera,state.speed,drift);
   light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance}));
  }
  function initialize(params){

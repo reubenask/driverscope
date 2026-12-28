@@ -128,7 +128,7 @@ export function createWeatherSession({base,activate,stop,jump,close,clock}){
  const appearance=(t=clock())=>weatherAt(run.settings,run.events,t);
  const labelAt=(settings,t)=>run.events.find(e=>t>e.start&&t<e.end)?.name||conditionLabel(settings);
  function refresh(settings){
-  const elapsed=clock(),label=labelAt(settings,elapsed),at=stamp(elapsed);
+  const elapsed=Math.min(clock(),run.duration),label=labelAt(settings,elapsed),at=stamp(elapsed);
   if(run.name==='Surprise')$('weatherSpans').style.setProperty('--progress',100*elapsed/run.duration+'%');
   if(displayed!==label+at+settings.period){
    displayed=label+at+settings.period;
@@ -151,7 +151,7 @@ export function createWeatherSession({base,activate,stop,jump,close,clock}){
    begin(config.target,config.start,config.seed,t,play,config.settings);
   },
   snapshot(){
-   return run?{config:{...run.config,response:response.value,settings:{...run.settings}},elapsed:clock()}:null;
+   return run?{config:{...run.config,response:response.value,settings:{...run.settings}},elapsed:Math.min(clock(),run.duration)}:null;
   },
   clear(){
    run=null;document.body.classList.remove('weatherRun');$('wxActive').hidden=true;

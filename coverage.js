@@ -315,7 +315,7 @@ export function createCoverage(stage,dirty,stopOrbit,layout){
  }
  function pairValues(s){
   return {dualGaze:s.zone,dualEyes:s.eyeState,dualGrip:gripName(s),dualFoot:s.feet.right.state,
-   dualGas:Math.round(s.throttle*100)+'%',dualBrake:Math.round(s.brake*100)+'%'};
+   dualGas:Math.round(s.throttle*100)+'%',dualBrake:s.emergency&&!s.speed?'Hold':Math.round(s.brake*100)+'%'};
  }
  function savePair({c,label,box,source,scale,irises,lower,state}){
   const values=pairValues(state);

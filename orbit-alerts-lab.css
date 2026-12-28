@@ -43,6 +43,17 @@
 }
 #orbitWarning[data-color=amber]{--lamp:#ffca66}
 #orbitWarning[data-color=red]{--lamp:#ff7971}
+#orbitWarning:is([data-phase=braking],[data-phase=stopped]){
+ overflow:hidden;--bar:#ff7971
+}
+#orbitWarning[data-phase=stopped]{--bar:#ffca66}
+#orbitWarning:is([data-phase=braking],[data-phase=stopped]):after{
+ content:"";position:absolute;inset:auto 0 0;height:3px;
+ background:var(--bar);transform-origin:left;transform:scaleX(var(--progress,0))
+}
+#orbitWarning:is([data-phase=braking],[data-phase=stopped]) #alertStage{
+ font-weight:650;font-variant-numeric:tabular-nums
+}
 #alertLamp{
  --intensity:1;position:relative;display:grid;place-items:center;
  color:var(--lamp);border-radius:50%;width:30px;height:30px
@@ -141,6 +152,10 @@
  }
  body:not(.phone-focus,.solo,.covering) #orbitWarning>div{flex:1;min-width:0}
  body:not(.phone-focus,.solo,.covering) #alertStage{display:none}
+ body:not(.phone-focus,.solo,.covering) #orbitWarning[data-phase=stopped] #alertPrompt{font-size:0}
+ body:not(.phone-focus,.solo,.covering) #orbitWarning[data-phase=stopped] #alertPrompt:after{
+  content:"Stopped";font-size:11px
+ }
  body:not(.phone-focus,.solo,.covering) #alertPrompt{font-size:11px;text-align:center}
  body:not(.phone-focus,.solo,.covering) #alertLamp{width:18px;height:18px}
  body:not(.phone-focus,.solo,.covering) #alertLamp svg{width:13px;height:13px}

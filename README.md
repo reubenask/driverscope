@@ -102,7 +102,11 @@ Choose **Steering Support** or **Combined Support** and open **Warnings** (the t
 
 The timer follows the simulated pose. The first reminder comes after 5 s. You can choose 10 s for hands only before starting a lapse. Looking away cancels that extension. A blink, a normal mirror check or releasing one hand does not trigger an alarm. The two timers run independently and only the most urgent alert sounds. **Respond** restores attention and contact. After 13 s of sustained distraction, **Take over** explicitly transfers steering to the driver while retaining the current pedal authority.
 
-Pausing freezes the timer and silences the chime. Seeking, replaying or switching to driver steering clears the exercise. Sound and pulse preferences follow you between the main viewer and the lab. These controls illustrate simulated inputs. Vehicle speed, brake commands, weather, the original drive and research exports stay on their original timelines.
+**Emergency stop.** Start [hands off in daylight](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&weather=Day&warning=hands) or [distraction in rain](https://reubenask.github.io/driverscope/?view=orbit&mode=Steering%20Support&warning=gaze&event=Rain&after=120&elapsed=120) and press Play. Leave the warning unanswered. The main view uses the lab’s default example. Braking starts 25 s after confirmed hands-off (30 s with the longer reminder) or 18 s after confirmed gaze loss. The departure animation precedes those intervals. When lapses overlap, the earliest unresolved braking deadline wins.
+
+The simulation samples the current speed and distance at intervention, releases the accelerator and brakes for five seconds. The driver’s right foot rests away from the pedals. The red triangle, live speed and distance since braking began remain visible while rotating. **Take over** during braking returns steering while system braking continues. At zero speed the chime stops and the viewer holds the pose, even with Repeat enabled. **Restart** starts a fresh drive. Pausing freezes the current exercise. Seeking or replaying clears it. Returning steering before the deadline prevents intervention. Sound and pulse preferences follow you between views.
+
+The 38 s demo keeps its scheduled final brake if it starts first at 32 s. A continuous run gives more time to trigger warnings. A stop already underway can finish beyond the selected end time. The last scripted pose then supplies the base pose. Speed follows a smooth cubic curve and travel is its integral, so a car entering at 36 km/h covers 25 m. Brake percentage is an illustrative command scaled to 4 m/s² and capped at 100%. Brake hold has no assigned pedal pressure. These live exercises leave stored drive configurations, research exports and lab trials unchanged. No real sensor or vehicle is involved.
 
 ### Separate stopping trial
 
@@ -125,7 +129,7 @@ The [UN R171 01 series, §§5.5.4.2.3–6](https://eur-lex.europa.eu/legal-conte
 
 The trial assumes a combined-capable system with risk mitigation. **Steering Support** is an illustrative steering-only phase. Independent steering products may have different monitoring and deactivation rules, including [UN R79 §5.6.2.2.5](https://eur-lex.europa.eu/eli/reg/2025/3/oj/eng/pdf#page=25). The example activates a hazard indicator at the start of braking. A smooth five-second speed curve travels 25 m with peak deceleration of 3 m/s². The standstill time, motion, colors and audio design are illustrative. No driver monitoring hardware, physical vibration, simultaneous lapses, repeat-event lockouts or approval tests are simulated. No claim of regulatory compliance.
 
-Run `node tools/check-orbit-monitor.mjs` and `node tools/check-warning-study.mjs`, then build and run `node tools/check-orbit-alerts.mjs` and `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
+Run `node tools/check-orbit-monitor.mjs` and `node tools/check-warning-study.mjs`, then build and run `node tools/check-orbit-alerts.mjs`, `node tools/check-orbit-stop.mjs` and `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
 
 ## Present on a large screen
 

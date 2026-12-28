@@ -36,9 +36,9 @@ export function lapseMotion(){
 // A brief blink never starts a gaze lapse. A driving-related mirror/cluster
 // check is intentionally distinct from the passenger-side distraction.
 export function engagementMonitor(){
- let handsAt,gazeAt,returnAt,direct,delay;
+ let handsAt,gazeAt,returnAt,direct,delay,shortenedAt;
  function reset(){
-  handsAt=gazeAt=returnAt=direct=delay=undefined;
+  handsAt=gazeAt=returnAt=direct=delay=shortenedAt=undefined;
  }
  function read(s,firstHands=5){
   const t=s.t;
@@ -55,23 +55,30 @@ export function engagementMonitor(){
   // The extended hands interval requires continued visual engagement.
   if(gripId(s)==='both'){
    handsAt??=t;delay??=firstHands;
-   if(gazeAt!==undefined)delay=5;
-  }else handsAt=delay=undefined;
+   if(gazeAt!==undefined&&delay>5){
+    // Removing an extension can make braking due now, never several
+    // seconds ago. Keep the original deadline if this frame passed it.
+    shortenedAt=Math.min(t,handsAt+warningThresholds('hands',delay).intervention);
+    delay=5;
+   }
+  }else handsAt=delay=shortenedAt=undefined;
   function channel(trigger,start){
    if(start===undefined)return null;
-   const {first,escalation,direct:take}=warningThresholds(trigger,delay);
+   const {first,escalation,direct:take,intervention}=warningThresholds(trigger,delay);
    const elapsed=Math.round((t-start)*1e9)/1e9;
    const [rank,phase,at]=elapsed>=take?[3,'direct',take]:
     elapsed>=escalation?[2,'escalated',escalation]:elapsed>=first?[1,'request',first]:[0,'monitor',0];
-   return {trigger,rank,phase,elapsed,age:elapsed-at,first};
+   const brakeAt=trigger==='hands'?Math.max(start+intervention,shortenedAt??0):start+intervention;
+   return {trigger,rank,phase,elapsed,age:elapsed-at,first,brakeAt};
   }
-  const hands=channel('hands',handsAt),gaze=channel('gaze',gazeAt);
+  const hands=channel('hands',handsAt),gaze=channel('gaze',direct??gazeAt);
   // A direct-control alert stays active even if the eyes return. The user
   // must explicitly resume steering. Never mix two chimes at the same time.
   if(gaze?.phase==='direct')direct??=gazeAt;
-  if(direct!==undefined)return channel('gaze',direct);
   if(!hands||!gaze)return hands||gaze;
-  return gaze.rank>hands.rank||gaze.rank===hands.rank&&gaze.age>=hands.age?gaze:hands;
+  // The most urgent prompt need not own the earliest braking deadline.
+  const cue=gaze.rank>hands.rank||gaze.rank===hands.rank&&gaze.age>=hands.age?gaze:hands;
+  return {...cue,brakeAt:Math.min(hands.brakeAt,gaze.brakeAt)};
  }
  return {read,reset};
 }

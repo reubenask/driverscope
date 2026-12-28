@@ -151,7 +151,7 @@ export function dress(model){
     // Compute this before solving the arms, so contact points never drift.
     const t=scenario.t??0;
     const breath=.0048*Math.sin(1.43*t)+.0014*Math.sin(2.86*t);
-    const load=.015*(scenario.vehicleBrake??brake)*(1-T.MathUtils.smoothstep(t,34.8,36.25));
+    const load=.015*(scenario.vehicleBrake??brake)*(scenario.emergency?1:1-T.MathUtils.smoothstep(t,34.8,36.25));
     // Pivot the thorax about the lumbar joint. The leg roots are children of
     // Spine on this rig, so rotate its upper branch alone.
     if(fit?.tilt){

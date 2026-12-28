@@ -6,6 +6,7 @@ import {createLabs} from './lab-suite.js';
 import {createOrbitEnvironment} from './orbit-environment.js';
 import {orbitSupport} from './orbit-support.js';
 import {orbitAlerts} from './orbit-alerts.js';
+import {speedLabel} from './orbit-stop.js';
 import {phoneFocus} from './phone-focus.js';
 import {modes} from './interaction-study.js';
 import {initialEnvironment} from './environment-clock.js';
@@ -65,10 +66,11 @@ const warningPrefs={};
 const alerts=orbitAlerts({
  clock:()=>time,playing:()=>playing,closeMenus,prefs:warningPrefs,
  refresh(){lastState=null;dirty=true},
+ restart(){closeMenus();singleStop=false;setTime(0);playing=true;syncPlay()},
  takeWheel(){
-  // Hand back only steering. Retain the previous pedal authority.
+  // Steering can return during a stop. The system keeps brake authority.
   selectGrip('on',true);
-  setSupport(support.machine.pedalsActive?modes[2]:modes[0],!playing);
+  setSupport(alerts.stop||support.machine.pedalsActive?modes[2]:modes[0],!playing);
   closeMenus();
  }
 });
@@ -125,17 +127,17 @@ $('leaveShow').onclick=()=>presentation(false);
 // replace the live view with a flat frame or reset the playback position.
 $('snapshot').onclick=()=>{
  if(!stage||!lastPose)return;
- const filename='DriverScope 4K - '+(lastState.driveDuration?lastState.driveWeather+' '+lastState.phase:chapterName(index))+' - '+time.toFixed(2)+'s.png';
+ const filename='DriverScope 4K - '+(alerts.label||(lastState.driveDuration?lastState.driveWeather+' '+lastState.phase:chapterName(index)))+' - '+time.toFixed(2)+'s.png';
  try{
   output.begin();
   stage.resize({...frame,capture:true});
-  weather.render(lastPose,coverage?coverage.captureBoxes:eyes,coverage,lastState.t);
+  weather.render(lastPose,coverage?coverage.captureBoxes:eyes,coverage,lastState);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,frame.scale,output.layers,weather.occluder);
   else draw(stage,lastPose,lastState,layers,currentView,output.layers);
   output.compose(lastState,layers,currentView,coverage);
  }finally{
   resize(true);
-  weather.render(lastPose,eyeBox,coverage,lastState.t);
+  weather.render(lastPose,eyeBox,coverage,lastState);
  }
  $('projector').toBlob(blob=>{
    if(!blob)return;
@@ -143,13 +145,16 @@ $('snapshot').onclick=()=>{
    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  },'image/png');
 };
-function span(){return weather?.session.duration??duration}
-function driverAt(t){return weather?.session.active?weather.session.sample(t):sample(t)}
+function span(){return Math.max(weather?.session.duration??duration,alerts.stop?.end??0)}
+function vehicleModel(){return weather?.session.active?weather.session.vehicle:pedalsAt}
+function driverAt(t){return weather?.session.active?weather.session.sample(Math.min(t,weather.session.duration)):sample(t)}
 function setTime(t,advancing=false){
- time=Math.max(0,Math.min(span(),t));
+ if(!advancing){
+  alerts.reset();refreshTimeline();
+ }
+ time=Math.max(0,Math.min(alerts.stop?.end??span(),t));
  // A scrub, replay or new weather run has no in-flight handover history.
  if(!advancing||time===span()){
-  if(!advancing)alerts.reset();
   support.select(support.mode,time,true);
   lastState=null;
  }
@@ -161,7 +166,7 @@ function syncPlay(){
  $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
 }
 function toggle(){
- if(time===span()){
+ if(time===span()||time===alerts.stop?.end){
   if(singleStop){setTime(30);playing=true;syncPlay();return}
   setTime(0);
  }
@@ -200,7 +205,7 @@ const trace=$('traceTime');
 const pedalColors={throttle:'#008c7c',brake:'#d96032'};
 let plotModel;
 function refreshTimeline(){
- const drive=!!weather?.session.active,model=drive?weather.session.vehicle:pedalsAt;
+ const drive=!!weather?.session.active,model=alerts.stop?.sample??vehicleModel();
  if(plotModel===model)return;
  plotModel=model;
  const limit=span();
@@ -236,7 +241,7 @@ function hint(e){
  const portion=Math.max(0,Math.min(1,(e.clientX-rect.left-inset)/(rect.width-2*inset)));
  const t=portion*span(),at=stamp(Math.round(t*10)/10)+'.'+Math.round(t*10)%10;
  const p=plotModel(t);
- const detail=input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':support.machine.pedalsActive?'Coasting':p.feet.right.state):weather.session.active?Math.round(p.speed)+' km/h · '+p.phase:chapterName(chapters.findLastIndex(c=>c[1]<=t));
+ const detail=alerts.stop?'Seek to reset warning':input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':support.machine.pedalsActive?'Coasting':p.feet.right.state):weather.session.active?Math.round(p.speed)+' km/h · '+p.phase:chapterName(chapters.findLastIndex(c=>c[1]<=t));
  tip.textContent=at+'  ·  '+detail;
  tip.hidden=false;
  const zoom=document.body.getBoundingClientRect().width/document.body.clientWidth;
@@ -318,7 +323,7 @@ function chapterName(i){
 function setSupport(mode,immediate){
  support.select(mode,time,immediate);
  interaction.mode=mode;
- const {steeringActive,pedalsActive}=support.machine;
+ const {steeringActive}=support.machine;
  const button=$('supportButton');
  text('supportLabel',mode);
  button.dataset.short=mode.split(' ')[0];
@@ -333,8 +338,6 @@ function setSupport(mode,immediate){
  $('gripButton').disabled=steeringActive;
  $('gripButton').classList.toggle('manual',!steeringActive&&grip.mode!=='timeline');
  for(const b of handCards)b.disabled=steeringActive;
- text('pedalLabel',pedalsActive?'System input':'Pedal travel');
- trace.setAttribute('aria-label',pedalsActive?'Seek by system commands':'Seek by accelerator and brake travel');
  // Keep chapter labels and direct jumps consistent with the displayed pose.
  chapters.forEach(([,,id],i)=>{
   if(id!=='closed'&&id!=='hand')return;
@@ -595,17 +598,20 @@ window.addEventListener('keydown',e=>{
 let overrideLabel='';
 function ui(s){
  const foot=currentView==='pedals';
- const drive=!!s.driveDuration,brakingNow=!drive&&s.t>=30;
+ const drive=!!s.driveDuration,brakingNow=!drive&&!s.emergency&&s.t>=30;
  document.body.classList.toggle('footwell',foot);
  document.body.classList.toggle('braking',brakingNow);
- $('stopPanel').hidden=drive||!(foot||brakingNow);
- const speed=drive?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0;
+ $('stopPanel').hidden=drive||s.emergency||!(foot||brakingNow);
+ const speed=speedLabel(s);
+ text('pedalLabel',s.systemPedals?'System input':'Pedal travel');
+ const seekLabel=s.systemPedals?'Seek by system commands':'Seek by accelerator and brake travel';
+ if(trace.getAttribute('aria-label')!==seekLabel)trace.setAttribute('aria-label',seekLabel);
  text('velocity',speed);text('stopSpeed',speed+' km/h');
  text('phoneSpeed',speed+' km/h');
  if(focusPlayer.split){
   text('phoneRoadSpeed',speed+' km/h');
   text('phoneAction',drive?s.phase:s.action);
-  text('phoneResponse',drive?(s.modeled?'Modeled':'Weather only'):'Scripted');
+  text('phoneResponse',s.emergency?'Emergency stop':drive?(s.modeled?'Modeled':'Weather only'):'Scripted');
  }
  for(const side of ['left','right']){
   const {state,contacts}=s.feet[side];
@@ -616,7 +622,7 @@ function ui(s){
  $('rightCount').title=s.systemPedals?'The system controls speed and braking':'Total contacts with either pedal in the selected script';
  $('footSignals').dataset.position=s.feet.right.state;
  for(const [id,k] of [['gas',s.throttle],['brake',s.brake]]){
-  const percentage=Math.round(k*100)+'%'; text(id,percentage);
+  const percentage=Math.round(k*100)+'%'; text(id,id==='brake'&&s.emergency&&!s.speed?'Hold':percentage);
   $(id+'Bar').style.width=percentage;
  }
  text('action',s.action);
@@ -645,9 +651,11 @@ function ui(s){
  const liveLabel=alerts.label;
  if(drive){
   text('drivePhase',s.phase);
-  text('driveSpeed',s.speed.toFixed(1));
+  text('driveSpeed',speed);
+  text('activeName',s.emergency?'Speed':s.modeled?'Modeled':'Weather only');
   text('driveDistance',(s.distance/1000).toFixed(2)+' km');
-  text('driveBase',s.comparison.toFixed(1)+' km/h');
+  text('comparisonName',s.emergency?'Braking distance':s.modeled?'Weather only':'Modeled');
+  text('driveBase',s.emergency?s.travel.toFixed(1)+' m':s.comparison.toFixed(1)+' km/h');
   $('foldChapters').querySelector('span').textContent='Drive';
  }else if(index!==s.chapter||liveLabel!==overrideLabel){
   overrideLabel=liveLabel;
@@ -705,15 +713,7 @@ function tick(now){
   experiments.tick(now);last=now;requestAnimationFrame(tick);return;
  }
  if(doResize)resize();
- if(playing){
-  if(!document.hidden)setTime(time+Math.max(0,Math.min((now-last)/1000,.25))*rate,true);
-  if(time>=span()){
-   if(loop){
-    if(singleStop)setTime(30);
-    else setTime(0)
-   }else{playing=false;syncPlay();focusPlayer.reveal()}
-  }
- }
+ if(playing&&!document.hidden)setTime(time+Math.max(0,Math.min((now-last)/1000,.25))*rate,true);
  last=now;
  // Split is a deliberate camera choice. The end of a temporary hand
  // inspection must not send both panes back to the full-body camera.
@@ -723,11 +723,27 @@ function tick(now){
  const moved=focusPlayer.split?focusPlayer.updatePair(now):stage.update(now);
  if(moved||dirty){
   if(!lastState||lastState.t!==time||grip.moving){
-   alerts.beforePose(time);
-   const {physical,signals}=support.at(time,now,weather.session.active?weather.session.sample(time):null,alerts.apply);
+   const vehicle=vehicleModel();
+   alerts.beforePose(time,vehicle);
+   const drive=weather.session.active?driverAt(time):null;
+   // A stop already underway can finish just beyond a timed run. Hold the
+   // final authored pose and run only the intervention through its endpoint.
+   if(drive)drive.t=time;
+   const frame=support.at(time,now,drive,alerts.apply);
+   alerts.update(frame,vehicle);
+   const {physical,signals}=frame;
+   if(alerts.stop&&plotModel!==alerts.stop.sample)refreshTimeline();
+   if(drive)signals.driveDuration=span();
    lastState=signals;
    lastPose=stage.driver.pose(physical);
    stage.pedals.setPose(physical);
+  }
+  if(playing&&(time===alerts.stop?.end||time>=span())){
+   // A standstill stays available for inspection even with Repeat enabled.
+   if(loop&&!alerts.stop){
+    setTime(singleStop?30:0);requestAnimationFrame(tick);return;
+   }
+   playing=false;syncPlay();focusPlayer.reveal();
   }
   const shot=automatic?follow(stage,time,!!lastState.driveDuration):currentView;
   if(automatic&&shot!==currentView)syncView(shot);
@@ -735,7 +751,7 @@ function tick(now){
   stage.belt.visible=layers.belt;stage.seat.visible=layers.seat;
   if(focusPlayer.split){
    stage.camModel.setVisibility(0);
-   weather.render(lastPose,null,null,lastState.t,frame=>focusPlayer.drawPair(stage,lastPose,lastState,frame));
+   weather.render(lastPose,null,null,lastState,frame=>focusPlayer.drawPair(stage,lastPose,lastState,frame));
    dirty=false;
    requestAnimationFrame(tick);
    return;
@@ -749,7 +765,7 @@ function tick(now){
   const clear=obstructs?centerline.clone().cross(sightline).length():1;
   const visibility=Math.max(0,Math.min(1,(clear-.105)/.085,(centerline.length()-.09)/.12));
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
-  weather.render(lastPose,eyeBox,coverage,lastState.t);
+  weather.render(lastPose,eyeBox,coverage,lastState);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
   else if(!$('graphics').hidden)draw(stage,lastPose,lastState,focusPlayer.active?focusPlayer.layers:layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
@@ -782,7 +798,7 @@ async function run(){
   clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
   jump(t,run){
    singleStop=handPreview=false;lastState=null;
-   refreshTimeline();layoutTimeline();setTime(t);playing=run;syncPlay();doResize=true;
+   layoutTimeline();setTime(t);playing=run;syncPlay();doResize=true;
   },
   compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
  });
