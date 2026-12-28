@@ -93,7 +93,7 @@
     <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and keeps both hands on the wheel.</small></button>
     <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed.</small></button>
     <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver keeps both hands on the wheel.</small></button>
-    <button id="openWarnings" aria-haspopup="dialog"><span><i data-icon="alert"></i>Driver warnings</span><i data-icon="right"></i></button>
+    <button id="openWarnings" aria-haspopup="dialog"><span><i data-icon="alert"></i>Warning lab</span><i data-icon="right"></i></button>
    </section>
   </div>
   <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="signals" aria-expanded="true" title="Enlarge the driver and hide signals (D)"><i data-icon="expand"></i><span>Expand driver</span></button>
@@ -108,6 +108,30 @@
     <p>Manual positions stay selected until you choose Follow timeline.</p>
    </section>
   </div>
+  <div class="tool-box" id="alertBox" data-color="green" hidden>
+   <button class="pill" id="alertButton" aria-label="Warnings" title="Simulate driver warnings in this view (H)" aria-expanded="false" aria-controls="alertMenu">
+    <i data-icon="alert"></i><span>Warnings</span><i data-icon="down"></i>
+   </button>
+   <section class="menu" id="alertMenu" aria-label="Warnings in this drive" hidden>
+    <div class="grip-title"><h2>Warnings in this drive</h2><button id="alertClose" data-icon="close" aria-label="Close warning controls"></button></div>
+    <div class="alertChoices">
+     <button id="alertHands" aria-pressed="false"><i data-icon="hand"></i>Both hands off</button>
+     <button id="alertGaze" aria-pressed="false"><i data-icon="eye"></i>Look away</button>
+    </div>
+    <label for="alertDelay">Hands reminder<select id="alertDelay"><option value="5">5 s</option><option value="10">10 s</option></select></label>
+    <div class="alertChoices">
+     <button id="alertSound" aria-label="Warning chime"></button>
+     <button id="alertPulse" aria-label="Pulsing warning light"><i data-icon="pulse"></i>Pulse</button>
+    </div>
+    <p id="alertInfo">Gaze alerts start at 5 s. The drive keeps its original speed and braking.</p>
+    <button id="alertLab" aria-haspopup="dialog">Simulate a stop in the warning lab<i data-icon="right"></i></button>
+   </section>
+  </div>
+ </div>
+ <div id="orbitWarning" hidden>
+  <i id="alertLamp" aria-hidden="true"></i>
+  <div><small id="alertStage"></small><strong id="alertPrompt" role="status" aria-atomic="true"></strong></div>
+  <button id="alertRespond">Respond</button>
  </div>
  <section class="parts" aria-label="Body parts">
   <button id="foldParts" aria-expanded="true" aria-controls="partList" title="Collapse body parts"><span>Inspect</span><i data-icon="fold"></i></button>
@@ -289,7 +313,8 @@
  <details><summary>Driving modes, eyes, hands and pedals</summary>
   <p>Open <b>Manual</b> in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
-  <p>Choose <b>Driver warnings</b> in the driving mode menu or <b>Warnings</b> in Labs → Interaction. Select both hands off or looking away. Play the example and let the alerts escalate, or use the response button to change the outcome. The sound and pulsing light can be switched off independently.</p>
+  <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking clears the exercise. Sound and Pulse can be switched off independently.</p>
+  <p>The main drive keeps its own speed and braking. Choose <b>Warning lab</b> in the driving mode menu or <b>Warnings</b> in Labs → Interaction for a separate trial that brakes to a stop if alerts go unanswered.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>
   <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>

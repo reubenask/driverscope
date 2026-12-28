@@ -1,0 +1,161 @@
+/* Assistance uses the space reserved for the manual grip picker. */
+#alertButton{gap:7px;min-width:115px}
+#alertButton i:first-child{position:relative}
+#alertButton i:first-child:after{
+ content:"";position:absolute;top:-3px;right:-4px;width:7px;height:7px;
+ border:1.5px solid white;box-sizing:content-box;border-radius:50%;background:var(--status,#009b75)
+}
+#alertBox[data-color=blue]{--status:#3184bc}
+#alertBox[data-color=amber]{--status:#df8200}
+#alertBox[data-color=red]{--status:#dc352a}
+#alertMenu{
+ width:min(268px,calc(100vw - 24px));right:0;left:auto;border-radius:14px;
+ padding:10px 12px 9px;overflow:auto;overscroll-behavior:contain;
+ max-height:calc(100dvh - 230px);color:var(--ink);box-shadow:0 6px 26px #142c4226
+}
+#alertMenu .grip-title{margin:0 0 6px 0}
+#alertMenu #alertClose{min-width:26px;width:26px;height:26px;justify-content:center;padding:0}
+#alertMenu button svg{height:16px;width:16px}
+#alertMenu .alertChoices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#alertMenu .alertChoices button{
+ min-width:0;font-size:12px;font-weight:550;justify-content:center;
+ border:1px solid #d6e2e8;gap:6px;padding:0 3px;height:37px
+}
+#alertMenu .alertChoices button:hover{background:#edf5f7}
+#alertMenu .alertChoices button[aria-pressed=true]{color:#00675e;background:#e1f5f1;border-color:#94d1c9}
+#alertMenu label{font-size:12px;color:#42596b;height:42px;padding:0 2px}
+#alertMenu select{
+ font:inherit;font-weight:550;color:var(--ink);border:1px solid #cfdee5;
+ background-color:white;border-radius:7px;height:28px;padding:0 25px 0 9px;--arrow-inset:5px
+}
+#alertMenu select:disabled{background-color:#f0f4f6;opacity:1;color:#586b78}
+#alertMenu p{font-size:11.5px;line-height:1.4;color:#51667a;margin:9px 2px}
+#alertMenu #alertLab{
+ height:30px;font-size:12px;justify-content:space-between;color:#006e65;
+ padding:2px 2px 0;border-top:1px solid #dce5eb;border-radius:0
+}
+#orbitWarning{
+ --lamp:#a3dcff;position:absolute;z-index:3;top:66px;right:calc(var(--panelOffset) + 10px);
+ display:flex;align-items:center;gap:12px;min-height:56px;padding:7px 8px 7px 14px;
+ color:white;background:linear-gradient(112deg,#18364d,#0c2133);
+ border:1px solid #ffffff50;border-radius:14px;box-shadow:0 4px 15px #0f2c4424;
+ font-variant-numeric:tabular-nums;white-space:nowrap
+}
+#orbitWarning[data-color=amber]{--lamp:#ffca66}
+#orbitWarning[data-color=red]{--lamp:#ff7971}
+#alertLamp{
+ --intensity:1;position:relative;display:grid;place-items:center;
+ color:var(--lamp);border-radius:50%;width:30px;height:30px
+}
+#alertLamp:before,#alertLamp:after{content:"";position:absolute;border-radius:50%}
+#alertLamp:before{
+ inset:-2px;border:2px solid currentColor;box-shadow:0 0 12px -1px currentColor,inset 0 0 12px -5px currentColor;
+ opacity:calc(.12 + .88 * var(--intensity))
+}
+#alertLamp:after{inset:0;background:currentColor;opacity:calc(.18 * var(--intensity))}
+#alertLamp svg{width:19px;height:19px}
+#orbitWarning>div{display:grid;gap:2px;min-width:113px}
+#alertStage{font-weight:550;color:var(--lamp);font-size:11.5px}
+#alertPrompt{font-size:14px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+#alertRespond{
+ color:#0e2234;background:var(--lamp);font-weight:650;font-size:12px;
+ border-radius:9px;min-width:76px;padding:0 9px;height:36px
+}
+#alertRespond:hover{background:white}
+#alertRespond:disabled{opacity:.7}
+.covering #alertBox{margin-left:auto}
+@container viewer-tools (max-width:820px){
+ #toolbar #alertButton span,#toolbar #alertButton i:last-child{display:none}
+ #toolbar #alertButton{width:34px;min-width:30px;padding:0}
+}
+@container viewer-tools (max-width:470px){
+ #toolbar #alertButton{width:30px}
+}
+@media(max-height:670px),(max-width:960px){
+ #orbitWarning{top:57px;right:calc(var(--panelOffset) + var(--margin))}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #orbitWarning{top:95px;right:var(--margin)}
+ body:is(.braking,.footwell) #orbitWarning{top:135px}
+ #alertMenu{top:40px}
+}
+@media(max-width:1100px) and (max-height:580px) and (orientation:landscape){
+ #toolbar #alertButton{width:32px;min-width:30px;padding:0}
+ #toolbar #alertButton span,#toolbar #alertButton i:last-child{display:none}
+ #orbitWarning{top:46px}
+ #alertMenu{top:38px;max-height:calc(100dvh - 136px)}
+}
+@media(max-height:580px),(max-width:700px){
+ #orbitWarning{gap:8px;min-height:43px;padding:4px 5px 4px 10px;border-radius:12px}
+ #alertLamp{width:24px;height:24px}
+ #alertLamp svg{width:16px;height:16px}
+ #alertPrompt{font-size:12px}
+ #alertStage{font-size:11px}
+ #orbitWarning>div{min-width:96px;gap:0}
+ #alertRespond{font-size:11.5px;padding:0 6px;min-width:65px;height:33px}
+}
+#focusControls #alertBox{position:static}
+#focusControls #alertButton{
+ position:absolute;right:calc(100% + 8px);top:0;width:44px;min-width:44px;
+ padding:0;border-radius:50%;background:#fffffff5;border-color:#c8d6dd;color:#173347
+}
+#focusControls #alertButton svg{width:19px;height:19px}
+#focusControls #alertButton span,#focusControls #alertButton i:last-child{display:none}
+#focusControls #alertMenu{
+ top:50px;max-height:calc(100dvh - 80px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px))
+}
+.phone-focus #orbitWarning{
+ top:calc(clamp(12px,2.4vmin,22px) + env(safe-area-inset-top,0px) + 52px);
+ right:calc(var(--edge) + env(safe-area-inset-right,0px))
+}
+.phone-pair #orbitWarning{
+ top:calc(clamp(8px,2.4vmin,22px) + env(safe-area-inset-top,0px));
+ right:50%;transform:translateX(50%)
+}
+@media(max-height:345px){
+ #alertMenu{padding:5px 10px}
+ #alertMenu .alertChoices button{height:31px}
+ #alertMenu label{height:35px}
+ #alertMenu .grip-title{margin:0 0 2px}
+ #alertMenu p{margin-block:5px}
+}
+#alertBox[data-color=idle]{--status:#8499aa}
+#alertBox:is([data-color=amber],[data-color=red]) #alertButton i:first-child:after{
+ opacity:calc(.35 + .65 * var(--intensity,1));box-shadow:0 0 5px var(--status)
+}
+#alertMenu .alertChoices button:disabled{opacity:.6;cursor:default}
+#alertBox,#orbitWarning{-webkit-tap-highlight-color:transparent}
+/* On compact screens the driver sits directly under the toolbar. Stack
+   the response below the prompt to keep the head clear and drag area open. */
+@media(max-width:440px) and (orientation:portrait){
+ #orbitWarning{
+  display:grid;grid-template-columns:24px auto;gap:6px 8px;padding:8px;
+ }
+ #orbitWarning #alertRespond{grid-column:1/-1;height:30px}
+}
+@media(max-width:680px) and (max-height:580px) and (orientation:landscape){
+ /* Use the signals title row, keeping the fold button and eye feed clear. */
+ body:not(.phone-focus,.solo,.covering) #orbitWarning{
+  top:6px;right:calc(var(--margin) + 39px);width:calc(var(--panel) - 39px);
+  gap:5px;padding:2px 3px 2px 7px;min-height:29px;border-radius:10px
+ }
+ body:not(.phone-focus,.solo,.covering) #orbitWarning>div{flex:1;min-width:0}
+ body:not(.phone-focus,.solo,.covering) #alertStage{display:none}
+ body:not(.phone-focus,.solo,.covering) #alertPrompt{font-size:11px;text-align:center}
+ body:not(.phone-focus,.solo,.covering) #alertLamp{width:18px;height:18px}
+ body:not(.phone-focus,.solo,.covering) #alertLamp svg{width:13px;height:13px}
+ body:not(.phone-focus,.solo,.covering) #alertRespond{min-width:58px;height:23px;font-size:11px}
+ body:has(#orbitWarning:not([hidden])) #signals h1{visibility:hidden}
+}
+@media(max-width:555px) and (orientation:landscape){
+ body:not(.phone-focus,.solo,.covering) #orbitWarning{top:45px}
+}
+@media(max-width:744px){
+ .phone-pair #focusControls #supportButton{min-width:94px;gap:3px;padding-inline:9px}
+ .phone-pair #focusControls #supportButton i:first-child,.phone-pair #supportLabel{display:none}
+ .phone-pair #focusControls #supportButton:before{content:attr(data-short);flex:1}
+}
+@media(max-width:556px){
+ .phone-pair #orbitWarning{top:calc(29% + 6px)}
+}
+main:has(#coverage.enlarged) #orbitWarning{z-index:7;right:50%;transform:translateX(50%);top:56px}

@@ -5,6 +5,7 @@ import {createExperiments} from './experiments.js';
 import {createLabs} from './lab-suite.js';
 import {createOrbitEnvironment} from './orbit-environment.js';
 import {orbitSupport} from './orbit-support.js';
+import {orbitAlerts} from './orbit-alerts.js';
 import {phoneFocus} from './phone-focus.js';
 import {modes} from './interaction-study.js';
 import {initialEnvironment} from './environment-clock.js';
@@ -60,6 +61,17 @@ guide.onclick=e=>{if(e.target===guide&&e.offsetX<0)guide.close()};
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
 const support=orbitSupport(grip),interaction={mode:support.mode,t:0};
+const warningPrefs={};
+const alerts=orbitAlerts({
+ clock:()=>time,playing:()=>playing,closeMenus,prefs:warningPrefs,
+ refresh(){lastState=null;dirty=true},
+ takeWheel(){
+  // Hand back only steering. Retain the previous pedal authority.
+  selectGrip('on',true);
+  setSupport(support.machine.pedalsActive?modes[2]:modes[0],!playing);
+  closeMenus();
+ }
+});
 let experiments,suite,weather;
 const environment=initialEnvironment({demo:new URLSearchParams(location.search).get('example')==='transition'});
 let handPreview=false;
@@ -137,12 +149,14 @@ function setTime(t,advancing=false){
  time=Math.max(0,Math.min(span(),t));
  // A scrub, replay or new weather run has no in-flight handover history.
  if(!advancing||time===span()){
+  if(!advancing)alerts.reset();
   support.select(support.mode,time,true);
   lastState=null;
  }
  dirty=true;
 }
 function syncPlay(){
+ alerts.syncPlay();
  $('play').innerHTML=icon(playing?'pause':'play');
  $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
 }
@@ -282,7 +296,7 @@ chapters.forEach(([name,t,key],i)=>{
  $('chapters').append(b);
  if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
 });
-const focusMenus=['body','support','lines'];
+const focusMenus=['body','support','lines','alert'];
 const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
 const menuIds=['view','layer','grip','weather',...focusMenus];
 function closeMenus(){
@@ -314,7 +328,8 @@ function setSupport(mode,immediate){
   b.setAttribute('aria-pressed',String(mode===b.dataset.support));
  }
  // A hands preset in a shared URL can open this menu before mode selection.
- if(steeringActive&&!$('gripMenu').hidden)closeMenus();
+ if(steeringActive&&!$('gripMenu').hidden||!steeringActive&&!$('alertMenu').hidden)closeMenus();
+ alerts.mode(steeringActive);
  $('gripButton').disabled=steeringActive;
  $('gripButton').classList.toggle('manual',!steeringActive&&grip.mode!=='timeline');
  for(const b of handCards)b.disabled=steeringActive;
@@ -329,7 +344,7 @@ function setSupport(mode,immediate){
   if(id==='closed')b.firstElementChild.outerHTML=icon(mode===modes[0]?'closed':'mirror');
   if(id==='hand')b.firstElementChild.outerHTML=icon(steeringActive?'wheel':'hand');
  });
- if(index>=0&&!weather.session.active)$('foldChapters').querySelector('span').textContent=chapterName(index);
+ if(index>=0&&!weather.session.active)$('foldChapters').querySelector('span').textContent=alerts.label||chapterName(index);
  lastState=null;dirty=true;
 }
 for(const b of $('supportMenu').querySelectorAll('[data-support]'))b.onclick=()=>{
@@ -370,7 +385,7 @@ function updateGrip(s){
  const name=gripName(s);
  text('gripLabel',name);
  $('gripButton').classList.toggle('released',gripId(s)!=='on');
- const lock=s.systemSteering?'The wheel turns beneath both steady hands. Select Manual or Pedal Support to change wheel contact.':'';
+ const lock=s.systemSteering?'Choose Warnings to simulate a lapse. Individual hand controls are available in Manual or Pedal Support.':'';
  $('gripButton').title=lock||name+' · '+(grip.mode==='timeline'?'Following timeline':'Manual')+' · Choose wheel contact (H)';
  for(const b of handCards){
   const side=b.dataset.hand,off=handOff(s,side);
@@ -549,7 +564,7 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat)toggle();
   return;
  }
- if(e.key!=='Escape'&&e.target.closest('#weatherBox input,#weatherBox select,#driveBar button'))return;
+ if(e.key!=='Escape'&&e.target.closest('#weatherBox input,#weatherBox select,#alertMenu select,#driveBar button'))return;
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
  if(e.key==='Escape'){
   if(menuIds.some(id=>!$(id+'Menu').hidden)){
@@ -563,7 +578,7 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(e.key.toLowerCase()==='c'&&!e.repeat){e.preventDefault();coverageMode(!coverage);return}
- if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();coverage?.expand(false);$('gripButton').click();return}
+ if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();coverage?.expand(false);$(support.machine.steeringActive?'alertButton':'gripButton').click();return}
  if(e.key.toLowerCase()==='t'&&!e.repeat){
   e.preventDefault();
   if(coverage)coverage.toggleOverlays();else showTracking(!$('tracking').checked);
@@ -577,6 +592,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(time+(e.key==='ArrowLeft'?-.1:.1))}
  if(/^[1-8]$/.test(e.key))view(Object.keys(views)[+e.key-1]);
 });
+let overrideLabel='';
 function ui(s){
  const foot=currentView==='pedals';
  const drive=!!s.driveDuration,brakingNow=!drive&&s.t>=30;
@@ -625,16 +641,19 @@ function ui(s){
  dot.setAttribute('cx',x);dot.setAttribute('cy',41-Math.max(s.throttle,s.brake)*39);
  dot.setAttribute('fill',s.brake?pedalColors.brake:s.throttle?pedalColors.throttle:'#354c61');
  trace.setAttribute('aria-valuetext',time.toFixed(1)+' seconds, accelerator '+$('gas').textContent+', brake '+$('brake').textContent);
+ alerts.paint(s);
+ const liveLabel=alerts.label;
  if(drive){
   text('drivePhase',s.phase);
   text('driveSpeed',s.speed.toFixed(1));
   text('driveDistance',(s.distance/1000).toFixed(2)+' km');
   text('driveBase',s.comparison.toFixed(1)+' km/h');
   $('foldChapters').querySelector('span').textContent='Drive';
- }else if(index!==s.chapter){
+ }else if(index!==s.chapter||liveLabel!==overrideLabel){
+  overrideLabel=liveLabel;
   index=s.chapter;
-  $('foldChapters').querySelector('span').textContent=chapterName(index);
-  Array.from($('chapters').children).forEach((b,i)=>b.setAttribute('aria-current',i===index));
+  $('foldChapters').querySelector('span').textContent=liveLabel||chapterName(index);
+  Array.from($('chapters').children).forEach((b,i)=>b.setAttribute('aria-current',!liveLabel&&i===index));
   const el=$('chapters').children[index];
   if(el)$('chapters').scrollLeft=el.offsetLeft-$('chapters').offsetLeft-($('chapters').clientWidth-el.offsetWidth)/2;
  }
@@ -646,7 +665,7 @@ function ui(s){
  text('phoneAngle',$('wheelAngle').textContent);
  document.querySelector('.steer i').style.transform='rotate('+s.steer+'rad)';
  updateGrip(s);
- $('eyes').classList.toggle('off',s.eyeState==='Closed');$('gaze').classList.toggle('off',s.eyeState==='Closed'||s.zone==='Instruments');
+ $('eyes').classList.toggle('off',s.eyeState==='Closed');$('gaze').classList.toggle('off',s.eyeState==='Closed'||s.zone==='Instruments'||s.zone==='Away from road');
 }
 function resize(capture=false){
  if(exporting){
@@ -677,6 +696,7 @@ function measureEye(){
 }
 function tick(now){
  if(document.body.dataset.ready==='fallback')return;
+ if(suite?.active||experiments?.active)alerts.silence();
  if(suite?.active){
   if(doResize){resize();suite.invalidate()}
   suite.tick(now);last=now;requestAnimationFrame(tick);return;
@@ -703,7 +723,8 @@ function tick(now){
  const moved=focusPlayer.split?focusPlayer.updatePair(now):stage.update(now);
  if(moved||dirty){
   if(!lastState||lastState.t!==time||grip.moving){
-   const {physical,signals}=support.at(time,now,weather.session.active?weather.session.sample(time):null);
+   alerts.beforePose(time);
+   const {physical,signals}=support.at(time,now,weather.session.active?weather.session.sample(time):null,alerts.apply);
    lastState=signals;
    lastPose=stage.driver.pose(physical);
    stage.pedals.setPose(physical);
@@ -793,6 +814,7 @@ async function run(){
  const start=params.get('time')?.trim();
  if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
  setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true);
+ if(!params.has('lab')&&!params.has('experiment'))alerts.simulate(params.get('warning'),true);
  experiments=createExperiments(stage,()=>{
   closeMenus();return currentView;
  },()=>{
@@ -801,7 +823,7 @@ async function run(){
  $('experimental').disabled=false;
  $('experimental').onclick=()=>experiments.open('posture');
  suite=createLabs({
-  stage,environment,interaction,getSensors:()=>coverage?.sensors,
+  stage,environment,interaction,warningPrefs,getSensors:()=>coverage?.sensors,
   getDrive:()=>weather.session.active?{...weather.session.snapshot(),playing,rate}:null,
   resumeDrive:(config,t,play)=>weather.session.load(config,t,play),
   showOrbit(frame,running,drive){
@@ -817,6 +839,7 @@ async function run(){
   },
   resume(){
    if(interaction.mode!==support.mode)setSupport(interaction.mode,true);
+   alerts.restoreSettings();
    last=performance.now();lastState=null;dirty=true;resize();
   },
   edit(config,t){
@@ -835,9 +858,10 @@ async function run(){
  });
  $('openWarnings').onclick=()=>{
   closeMenus();
-  suite.open('warnings');
+  suite.open('warnings',alerts.labParams());
  };
  $('webgl').addEventListener('webglcontextlost',()=>{
+  alerts.reset();
   focusPlayer.exit();
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   showFallback();

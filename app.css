@@ -1388,7 +1388,7 @@ footer .legend button{height:28px}
 }
 body.phone-focus{height:100dvh;overscroll-behavior:none}
 .phone-focus>header,.phone-focus>footer,
-.phone-focus>main>:not(#viewer,#webgl,#focusControls,#phoneSplit){display:none!important}
+.phone-focus>main>:not(#viewer,#webgl,#focusControls,#phoneSplit,#orbitWarning){display:none!important}
 .phone-focus>main{flex:1;isolation:isolate;--edge:clamp(14px,2.4vw,25px)}
 .phone-focus>main:before{display:none}
 body.phone-focus main #viewer{inset:0!important;cursor:grab}

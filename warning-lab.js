@@ -1,7 +1,7 @@
 import {icon} from './icons.js';
 import {warningTrial} from './warning-study.js';
 import {warningScene} from './warning-scene.js';
-import {warningChime,intervals} from './warning-chime.js';
+import {warningChime,pulseIntensity} from './warning-chime.js';
 import {drawRoad} from './environment-road.js';
 import {preset} from './environment-study.js';
 
@@ -221,8 +221,7 @@ export function mountWarnings(host,{stage,open,memory,params}){
   text('Prompt',prompts[phase]);
   // Use the playback clock for both the lamp and chime. The message
   // stays fully legible even at the dimmest point of a pulse.
-  const period=intervals[phase]/2;
-  const intensity=period&&panel.dataset.pulse==='true'?.5+.5*Math.cos(2*Math.PI*age/period):1;
+  const intensity=pulseIntensity(phase,age,panel.dataset.pulse==='true');
   $('Lamp').style.setProperty('--intensity',intensity.toFixed(3));
   if(playing)sound.play(phase,age);
   text('Speed',speed.toFixed(1));

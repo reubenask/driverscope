@@ -97,7 +97,7 @@ function arrow(c,a,b,col,width,dash=[]){
 // Full-screen captions share the canvas coordinates of the phone controls.
 // Drop an obstructed caption rather than drawing a detached leader line.
 function behindControls(x,y,width,height){
- for(const button of document.querySelectorAll('#focusControls:not([hidden]) > :not([hidden]), #focusControls section:not([hidden])')){
+ for(const button of document.querySelectorAll('#focusControls:not([hidden]) > :not([hidden]), #focusControls section:not([hidden]), #focusControls #alertButton')){
   const r=button.getBoundingClientRect();
   if(x+width>r.left-4&&x<r.right+4&&y+height>r.top-4&&y<r.bottom+4)return true;
  }
@@ -119,6 +119,16 @@ function tag(c,pt,label,col,w,h,output,anchored=false){
   const start=bar.offsetLeft,end=start+document.getElementById('supportBox').offsetLeft;
   const weather=document.getElementById('weatherBox');
   if(c.canvas.parentElement.offsetTop===0&&(x<start+weather.offsetLeft+weather.offsetWidth+4||x+width>end-4))y=pt[1]+13;
+ }
+ // The warning can remain visible even with every phone control hidden.
+ // Keep the tracking ray visible, but omit a caption it would partly cover.
+ const warning=document.getElementById('orbitWarning');
+ if(!output&&warning&&!warning.hidden){
+  const view=c.canvas.getBoundingClientRect(),r=warning.getBoundingClientRect();
+  const left=view.x+x*view.width/w,top=view.y+y*view.height/h;
+  if(left<r.right+4&&left+width*view.width/w>r.left-4&&top<r.bottom+4&&top+27*view.height/h>r.top-4){
+   c.restore();return;
+  }
  }
  if(y+27>h){c.restore();return}
  c.fillStyle='#ffffffef';c.shadowColor='#12304620';c.shadowBlur=8;c.shadowOffsetY=3;

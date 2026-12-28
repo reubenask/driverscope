@@ -12,7 +12,7 @@ export function orbitSupport(grip){
   mode=next;
   limbs.set({machine,state:{t}},immediate);
  }
- function at(t,now,drive){
+ function at(t,now,drive,adjustPose){
   const state=drive??(mode===modes[0]?sample(t):supervisedSample(t));
   // An explicit grip choice is suspended during steering support. It must
   // never pull a system-controlled wheel back to centre.
@@ -20,6 +20,8 @@ export function orbitSupport(grip){
   grip.apply(state,now);
   if(machine.steeringActive)state.steer=steer;
   const physical=limbs.pose({state},state);
+  // Apply a live lapse once, before the rig and all readouts receive it.
+  adjustPose?.(physical);
   // The scene uses physical pedal travel. Charts and paired camera readouts
   // show the applied vehicle command, including braking with the shoe at rest.
   const signals={...physical,throttle:state.throttle,brake:state.brake,mode,

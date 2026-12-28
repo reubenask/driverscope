@@ -3,6 +3,10 @@
 // Two slow pulses per chime. Even at double speed the light stays at or
 // below 2.5 Hz. The message and the central glyph never disappear.
 export const intervals={request:3,escalated:2,direct:1.6,braking:1.6};
+export function pulseIntensity(phase,age,pulse){
+ const period=intervals[phase]/2;
+ return period&&pulse ? .5+.5*Math.cos(2*Math.PI*age/period) : 1;
+}
 export function warningChime(update){
  const Engine=window.AudioContext||window.webkitAudioContext;
  let context,bus,enabled=!!Engine,failed=false,previous='';

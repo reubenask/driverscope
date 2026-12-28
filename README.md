@@ -96,7 +96,17 @@ Your choice persists during playback, camera changes, scrubbing and braking. Sel
 
 ## Driver warnings
 
-Open **Driving mode → Driver warnings** in the main view or **Labs → Interaction → Warnings**. Choose [Both hands off](https://reubenask.github.io/driverscope/?lab=warnings&trigger=hands) or [Look away](https://reubenask.github.io/driverscope/?lab=warnings&trigger=gaze). The camera can rotate during playback. Closing the trial returns to the previous drive. The trial runs on its own clock and does not change the original script, exports or weather.
+### During a 360° drive
+
+Choose **Steering Support** or **Combined Support** and open **Warnings** (the triangle in the toolbar, or **H**). Play the drive and select **Both hands off** or **Look away** at any point while moving. For a ready-to-play example, open [hands off in Combined Support](https://reubenask.github.io/driverscope/?mode=Combined%20Support&warning=hands) or [eyes away in Steering Support](https://reubenask.github.io/driverscope/?mode=Steering%20Support&warning=gaze). Full-screen and split views keep the warning visible even with their controls hidden.
+
+The timer follows the simulated pose. The first reminder comes after 5 s. You can choose 10 s for hands only before starting a lapse. Looking away cancels that extension. A blink, a normal mirror check or releasing one hand does not trigger an alarm. The two timers run independently and only the most urgent alert sounds. **Respond** restores attention and contact. After 13 s of sustained distraction, **Take over** explicitly transfers steering to the driver while retaining the current pedal authority.
+
+Pausing freezes the timer and silences the chime. Seeking, replaying or switching to driver steering clears the exercise. Sound and pulse preferences follow you between the main viewer and the lab. These controls illustrate simulated inputs. Vehicle speed, brake commands, weather, the original drive and research exports stay on their original timelines.
+
+### Separate stopping trial
+
+Open **Driving mode → Warning lab** in the main view or **Labs → Interaction → Warnings**. Choose [Both hands off](https://reubenask.github.io/driverscope/?lab=warnings&trigger=hands) or [Look away](https://reubenask.github.io/driverscope/?lab=warnings&trigger=gaze). The camera can rotate during playback. Closing the trial returns to the previous drive. The trial runs on its own clock and does not change the original script, exports or weather.
 
 Press **Start trial**. Green indicates engagement. After a one-second lead-in the simulated lapse starts at 0 s. Blue shows the observation timer, amber prompts a response and red signals urgency. A short two-part chime repeats every 3 s, 2 s and 1.6 s of playback as urgency increases. **Sound** and **Pulse** are independent. The pulse follows the browser's reduced-motion preference initially. Pausing, scrubbing, leaving the view or hiding the tab silences the alert.
 
@@ -115,7 +125,7 @@ The [UN R171 01 series, §§5.5.4.2.3–6](https://eur-lex.europa.eu/legal-conte
 
 The trial assumes a combined-capable system with risk mitigation. **Steering Support** is an illustrative steering-only phase. Independent steering products may have different monitoring and deactivation rules, including [UN R79 §5.6.2.2.5](https://eur-lex.europa.eu/eli/reg/2025/3/oj/eng/pdf#page=25). The example activates a hazard indicator at the start of braking. A smooth five-second speed curve travels 25 m with peak deceleration of 3 m/s². The standstill time, motion, colors and audio design are illustrative. No driver monitoring hardware, physical vibration, simultaneous lapses, repeat-event lockouts or approval tests are simulated. No claim of regulatory compliance.
 
-Run `node tools/check-warning-study.mjs`, then build and run `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
+Run `node tools/check-orbit-monitor.mjs` and `node tools/check-warning-study.mjs`, then build and run `node tools/check-orbit-alerts.mjs` and `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
 
 ## Present on a large screen
 

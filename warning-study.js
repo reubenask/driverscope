@@ -11,15 +11,32 @@ const away=new Vector3(-.5,.57,.45);
 const road=new Vector3(0,1.114,1.064);
 const brakeTime=5;
 const after=(t,seconds)=>Math.round((t+seconds)*1e9)/1e9;
+
+// Both viewers count from loss of contact or sustained non-driving gaze.
+// Only the separate trial changes vehicle speed and simulates a stop.
+export function warningThresholds(trigger,delay=5){
+ const hands=trigger==='hands';
+ const first=hands?delay:5;
+ const escalation=first+(hands?10:3);
+ return {first,escalation,direct:hands?Infinity:escalation+5};
+}
+
+// Blend into the same passenger-side glance from any current head pose.
+export function lookAway(pose,turn,t){
+ pose.target=pose.target.clone().lerp(away,turn);
+ pose.yaw=MathUtils.lerp(pose.yaw,MathUtils.degToRad(-33+.35*Math.sin(2.4*t)),turn);
+ pose.pitch=MathUtils.lerp(pose.pitch,MathUtils.degToRad(-23+.24*Math.cos(2*t)),turn);
+ pose.settled=MathUtils.smoothstep(turn,.95,1);
+ pose.zone=turn>=.95?'Away from road':'Scanning';
+}
+
 export function warningTrial({mode,profile,trigger,delay=5}){
  const system=systemControls(mode);
  if(!system.steeringActive||!['un','gb'].includes(profile)||!['hands','gaze'].includes(trigger)||![5,10].includes(delay))
   throw new RangeError('Choose a supported warning example');
  const hands=trigger==='hands';
  // Only the hands-only trial assumes uninterrupted driving-related gaze.
- const first=hands?delay:5;
- const escalation=first+(hands?10:3);
- const direct=hands?Infinity:escalation+5;
+ const {first,escalation,direct}=warningThresholds(trigger,delay);
  const intervention=(hands||profile==='un'?escalation:direct)+10;
  const stop=intervention+brakeTime;
  const end=stop+1;
@@ -58,9 +75,10 @@ export function warningTrial({mode,profile,trigger,delay=5}){
   // task related. Aim down into the passenger area in the gaze trial.
   const turn=hands?0:ease(t,-.5,0)*(1-ease(t-recover,0,.4));
   if(!hands){
-   pose.target.copy(road).lerp(away,turn);
-   pose.yaw=MathUtils.degToRad(-33*turn+.35*Math.sin(2.4*t));
-   pose.pitch=MathUtils.degToRad(-23*turn+.24*Math.cos(2*t));
+   pose.target.copy(road);
+   pose.yaw=MathUtils.degToRad(.35*Math.sin(2.4*t));
+   pose.pitch=MathUtils.degToRad(.24*Math.cos(2*t));
+   lookAway(pose,turn,t);
    pose.zone=eyesAway?'Away from road':'Road ahead';
    pose.settled=1;
   }

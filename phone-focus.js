@@ -97,12 +97,16 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
     moved.push({node,slot});
     controls.append(node);
    }
+   // The live alert control travels with Driving mode. The warning itself
+   // stays on the scene even if the viewer taps to hide the controls.
+   get('supportBox').append(get('alertBox'));
    viewer.removeAttribute('title');
    delete viewer.dataset.hit;
    viewer.setAttribute('aria-label','Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.');
   }else{
    setSplit(false);
    graphics.hidden=false;
+   get('gripBox').after(get('alertBox'));
    for(const {node,slot} of moved)slot.replaceWith(node);
    moved.length=0;
    viewer.setAttribute('aria-label',label);
