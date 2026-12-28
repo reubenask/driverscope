@@ -1291,3 +1291,86 @@ footer .legend button{height:28px}
  .braking .parts,.footwell .parts{top:calc(50% + 3px);max-height:calc(100% - 87px)}
  #chapters button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* Give the phone's 3D viewport the height previously taken by a second
+   footer row. The line toggles stay reachable alongside the timeline. */
+@media(max-height:580px) and (max-width:1100px) and (orientation:landscape){
+ body:not(.show,.covering) footer{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
+  align-items:center;padding:4px 10px;
+ }
+ footer .play-row{grid-area:1/1;min-width:0;gap:3px}
+ footer .legend{grid-area:1/2;margin:0;font-size:11px}
+ footer .legend .suffix{display:none}
+ footer .legend button{gap:4px;padding-inline:5px;height:32px}
+ #chapters,#driveBar{grid-column:1/-1}
+ footer .clock{margin-inline:4px}
+ footer .track{margin-inline:6px;min-width:0}
+ #toolbar{top:6px}
+ body:not(.show,.covering) #toolbar .pill{height:34px}
+ body:not(.show,.covering) #viewer{top:39px}
+ body:not(.show,.covering) .orbit-tools{top:calc(50% + 19px)}
+ /* Keep the mode picker clear of the driver, with all four choices visible. */
+ body:not(.show,.covering) #toolbar #supportBox{position:static;margin-left:auto}
+ body:not(.show,.covering) #supportMenu{
+  display:block;
+  top:38px;right:calc(-1 * var(--panelOffset));left:auto;transform:none;
+  width:var(--panel);padding:4px;max-height:calc(100dvh - 134px);
+  background:white;box-shadow:0 6px 24px #102f4552;
+ }
+ body.solo:not(.show,.covering) #supportMenu{min-width:0;width:clamp(168px,24vw,210px)}
+ body:not(.show,.covering) #supportMenu :is(h2,small){display:none}
+ body:not(.show,.covering) #supportMenu button{
+  grid-template-columns:1fr 14px;padding:0 10px;
+  height:clamp(26px,calc(25dvh - 46px),44px);font-size:12px;
+ }
+ body:not(.show,.covering) #supportMenu [aria-pressed=true]:after{grid-row:1}
+ #foldChapters[aria-expanded=false] span{display:none}
+}
+@media(min-height:310px) and (max-height:540px) and (max-width:1100px) and (orientation:landscape){
+ /* Preserve the eye feed above the picker when the scenarios are folded. */
+ body:not(.show,.covering,.solo):has(#chapters[hidden]) #supportMenu{top:clamp(74px,19dvh,85px)}
+}
+/* Once signals are folded, the toolbar wraps around the headroom. Drag
+   through the unused center of the toolbar just like the rest of the scene. */
+@media(min-width:556px) and (max-width:1100px) and (max-height:580px) and (orientation:landscape){
+ body.solo[data-view=orbit]:not(.show,.covering) #viewer{top:0}
+ .solo[data-view=orbit] #toolbar{pointer-events:none}
+ .solo[data-view=orbit] #toolbar>*{pointer-events:auto}
+ .solo[data-view=orbit] #toolbar :is(#viewButton,#layerButton,#weatherButton,#expandDriver,#gripButton,#spin).pill{
+  width:35px;min-width:35px;justify-content:center;padding:0;gap:0;
+ }
+ .solo[data-view=orbit] #toolbar :is(#viewButton,#layerButton,#weatherButton,#expandDriver,#gripButton) span{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+ }
+ .solo[data-view=orbit] #toolbar :is(#viewButton,#layerButton,#weatherButton,#gripButton) i:first-child{display:inline-flex}
+ .solo[data-view=orbit] #toolbar :is(#viewButton,#layerButton,#weatherButton,#gripButton) i:last-child,
+ .solo[data-view=orbit] #toolbar #spin i,.solo[data-view=orbit] #toolbar #supportButton i:first-child{display:none}
+ .solo[data-view=orbit] #toolbar #supportButton{width:145px}
+ .solo[data-view=orbit] #toolbar #layerMenu{left:-36px;right:auto}
+}
+@media(max-height:580px) and (max-width:710px) and (orientation:landscape){
+ footer .clock span{display:none}
+ footer .play-row{gap:1px}
+ footer .play-row button:not(#play){min-width:30px}
+ footer .legend button{padding-inline:4px}
+ footer .legend em:not(.joint,.held,.free){width:14px}
+ .solo[data-view=orbit] #toolbar #supportButton{width:95px}
+ .solo[data-view=orbit] #toolbar #supportLabel{display:none}
+ .solo[data-view=orbit] #toolbar #supportButton:before{content:attr(data-short);flex:1}
+}
+@media(max-width:620px) and (orientation:landscape){
+ footer .legend button:not([data-track=hands]){font-size:0;gap:0;width:33px;padding:0}
+ footer .legend button .suffix{display:none}
+ footer .legend button[aria-pressed=false]{background:#edf1f4}
+}
+@media(max-height:580px) and (max-width:555px) and (orientation:landscape){
+ body:not(.show,.covering) footer{display:block}
+ footer .legend{margin:auto}
+ body:not(.show,.covering) #toolbar{right:var(--margin)}
+ body:not(.show,.covering) #supportMenu{right:0}
+ body:not(.show,.covering) #signals{top:45px;max-height:calc(100% - 50px)}
+ body.folded:not(.solo,.show,.covering) .parts{width:38px;left:6px}
+ body.folded:not(.solo,.show,.covering) #partList{grid-template-columns:1fr}
+ body:not(.solo,.show,.covering) .orbit-tools{right:calc(var(--panelOffset) + 3px)}
+}

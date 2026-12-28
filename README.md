@@ -25,6 +25,8 @@ After building, run `node tools/check-seat-fit.mjs` and `node tools/check-experi
 
 ## Inspect the driver
 
+On a phone, [open the expanded driver](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&time=3.7&signals=off) and turn the phone sideways. Press **Play**, then drag or tap **360°**. Use the mode picker to switch between Manual, Steering Support, Pedal Support and Combined Support without stopping playback. Tap **Show signals** to bring back the readings. The arrow beside Repeat reopens the scenarios on short screens.
+
 1. Open **DriverScope.html** in a browser and press **Play**. Drag anywhere on the model to look around. Scroll or pinch to zoom. Press **360°** to orbit the current selection. Drag to take over.
 2. Click the driver or use the **Inspect** icons to focus on the head, eyes, upper body, arms, hands, lower body or feet and pedals. Click **Whole driver** to return. The left arrow in Inspect folds the labels away. Click it again to expand them.
 3. Select **Expand driver** or press **D** to hide the signal panel. **Show signals** restores it. The eye image, Wheel contact and Pedal travel headings also select close-ups.

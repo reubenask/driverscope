@@ -238,13 +238,28 @@ function stepScenario(step){
 }
 $('prev').onclick=()=>stepScenario(-1);
 $('next').onclick=()=>stepScenario(1);
-$('foldChapters').onclick=()=>{
- const b=$('foldChapters'),hidden=$('chapters').hidden=!$('chapters').hidden;
+function foldChapters(hidden){
+ const b=$('foldChapters');
+ $('chapters').hidden=hidden;
  b.setAttribute('aria-expanded',!hidden);
  b.title=hidden?'Show all scenarios':'Fold scenarios';
  b.setAttribute('aria-label',b.title);
  doResize=true;
+}
+const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
+const shortTimeline=matchMedia('(max-height:599px) and (orientation:landscape), (max-width:700px) and (max-height:740px) and (orientation:portrait)');
+// Remember the user's choice for each layout and timeline. Continuous
+// drives have their own controls, including the exit button, in this row.
+const timelineFolds=new Map();
+const timelineKey=()=>[!!weather?.session.active,shortTimeline.matches].join('/');
+function layoutTimeline(){
+ foldChapters(timelineFolds.get(timelineKey())??(shortTimeline.matches&&!weather.session.active));
+}
+$('foldChapters').onclick=()=>{
+ foldChapters(!$('chapters').hidden);
+ timelineFolds.set(timelineKey(),$('chapters').hidden);
 };
+phoneView.addEventListener('change',()=>{doResize=true});
 $('speed').onclick=()=>{const speeds=[1,1.5,2,.25,.5,.75];rate=speeds[(speeds.indexOf(rate)+1)%speeds.length];text('speed',rate+'×')};
 $('loop').onclick=()=>{$('loop').setAttribute('aria-pressed',loop=!loop)};
 chapters.forEach(([name,t,key],i)=>{
@@ -394,6 +409,7 @@ for(const button of legendButtons){
  button.onclick=()=>$('toggle-'+button.dataset.track).click();
 }
 function syncView(id){
+ if(id!==currentView&&phoneView.matches&&!showing)doResize=true;
  currentView=id;
  document.body.dataset.view=id;
  syncLegend();
@@ -581,9 +597,10 @@ function resize(capture=false){
   const canvas=$('webgl'),v=$('viewer');
   const zoom=canvas.getBoundingClientRect().width/canvas.clientWidth;
   liveScale=showing?Math.min(3840/canvas.clientWidth,2160/canvas.clientHeight):Math.min(devicePixelRatio*zoom,4);
-  // Expand the subject on wide displays even if height limits the fit.
-  stage.camera.zoom=!coverage&&$('signals').hidden?1.13:1;
-  stage.resize({scale:liveScale,top:v.offsetTop,capture});
+  const phone=phoneView.matches&&!coverage&&!showing;
+  // The tighter full-body framing already fills the height on phones.
+  stage.camera.zoom=!coverage&&$('signals').hidden?(phone&&currentView==='orbit'?1.035:1.13):1;
+  stage.resize({scale:liveScale,top:v.offsetTop,capture,phone});
   measureEye();
  }
  dirty=true;doResize=false;
@@ -667,19 +684,18 @@ async function run(){
   clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
   jump(t,run){
    singleStop=handPreview=false;lastState=null;
-   refreshTimeline();setTime(t);playing=run;syncPlay();doResize=true;
+   refreshTimeline();layoutTimeline();setTime(t);playing=run;syncPlay();doResize=true;
   },
   compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
  });
  const orbitParams=new URLSearchParams(params);
  if(params.get('lab')==='environment'&&params.get('drive')==='continuous')orbitParams.delete('event');
  weather.initialize(orbitParams);
- // Make room once at startup, preserving later user choices and keeping
- // continuous drive controls reachable even in a short landscape window.
- if(matchMedia('(max-height:599px)').matches){
-  if(weather.session.active||matchMedia('(orientation:portrait)').matches)togglePanel();
-  else $('foldChapters').click();
- }
+ const shortScreen=matchMedia('(max-height:599px)').matches;
+ const startExpanded=shortScreen&&(weather.session.active||matchMedia('(orientation:portrait)').matches);
+ if(params.get('signals')==='off'||startExpanded)togglePanel();
+ layoutTimeline();
+ shortTimeline.addEventListener('change',layoutTimeline);
  if(params.has('weather')&&$('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
  if(params.get('tracking')==='off')showTracking(false);
  if(Object.hasOwn(grips,preset)){

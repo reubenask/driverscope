@@ -151,12 +151,20 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    pedals:[[-.85,.83,-.36],V(-.083,.219,.745),.615],
  };
  let width,height,transition,view='orbit',previous=0;
+ // On a phone orbit the seated driver, not the midpoint of the whole car.
+ // Keep the pivot between the head and pedals even when viewing from behind.
+ const seated=V(0,.622,.302);
+ let phone=false;
  // Fit the selected body region in a portrait viewport without altering
  // the orbit angle or losing a user's zoom when the signals panel folds.
  const aspect={side:1.73,orbit:1.51,torso:1.42,pedals:1.32,face:.93,eyes:1.29,arms:1.53,hands:1.36,legs:1.55};
- const fit=(id,w,h)=>Math.min(1,w/h/(aspect[id]||1.02));
+ function fit(id,w,h){
+  if(phone&&id==='orbit')return views.orbit[2]/1.52*Math.min(1,w/h/.96);
+  return Math.min(1,w/h/(aspect[id]||1.02));
+ }
  function setup(id,instant=false){
-  transition=null;view=id;const [dir,t,h]=views[id];
+  transition=null;view=id;const [dir,pivot,h]=views[id];
+  const t=phone&&id==='orbit'?seated:pivot;
   const ratio=fit(id,width,height);
   const fov=id==='sensor'?55:id==='front'?22:id==='orbit'?23:id==='legs'?10:28;
   const d=h/(2*Math.tan(fov*Math.PI/360)*ratio);
@@ -182,6 +190,8 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  let surfaceHeight,surfaceWidth,top=0;
  function resize(frame){
   const oldFit=width?fit(view,width,height):0;
+  const wasPhone=phone;
+  if(!frame?.capture)phone=frame?.phone??phone;
   width=Math.max(1,frame?.width||viewer.clientWidth);height=Math.max(1,frame?.height||viewer.clientHeight);
   surfaceHeight=frame?.h||canvas.clientHeight;top=frame?.top||0;
   const ratio=frame?.scale||Math.min(devicePixelRatio,4);
@@ -191,8 +201,16 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   if(!oldFit)setup(view,true);
   else if(!frame?.capture&&view!=='sensor'){
    const factor=oldFit/fit(view,width,height);
-   if(Math.abs(factor-1)>.0001){
-    const adjust=(eye,origin)=>eye.sub(origin).multiplyScalar(factor).add(origin);
+   const repivot=phone!==wasPhone&&view==='orbit';
+   if(repivot||Math.abs(factor-1)>.0001){
+    // Move the eye and target together so a layout change retains the
+    // user's orbit angle, relative pinch zoom, pan and any preset in motion.
+    const delta=repivot?seated.clone().sub(full).multiplyScalar(phone?1:-1):null;
+    const adjust=(eye,origin)=>{
+     eye.sub(origin).multiplyScalar(factor);
+     if(delta)origin.add(delta);
+     eye.add(origin);
+    };
     adjust(camera.position,controls.target);
     if(transition){
      adjust(transition.from,transition.a);adjust(transition.to,transition.b);

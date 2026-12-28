@@ -100,6 +100,10 @@ try{
      return mark.width>100&&mark.right<controls.left&&controls.right<=innerWidth;
    }), 'Wordmark and controls must fit the header at '+width+'px');
    assert.deepEqual(metrics.over,[]);
+   // The short phone layout starts with scenarios tucked away. Reopen
+   // them using the same control as a viewer before checking each readout.
+   if(await page.getAttribute('#foldChapters','aria-expanded')==='false')await page.tap('#foldChapters');
+   assert.ok(await page.isVisible('#chapters'));
    await page.locator('#time').fill('28.5');
    await page.locator('#closedTravel').waitFor({state:'visible'});
    assert.ok(await page.evaluate(()=>{

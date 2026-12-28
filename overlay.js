@@ -96,7 +96,16 @@ function arrow(c,a,b,col,width,dash=[]){
 }
 function tag(c,pt,label,col,w,h,output,anchored=false){
  c.save();c.font=output?'600 16px Roboto, sans-serif':w<550?'580 11px Roboto, sans-serif':'570 12px Roboto, sans-serif';const width=c.measureText(label).width+30;
- const x=Math.min(w-width-9,Math.max(9,pt[0]-width/2)),y=Math.max(anchored?5:8,pt[1]-44);
+ const x=Math.min(w-width-9,Math.max(9,pt[0]-width/2));
+ let y=Math.max(anchored?5:8,pt[1]-44);
+ // In expanded landscape the controls share the top of the scene. Drop a
+ // high gaze caption below its endpoint if it would overlap either group.
+ if(!output&&!anchored&&w<=1100&&h<540&&y<46&&document.body.matches('.solo[data-view=orbit]')){
+  const bar=document.getElementById('toolbar');
+  const start=bar.offsetLeft,end=start+document.getElementById('supportBox').offsetLeft;
+  const weather=document.getElementById('weatherBox');
+  if(c.canvas.parentElement.offsetTop===0&&(x<start+weather.offsetLeft+weather.offsetWidth+4||x+width>end-4))y=pt[1]+13;
+ }
  if(y+27>h){c.restore();return}
  c.fillStyle='#ffffffef';c.shadowColor='#12304620';c.shadowBlur=8;c.shadowOffsetY=3;
  c.beginPath();c.roundRect(x,y,width,27,7);c.fill();c.shadowColor='transparent';c.strokeStyle='#1834461a';c.lineWidth=1;c.stroke();

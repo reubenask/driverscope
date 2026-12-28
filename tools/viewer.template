@@ -193,7 +193,7 @@
    <div class="stop-row"><button id="replay" title="Play from the approach" aria-label="Replay braking"><i data-icon="reset"></i>Replay</button><button id="inspect"><i data-icon="torso"></i><span>Whole driver</span></button></div>
  </section>
  <div class="legend" role="group" aria-label="Tracking lines">
-  <button data-track="gaze"><em class="teal"></em>Gaze</button>
+  <button data-track="gaze" aria-label="Gaze"><em class="teal"></em>Gaze</button>
   <button data-track="head" aria-label="Head direction"><em class="amber"></em><span>Head<span class="suffix"> direction</span></span></button>
   <button data-track="arms" aria-label="Arm tracking"><em class="joint"></em><span>Arm<span class="suffix"> tracking</span></span></button>
   <button data-track="legs" aria-label="Leg tracking"><em class="leg"></em><span>Leg<span class="suffix"> tracking</span></span></button>
