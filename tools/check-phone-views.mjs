@@ -139,7 +139,12 @@ async function check(width,height,support){
  assert.equal(await time(),paused);
  assert.equal(await mode(),support);
  assert.equal(await el('#partList [aria-pressed=true]').getAttribute('data-part'),'pedals');
+ await paint();
  await shot('restored');
+ const inspect=await el('.parts').boundingBox(),card=await el('#stopPanel').boundingBox();
+ const view=await el('#viewButton').boundingBox();
+ assert.ok(inspect.y>=view.y+view.height+3,'Inspect overlaps the top toolbar');
+ assert.ok(card.y>=inspect.y+inspect.height+4,'Inspect overlaps the pedal controls');
  console.log(engine,width+'×'+height,support,'all nine views passed, exit at',paused);
 }
 try{

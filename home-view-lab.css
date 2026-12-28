@@ -259,3 +259,17 @@ body:is([data-view=pedals],[data-view=legs]) #pedalSignals{outline-offset:3px}
  #showSignals span{display:none}
  #showSignals{top:55%}
 }
+
+/* On returning from full screen, keep Inspect between the toolbar and the
+   pedal/replay card. The shorter card only contains its two actions. */
+@media(max-width:1100px) and (max-height:435px) and (orientation:landscape){
+ body:not(.covering,.phone-focus) #stopPanel{bottom:6px}
+ body:not(.covering,.phone-focus):is(.braking,.footwell) main .parts{
+  --stop-space:80px;
+  top:45px;bottom:var(--stop-space);margin-block:auto;transform:none;
+  height:max-content;max-height:calc(100% - 45px - var(--stop-space))
+ }
+}
+@media(max-width:780px) and (max-height:435px) and (orientation:landscape){
+ body:not(.covering,.phone-focus):is(.braking,.footwell) main .parts{--stop-space:44px}
+}
