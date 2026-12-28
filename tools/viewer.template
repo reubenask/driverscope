@@ -32,10 +32,18 @@
  <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
   <canvas id="graphics"></canvas>
  </div>
- <div id="phoneSplit" role="group" aria-label="Synchronized upper body and feet and pedals" hidden></div>
+ <div id="phoneSplit" role="group" aria-label="Synchronized road ahead, upper body and pedals" hidden>
+  <div id="phoneRoadStrip">
+   <canvas id="phoneRoad" aria-label="Illustrated road ahead"></canvas>
+   <div id="phoneRoadInfo">
+    <span><i aria-hidden="true"></i><b id="phoneWeather"></b><span id="phoneResponse"></span></span>
+    <span><span id="phoneAction"></span><b id="phoneRoadSpeed"></b></span>
+   </div>
+  </div>
+ </div>
  <div id="focusControls" role="group" aria-label="Full-screen driving controls" hidden>
   <button id="focusExit" data-icon="shrink" aria-label="Exit full screen" title="Exit full screen"></button>
-  <button id="splitToggle" aria-label="Split view, upper body and pedals" aria-pressed="false" aria-controls="phoneSplit" title="Show upper body and pedals side by side"><i data-icon="split"></i><span>Split</span></button>
+  <button id="splitToggle" aria-label="Split view, road ahead, upper body and pedals" aria-pressed="false" aria-controls="phoneSplit" title="Show the road above the upper body and pedals"><i data-icon="split"></i><span>Split</span></button>
   <button id="upperSpin" aria-pressed="false" aria-label="Rotate upper body automatically" title="Rotate upper body"><i data-icon="spin"></i>360°</button>
   <button id="feetSpin" aria-pressed="false" aria-label="Rotate feet and pedals automatically" title="Rotate feet and pedals"><i data-icon="spin"></i>360°</button>
   <div id="bodyBox">
@@ -269,7 +277,8 @@
  </details>
  <details><summary>Views and tracking lines</summary>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
-  <p>Tap <b>Split</b> for the upper body on the left and feet and pedals on the right. Drag, pinch or use <b>360°</b> in either half to move just that camera. Double-tap a view to reset its angle. Tap <b>Single</b> to return to the previous view.</p>
+  <p>Tap <b>Split</b> to see the road ahead above the upper body and pedals. The road follows the drive’s weather, distance and speed. For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
+  <p>Drag, pinch or use <b>360°</b> in either lower view to move just that camera. Double-tap a view to reset its angle. Tap <b>Single</b> to return to the previous view.</p>
   <p>Tap the arrow beside <b>Tracking</b> to choose lines and markers for the current view. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
   <p>Tap the scene to dismiss the picker, then tap to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
   <p>Tap the DriverScope logo to open the home view and restart the simulation.</p>

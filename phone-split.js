@@ -1,15 +1,49 @@
 import {observer} from './environment-views.js';
+import {drawRoad} from './environment-road.js';
+import {preset} from './environment-study.js';
+import {conditionLabel,conditions} from './environment-weather.js';
+import {icon} from './icons.js';
 
 // Each observer owns its own camera and OrbitControls. The simulator still
 // advances once per frame, even when both panels are moving.
 const cameras=[
  {id:'Upper',surfaceId:'phoneUpper',title:'Upper body',view:'torso',dir:[-.89,.17,.75],
-  center:[0,.915,.15],span:1.08,fit:1.05,fov:28,spin:'upperSpin'},
+  center:[0,.838,.15],span:1,fit:1.05,fov:28,spin:'upperSpin'},
  {id:'Feet',surfaceId:'phoneFeet',title:'Feet and pedals',view:'pedals',dir:[-.93,.77,-.32],
-  center:[-.055,.115,.686],span:.70,fit:1.14,fov:27,spin:'feetSpin'}
+  center:[-.055,.057,.686],span:.70,fit:1.14,fov:27,spin:'feetSpin'}
 ];
 
+function roadAhead(host){
+ const road=host.querySelector('#phoneRoad'),weather=host.querySelector('#phoneWeather');
+ // Studio has no outdoor recording. Supply a daylight illustration only
+ // for the strip, keeping the existing studio light rig on the driver.
+ const daylight={...preset('Day'),cloud:0};
+ let lastFrame;
+ return (state,{settings,distance,drift})=>{
+  const sky=settings??daylight;
+  const name=state.driveWeather??conditionLabel(sky);
+  const label=sky.period+' · '+name;
+  if(weather.textContent!==label){
+   weather.textContent=label;
+   const symbol=name!=='Clear'&&conditions.includes(name)?'wx'+name:'sky'+sky.period;
+   weather.previousElementSibling.innerHTML=icon(symbol);
+  }
+  const w=road.clientWidth,h=road.clientHeight;
+  if(!w||!h)return;
+  const scale=Math.min(devicePixelRatio,3,2880/w);
+  const width=Math.round(w*scale),height=Math.round(h*scale);
+  // An orbit or pinch on a paused pose does not advance the panorama.
+  const key=[state.t,distance,drift,sky.period,sky.azimuth,sky.altitude,sky.rain,sky.snow,sky.wind,sky.fog,sky.cloud,sky.lamps,sky.glare].join('/');
+  if(lastFrame===key&&road.width===width&&road.height===height)return;
+  if(road.width!==width)road.width=width;
+  if(road.height!==height)road.height=height;
+  drawRoad(road,sky,state.t,distance,drift);
+  lastFrame=key;
+ };
+}
+
 export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus}){
+ const road=roadAhead(host);
  const panes=cameras.map(preset=>{
   const c=observer(preset,host,invalidate);
   const {controls,surface}=c;
@@ -64,11 +98,13 @@ export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus})
    for(const {controls} of panes)if(controls.autoRotate)moved=controls.update(dt)||moved;
    return moved;
   },
-  draw(stage,pose,state,settings,layers,tracking){
+  draw(stage,pose,state,frame,layers,tracking){
+   const {settings,distance}=frame;
+   road(state,frame);
    const sky=!settings?'Studio':settings.altitude< -8?'Night':settings.altitude>15?'Day':settings.period==='Dusk'?'Dusk':'Dawn';
    if(host.parentElement.dataset.sky!==sky)host.parentElement.dataset.sky=sky;
    for(const pane of panes)pane.fitView();
-   stage.renderObservers(pose,panes,settings,0,true);
+   stage.renderObservers(pose,panes,settings,distance,true);
    for(const pane of panes)pane.track(pose,state,tracking,true,layers);
   }
  };

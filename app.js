@@ -586,6 +586,11 @@ function ui(s){
  const speed=drive?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0;
  text('velocity',speed);text('stopSpeed',speed+' km/h');
  text('phoneSpeed',speed+' km/h');
+ if(focusPlayer.split){
+  text('phoneRoadSpeed',speed+' km/h');
+  text('phoneAction',drive?s.phase:s.action);
+  text('phoneResponse',drive?(s.modeled?'Modeled':'Weather only'):'Scripted');
+ }
  for(const side of ['left','right']){
   const {state,contacts}=s.feet[side];
   text(side+'Foot',state);
@@ -709,7 +714,7 @@ function tick(now){
   stage.belt.visible=layers.belt;stage.seat.visible=layers.seat;
   if(focusPlayer.split){
    stage.camModel.setVisibility(0);
-   weather.render(lastPose,null,null,lastState.t,settings=>focusPlayer.drawPair(stage,lastPose,lastState,settings));
+   weather.render(lastPose,null,null,lastState.t,frame=>focusPlayer.drawPair(stage,lastPose,lastState,frame));
    dirty=false;
    requestAnimationFrame(tick);
    return;

@@ -134,16 +134,19 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   const settings=appearance();
   if(mode==='Trace')data.frame=captureFrame(time);
   sync(settings);
-  // Independent detail cameras share the current cabin lighting and clock.
-  // They frame the driver and pedals without rendering the outside road.
-  if(details)return settings?light.draw(settings,()=>details(settings)):details(null);
-  if(!settings){stage.render(pose,box,coverage);return}
+  if(!settings&&!details){stage.render(pose,box,coverage);return}
+  // Both presentations use the same integrated distance and cloud drift.
+  // The split panorama stays facing forward as the detail cameras orbit.
+  const vehicle=session.active?session.vehicle(time):null;
+  const drift=session.active?session.drift:time*(settings?.wind??0);
+  const distance=vehicle?.distance??distanceAt(time*FPS);
+  if(details){
+   const draw=()=>details({settings,distance,drift});
+   return settings?light.draw(settings,draw):draw();
+  }
   if(!sky){
    sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
   }
-  const vehicle=session.active?session.vehicle(time):null;
-  const drift=session.active?session.drift:time*settings.wind;
-  const distance=vehicle?.distance??distanceAt(time*FPS);
   sky.update(settings,time,drift);
   road.update(settings,time,distance,stage.camera,vehicle?.speed,drift);
   light.draw(settings,()=>stage.render(pose,box,coverage,{group,settings,distance}));

@@ -1389,7 +1389,7 @@ footer .legend button{height:28px}
 body.phone-focus{height:100dvh;overscroll-behavior:none}
 .phone-focus>header,.phone-focus>footer,
 .phone-focus>main>:not(#viewer,#webgl,#focusControls,#phoneSplit){display:none!important}
-.phone-focus>main{flex:1;isolation:isolate}
+.phone-focus>main{flex:1;isolation:isolate;--edge:clamp(14px,2.4vw,25px)}
 .phone-focus>main:before{display:none}
 body.phone-focus main #viewer{inset:0!important;cursor:grab}
 body.phone-focus #viewer:focus-visible{outline-offset:-3px}
@@ -1398,15 +1398,43 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 .phone-pair main[data-sky=Dawn]{background:linear-gradient(165deg,#8d9fbe,#f7ddc9)}
 .phone-pair main[data-sky=Dusk]{background:linear-gradient(15deg,#eba278,#544c70)}
 #phoneSplit{
+ --road-height:clamp(82px,29%,36%);
  position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- grid-template-rows:minmax(0,1fr);
+ grid-template-rows:var(--road-height) minmax(0,1fr);
 }
-#phoneSplit::after{content:"";position:absolute;inset:0 auto 0 50%;width:1px;background:#a7bac5;pointer-events:none}
+#phoneSplit::after{content:"";position:absolute;inset:var(--road-height) auto 0 50%;width:1px;background:#a7bac5;pointer-events:none}
+#phoneRoadStrip{position:relative;grid-column:1/-1;min-height:0;overflow:hidden;background:#30465a}
+#phoneRoad{display:block;width:100%;height:100%}
+#phoneRoadInfo{
+ position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;
+ padding:0 calc(var(--edge) + env(safe-area-inset-right,0px)) clamp(6px,2.4dvh,12px) calc(var(--edge) + env(safe-area-inset-left,0px));
+ font-size:12px;line-height:1.2;color:white;text-shadow:0 1px 3px #0e2338;
+ background:linear-gradient(0deg,#071a2bc9,transparent 46%);
+}
+#phoneRoadInfo>span{display:flex;align-items:center;gap:8px}
+#phoneRoadInfo svg{width:17px;height:17px}
+#phoneRoadInfo b{font-weight:620;font-size:13px}
+#phoneRoadInfo #phoneRoadSpeed{font-size:15px;font-variant-numeric:tabular-nums}
+#phoneResponse{padding-left:8px;border-left:1px solid #ffffff85}
+.phone-pair main:has(#focusControls[hidden]) #phoneRoadInfo{display:none}
+@media(max-height:345px),(max-width:660px){
+ #phoneRoadInfo{font-size:11px}
+ #phoneRoadInfo>span{gap:6px}
+ #phoneRoadInfo b{font-size:12px}
+ #phoneRoadInfo #phoneRoadSpeed{font-size:13px}
+}
+@media(max-height:345px){
+ .phone-pair #focusControls{--gap:6px}
+}
+@media(max-height:260px){
+ #phoneResponse,#phoneAction{display:none}
+ .phone-pair #phoneRoadInfo{padding-bottom:4px}
+}
 #phoneSplit .enPane>*{position:absolute;inset:0;display:block;width:100%;height:100%}
 #phoneSplit [role=region]{touch-action:none;cursor:grab;outline-offset:-3px}
 #phoneSplit [role=region]:active{cursor:grabbing}
 #focusControls{
- --gap:clamp(12px,2.4vmin,22px);--edge:clamp(14px,2.4vw,25px);
+ --gap:clamp(12px,2.4vmin,22px);
  position:absolute;z-index:5;pointer-events:none;
  top:calc(var(--gap) + env(safe-area-inset-top,0px));
  bottom:calc(var(--gap) + env(safe-area-inset-bottom,0px));
