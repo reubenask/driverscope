@@ -120,6 +120,12 @@ The CSV contains metadata, full camera transforms, required flags, per-camera an
 
 ## Driver–system interaction
 
+[Open the main 360° view in Combined Support](http://127.0.0.1:5196/?view=orbit&mode=Combined%20Support&time=3.7) or [try it in rain](http://127.0.0.1:5196/?view=orbit&mode=Combined%20Support&event=Rain&after=120&elapsed=150). Press Play. Drag to orbit or turn on 360°, then open the current driving mode beside Weather. The four choices preserve the view, camera rotation, drive time and playback state. Expand driver hides the signals panel. The main view and the Interaction lab share the selected mode and keep independent clocks.
+
+In the main 38-second view, Manual retains the original Eyes closed exercise. Support modes substitute a mirror recheck. Continuous drives keep their own gaze, speed and weather timelines. When the system steers, the manual grip controls are suspended until the driver steers again. When the system operates the vehicle's accelerator and brake, the signal panel displays the system command and the foot rests clear of both pedals. The contact totals are for a fixed scripted mode and do not track a live history of switches.
+
+`node tools/check-orbit-motion.mjs` checks scripted and continuous drive poses. `PREVIEW_URL=http://127.0.0.1:5196/ node tools/check-orbit-support.mjs` checks rendered pose changes, camera rotation during playback, switching between labs and the main view, and touch controls.
+
 [Open Combined Support before the first mirror check](http://127.0.0.1:5196/?lab=interaction&mode=Combined%20Support&time=3.7). Press Play and try changing modes as the driver looks around. [Compare the four poses during braking](http://127.0.0.1:5196/?lab=interaction&time=33.2) with the clock paused.
 
 | Mode | Hands | Right foot |
@@ -129,7 +135,7 @@ The CSV contains metadata, full camera transforms, required flags, per-camera an
 | Pedal Support | Steer, with one scripted right-hand release | Rests on the floor |
 | Combined Support | Rest on thighs | Rests on the floor |
 
-Selecting a mode before Play or seeking shows its settled pose immediately. During playback the command source switches immediately and each affected limb eases into position over 0.8 seconds of script time. The wheel follows the applied steering command. In this illustrative arrangement the system can accelerate and brake while the physical pedals remain at rest. All modes preserve the same vehicle response, breathing, blinking, instrument checks and mirror scans. The Interaction lab alone replaces the prolonged eye closure at 26.84 s with another rearview check. These poses illustrate supervision and do not measure attention or effort.
+Selecting a mode before Play or seeking shows its settled pose immediately. During playback the command source switches immediately and each affected limb eases into position over 0.8 seconds of script time. The wheel follows the applied steering command. In this illustrative arrangement the system can accelerate and brake while the physical pedals remain at rest. All modes preserve the same vehicle response, breathing, blinking, instrument checks and mirror scans. In the Interaction lab all four modes include the rearview check at 26.84 s. These poses illustrate supervision and do not measure attention or effort.
 
 The chart and 10 Hz CSV describe the selected mode over the full 38 seconds. They do not log live switches. Each axis has one active source. Inactive contributions are zero in CSV and shown as a dash in the interface. Acceleration comes from the signed forward difference of scripted speed over 1 ms.
 

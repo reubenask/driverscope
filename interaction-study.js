@@ -23,10 +23,15 @@ export function authority(mode, t) {
   return allocate(mode,state,(next.speed-state.speed)/(3.6*dt));
 }
 
-export function allocate(mode,state,acceleration=state.acceleration){
+export function systemControls(mode){
   if (!modes.includes(mode)) throw new RangeError('Unknown interaction mode');
-  const steering = mode === 'Steering Support' || mode === 'Combined Support';
-  const pedals = mode === 'Pedal Support' || mode === 'Combined Support';
+  return {
+    steeringActive: mode === 'Steering Support' || mode === 'Combined Support',
+    pedalsActive: mode === 'Pedal Support' || mode === 'Combined Support'
+  };
+}
+export function allocate(mode,state,acceleration=state.acceleration){
+  const {steeringActive:steering,pedalsActive:pedals}=systemControls(mode);
   const output = {
     steer: state.steer * 180 / Math.PI,
     throttle: state.throttle * 100,

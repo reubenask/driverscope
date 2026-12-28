@@ -48,8 +48,10 @@ export function presenter(screen,source){
    c.translate(42,16);c.scale(markScale,markScale);
    c.fillStyle=teal;c.fill(outline,'evenodd');
    c.restore();
-   label(s.driveDuration?' /   SIMULATION   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):' /   SIMULATION',167,26,14,muted,630);
-   const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):view==='hands'?'Steering correction':chapters[s.chapter][0];
+   const mode=s.mode&&s.mode!=='Manual'?'   ·   '+s.mode.toUpperCase():'';
+   label(' /   SIMULATION'+mode+(s.driveDuration?'   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):''),167,26,14,muted,630);
+   const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):
+     mode&&chapters[s.chapter][2]==='closed'?'Mirror recheck':view==='hands'?'Steering correction':chapters[s.chapter][0];
    label(s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
    if(s.driveDuration||s.t>=30){
      label((s.driveDuration?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',849,55,35,ink,640,'right');
@@ -85,7 +87,7 @@ export function presenter(screen,source){
      label(i?'Right hand':'Left hand',x+12,414,16,muted,520);
      lamp(x+17,438,4.7,col);label(off?'Off wheel':'On wheel',x+30,438,20,col,660);
    });
-   label('Pedal travel',925,488,22,ink,640);
+   label(s.systemPedals?'System input':'Pedal travel',925,488,22,ink,640);
    label((s.driveDuration?s.speed.toFixed(1):s.speed>0?Math.max(1,Math.round(s.speed)):0)+' km/h',1227,488,18,ink,580,'right');
    const meter=(title,val,y,col)=>{
     row(title,Math.round(val*100)+'%',y,val>0?col:muted);
@@ -98,7 +100,8 @@ export function presenter(screen,source){
     lamp(938,y,13,'#ffedbc');
     label(i?'R':'L',938,y,16,'#725010',720,'center');
     label(foot.state,962,y,18,foot.state==='Brake'?red:foot.state==='Accelerator'?teal:ink,610);
-    label(foot.contacts+(i?' total':'')+' contact'+(foot.contacts===1?'':'s'),1227,y,17,muted,530,'right');
+    const count=foot.contacts===null?(s.systemPedals?'System control':'Returning'):foot.contacts+(i?' total':'')+' contact'+(foot.contacts===1?'':'s');
+    label(count,1227,y,17,muted,530,'right');
    }
    let x0=35;
    const active=visibleTracking(opts,view);

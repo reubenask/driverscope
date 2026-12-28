@@ -25,14 +25,13 @@ export function interactionMotion(){
   hands.set(machine.steeringActive,state.t,immediate);
   foot.set(machine.pedalsActive,state.t,immediate);
  }
- function pose({state}){
+ function pose({state},s=supervisedSample(state.t)){
   const t=state.t,release=hands.at(t),footRest=foot.at(t);
-  const s=supervisedSample(t);
   // The wheel follows the applied command. The physical pedals in this
   // mock-up are passive inputs and return to neutral under system control.
   const right=footRest===1?'Resting':footRest>0?'In transit':s.feet.right.state;
   return {...s,footRest,feet:{...s.feet,right:{...s.feet.right,state:right}},
-   leftRelease:release,rightRelease:release+(1-release)*s.rightRelease,
+   leftRelease:release+(1-release)*s.leftRelease,rightRelease:release+(1-release)*s.rightRelease,
    throttle:state.throttle*(1-footRest),brake:state.brake*(1-footRest),
    steeringRest:release,vehicleBrake:state.brake
   };

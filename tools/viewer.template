@@ -38,7 +38,7 @@
    <div class="menu" id="viewMenu" hidden></div>
   </div>
   <div class="tool-box">
-   <button class="pill" id="layerButton" aria-expanded="false" aria-controls="layerMenu"><i data-icon="layers"></i><span>Layers</span><i data-icon="down"></i></button>
+   <button class="pill" id="layerButton" aria-expanded="false" aria-controls="layerMenu" title="Layers"><i data-icon="layers"></i><span>Layers</span><i data-icon="down"></i></button>
    <div class="menu" id="layerMenu" hidden>
     <label for="tracking" title="Show or hide tracking overlays (T)">Tracking overlays <kbd>T</kbd><input id="tracking" type="checkbox" checked></label>
     <div id="layerOptions"></div><div class="opacity"><label for="opacity">Cockpit opacity <output id="alpha">32%</output></label><input id="opacity" type="range" min="0" max="100" value="32" step="1"></div>
@@ -48,6 +48,18 @@
   <div class="tool-box" id="weatherBox">
    <button class="pill" id="weatherButton" title="Weather and lighting" aria-label="Weather and lighting" aria-expanded="false" aria-controls="weatherMenu"><i data-icon="weather"></i><span>Weather</span><i data-icon="down"></i></button>
    <section id="weatherMenu" aria-label="Weather and lighting" class="menu" hidden></section>
+  </div>
+  <div class="tool-box" id="supportBox">
+   <button class="pill" id="supportButton" data-short="Manual" aria-label="Driving mode, Manual" aria-expanded="false" aria-controls="supportMenu" title="Driving mode">
+    <i data-icon="tune"></i><span id="supportLabel">Manual</span><i data-icon="down"></i>
+   </button>
+   <section class="menu" id="supportMenu" aria-label="Driving mode" hidden>
+    <h2>Driving mode</h2>
+    <button data-support="Manual" aria-pressed="true"><span>Manual</span><small>Driver steers and uses the pedals</small></button>
+    <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals.</small></button>
+    <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed.</small></button>
+    <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed</small></button>
+   </section>
   </div>
   <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="signals" aria-expanded="true" title="Enlarge the driver and hide signals (D)"><i data-icon="expand"></i><span>Expand driver</span></button>
   <div class="tool-box" id="gripBox">
@@ -155,7 +167,7 @@
      <button id="handRight" data-hand="right" aria-pressed="true" aria-label="Right hand on wheel"><small>Right hand</small><strong id="right">On wheel</strong></button>
     </div>
     <div id="pedalSignals">
-     <div class="pedal-title"><button data-focus="pedals" title="Inspect feet and pedals"><i data-icon="pedal"></i>Pedal travel<i data-icon="focus"></i></button><output><b id="velocity">36</b> km/h</output></div>
+     <div class="pedal-title"><button data-focus="pedals" title="Inspect feet and pedals"><i data-icon="pedal"></i><span id="pedalLabel">Pedal travel</span><i data-icon="focus"></i></button><output><b id="velocity">36</b> km/h</output></div>
      <div class="meter"><span>Accelerator</span><div><b id="gasBar"></b></div><output id="gas">28%</output></div>
      <div class="meter stop"><span>Brake</span><div><b id="brakeBar"></b></div><output id="brake">0%</output></div>
      <div class="pedal-plot">
@@ -233,10 +245,12 @@
   <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use the <b>Inspect</b> icons while playing or paused. Press <kbd>R</kbd> to return to Orbit view or <kbd>D</kbd> to hide or show Driver signals.</p>
   <p>Click a legend item to hide its line. Click again to restore it. Teal shows the gaze target, amber shows head direction and dashed yellow lines follow each leg. Toggle all marks under <b>Layers → Tracking overlays</b> or press <kbd>T</kbd>.</p>
  </details>
- <details><summary>Eyes, hands and pedals</summary>
-  <p>The gaze ray fades during blinks. In the 38 s demo, <b>Eyes closed</b> shows time and distance during the long closure. It excludes brief blinks.</p>
-  <p>Press <kbd>H</kbd> to take one or both hands off the wheel, or click a hand in Driver signals. Choose <b>Follow timeline</b> to restore scripted contact. The wheel angle follows the driver’s perspective.</p>
-  <p>Choose <b>Braking</b> to watch the right foot move to the brake. The left foot rests on its support. Bars show pedal travel. Each new touch counts once, including initial contact.</p>
+ <details><summary>Driving modes, eyes, hands and pedals</summary>
+  <p>Open <b>Manual</b> in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
+  <p>With <b>Steering Support</b>, both hands rest on the driver’s lap and the system turns the wheel. With <b>Pedal Support</b>, the right foot rests on the floor and the system controls speed and braking. <b>Combined Support</b> does both.</p>
+  <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
+  <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>
+  <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>
  </details>
  <details><summary>Weather and continuous driving</summary>
   <p>Open the weather menu and choose <b>Continuous drive</b> for 1–30 minutes. Use <b>Steady</b> to keep the current conditions, choose a timed change or try <b>Surprise</b>. Previous and Next jump between glances.</p>

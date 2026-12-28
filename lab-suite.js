@@ -36,7 +36,7 @@ export function createLabs(context){
  document.body.append(dialog);
  const host=dialog.querySelector('#labBody'),tabs=dialog.querySelectorAll('[data-lab]');
  let current=null,selected='cameras',pending=null,fromDrive=false;
- const memory={environment:context.environment};
+ const memory={environment:context.environment,interaction:context.interaction};
  function showOrbit(frame,playing,drive){
   fromDrive=false;
   dialog.close();

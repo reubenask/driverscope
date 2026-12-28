@@ -631,6 +631,7 @@ footer .legend button{height:28px}
  #footSignals>span{gap:3px}
  #footSignals span span{font-size:0}
  #footSignals span span:after{content:"×" attr(data-count);font-size:11px}
+ #footSignals #rightCount[data-count="–"]:after{content:"–"}
  .folded #partList{display:grid;grid-template-columns:1fr 1fr;gap:1px}
  .folded .parts{width:67px}
  .folded .parts button{width:27px}
@@ -1200,4 +1201,93 @@ footer .legend button{height:28px}
  #exPeriod{position:static;overflow:visible}
  #experiments[data-page=period] #exScene{height:auto}
  #experiments[data-page=signals] #exScene{height:410px}
+}
+
+/* Fit the controls to the space left by the signals or camera panel. */
+#toolbar{container:viewer-tools / inline-size}
+@media(max-width:960px){
+ #toolbar{right:calc(var(--panelOffset) + var(--margin))}
+}
+#supportButton{width:176px;-webkit-tap-highlight-color:transparent}
+#supportLabel{flex:1;text-align:left}
+#supportButton:not([data-short=Manual]){color:#006e65;background:#e4f6f3;border-color:#95d1c9}
+#supportMenu{left:50%;transform:translateX(-50%);width:min(270px,calc(100vw - 24px));padding:6px;border-radius:13px;overscroll-behavior:contain}
+#supportMenu h2{padding:7px 10px 6px}
+#supportMenu button{display:grid;grid-template-columns:1fr 16px;gap:2px 6px;text-align:left;padding:7px 10px;height:auto;line-height:1.35}
+#supportMenu button span{font-weight:600}
+#supportMenu small{grid-column:1;font-size:11.5px;font-weight:420;color:#53697c;white-space:normal}
+#supportMenu [aria-pressed=true]{color:#00635c}
+#supportMenu [aria-pressed=true] small{color:#28635e}
+#supportMenu [aria-pressed=true]:after{content:'';grid-column:2;grid-row:1/3;justify-self:center;width:5px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#gripButton:disabled,.hands button:disabled{cursor:default}
+#gripButton:disabled i:last-child{visibility:hidden}
+.hands button:disabled small:after{visibility:hidden}
+.hands button:disabled:hover{box-shadow:none}
+@media(max-width:700px) and (orientation:portrait){
+ #footSignals[data-position=Resting]:before{content:"Foot position"}
+ /* Leave the face clear of the relocated tracking legend during braking. */
+ body:is(.braking,.footwell):not(.covering,.solo):has(main .legend:not([hidden])) #viewer{top:128px}
+}
+@container viewer-tools (max-width:916px){
+ #toolbar #expandDriver span{display:none}
+ #toolbar #expandDriver{padding-inline:7px}
+}
+@container viewer-tools (max-width:820px){
+ #toolbar :is(#weatherButton,#gripButton) :is(span,i:last-child){display:none}
+ #toolbar #weatherButton[data-mode=Session]{min-width:34px}
+ #toolbar #gripButton,#toolbar #weatherButton{padding-inline:7px}
+}
+@container viewer-tools (max-width:669px){
+ #toolbar .pill{padding-inline:6px;gap:4px}
+ #toolbar #viewButton{min-width:106px}
+ #toolbar #viewButton i:first-child,#toolbar #layerButton i:last-child,#toolbar #spin i{display:none}
+ #toolbar #supportButton{width:144px}
+ #toolbar #supportButton i:first-child{display:none}
+}
+@container viewer-tools (max-width:534px){
+ #toolbar #supportBox{position:static}
+ #toolbar #supportLabel{display:none}
+ #toolbar #supportButton{width:95px}
+ #toolbar #supportButton:before{content:attr(data-short);flex:1;text-align:center}
+ #toolbar #viewButton{min-width:88px;max-width:100px}
+ #toolbar #viewButton span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #toolbar #layerButton i{display:none}
+}
+@container viewer-tools (max-width:444px){
+ #toolbar #layerButton span,#toolbar #viewButton span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #toolbar #layerButton.pill i:first-child,#toolbar #viewButton.pill i:first-child{display:inline-flex}
+ #toolbar #viewButton i:last-child{display:none}
+ #toolbar #layerMenu{left:-36px;right:auto}
+ #toolbar #viewButton.pill,#toolbar #layerButton,#toolbar #gripButton,#toolbar #expandDriver,#toolbar #weatherButton[data-mode],#toolbar #spin{min-width:30px;width:32px;justify-content:center;padding:0}
+ #toolbar #supportButton{font-size:11px;width:84px;gap:2px;padding:0 4px}
+ #toolbar #spin{font-size:11px}
+}
+@container viewer-tools (max-width:300px){
+ #toolbar #viewButton.pill,#toolbar #layerButton,#toolbar #gripButton,#toolbar #expandDriver,#toolbar #weatherButton[data-mode],#toolbar #spin{width:30px}
+ #toolbar #supportButton{width:78px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #supportMenu{top:35px;max-height:calc(100dvh - 163px);padding:4px}
+ #supportMenu h2{display:none}
+ #supportMenu button{padding-block:5px}
+}
+@media(max-height:435px) and (orientation:landscape){
+ #supportMenu button{height:clamp(30px,calc(25dvh - 57px),40px)}
+ #supportMenu small{display:none}
+ #supportMenu [aria-pressed=true]:after{grid-row:1}
+}
+@media(max-height:350px) and (orientation:landscape){
+ #supportMenu:not([hidden]){display:grid;grid-template-columns:1fr 1fr;width:min(310px,100%);gap:3px}
+ #supportMenu button{padding:0 4px;grid-template-columns:1fr 10px;gap:2px;height:40px;font-size:11px}
+}
+/* On small landscape phones keep replay and inspection within the left
+   rail so that they don't cover the driver's hands, knees or feet. */
+@media(max-height:435px) and (max-width:780px) and (orientation:landscape){
+ #stopPanel{width:67px;padding:2px;border-radius:10px}
+ #stopPanel .stop-row:first-child,#stopPanel .stages{display:none}
+ #stopPanel button{font-size:0;width:30px;height:27px;gap:0;justify-content:center}
+ body:not(.covering) .orbit-tools{top:calc(50% + 17px)}
+ body:not(.covering) .orbit-tools button{height:28px}
+ .braking .parts,.footwell .parts{top:calc(50% + 3px);max-height:calc(100% - 87px)}
+ #chapters button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }

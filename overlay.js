@@ -62,7 +62,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
    const foot=i===3,ankle=i===2;
    const label=detail&&ankle&&separation(left[2],right[2])>24;
    const r=(label?(w<245?8:10):foot?5.3:4)*scale;
-   const contact=side==='right'&&foot&&s.feet.right.state!=='In transit';
+   const contact=side==='right'&&foot&&['Accelerator','Brake'].includes(s.feet.right.state);
    const color=contact?(s.transfer===1?'#d3582e':teal):yellow;
    if(contact&&pads){
     const tread=s.transfer===1?pads.brake:pads.gas;
@@ -71,7 +71,7 @@ function legPaths(c,pose,s,P,near,detail,w,axis,pads){
       continue;
     }
    }
-   if(foot&&side==='right'&&detail&&s.feet.right.state==='In transit'&&pads){
+   if(foot&&side==='right'&&detail&&!s.footRest&&s.feet.right.state==='In transit'&&pads){
      const destination=pads[s.pedalTarget];
      if(valid(destination)&&separation(p,destination)>30)arrow(c,p,destination,yellow,1.5,[3,5]);
    }
@@ -159,7 +159,9 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  const miniature=output?.observer?(!output.expanded||w<550||h<350):!output&&(w<550||h<280)&&['orbit','top','side'].includes(view);
  const pad=name=>P(scene.pedals.group.getObjectByName(name+'Pad').getWorldPosition(v()));
  const padStrength=detail?1:sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
- const pads=layers.labels&&padStrength>0
+ // These annotations describe physical pedal travel. System commands stay
+ // in the readouts, without drawing a false connection to a resting shoe.
+ const pads=layers.labels&&padStrength>0&&!sample.systemPedals&&!sample.footRest
      ?{gas:pad('Accelerator'),brake:pad('Brake')}:null;
  if(tracking.legs)legPaths(ctx,pose,sample,P,near,detail,w,camera.position.clone().sub(scene.controls.target).normalize(),pads);
  for(const name of ['left','right']){
