@@ -34,6 +34,10 @@
  </div>
  <div id="focusControls" role="group" aria-label="Full-screen driving controls" hidden>
   <button id="focusExit" data-icon="shrink" aria-label="Exit full screen" title="Exit full screen"></button>
+  <div id="bodyBox">
+   <button id="bodyButton" aria-label="Body view, Full body" aria-expanded="false" aria-controls="bodyMenu" title="Choose body view"><i data-icon="body"></i><span id="bodyLabel">Full body</span><i data-icon="down"></i></button>
+   <section id="bodyMenu" aria-label="Body views" hidden></section>
+  </div>
   <div id="linesBox">
    <button id="focusTracking" role="switch" aria-checked="false" aria-label="Tracking lines" aria-controls="graphics" title="Tracking lines (T)">Tracking<span aria-hidden="true"></span></button>
    <button id="linesButton" aria-label="Choose tracking lines" aria-expanded="false" aria-controls="linesMenu" title="Choose tracking lines" data-icon="down"></button>
@@ -260,7 +264,8 @@
   <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select a scenario or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes. The arrow beside Repeat folds the scenario row.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
-  <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap the arrow beside <b>Tracking</b> to choose lines and markers. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
+  <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
+  <p>Tap the arrow beside <b>Tracking</b> to choose lines and markers for the current view. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
   <p>Tap the scene to dismiss the picker, then tap to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
   <p>Tap the DriverScope logo to open the home view and restart the simulation.</p>
   <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use the <b>Inspect</b> icons while playing or paused. Press <kbd>R</kbd> to return to Orbit view or <kbd>D</kbd> to hide or show Driver signals.</p>

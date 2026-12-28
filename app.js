@@ -282,17 +282,19 @@ chapters.forEach(([name,t,key],i)=>{
  $('chapters').append(b);
  if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
 });
-const menuIds=['view','layer','grip','weather','support','lines'];
+const focusMenus=['body','support','lines'];
+const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
+const menuIds=['view','layer','grip','weather',...focusMenus];
 function closeMenus(){
- if(!$('linesMenu').hidden||!$('supportMenu').hidden)dirty=true;
+ if(openFocusMenu())dirty=true;
  for(const t of menuIds){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
 }
 for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
- if(t==='support'||t==='lines')dirty=true;
+ if(focusMenus.includes(t))dirty=true;
  if(open&&t==='weather')weather?.refresh();
 };
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focusControls #supportBox,#linesBox'))closeMenus()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focusControls>div'))closeMenus()});
 function chapterName(i){
  const [name,,id]=chapters[i];
  if(id==='closed'&&support.mode!==modes[0])return 'Mirror recheck';
@@ -390,7 +392,9 @@ $('spin').onclick=()=>{
 function view(id){
  if(!stage)return;
  handPreview=false;
- direct(false);spin(false);manualAngle=id!=='orbit';
+ direct(false);
+ if(!focusPlayer.active)spin(false);
+ manualAngle=id!=='orbit';
  stage.setup(id,matchMedia('(prefers-reduced-motion: reduce)').matches);
  syncView(id);closeMenus();dirty=true;
 }
@@ -424,6 +428,12 @@ function syncView(id){
  currentView=id;
  document.body.dataset.view=id;
  syncLegend();
+ const [label,key]=bodyViews.get(id)??views[id];
+ text('bodyLabel',label);
+ $('bodyButton').setAttribute('aria-label','Body view, '+label);
+ $('bodyButton').querySelector('i').innerHTML=icon(key);
+ for(const b of $('bodyMenu').children)b.setAttribute('aria-pressed',b.dataset.body===id);
+ focusPlayer.refreshLines();
  for(const el of $('partList').children)el.setAttribute('aria-pressed',el.dataset.part===id);
  $('inspect').querySelector('span').textContent=id==='pedals'?'Whole driver':'Footwell';
  $('inspect').querySelector('i').innerHTML=icon(id==='pedals'?'torso':'pedal');
@@ -439,6 +449,22 @@ for(const [id,name,key] of parts){
  b.title=name;b.dataset.part=id;b.setAttribute('aria-label',name);
  b.onclick=()=>view(id);
  $('partList').append(b);
+}
+// Use the Inspect cameras so a switch changes only the framing, never the clock.
+const shortParts={orbit:'Full body',legs:'Legs',pedals:'Pedals'};
+const bodyViews=new Map();
+for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals']){
+ const [,name,key]=parts.find(part=>part[0]===id);
+ const label=shortParts[id]??name;
+ bodyViews.set(id,[label,key]);
+ const b=document.createElement('button');
+ b.dataset.body=id;
+ b.innerHTML=icon(key)+label;
+ b.onclick=()=>{
+  view(id);
+  $('bodyButton').focus({preventScroll:true});
+ };
+ $('bodyMenu').append(b);
 }
 syncView('orbit');
 document.querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>view(b.dataset.focus));
@@ -502,7 +528,7 @@ window.addEventListener('keydown',e=>{
  if(experiments?.active){experiments.key(e);return}
  if(focusPlayer.active){
   if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();$('focusTracking').click();return}
-  if(e.key==='Escape'&&$('supportMenu').hidden&&$('linesMenu').hidden){focusPlayer.exit();return}
+  if(e.key==='Escape'&&!openFocusMenu()){focusPlayer.exit();return}
   if(e.key==='Tab')focusPlayer.reveal();
   if(e.code!=='Space'&&e.key!==' '&&e.key!=='Escape')return;
  }
@@ -518,8 +544,8 @@ window.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
  if(e.key==='Escape'){
   if(menuIds.some(id=>!$(id+'Menu').hidden)){
-   if(!$('supportMenu').hidden)$('supportButton').focus({preventScroll:true});
-   if(!$('linesMenu').hidden)$('linesButton').focus({preventScroll:true});
+   const open=openFocusMenu();
+   if(open)$(open+'Button').focus({preventScroll:true});
    closeMenus();
   }
   else if(coverage?.expanded)coverage.expand(false);
@@ -813,7 +839,7 @@ function installPicking(viewer){
  }
  viewer.addEventListener('pointerdown',e=>{
   clearHover();
-  if(experiments?.active||(focusPlayer.active&&(!$('supportMenu').hidden||!$('linesMenu').hidden))){tap=null;return}
+  if(experiments?.active||(focusPlayer.active&&openFocusMenu())){tap=null;return}
   tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
  },true);
  viewer.addEventListener('pointermove',e=>{

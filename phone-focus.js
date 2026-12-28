@@ -49,6 +49,12 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
  };
  get('linesAll').onclick=()=>choose(available);
  get('linesClear').onclick=()=>choose([]);
+ function refreshLines(){
+  if(!active)return;
+  const view=lineOptions();
+  available=keys.filter(key=>key==='face'?view.gaze:key==='hands'?view.arms||view.hands:view[key]);
+  setTracking(enabled());
+ }
  const moved=[];
  function layout(on){
   if(active===on)return;
@@ -57,9 +63,7 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
   document.body.classList.toggle('phone-focus',on);
   controls.hidden=!on;
   if(on){
-   const view=lineOptions();
-   available=keys.filter(key=>key==='face'?view.gaze:key==='hands'?view.arms||view.hands:view[key]);
-   setTracking(enabled());
+   refreshLines();
    for(const id of ['play','spin','supportBox']){
     const node=get(id),slot=document.createComment(id);
     node.before(slot);
@@ -117,6 +121,7 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
  return {
   get active(){return active},
   get layers(){return layers},
+  refreshLines,
   exit,
   toggleControls(){
    if(!active)return;

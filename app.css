@@ -1407,13 +1407,26 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
  height:44px;min-width:44px;touch-action:manipulation;
  -webkit-tap-highlight-color:transparent;
 }
-#focusControls>button,#focusControls #supportButton,#linesBox{
+#focusControls>button,#focusControls #supportButton,#focusControls #bodyButton,#linesBox{
  background:#fffffff5;border-radius:24px;
  color:#173347;box-shadow:0 2px 12px #112e4617,0 1px 3px #1529380a;
  border:1px solid #c8d6dd;
 }
 #focusControls #focusExit{position:absolute;top:0;left:0}
 #focusControls #focusExit svg{width:21px;height:21px}
+#bodyBox{position:absolute;top:0;left:53px}
+#focusControls #bodyButton{font-size:13px;width:134px;padding-inline:12px;gap:7px}
+#bodyButton i:first-child{color:var(--teal)}
+#bodyButton i:last-child svg{width:16px}
+#bodyButton[aria-expanded=true] i:last-child{transform:rotate(180deg)}
+#bodyLabel{flex:1;text-align:left}
+#bodyMenu{top:52px;left:-53px;width:236px}
+#focusControls #bodyMenu button{
+ justify-content:flex-start;padding:0 9px;gap:7px;
+}
+#bodyMenu svg{width:17px;height:17px;color:#577287}
+#bodyMenu [aria-pressed=true]{background:#e2f6f2;color:#00665f;box-shadow:inset 0 0 0 1px #96d8ce}
+#bodyMenu [aria-pressed=true] svg{color:var(--teal)}
 #linesBox{position:absolute;bottom:3px;right:0;display:flex;align-items:center}
 #focusControls #focusTracking{gap:8px;padding:0 12px 0 15px;font-size:13px;border-radius:22px 0 0 22px}
 #focusControls #linesButton{position:relative;border-radius:0 22px 22px 0}
@@ -1421,8 +1434,9 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 #linesButton svg{transform:rotate(180deg);width:17px}
 #linesButton[aria-expanded=true] svg{transform:none}
 #linesBox:has([aria-checked=true]),#linesButton[aria-expanded=true]{background:#d9f6f1;border-color:#76c8bd;color:#006b61}
-#linesMenu{
- position:absolute;bottom:calc(100% + 8px);right:-1px;width:222px;overflow:auto;
+#linesMenu{bottom:calc(100% + 8px);right:-1px;width:222px}
+#bodyMenu,#linesMenu{
+ position:absolute;overflow:auto;
  max-height:calc(100dvh - 2 * var(--gap) - 109px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));
  display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:6px;
  color:#173347;background:#fffffffa;border:1px solid #c8d6dd;border-radius:16px;
@@ -1431,7 +1445,7 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 #linesMenu>div{grid-column:1/-1;display:flex;align-items:center;padding-left:7px}
 #linesMenu h2{flex:1;font-size:13px;letter-spacing:0}
 #linesMenu :nth-child(odd of [data-line]:not([hidden])):nth-last-child(1 of [data-line]:not([hidden])){grid-column:1/-1}
-#focusControls #linesMenu button{height:clamp(34px,calc(25dvh - 40px),44px);font-size:13px}
+#focusControls :is(#bodyMenu,#linesMenu) button{height:clamp(34px,calc(25dvh - 40px),44px);font-size:13px}
 #linesMenu>div button{color:var(--teal);font-weight:600;padding-inline:8px}
 #linesMenu>div button:disabled{color:#7a8a95;cursor:default;background:none}
 #linesMenu [data-line]{
@@ -1465,6 +1479,7 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 #focusControls #spin{margin-bottom:4px;padding-inline:14px;gap:6px;font-size:13px}
 #focusControls #spin i{display:inline-flex}
 #focusControls #spin[aria-pressed=true],#focusControls #supportButton[aria-expanded=true],
+#focusControls #bodyButton[aria-expanded=true],
 #focusControls #focusTracking[aria-checked=true]{
  background:#d9f6f1;border-color:#76c8bd;color:#006b61;
 }
@@ -1490,7 +1505,12 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
  #focusControls #linesMenu [data-line]{font-size:12px;padding-inline:7px;gap:4px}
  #focusControls #supportButton{min-width:112px;font-size:12px;gap:6px}
  #focusControls #supportButton i:first-child{display:none}
- #focusControls #spin{position:absolute;top:0;left:53px;margin:0;padding-inline:10px}
+ #focusControls #spin{padding-inline:10px;gap:4px}
+ #focusControls #bodyButton{width:98px;font-size:12px;gap:3px;padding-inline:10px}
+ #bodyButton i:first-child{display:none}
+ #bodyMenu{width:206px}
+ #focusControls #bodyMenu button{font-size:12px;padding-inline:6px;gap:4px}
+ #bodyMenu svg{width:15px;height:15px}
  /* On short screens expand in place so the choices clear the pedal area
     and the bottom of the menu stays reachable above the browser bar. */
  #focusControls #supportMenu{
