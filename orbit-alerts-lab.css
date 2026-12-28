@@ -123,7 +123,7 @@
  right:calc(var(--edge) + env(safe-area-inset-right,0px))
 }
 .phone-pair #orbitWarning{
- top:calc(var(--road-height) + 6px);
+ top:calc(var(--road-height) + 13px);
  right:50%;transform:translateX(50%)
 }
 @media(max-height:345px){
@@ -148,7 +148,7 @@
  body:not(.phone-pair) #orbitWarning #alertRespond{grid-column:1/-1;height:30px}
 }
 @media(max-aspect-ratio:4/5){
- .phone-pair #orbitWarning{top:calc(var(--road-height) + 3px);min-height:43px;padding-block:4px}
+ .phone-pair #orbitWarning{min-height:43px;padding-block:4px}
 }
 @media(max-width:680px) and (max-height:580px) and (orientation:landscape){
  /* Use the signals title row, keeping the fold button and eye feed clear. */

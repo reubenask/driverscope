@@ -54,7 +54,7 @@ async function split(at,weather,speed){
  assert.ok(left.x+left.width<=right.x+1&&Math.abs(left.y-right.y)<=1,'Expected side-by-side driver views');
  for(const pane of [left,right]){
   assert.ok(pane.y>=r.y+r.height-1&&pane.y+pane.height<=height+1,'Road overlaps or clips a view');
-  assert.ok(pane.width>width*.4&&pane.height>height*.6,'Driver view too small');
+  assert.ok(pane.width>width*.4&&Math.abs(pane.height-height*.55)<=1,'Unexpected lower pane height');
  }
  for(const s of ['#phoneWeather','#phoneRoadSpeed','#play','#supportButton','#focusExit'])assert.ok(await el(s).isVisible(),s);
  assert.match(await el('#phoneWeather').innerText(),weather);

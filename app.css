@@ -1397,12 +1397,39 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 .phone-pair main[data-sky=Night]{background:radial-gradient(ellipse at 48% 45%,#37506a,#132239)}
 .phone-pair main[data-sky=Dawn]{background:linear-gradient(165deg,#8d9fbe,#f7ddc9)}
 .phone-pair main[data-sky=Dusk]{background:linear-gradient(15deg,#eba278,#544c70)}
-.phone-pair main{--road-height:38%}
+.phone-pair main{--road-height:45%}
 #phoneSplit{
  position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
  grid-template-rows:var(--road-height) minmax(0,1fr);
 }
 #phoneSplit::after{content:"";position:absolute;inset:var(--road-height) auto 0 50%;width:1px;background:#a7bac5;pointer-events:none}
+#splitDivider{
+ position:absolute;z-index:2;top:var(--road-height);left:0;right:0;height:14px;
+ transform:translateY(-50%);display:grid;place-items:center;touch-action:none;
+ cursor:row-resize;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+ background:linear-gradient(transparent 6px,#14344180 6px 7px,#ffffffb3 7px 8px,transparent 8px);
+ outline:none
+}
+/* A generous central touch area and a slim edge leave the orbit gestures free. */
+#splitDivider span{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:clamp(96px,25%,220px);
+ height:44px;display:grid;place-items:center;touch-action:none
+}
+#splitDivider span:before{
+ content:"";width:64px;height:16px;border-radius:20px;border:1px solid #b5c8d1;
+ background:linear-gradient(#456477,#456477) center / 30px 3px no-repeat #fcfefe;
+ box-shadow:0 1px 5px #051b3340
+}
+#splitDivider:is(:focus-visible,[data-dragging]) span:before{
+ background:linear-gradient(white,white) center / 30px 3px no-repeat #006e65;
+ outline:2px solid white;outline-offset:1px;border-color:#006e65
+}
+#splitDivider:is(:focus-visible,[data-dragging]):after{
+ content:attr(aria-valuenow) "%";position:absolute;top:50%;left:calc(50% + 45px);transform:translateY(-50%);
+ padding:3px 7px;border-radius:7px;background:#0d2f43;color:white;font-size:12px;
+ font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none
+}
+.phone-pair main:has(#focusControls[hidden]) #splitDivider{display:none}
 #phoneRoadStrip{position:relative;grid-column:1/-1;min-height:0;overflow:hidden}
 #phoneCockpit,#phoneRoad{display:block;width:100%;height:100%}
 #phoneRoad{background:#30465a}
@@ -1599,8 +1626,8 @@ body:not(.phone-pair) #focusControls :is(#feetSpin,#upperSpin),.phone-pair #focu
 /* A direct split link can open in a narrow review panel or on an upright
    phone. Stack the two touch surfaces rather than cutting each in half. */
 @media(max-aspect-ratio:4/5){
- .phone-pair main{--road-height:32%;--status-room:0px}
- .phone-pair main:has(#orbitWarning:not([hidden])){--status-room:50px}
+ .phone-pair main{--road-height:38%;--status-room:0px}
+ .phone-pair main:has(#orbitWarning:not([hidden])){--status-room:62px}
  #phoneSplit{
   grid-template-columns:100%;
   grid-template-rows:var(--road-height) var(--status-room) repeat(2,minmax(0,1fr));

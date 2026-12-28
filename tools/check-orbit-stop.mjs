@@ -22,7 +22,7 @@ const read=()=>p.evaluate(()=>[document.getElementById('time').valueAsNumber,+do
 const indicator=()=>el('#orbitWarning').getAttribute('data-hazards');
 // Read the actual WebGL pixels, excluding HTML warning and tracking overlays.
 // The lower split region excludes the driver's-eye pane and its dashboard.
-const regions={front:[.58,.27,.42,.53],split:[.24,.43,.20,.32],rim:[.22,.04,.56,.47]};
+const regions={front:[.58,.27,.42,.53],split:'phoneUpper',rim:[.22,.04,.56,.47]};
 async function exposure(state,region){
  const result=await p.waitForFunction(([want,rect])=>{
   if(document.getElementById('orbitWarning').dataset.hazards!==want)return false;
@@ -31,7 +31,10 @@ async function exposure(state,region){
   canvas.width=gl.width;canvas.height=gl.height;
   const ctx=canvas.getContext('2d');
   ctx.drawImage(gl,0,0);
-  const [x,y,w,h]=rect;
+  const box=gl.getBoundingClientRect();
+  const pane=typeof rect==='string'&&document.getElementById(rect).getBoundingClientRect();
+  const [x,y,w,h]=pane?[(pane.left-box.left)/box.width,(pane.top-box.top)/box.height,
+   pane.width/box.width,pane.height/box.height]:rect;
   const data=ctx.getImageData(gl.width*x,gl.height*y,gl.width*w,gl.height*h).data;
   let amber=0;
   for(let i=0;i<data.length;i+=4)if(data[i]>228&&data[i+1]>70&&data[i+1]<246&&data[i+2]<140)amber++;
@@ -120,8 +123,11 @@ async function exercise(phone){
   const road=()=>el('#phoneRoad').evaluate(c=>c.toDataURL());
   const feet=()=>el('#webgl').evaluate(gl=>{
    const c=document.createElement('canvas');
-   c.width=gl.width/2;c.height=gl.height*.6;
-   c.getContext('2d').drawImage(gl,-c.width,c.height-gl.height);
+   const pane=document.getElementById('phoneFeet').getBoundingClientRect();
+   const box=gl.getBoundingClientRect();
+   c.width=Math.floor(pane.width*gl.width/box.width);
+   c.height=Math.floor(pane.height*gl.height/box.height);
+   c.getContext('2d').drawImage(gl,c.width-gl.width,c.height-gl.height);
    return c.toDataURL();
   });
   const still=await road(),held=await feet();
@@ -158,6 +164,10 @@ async function inspect(){
  await shot('inspect');
  await tap('#alertButton');await tap('#alertPulse');await tap('#alertClose');
  await tap('#full');
+ // Entering full screen resizes (and clears) the WebGL buffer. Wait for
+ // the resized scene to paint before sampling any of the three flashes.
+ await el('#focusControls').waitFor();
+ await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
  await flashCycle('front');
  const canvas=()=>el('#webgl').evaluate(c=>c.toDataURL());
  await exposure('on');

@@ -33,7 +33,7 @@ async function split(on){
  const [left,right]=await Promise.all(panes.map(s=>el(s).boundingBox()));
  const {width,height}=page.viewportSize();
  assert.ok(left.x+left.width<=right.x+1&&right.x+right.width<=width+1,'Overlapping or clipped views');
- for(const r of [left,right])assert.ok(r.width>width*.4&&r.height>height*.6,'Undersized view');
+ for(const r of [left,right])assert.ok(r.width>width*.4&&Math.abs(r.height-height*.55)<=1,'Expected 55% of height for the lower views');
  const blocked=await page.evaluate(list=>list.filter(s=>{
   const b=document.querySelector(s),r=b?.getBoundingClientRect();
   return !r||r.width<28||r.height<28||r.left< -1||r.top< -1||r.bottom>innerHeight+1||r.right>innerWidth+1||

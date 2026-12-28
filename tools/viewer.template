@@ -42,6 +42,10 @@
     <span><span id="phoneAction"></span><b id="phoneRoadSpeed"></b></span>
    </div>
   </div>
+  <div id="splitDivider" role="separator" aria-orientation="horizontal" tabindex="0"
+   aria-label="Top view height" aria-controls="phoneRoadStrip" aria-valuenow="45"
+   aria-description="Drag up or down or use the arrow keys to resize. Double-tap or press Home to reset."
+   title="Drag to resize · Double-tap to reset"><span aria-hidden="true"></span></div>
  </div>
  <div id="focusControls" role="group" aria-label="Full-screen driving controls" hidden>
   <button id="focusExit" data-icon="shrink" aria-label="Exit full screen" title="Exit full screen"></button>
@@ -309,6 +313,7 @@
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
   <p>Choose <b>Orbit view → Split view</b> or tap <b>Split</b> in full screen to see the wheel and road from between the driver’s eyes while watching the upper body and feet. The top camera follows the head. Tap <b>Driver’s eye</b> to switch to the forward road alone. Tap <b>Road only</b> to return.</p>
   <p>For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
+  <p>Drag the horizontal divider up or down to resize the top view. Double-tap it to reset the layout. With the divider selected, use <kbd>↑</kbd> and <kbd>↓</kbd> to adjust it or <kbd>Home</kbd> to reset.</p>
   <p>Drag, pinch or use <b>360°</b> in either lower view to move just that camera. Double-tap a view to reset its angle. Tap <b>Single</b> to return to the previous view.</p>
   <p>Tap the arrow beside <b>Tracking</b> to choose lines and markers for the current view. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
   <p>Tap the scene to dismiss the picker, then tap to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
