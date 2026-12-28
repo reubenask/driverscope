@@ -128,7 +128,7 @@ try{
  assert.equal(switched.grip,combined.grip);assert.equal(switched.foot,combined.foot);
  assert.ok(shoe(switched,combined)<moving*.2,'Rapid switching left the foot on a pedal');
  await seek(33.2);
- for(const [width,height] of [[390,844],[320,690],[844,390],[667,375]]){
+ for(const [width,height] of [[1280,720],[1366,768],[1024,650],[1024,600],[390,844],[320,690],[844,390],[667,375]]){
   await page.setViewportSize({width,height});await paint();
   await mode(0).tap();await paint();const before=await frame();
   await mode(3).tap();await paint();const after=await frame();
@@ -139,8 +139,15 @@ try{
   assert.ok(arms(before,after)>1&&shoe(before,after)>1,'Touch mode change did not reach both cameras');
   assert.deepEqual(before.output,after.output);
   const view=await page.locator('#authorityLab .axViews').boundingBox();
-  assert.ok(view.y+view.height<=height,'Cameras cut off at '+width+'×'+height);
-  await shot('combined-'+width);
+  const body=await page.locator('#labBody').boundingBox();
+  assert.ok(view.y+view.height<=body.y+body.height,'Cameras cut off at '+width+'×'+height);
+  if(width>880&&height>640){
+   const data=await page.locator('.axData').boundingBox();
+   assert.ok(data.y+data.height<=body.y+body.height,'Plots cut off at '+width+'×'+height);
+   const plots=await page.locator('.axTrace svg').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+   assert.ok(plots.length===5&&plots.every(h=>h>=28),'Missing command plot');
+  }
+  await shot('combined-'+width+(width===1024?'-'+height:''));
  }
  assert.deepEqual(errors,[]);
  console.log('Interaction poses passed at',root,'Captures in',dir);
