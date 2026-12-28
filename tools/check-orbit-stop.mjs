@@ -21,29 +21,31 @@ const shot=name=>p.screenshot({path:dir+engine+'-'+p.viewportSize().width+'-'+na
 const read=()=>p.evaluate(()=>[document.getElementById('time').valueAsNumber,+document.getElementById('velocity').textContent]);
 const indicator=()=>el('#orbitWarning').getAttribute('data-hazards');
 // Read the actual WebGL pixels, excluding HTML warning and tracking overlays.
-// In the default and shared inspection views the nose is on the right.
-async function exposure(state,checkPixels=true){
- const result=await p.waitForFunction(([want,pixels])=>{
+// In split view the exterior is hidden, so only the rim can flash.
+const regions={front:[.58,.27,.42,.53],split:[.24,.43,.20,.32],rim:[.22,.04,.56,.47]};
+async function exposure(state,region){
+ const result=await p.waitForFunction(([want,rect])=>{
   if(document.getElementById('orbitWarning').dataset.hazards!==want)return false;
-  if(!pixels)return true;
+  if(!rect)return true;
   const gl=document.getElementById('webgl'),canvas=document.createElement('canvas');
   canvas.width=gl.width;canvas.height=gl.height;
   const ctx=canvas.getContext('2d');
   ctx.drawImage(gl,0,0);
-  const data=ctx.getImageData(gl.width*.58,gl.height*.27,gl.width*.42,gl.height*.53).data;
+  const [x,y,w,h]=rect;
+  const data=ctx.getImageData(gl.width*x,gl.height*y,gl.width*w,gl.height*h).data;
   let amber=0;
   for(let i=0;i<data.length;i+=4)if(data[i]>228&&data[i+1]>70&&data[i+1]<246&&data[i+2]<140)amber++;
   return {amber};
- },[state,checkPixels],{timeout:8000});
+ },[state,regions[region]],{timeout:8000});
  const sample=await result.jsonValue();
  await result.dispose();
  return sample.amber;
 }
-async function flashCycle(pixels){
- const a=await exposure('on',pixels),b=await exposure('off',pixels),c=await exposure('on',pixels);
- if(pixels){
-  console.log(engine,'Amber pixels on/off/on',a,b,c);
-  assert.ok(Math.min(a,c)>b+25,'Missing or unsynchronized vehicle lamp');
+async function flashCycle(region){
+ const a=await exposure('on',region),b=await exposure('off',region),c=await exposure('on',region);
+ if(region){
+  console.log(engine,region,'amber pixels on/off/on',a,b,c);
+  assert.ok(Math.min(a,c)>b+25,'Missing or unsynchronized lamp in '+region);
  }
 }
 // Exercise the real warning sequence without sending any audio to the speakers.
@@ -93,7 +95,7 @@ async function exercise(phone){
  assert.ok(parseInt(await el('#brake').textContent())>0);
  assert.equal(await el('#pedalLabel').textContent(),'System input');
  assert.equal(await el('#rightFoot').textContent(),'Resting');
- await flashCycle(!phone);
+ await flashCycle(phone?'split':'front');
  assert.deepEqual(await el('#left,#right').allTextContents(),Array(2).fill(phone?'On wheel':'Off wheel'));
  if(phone){
   assert.match(await el('#phoneWeather').textContent(),/Rain/);
@@ -110,15 +112,22 @@ async function exercise(phone){
  assert.equal(await el('#brake').textContent(),'Hold');
  assert.match(await el('#alertPrompt').textContent(),/^Stopped in \d+\.\d m$/);
  assert.equal(await el('#alertRespond').textContent(),'Restart');
- await flashCycle(!phone);
  if(phone){
   assert.equal(parseFloat(await el('#phoneRoadSpeed').textContent()),0);
   assert.equal(await el('#alertPrompt').textContent(),'Stopped in '+await el('#driveBase').textContent());
   const road=()=>el('#phoneRoad').evaluate(c=>c.toDataURL());
-  const still=await road();
+  const feet=()=>el('#webgl').evaluate(gl=>{
+   const c=document.createElement('canvas');
+   c.width=gl.width/2;c.height=gl.height*.6;
+   c.getContext('2d').drawImage(gl,-c.width,c.height-gl.height);
+   return c.toDataURL();
+  });
+  const still=await road(),held=await feet();
+  await flashCycle('split');
+  assert.ok(held===await feet(),'Wheel signal changed the stationary footwell');
   await el('#phoneUpper').press('ArrowRight');await el('#phoneFeet').press('ArrowLeft');
   assert.ok(still===await road(),'Orbiting a stopped vehicle moved the road');
- }
+ }else await flashCycle('front');
  await shot('stopped');
  assert.deepEqual(await read(),end,'Vehicle left standstill without a restart');
  await tap('#alertRespond');
@@ -147,16 +156,27 @@ async function inspect(){
  await shot('inspect');
  await tap('#alertButton');await tap('#alertPulse');await tap('#alertClose');
  await tap('#full');
- await flashCycle(true);
+ await flashCycle('front');
  const canvas=()=>el('#webgl').evaluate(c=>c.toDataURL());
- await exposure('on',false);
+ await exposure('on');
  const before=await canvas();
  await p.mouse.move(350,204);await p.mouse.down();
  await p.mouse.move(545,188,{steps:10});await p.mouse.up();
- await flashCycle(false);
- assert.notEqual(await canvas(),before,'Could not rotate the held pose');
+ await flashCycle();
+ assert.ok(await canvas()!==before,'Could not rotate the held pose');
  assert.deepEqual(await read(),end);
- await shot('rotated');await tap('#focusExit');
+ await shot('rotated');
+ await tap('#bodyButton');await tap('#bodyMenu [data-body=hands]');
+ await el('body[data-view=hands]').waitFor({state:'attached'});
+ // The picker updates before the 570 ms camera transition finishes.
+ // Compare successive flashes from the same settled projection.
+ await p.evaluate(()=>new Promise(done=>{
+  const start=performance.now();
+  requestAnimationFrame(function tick(t){if(t-start>=610)done(true);else requestAnimationFrame(tick)});
+ }));
+ await flashCycle('rim');
+ assert.deepEqual(await read(),end);
+ await shot('wheel');await tap('#focusExit');
  await el('#time').fill('33.4');
  await el('#orbitWarning').waitFor({state:'hidden'});
  assert.equal(await indicator(),null,'Seeking to scheduled braking left hazards active');

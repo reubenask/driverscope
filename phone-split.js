@@ -104,7 +104,7 @@ export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus})
    const sky=!settings?'Studio':settings.altitude< -8?'Night':settings.altitude>15?'Day':settings.period==='Dusk'?'Dusk':'Dawn';
    if(host.parentElement.dataset.sky!==sky)host.parentElement.dataset.sky=sky;
    for(const pane of panes)pane.fitView();
-   stage.renderObservers(pose,panes,settings,distance,true);
+   stage.renderObservers(pose,panes,settings,distance,true,state.hazardsOn);
    for(const pane of panes)pane.track(pose,state,tracking,true,layers);
   }
  };

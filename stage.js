@@ -249,8 +249,8 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  }
  // Observer views share a pose and shadow map. They use independent framing
  // without changing the main orbit camera or any mounted analysis lens.
- function renderObservers(pose,views,settings,distance,expanded){
-  updateSeat(pose.fit);wheel.setSteer(pose.steer);
+ function renderObservers(pose,views,settings,distance,expanded,hazardsOn=false){
+  updateSeat(pose.fit);wheel.setSteer(pose.steer,hazardsOn);
   updateGroom?.();updateHandShadows();
   const direct=views[0]?.direct;
   const visible=cabin.group.visible,ratio=renderer.getPixelRatio();
@@ -266,7 +266,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
     cabin.group.visible=visible&&whole;
     if(cabin.group.visible){
      cabin.focus(2*d*Math.tan(eye.fov*Math.PI/360)/eye.zoom,target.y);
-     cabin.roadAppearance({settings,distance});
+     cabin.roadAppearance({settings,distance,hazardsOn});
     }
     // Fit into the shared drawing buffer at the display's pixel ratio.
     const w=surface.clientWidth,h=surface.clientHeight;
@@ -301,7 +301,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
   cabin.focus(span,controls.target.y);
   cabin.roadAppearance(weather);
-  wheel.setSteer(pose.steer);
+  wheel.setSteer(pose.steer,weather?.hazardsOn);
   updateGroom?.();updateHandShadows();
   renderer.setScissorTest(false);renderer.setViewport(0,surfaceHeight-top-height,width,height);renderer.clear();
   renderer.setScissor(0,surfaceHeight-top-height,width,height);renderer.setScissorTest(true);

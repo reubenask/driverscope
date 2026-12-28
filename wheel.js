@@ -10,7 +10,11 @@ export function createWheel() {
   const rotor = new T.Group();
   rotor.name = 'Wheel rotor';
   group.add(rotor);
-  group.setSteer = (radians=0) => { rotor.rotation.z = radians; };
+  const hazard={value:0};
+  group.setSteer = (radians=0,hazardsOn=false) => {
+    rotor.rotation.z = radians;
+    hazard.value=hazardsOn?1:0;
+  };
   const { PI, cos, sin, abs, pow } = Math;
   const mat = (name, color, roughness, metalness = 0) =>
     new T.MeshStandardMaterial({name,color,roughness,metalness});
@@ -103,6 +107,39 @@ export function createWheel() {
   }
   leatherGrain(grip,true);leatherGrain(leather,false);
   group.gripMaterial=grip;
+
+  // Two flush light guides in the crown, separated by the ceramic centre
+  // mark. Work in rotor-local mm so they stay fixed to the leather, with
+  // no new collision surfaces or light showing through the driver's hands.
+  leather.customProgramCacheKey=()=>'wheel-light-guides';
+  leather.onBeforeCompile=shader=>{
+    shader.uniforms.hazard=hazard;
+    shader.vertexShader='varying vec3 rimPoint;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n rimPoint=position*1000.;');
+    shader.fragmentShader='varying vec3 rimPoint; uniform float hazard;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        // Unwrap both the rim arc and its elliptical cross section. The
+        // diffuser rolls over the crown towards the driver's eye point.
+        float arc=180.*atan(abs(rimPoint.x),max(.01,rimPoint.y));
+        float wrap=18.*(atan(rimPoint.z,(length(rimPoint.xy)-180.)*1.04)+.24);
+        vec2 corner=abs(vec2(arc-60.,wrap))-vec2(48.,11.);
+        float edge=length(max(corner,0.))+min(max(corner.x,corner.y),0.)-4.;
+        float aa=clamp(.5*fwidth(edge),.15,3.);
+        float lens=step(115.,rimPoint.y)*(1.-smoothstep(-aa,aa,edge));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.017,.021),lens);
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.26,lens);
+      `).replace('#include <colorspace_fragment>',`
+        #include <colorspace_fragment>
+        float core=1.-smoothstep(1.,13.,abs(wrap));
+        vec3 amber=mix(vec3(1.,.39,.015),vec3(1.,.91,.54),core);
+        float spill=step(115.,rimPoint.y)*(1.-smoothstep(-2.,7.,edge));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.41,.03),.36*spill*hazard);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,amber,lens*hazard);
+      `);
+  };
 
   function ring(a,b,offset=0) {
     // Subtle palm swell above the two side spokes.

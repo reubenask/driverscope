@@ -751,7 +751,7 @@ function tick(now){
  const hazardsOn=alerts.hazards(now);
  const relight=hazardsOn!==lastState.hazardsOn;
  lastState.hazardsOn=hazardsOn;
- if(moved||dirty||(relight&&!focusPlayer.split)){
+ if(moved||dirty||relight){
   const shot=automatic?follow(stage,time,!!lastState.driveDuration):currentView;
   if(automatic&&shot!==currentView)syncView(shot);
   if(dirty)ui(lastState);
