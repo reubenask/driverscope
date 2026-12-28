@@ -146,11 +146,23 @@ Single-hand choices persist through mode changes. **Follow timeline** restores t
 
 **This run CSV** includes independent `left_on_wheel` and `right_on_wheel` flags plus `left_release_pct` and `right_release_pct` for the animation. Release above 12% counts as off in this model. That threshold describes a pose, not a sensor measurement. For later hardware studies, keep separate timestamps, per-hand validity and steering authority. Missing readings must remain unknown. The current drive importer requires complete rows.
 
+## Automatic response in Pedal Support
+
+Select **Pedal Support** in the main 360° drive. The system controls the pedals and automatically helps the driver steer. One continuous response gently counters drift and strengthens as an outer tyre approaches either line. There is no second selection. The driver supplies the base steering command. **Driver signals** shows **Driver + assist** when a correction is applied. The wheel icon remains available for changing hand contact.
+
+Try [Pedal Support at 10 seconds](https://reubenask.github.io/driverscope/?mode=Pedal%20Support&weather=Day&view=cockpit&time=10) and [Manual at 11 seconds](https://reubenask.github.io/driverscope/?mode=Manual&weather=Day&view=cockpit&time=11). At 11 seconds on the standard drive, the right tyre is about 0.46 m inside the line with Pedal Support and 0.11 m over it in Manual. Manual follows the same scripted drift silently. Review **This run** for the current clearance in either mode.
+
+In Pedal Support, **Warnings** controls the amber indication and chime at 0.50 m clearance or less while moving. Turning off warnings leaves the path unchanged. The small car diagram continues to show position. The chime and light pulse also respect their individual preferences.
+
+The illustration assumes a 3.60 m lane between marking centres, 1.80 m outer tyre span and 2.90 m wheelbase. A 100 m raised-cosine deviation starts at 75 m, reaches 1.10 m and repeats every 150 m on alternating sides. A distance-based controller adds up to 6° of steering-wheel rotation using a 15:1 ratio. Mode changes preserve position and heading. Leaving assistance removes its wheel command immediately and blends residual displacement into the scripted path.
+
+**This run CSV** separates the primary steering owner, base angle, added angle, applied angle and warning state. Offset, heading and steering are positive to the right. Negative clearance means the projected tyre extent crosses a marking centre. Lane geometry fields are blank outside this exercise, including during an emergency stop. All dimensions, thresholds and results are illustrative. No physical lane sensors, measured vehicle dynamics or compliance conclusions are involved. The separate research scenarios retain their original definitions, and imported driving CSVs replay their own controls without added corrections.
+
 ## Driver warnings
 
 ### During a 360° drive
 
-Open the current mode beside **Warnings** and select **Steering Support** or **Combined Support**. Open **Warnings** beside it to switch monitoring on or off. With Manual or Pedal Support, monitoring stays on standby. The switch and timing preferences follow the simulation clock. The review CSV includes the setting and each warning deadline. Switching off ends monitoring without moving the driver's hands or eyes. Switching it back on starts a new timer for any continuing lapse. A stop already underway always finishes.
+Open the current mode beside **Warnings** and select **Steering Support** or **Combined Support**. Open **Warnings** beside it to switch monitoring on or off. With Manual or Pedal Support, hand and gaze monitoring stays on standby. Pedal Support has its own edge warning as described above. The switch and timing preferences follow the simulation clock. The review CSV includes the setting and each warning deadline. Switching off ends monitoring without moving the driver's hands or eyes. Switching it back on starts a new timer for any continuing lapse. A stop already underway always finishes.
 
 Choose **Left off** or **Right off** in Warnings to simulate one-handed contact, then **Both hands off** or **Look away** to try a warning. Use the main Play button if paused. An ordinary mirror check, blink or single hand release does not trigger a warning. The hands timer starts only after both hands leave the wheel. Returning either hand clears the hands reminder before the takeover stage. Gaze runs independently. The most urgent current warning sounds, and the earliest unresolved braking deadline wins. The two small icons beside the switch control the chime and pulsing lights.
 

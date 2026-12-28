@@ -44,7 +44,7 @@ function layer(canvas) {
 }
 
 // Static terrain and light fields are cached separately from moving weather.
-function landscape(canvas,w,s) {
+function landscape(canvas,w,s,moving) {
   const c=layer(canvas), m=w/2;
   const day=clamp((s.altitude+14)/36), snow=s.snow/100, wet=s.rain/100;
   const cover=Math.max(.8*wet,.8*snow,s.cloud/100);
@@ -143,9 +143,19 @@ function landscape(canvas,w,s) {
     ground.fillRect(x,H+1,1+hash(i)*3,-(1+hash(i+390)*3));
   }
   ground.globalAlpha=1;
+  const stripe=blend([130,156,182],[249,248,232],day);
+  const scene={sky:c.canvas,clouds:clouds.canvas,ground:ground.canvas,day,sunX,sunY,cover,stripe};
+  // Keep the static pavement cached for existing studies. A lane exercise
+  // must project its pavement every frame without rebuilding the landscape.
+  if(!moving)pavement(ground,w,s,scene,m,m);
+  return scene;
+}
+
+function pavement(ground,w,s,{day,stripe,sunX},vanish,near) {
+  const m=w/2,wet=s.rain/100;
   const asphalt=gradient(ground,H,100,blend([58,69,92],[163,176,182],day),
     blend([28,37,54],[90,105,117],day),blend([13,20,36],[57,67,79],day));
-  area(ground,asphalt,m,H,m-205,100,m+205,100);
+  area(ground,asphalt,vanish,H,near-205,100,near+205,100);
   if(wet>0) {
     ground.globalAlpha=wet;
     glow(ground,m+(sunX-m)*.4,75,36,'#f5e5c995',1.12);
@@ -157,39 +167,48 @@ function landscape(canvas,w,s) {
     for(const sign of [-1,1])glow(ground,m+sign*36,90,25,'#d2e8ff9c',2.45);
     ground.globalAlpha=1;
   }
-  const stripe=blend([130,156,182],[249,248,232],day);
   for(const sign of [-1,1]) {
-    area(ground,stripe,m,H,m+sign*148,100,m+sign*152,100);
-    area(ground,blend([36,43,63],[120,131,136],day),m,H,m+sign*181,100,m+sign*185,100);
+    area(ground,stripe,vanish,H,near+sign*148,100,near+sign*152,100);
+    area(ground,blend([36,43,63],[120,131,136],day),vanish,H,near+sign*181,100,near+sign*185,100);
   }
-  return {sky:c.canvas,clouds:clouds.canvas,ground:ground.canvas,day,sunX,sunY,cover,stripe};
 }
 
-function road(c,w,d,s,{day,stripe}) {
-  const m=w/2,f=w*.46;
+function road(c,w,d,s,scene,lane) {
+  const {day,stripe}=scene, f=w*.46;
+  // Camera on the vehicle centreline, 1.5 m above the road. Project
+  // right-positive world coordinates into the vehicle's forward view.
+  const offset=lane?.offset??0,heading=lane?.heading??0;
+  const cos=Math.cos(heading),sin=Math.sin(heading);
+  const m=w/2-f*sin/cos,near=m-offset*(100-H)/(1.5*cos);
+  const scale=(x,z)=>f/Math.max(1,z*cos+(x-offset)*sin);
+  const project=(x,k)=>m+(x-offset)*k/cos;
+  // Match the WebGL lane centres, paint width and dashed-line phase.
+  const half=lane?1.8:1.745,paint=lane ? .068 : .075;
+  if(lane)pavement(c,w,s,scene,m,near);
   const post=blend([23,33,47],[68,83,93],day);
   const rail=blend([54,67,90],[157,171,177],day);
   for (const side of [-1,1]) {
     // Project each dash independently. Clip at the near plane.
-    for(let z=180-d%10;z>-4;z-=10) {
-      const a=f/Math.max(1,z+4), b=f/Math.max(1,z);
+    for(let z=(lane?181.25:180)-d%10;z>-4;z-=10) {
+      const a=scale(side*half,z+(lane?3.5:4)), b=scale(side*half,z);
       if(H+a*1.5>=100)continue;
-      area(c,stripe,m+side*a*1.67,H+a*1.5,m+side*b*1.67,H+b*1.5,
-        m+side*b*1.82,H+b*1.5,m+side*a*1.82,H+a*1.5);
+      const inner=side*(half-paint),outer=side*(half+paint);
+      area(c,stripe,project(inner,a),H+a*1.5,project(inner,b),H+b*1.5,
+        project(outer,b),H+b*1.5,project(outer,a),H+a*1.5);
     }
     for(let z=100-d%5;z>1;z-=5) {
-      const a=f/z,x=m+side*6.9*a;
+      const a=scale(side*6.9,z),x=project(side*6.9,a);
       if(x<0||x>w)continue;
       line(c,post,a*.1,x,H+a*.67,x,H+a*1.5);
       c.fillStyle=s.lamps?'#ffcb79':stripe;
       c.fillRect(x-a*.055,H+a*.55,a*.11,a*.15);
     }
-    area(c,rail,m,H,m+side*395,100,m+side*280,100);
-    line(c,post,1,m,H,m+side*280,100);
-    line(c,stripe,.6,m,H,m+side*395,100);
+    area(c,rail,m,H,near+side*395,100,near+side*280,100);
+    line(c,post,1,m,H,near+side*280,100);
+    line(c,stripe,.6,m,H,near+side*395,100);
     // Stagger the streetlights along the two verges.
     for(let z=320-(d+(side<0?20:0))%40;z>1;z-=40) {
-      const a=f/z,x=m+side*7.5*a,b=x-side*2.1*a,y=H-a*5.25;
+      const a=scale(side*7.5,z),x=project(side*7.5,a),b=x-side*2.1*a,y=H-a*5.25;
       if((x<-a||x>w+a)&&y<-20)continue;
       line(c,post,.28+a*.096,x,H+.7*a,x,y+a*.69);
       line(c,post,.28+a*.096,x,y+a*.69,b,y);
@@ -240,12 +259,12 @@ function weather(c,w,s,time,{day,sunX,sunY,cover},travel) {
     if(!snow) {c.globalAlpha=.55; c.stroke(); c.globalAlpha=1}
   }
 }
-export function drawRoad(canvas,s,time,distance,travel=time*s.wind) {
+export function drawRoad(canvas,s,time,distance,travel=time*s.wind,lane) {
   const c=canvas.getContext('2d'),w=canvas.width/canvas.height*100;
-  const key=[canvas.width,canvas.height,s.period,s.altitude,s.azimuth,s.cloud,s.rain,s.snow,s.lamps].join('/');
+  const key=[canvas.width,canvas.height,!!lane,s.period,s.altitude,s.azimuth,s.cloud,s.rain,s.snow,s.lamps].join('/');
   let scene=layers.get(canvas);
   if(scene?.key!==key) {
-    scene=landscape(canvas,w,s); scene.key=key; layers.set(canvas,scene);
+    scene=landscape(canvas,w,s,!!lane); scene.key=key; layers.set(canvas,scene);
   }
   c.save();
   c.setTransform(canvas.height/100,0,0,canvas.height/100,0,0);
@@ -254,7 +273,7 @@ export function drawRoad(canvas,s,time,distance,travel=time*s.wind) {
   c.drawImage(scene.clouds,drift,0,w,100);
   if(drift)c.drawImage(scene.clouds,drift-w,0,w,100);
   c.drawImage(scene.ground,0,0,w,100);
-  road(c,w,distance,s,scene);
+  road(c,w,distance,s,scene,lane);
   weather(c,w,s,time,scene,travel);
   c.restore();
 }

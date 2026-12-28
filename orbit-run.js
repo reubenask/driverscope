@@ -4,6 +4,9 @@ import {engagementMonitor,inDriveThresholds,lapseMotion} from './orbit-monitor.j
 import {emergencyStop} from './orbit-stop.js';
 import {duration,pedalsAt} from './motion.js';
 import {modes} from './interaction-study.js';
+import {laneResponse} from './lane-response.js';
+import {distanceAt} from './environment-clock.js';
+import {FPS} from './environment-study.js';
 
 // Commands use simulation seconds, not wall time. Reconstruction and export
 // use the same cursor as playback. Only redraws and the flasher use wall time.
@@ -31,6 +34,9 @@ function cursor(config,commands,emit){
  const {vehicle,drive,limit}=config;
  let {warnings,timing}=config;
  const grip=gripControl(),support=orbitSupport(grip),motion=lapseMotion(),monitor=engagementMonitor();
+ const path=laneResponse(config.mode);
+ const distance=(t,state)=>state?.distance??(stop&&t>=stop.start?stop.sample(t).distance:
+  vehicle===pedalsAt?distanceAt(t*FPS):vehicle(t).distance??distanceAt(Math.min(t,duration)*FPS));
  let delay=config.delay,pos=0,grid=0,clock=-1,warning,stop,trigger,taking,phase,scheduled=false,watchUntil=-1;
  grip.select(config.grip,{},0,0);
  support.select(config.mode,0,true);
@@ -39,6 +45,7 @@ function cursor(config,commands,emit){
  }
  function mode(next,t,instant){
   const was=support.machine.steeringActive;
+  path.change(distance(t),stop?'stop':next);
   support.select(next,t,instant);
   if(was!==support.machine.steeringActive)clear(t);
   if(!instant)watchUntil=t+1;
@@ -98,6 +105,7 @@ function cursor(config,commands,emit){
  function brake(at){
   if(stop||vehicle===pedalsAt&&at>=32)return;
   stop=emergencyStop(at,vehicle);trigger=warning.brakeTrigger??warning.trigger;
+  path.change(distance(at),'stop');
   emit(at,'braking','Emergency braking · Hazards active',trigger);
  }
  function check(t){
@@ -155,6 +163,17 @@ function cursor(config,commands,emit){
   clock=t;
   const frame=pose(t);
   const s=frame.signals;
+  // Lane trim changes the rim, not the driver's arm command. Use the same
+  // pose for all cameras and keep the original steering owner observable.
+  const lane=path.sample(distance(t,s));
+  lane.baseSteer=s.steer;
+  lane.trim=lane.assisted?lane.correction:0;
+  lane.signal=lane.edge&&warnings&&s.speed>0&&!stop;
+  s.lane=lane;
+  if(lane.assisted){
+   s.steer=frame.physical.steer=lane.baseSteer+lane.trim;
+   frame.physical.handSteer=lane.baseSteer;
+  }
   s.warningPhase=stop?(s.speed?'braking':'stopped'):warning?.phase??'';
   s.warningTrigger=trigger??warning?.trigger??'';
   return {...frame,warning,stop,taking,delay,warnings,timing,grip:grip.mode,hands:held('hands'),gaze:motion.gaze.held};
@@ -209,7 +228,9 @@ export function driveJournal(){
   const columns=['source','scenario','monitor_hz','time_s','events','mode','steering_owner','pedal_owner','warning_trigger','warning_stage','hazards_active','brake_hold','speed_kmh','stop_travel_m','steering_deg','throttle_pct','brake_pct','physical_throttle_pct','physical_brake_pct','wheel_contact','right_foot','gaze','eyes','head_yaw_deg','head_pitch_deg','hands_reminder_s','weather'];
   columns.push('warnings_enabled','warning_timing','hands_urgent_s','hands_takeover_s','hands_braking_s',
    'gaze_reminder_s','gaze_urgent_s','gaze_takeover_s','gaze_braking_s',
-   'left_on_wheel','right_on_wheel','left_release_pct','right_release_pct');
+   'left_on_wheel','right_on_wheel','left_release_pct','right_release_pct',
+   'lane_offset_m','lane_heading_deg','tyre_clearance_m','line_crossed','lane_assist_enabled',
+   'base_steering_deg','lane_trim_deg','lane_alert');
   // Match events at the precision written to the file. Retain the original
   // instant for reconstruction, including the exact brake-hold endpoint.
   const rows=[columns.join(',')],ticks=new Map([[0,0]]);
@@ -235,7 +256,9 @@ export function driveJournal(){
     s.feet.right.state,s.zone,s.eyeState,num(s.yaw*180/Math.PI),num(s.pitch*180/Math.PI),hands.first,s.driveWeather??'',
     warnings,timing?'custom':'default',hands.escalation,num(hands.direct),hands.intervention,
     gaze.first,gaze.escalation,gaze.direct,gaze.intervention,
-    !handOff(s,'left'),!handOff(s,'right'),num(s.leftRelease*100),num(s.rightRelease*100)].map(quote).join(','));
+    !handOff(s,'left'),!handOff(s,'right'),num(s.leftRelease*100),num(s.rightRelease*100),
+    ...(s.lane.modeled?[num(s.lane.offset),num(s.lane.heading*180/Math.PI),num(s.lane.clearance),s.lane.crossed]:['','','','']),s.lane.assisted,
+    num(s.lane.baseSteer*180/Math.PI),num(s.lane.trim*180/Math.PI),s.lane.signal].map(quote).join(','));
   }
   return rows.join('\r\n')+'\r\n';
  }

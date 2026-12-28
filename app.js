@@ -409,7 +409,7 @@ function setSupport(mode,immediate,record=true){
  for(const b of $('supportMenu').querySelectorAll('[data-support]')){
   b.setAttribute('aria-pressed',String(mode===b.dataset.support));
  }
- alerts.mode(steeringActive);
+ alerts.mode(steeringActive,mode==='Pedal Support');
  $('gripButton').classList.toggle('manual',grip.mode!=='timeline');
  for(const b of handCards)b.disabled=!!twin;
  // Keep chapter labels and direct jumps consistent with the displayed pose.
@@ -873,7 +873,7 @@ function readDrive(now){
   const manual=grip.apply(base,now);
   if(!playing){
    for(const key of ['leftRelease','rightRelease','steer']){
-    if(key==='steer'&&signals.systemSteering)continue;
+    if(key==='steer'&&(signals.systemSteering||signals.lane?.assisted))continue;
     physical[key]=signals[key]=manual[key];
    }
   }

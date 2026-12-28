@@ -36,7 +36,8 @@ for(const mode of modes){
  r.command(16,'grip','left',false);
  check(r.read(24),'left');
  assert.equal(r.current.signals.systemSteering,assisted);
- assert.equal(r.current.signals.steer,sample(24).steer);
+ assert.equal(r.current.signals.lane.baseSteer,sample(24).steer);
+ assert.equal(r.current.signals.steer,sample(24).steer+r.current.signals.lane.trim);
  const csv=r.csv(),left=row(csv,2),right=row(csv,14);
  assert.deepEqual([left.left_on_wheel,left.right_on_wheel,left.left_release_pct,left.right_release_pct],['false','true','100','0']);
  assert.deepEqual([right.left_on_wheel,right.right_on_wheel,right.left_release_pct,right.right_release_pct],['true','false','0','100']);

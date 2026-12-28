@@ -191,7 +191,7 @@ export function dress(model){
     // The wheel always receives the full steering angle. Only a driver's
     // own steering turns the wrists, fingers and contact markers. At full
     // support the rim slides beneath two fixed points in the cabin.
-    const humanTurn=steer*(1-(scenario.steeringRest??0));
+    const humanTurn=(scenario.handSteer??steer)*(1-(scenario.steeringRest??0));
     const chest=Q().setFromEuler(new T.Euler(breath+settle+.017*load+(fit?.tilt||0),.024*yaw+.045*humanTurn,.067*humanTurn+shift,'YXZ'));
     turn(b.Spine1,chest);
     const shoulders={Left:pos(b.LeftShoulder),Right:pos(b.RightShoulder)};

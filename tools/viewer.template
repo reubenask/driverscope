@@ -102,7 +102,7 @@
     <h2>Driver mode</h2>
     <button data-support="Manual" aria-pressed="true"><span>Manual</span><small>Driver steers and uses the pedals</small></button>
     <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and monitors the road.</small></button>
-    <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed.</small></button>
+    <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed and helps correct drift.</small></button>
     <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver monitors the road.</small></button>
    </section>
   </div>
@@ -152,6 +152,17 @@
   <i id="alertLamp" aria-hidden="true"></i>
   <div><small id="alertStage"></small><strong id="alertPrompt" role="status" aria-atomic="true"></strong></div>
   <button id="alertRespond">Respond</button>
+ </div>
+ <div id="lanePanel" hidden aria-label="Simulated lane clearance">
+  <svg viewBox="0 0 64 42" aria-hidden="true">
+   <path d="M12 1V41M52 1V41" stroke="currentColor" stroke-width="1.7" fill="none"/>
+   <path d="M32 0V42" stroke="currentColor" stroke-dasharray="3 3" opacity=".45"/>
+   <g id="laneCar" fill="currentColor">
+    <rect x="-10" y="-17" width="20" height="34" rx="6"/>
+    <path d="M-8 -6Q0 -10 8 -6L6 -1H-6Z M-6 7H6L8 11Q0 14 -8 11Z" fill="white"/>
+   </g>
+  </svg>
+  <div><strong id="laneTitle"></strong><small id="laneReading"></small></div>
  </div>
  <section class="parts" aria-label="Body parts">
   <button id="foldParts" aria-expanded="true" aria-controls="partList" title="Collapse body parts"><span>Inspect</span><i data-icon="fold"></i></button>
@@ -349,6 +360,7 @@
  </details>
  <details><summary>Driving modes, eyes, hands and pedals</summary>
   <p>Open the mode button (initially <b>Manual</b>) in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
+  <p><b>Pedal Support</b> includes automatic steering corrections in this 360° demo. The driver steers while the system gently guides the car and responds more strongly near the line. The small car shows lateral position and the distance from the nearest tyre to the line. Warnings controls the alert at 0.50 m or less, independently of the correction. <b>Manual</b> simulates the same drift silently. Review the clock at 11 seconds to compare runs started at zero. Choose Day and Driver’s eye to see the road. These are illustrative settings.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
   <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking restores earlier events. Editing a control in the past replaces later events. Sound and Pulse can be switched off independently.</p>
   <p>Set the reminder, urgent warning and takeover request in <b>Warnings</b>. All three timers start when the driver loses contact with the wheel or looks away. The defaults are 3, 5 and 10 seconds. With no response, simulated braking starts 5 seconds after the takeover request. Older warning replay links keep their original timing. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>

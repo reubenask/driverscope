@@ -145,7 +145,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
     sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);
    }
    sky.update(skySettings,time,drift);
-   road.update(skySettings,time,distance,camera,state.speed,drift);
+   road.update(skySettings,time,distance,camera,state.speed,drift,state.lane);
    return group;
   }
   if(details){

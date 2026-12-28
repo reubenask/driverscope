@@ -20,7 +20,7 @@ const roadFragment=`
  varying vec3 world;
  uniform sampler2D grain;
  uniform float day,overcast,dusk,wet,flurry,lamps,haze,travel,shine;
- uniform vec3 sun;
+ uniform vec3 sun,lanePose;
  float band(float d,float radius,float blur){
   return 1.-smoothstep(radius-blur,radius+blur,abs(d));
  }
@@ -28,7 +28,11 @@ const roadFragment=`
   vec3 look=world-cameraPosition;
   float dist=length(look);
   look/=max(.001,dist);
-  vec2 p=world.xz+vec2(.38,travel);
+  // Vehicle +X is left. Offset and heading are positive to the right.
+  // Rotate about the vehicle centre before sampling the fixed road.
+  vec2 carXZ=world.xz+vec2(.38,0.);
+  vec2 p=mat2(lanePose.y,lanePose.z,-lanePose.z,lanePose.y)*carXZ
+    +vec2(-lanePose.x,travel);
   float x=abs(p.x);
   vec2 pixel=max(vec2(.001),fwidth(p));
   // Mip-filter the aggregate. Low-contrast, longer patches suggest the two
@@ -68,7 +72,7 @@ const roadFragment=`
   road+=light*glint*shine*(1.-edge);
   road+=wetness*(1.-edge)*(.065+.095*day)*(1.+look.y);
   float z=max(0.,world.z-1.98);
-  float beam=band(x-.55,.38+.15*z,.39+.23*z)*smoothstep(0.,1.8,z)*exp(-.065*z);
+  float beam=band(abs(carXZ.x)-.55,.38+.15*z,.39+.23*z)*smoothstep(0.,1.8,z)*exp(-.065*z);
   road+=vec3(.26,.293,.328)*lamps*beam*(1.-.7*day)*(1.+.45*wetness);
   vec2 car=(world.xz-vec2(.0,.62))*vec2(1.45,.73);
   road*=1.-.18*exp(-dot(car,car));
@@ -137,7 +141,7 @@ export function createOrbitRoad(){
  noise.generateMipmaps=true;
  noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter;
  noise.needsUpdate=true;
- const u={sun:{value:new T.Vector3()},grain:{value:noise}};
+ const u={sun:{value:new T.Vector3()},grain:{value:noise},lanePose:{value:new T.Vector3(0,1,0)}};
  for(const key of ['day','dusk','overcast','lamps','shine','clock','travel','wet','flurry','haze','wind','drift','speed']){
   u[key]={value:0};
  }
@@ -159,7 +163,7 @@ export function createOrbitRoad(){
  plane.raycast=weather.raycast=()=>{};
  group.add(plane,weather);
  const {smoothstep,degToRad}=T.MathUtils;
- function update(s,time,distance,camera,speed,drift=time*s.wind){
+ function update(s,time,distance,camera,speed,drift=time*s.wind,lane){
   plane.visible=camera.position.y>roadY;
   weather.visible=s.rain>0||s.snow>0;
   const el=degToRad(s.altitude),az=degToRad(s.azimuth);
@@ -167,6 +171,8 @@ export function createOrbitRoad(){
   u.clock.value=time;
   u.drift.value=drift*.01;
   u.travel.value=distance;
+  const heading=lane?.heading??0;
+  u.lanePose.value.set(lane?.offset??0,Math.cos(heading),Math.sin(heading));
   u.day.value=smoothstep(s.altitude,-14,22);
   u.wet.value=s.rain*.01;
   u.flurry.value=s.snow*.01;

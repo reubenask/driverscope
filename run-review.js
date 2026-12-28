@@ -9,7 +9,7 @@ export function runReview(journal,{clock,pause,seek,replay,fresh}){
  dialog.id='runReview';dialog.setAttribute('aria-labelledby','runTitle');
  dialog.innerHTML=`<div class="historyHeading"><h2 id="runTitle">Run history</h2>
   <button id="reviewClose" aria-label="Close run history" autofocus>${icon('close')}</button></div>
-  <p id="runSummary"></p><div id="runEvents"></div>
+  <p id="runSummary"></p><p id="laneSummary" hidden></p><div id="runEvents"></div>
   <p>Choose an event to inspect it in 360°. Changing a driving control in the past replaces subsequent events. A new drive clears this history.</p>
   <div class="runActions"><button id="runReplay">${icon('play')} Replay run</button>
   <button id="runCSV">${icon('save')} This run CSV</button><button id="runNew">New drive</button></div>
@@ -58,7 +58,7 @@ export function runReview(journal,{clock,pause,seek,replay,fresh}){
   seek(at.t);return true;
  }
  function paint(limit,s){
-  const steer=s.systemSteering?'System':'Driver',brake=s.systemPedals?'System':'Driver';
+  const steer=s.systemSteering?'System':s.lane?.assisted&&Math.abs(s.lane.trim)>.0001?'Driver + assist':'Driver',brake=s.systemPedals?'System':'Driver';
   const label='Steer · '+steer+'   '+(s.emergency&&!s.speed?'Hold':'Brake')+' · '+brake;
   if(owner.textContent!==label)owner.textContent=label;
   owner.hidden=s.mode==='Manual'&&!s.emergency;
@@ -78,6 +78,11 @@ export function runReview(journal,{clock,pause,seek,replay,fresh}){
   pause();
   const t=clock(),events=journal.events;
   $('runSummary').textContent='360° simulation   ·   '+t.toFixed(2)+' s selected   ·   '+journal.end.toFixed(2)+' s reviewed';
+  const state=journal.current?.signals,lane=state?.lane;
+  $('laneSummary').hidden=!lane||!['Manual','Pedal Support'].includes(state.mode)||!!state.emergency;
+  if(lane)$('laneSummary').textContent='Simulated · '+state.mode+' · '+Math.abs(lane.offset).toFixed(2)+' m from center · '+
+   (Math.abs(lane.offset)<.005?'Tyres':lane.side==='right'?'Right tyre':'Left tyre')+' '+Math.abs(lane.clearance).toFixed(2)+
+   (lane.crossed?' m over the line':' m clear')+' · System correction '+(lane.trim*180/Math.PI).toFixed(1)+'°';
   $('runEvents').replaceChildren(...events.map(({t:at,label,type},i)=>{
    const b=document.createElement('button');b.dataset.event=type;b.dataset.tone=tone(type);
    b.setAttribute('aria-current',String(at<=t&&(events[i+1]?.t??Infinity)>t));

@@ -16,7 +16,8 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  const fields=['alertFirst','alertSecond','alertThird'].map($);
  const tests=box.querySelector('.alertChoices');
  let warnings=true,timing=defaults,lastControls;
- let enabled=false,warning,taking,previous,stopped=false,stop=null,flashStart=null;
+ let enabled=false,laneMode=false,warning,taking,previous,stopped=false,stop=null,flashStart=null;
+ const lanePanel=$('lanePanel');
  const sound=warningChime((on,available)=>{
   $('alertSound').innerHTML=icon(on?'sound':'mute');
   $('alertSound').title=available?(on?'Mute warning chime':'Enable warning chime'):'Sound unavailable';
@@ -47,7 +48,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   };
  }
  active.onclick=()=>{
-  if(playing()&&!warnings&&enabled)sound.unlock();
+  if(playing()&&!warnings&&(enabled||laneMode))sound.unlock();
   journal.command(clock(),'warnings',!warnings);
   if(warnings)sound.silence();
   refresh();
@@ -57,7 +58,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   closeMenus();$('alertButton').focus({preventScroll:true});
  }
  function controls(){
-  const key=[enabled,warnings,timing,grip,hands,gaze,warning?.trigger,warning?.phase,!!stop,stopped,taking].join('|');
+  const key=[enabled,laneMode,warnings,timing,grip,hands,gaze,warning?.trigger,warning?.phase,!!stop,stopped,taking].join('|');
   if(key===lastControls)return;
   lastControls=key;
   const held=enabled&&(hands||gaze||!!warning);
@@ -65,14 +66,14 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   const locked=busy||held;
   active.disabled=busy;
   active.setAttribute('aria-pressed',String(warnings));
-  const status=!warnings?'Off':!enabled||stopped?'Standby':'Active';
+  const status=!warnings?'Off':(!enabled&&!laneMode)||stopped?'Standby':'Active';
   write(active.querySelector('span'),status==='Standby'?'On · Standby':status);
   box.dataset.status=status;
   $('alertButton').title='Warnings · '+status;
   $('alertButton').setAttribute('aria-label','Warnings, '+status);
   const legacy=!timing&&locked;
   const limits=inDriveThresholds(warning?.trigger??(gaze?'gaze':'hands'),5,timing??(legacy?null:defaults));
-  $('alertSettings').hidden=!warnings;
+  $('alertSettings').hidden=!warnings||!enabled;
   $('alertTimes').hidden=legacy;
   const values=timing??defaults;
   fields.forEach((f,i)=>{
@@ -98,7 +99,9 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   $('alertHands').disabled=!warnings&&!hands;
   $('alertGaze').disabled=!warnings&&!gaze;
   write(info,stopped?'Restart the drive to try a warning.':stop?'Emergency braking is in progress.':
-   !warnings?'Warnings are off for this drive.':!enabled?'Choose Steering Support or Combined Support to try a warning.':
+   laneMode?'Pedal Support corrects drift automatically. '+(warnings?
+    'An alert sounds when a tyre is within 0.50 m of the line.':'Alerts are off. Steering corrections continue.'):
+   !warnings?'Warnings are off for this drive.':!enabled?'Manual records drift silently. For hand and gaze warnings, select Steering Support or Combined Support.':
    taking!=null?'Returning control to the driver.':warning?.phase==='direct'?'Take over on the main screen to resume steering.':
    held?'Respond before changing the times.':
    grip==='left'||grip==='right'?'One hand on · Tap the selection to return both.':'The hand timer starts when both hands are off.');
@@ -107,13 +110,13 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   sound.silence();warning=taking=previous=stop=null;stopped=hands=gaze=false;grip='timeline';
   flashStart=null;delete banner.dataset.hazards;
   respond.hidden=respond.disabled=false;
-  banner.hidden=true;box.dataset.color='green';
+  lanePanel.hidden=banner.hidden=true;box.dataset.color='green';
   lastControls=null;
   controls();
  }
- function mode(active){
-  enabled=active;
-  if(active&&warnings&&playing())sound.unlock();
+ function mode(active,lane=false){
+  enabled=active;laneMode=lane;
+  if((active||lane)&&warnings&&playing())sound.unlock();
   controls();
  }
  function simulate(id,initial=false,inspectStop=false){
@@ -144,7 +147,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  function update(frame){
   const was=stop;
   ({warning,stop,taking,hands,gaze,grip,warnings,timing}=frame);
-  if(was&&!stop||(!enabled||!warnings)&&!stop){
+  if(was&&!stop||(!enabled&&!laneMode||!warnings)&&!stop||laneMode&&!stop&&!banner.hidden){
    if(was||previous||!banner.hidden){
     sound.silence();previous=flashStart=null;
     delete banner.dataset.hazards;banner.hidden=true;box.dataset.color='green';
@@ -155,7 +158,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   controls();
  }
  function syncPlay(){
-  if(playing()&&enabled&&warnings)sound.unlock();
+  if(playing()&&(enabled||laneMode)&&warnings)sound.unlock();
   else sound.silence();
  }
  // Keep a single real-time flasher across takeover, pause and brake hold.
@@ -168,8 +171,8 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   if(banner.dataset.hazards!==value)banner.dataset.hazards=value;
   return lit;
  }
- function indicate(phase,age,audible=true){
-  const intensity=pulseIntensity(phase,age,prefs.pulse??!reduce.matches);
+ function indicate(phase,age,audible=true,pulseAge=age){
+  const intensity=pulseIntensity(phase,pulseAge,prefs.pulse??!reduce.matches);
   if(!stop)lamp.style.setProperty('--intensity',intensity.toFixed(3));
   box.style.setProperty('--intensity',intensity.toFixed(3));
   if(playing()&&!document.hidden&&audible)sound.play(phase,age);
@@ -197,7 +200,26 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   write(respond,stopped?'Restart':taking!=null?'Taking…':'Take over');
   indicate(phase,s.t-stop.start,!stopped&&s.systemSteering);
  }
+ function laneCue(s){
+  const {offset,heading,clearance,edge,signal,side,crossed,trim}=s.lane;
+  lanePanel.dataset.cue=signal?'edge':'steady';
+  $('laneCar').setAttribute('transform','translate('+(32+offset*40/3.6).toFixed(2)+' 21) rotate('+(heading*180/Math.PI).toFixed(2)+')');
+  const name=side==='right'?'Right':'Left';
+  lanePanel.dataset.side=edge?name[0]:'';
+  write($('laneTitle'),s.speed<=0?'Stopped':crossed?name+' line crossed':edge?name+' edge':'Pedal Support');
+  write($('laneReading'),Math.abs(clearance).toFixed(2)+' m '+(crossed?'over':'clear'));
+  lanePanel.title='Simulated outer tyre clearance · Added steering '+(trim*180/Math.PI).toFixed(1)+'°';
+  if(signal){
+   box.dataset.color='amber';previous='lane';
+   indicate('request',0,true,s.t);
+  }else{
+   sound.silence();previous=null;box.dataset.color=s.speed?'green':'idle';
+  }
+ }
  function paint(s){
+  lanePanel.hidden=!laneMode||!!stop;
+  if(laneMode&&!stop){laneCue(s);return}
+  if(previous==='lane'){previous=null;sound.silence();box.dataset.color='green'}
   if(stop){paintStop(s);return}
   if(!enabled||!warnings)return;
   if(stopped){

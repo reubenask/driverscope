@@ -62,11 +62,11 @@ function roadAhead(host,invalidate,closeMenus){
   const scale=Math.min(devicePixelRatio,3,2880/w);
   const width=Math.round(w*scale),height=Math.round(h*scale);
   // An orbit or pinch on a paused pose does not advance the panorama.
-  const key=[state.t,distance,drift,sky.period,sky.azimuth,sky.altitude,sky.rain,sky.snow,sky.wind,sky.fog,sky.cloud,sky.lamps,sky.glare].join('/');
+  const key=[state.t,distance,drift,state.lane?.offset,state.lane?.heading,sky.period,sky.azimuth,sky.altitude,sky.rain,sky.snow,sky.wind,sky.fog,sky.cloud,sky.lamps,sky.glare].join('/');
   if(lastFrame===key&&road.width===width&&road.height===height)return;
   if(road.width!==width)road.width=width;
   if(road.height!==height)road.height=height;
-  drawRoad(road,sky,state.t,distance,drift);
+  drawRoad(road,sky,state.t,distance,drift,state.lane);
   lastFrame=key;
  };
 }

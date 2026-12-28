@@ -124,7 +124,8 @@ try{
  await phase('direct');await shot('hidden-controls');
  await tap('#phoneUpper');await tap('#supportButton');await tap('[data-support="Pedal Support"]');
  assert.ok(await el('#alertButton').isVisible()&&await el('#orbitWarning').isHidden());
- assert.equal(await el('#alertBox').getAttribute('data-status'),'Standby');
+ assert.equal(await el('#alertBox').getAttribute('data-status'),'Active');
+ assert.ok(await el('#lanePanel').isVisible());
  const off=await tones();await until(await time()+2);
  assert.equal(await tones(),off,'Chime continued without steering assistance');
  await tap('#supportButton');await tap('[data-support="Manual"]');
