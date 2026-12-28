@@ -54,7 +54,7 @@ export function showFallback(){
  root.setAttribute('role','main');
  root.setAttribute('aria-labelledby','fallbackTitle');
  root.innerHTML=`<style>${styles}</style>
-  <div class="fbBar"><div class="fbBrand"></div>
+  <div class="fbBar"><a class="fbBrand brandHome" aria-label="DriverScope home" title="DriverScope home"></a>
    <button id="fallbackRetry">${icon('reset')}Retry 3D</button></div>
   <section>
    <h1 id="fallbackTitle">3D unavailable · 2D camera overview</h1>
@@ -80,6 +80,7 @@ export function showFallback(){
   </section>`;
  const find=q=>root.querySelector(q);
  const brand=find('.fbBrand');
+ brand.href=document.getElementById('brandHome').href;
  for(const node of document.querySelectorAll('header .logo,header .wordmark'))brand.append(node.cloneNode(true));
  if(!brand.childElementCount)brand.textContent='DriverScope';
  for(const node of document.querySelectorAll('body > :is(header,main,footer,dialog)')){

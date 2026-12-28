@@ -17,6 +17,10 @@ import {icon} from './icons.js';
 import {pickPart} from './picking.js';
 import {grips,gripName,gripControl,gripId,handOff} from './grip.js';
 const $=id=>document.getElementById(id),text=(id,txt)=>{if($(id).textContent!==txt)$(id).textContent=txt};
+// Keep the site's project path, or the original filename in an offline copy.
+const homeUrl=new URL(location.href);
+homeUrl.search=homeUrl.hash='';
+$('brandHome').href=homeUrl.href;
 const layers={gaze:true,head:true,face:true,arms:true,legs:true,hands:true,labels:true,belt:true,camera:true,seat:true};
 const layerNames=['Gaze ray','Head direction','Eye markers','Arm tracking','Leg tracking','Wheel contact','Target label','Seat belt','Dashboard camera','Driver seat'];
 const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','down'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs']};
@@ -248,7 +252,7 @@ function foldChapters(hidden){
 const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
 const focusPlayer=phoneFocus({
  eligible:()=>stage&&phoneView.matches&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
- closeMenus,resize
+ closeMenus,resize,showTracking
 });
 const shortTimeline=matchMedia('(max-height:599px) and (orientation:landscape), (max-width:700px) and (max-height:740px) and (orientation:portrait)');
 // Remember the user's choice for each layout and timeline. Continuous
@@ -493,6 +497,7 @@ window.addEventListener('keydown',e=>{
  if(guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
  if(focusPlayer.active){
+  if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();$('focusTracking').click();return}
   if(e.key==='Escape'&&$('supportMenu').hidden){focusPlayer.exit();return}
   if(e.key==='Tab')focusPlayer.reveal();
   if(e.code!=='Space'&&e.key!==' '&&e.key!=='Escape')return;
@@ -670,7 +675,7 @@ function tick(now){
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
   weather.render(lastPose,eyeBox,coverage,lastState.t);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
-  else if(!focusPlayer.active)draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
+  else if(!$('graphics').hidden)draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
   dirty=false;
  }

@@ -25,6 +25,8 @@ After building, run `node tools/check-seat-fit.mjs` and `node tools/check-experi
 
 ## Inspect the driver
 
+The **DriverScope** icon and name open the default 360° home view and restart the simulation. In landscape full screen, use **Tracking** at the bottom right to show or hide your selected overlays. This switch starts off and remembers your choice until the page reloads. Leaving full screen restores the main viewer’s tracking setting.
+
 **Landscape full screen on phones.** In the main 3D viewer, turn the phone sideways and tap the four corners at the top right. Drag to rotate, pinch to zoom, or use **360°** to orbit automatically. Play, pause and change driving mode during the drive. Tap the scene to hide the floating controls and tap again to restore them. The top-left exit button or turning upright brings back your previous panels. On browsers that block native full screen the viewer fills the available tab.
 
 On a phone, [open the expanded driver](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&time=3.7&signals=off) and turn the phone sideways. Press **Play**, then drag or tap **360°**. Use the mode picker to switch between Manual, Steering Support, Pedal Support and Combined Support without stopping playback. Tap **Show signals** to bring back the readings. The arrow beside Repeat reopens the scenarios on short screens.

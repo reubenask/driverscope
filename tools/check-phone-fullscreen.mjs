@@ -20,7 +20,24 @@ const time=async()=>Number(await el('#time').inputValue());
 const mode=()=>el('#supportMenu [aria-pressed=true]').getAttribute('data-support');
 const modes=['Manual','Steering Support','Pedal Support','Combined Support'];
 const choice=name=>'#supportMenu [data-support="'+name+'"]';
-const controls=['#play','#spin','#supportButton','#focusExit'];
+const controls=['#play','#spin','#supportButton','#focusExit','#focusTracking'];
+
+async function tracking(on){
+ assert.equal(await el('#focusTracking').getAttribute('aria-checked'),String(on));
+ assert.equal(await el('#graphics').isVisible(),on);
+ assert.ok(await el('body.phone-focus').isVisible());
+ if(!on)return;
+ // Verify the visible, resized annotation surface, not just the switch.
+ const marks=await el('#graphics').evaluate(c=>{
+  const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);
+  let count=0;
+  for(let i=3;i<data.length;i+=4)if(data[i]>100)count++;
+  return {count,width:c.clientWidth,height:c.clientHeight};
+ });
+ assert.ok(marks.count>150,'No tracking geometry painted');
+ assert.equal(marks.width,page.viewportSize().width);
+ assert.equal(marks.height,page.viewportSize().height);
+}
 
 async function reachable(selectors){
  const blocked=await page.evaluate(list=>list.filter(s=>{
@@ -55,8 +72,9 @@ async function drag(width,height){
  const center=async()=>{await page.touchscreen.tap(width*.47,height*.49);await paint()};
  await center();
  assert.ok(await el('#focusControls').isHidden());
+ await tracking(true);
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true','A tap cancelled auto rotation');
- await shot(width+'-clean');
+ await shot(width+'-tracking-only');
  await center();
  await reachable(controls);
  assert.equal(await el('#spin').getAttribute('aria-pressed'),'true');
@@ -91,6 +109,11 @@ async function check(width,height,signals){
  assert.ok(r.width>=width*.95&&r.height>=height*.9,'Driver view should fill the landscape screen');
  await reachable(controls);
  await shot(width+'-focus');
+ await tracking(false);
+ const markTime=await time();
+ await tap('#focusTracking');await tracking(true);
+ await running(markTime);
+ await shot(width+'-tracking');
  await drag(width,height);
  await shot(width+'-orbit');
  await tap('#supportButton');
@@ -112,6 +135,8 @@ async function check(width,height,signals){
  await tap('#play');
  const paused=await time();
  assert.equal(await el('#play').getAttribute('aria-label'),'Play');
+ await tracking(true);
+ await tap('#focusTracking');await tracking(false);
  await shot(width+'-paused');
  await page.touchscreen.tap(width*.5,height*.45);
  await paint();
@@ -130,6 +155,7 @@ async function check(width,height,signals){
  await reachable(['#full','#time','#play','#spin','#supportButton']);
  for(const s of ['body > header','body > footer','.parts','#graphics'])assert.ok(await el(s).isVisible(),s+' missing after exit');
  assert.equal(await el('#signals').isVisible(),signals);
+ assert.ok(await el('#tracking').isChecked(),'Normal tracking was lost');
  assert.equal(await mode(),'Combined Support');
  await running(t);
  await tap('#play');
@@ -142,10 +168,19 @@ try{
  // browser's own exit event after a zoom and mode change on a paused pose.
  await page.goto(new URL('?view=orbit&mode=Combined%20Support&time=3.7&signals=off',root).href,{timeout:90000});
  await el('body[data-ready=yes] #full').waitFor({timeout:90000});
+ await tap('.legend [data-track=arms]');
+ await page.keyboard.press('t');await paint();
+ assert.ok(!await el('#tracking').isChecked());
  await tap('#full');
  await page.waitForFunction(()=>document.fullscreenElement===document.documentElement);
  await reachable(controls);
  await shot('native');
+ await tap('#focusTracking');await tracking(true);
+ assert.ok(!await el('#toggle-arms').isChecked());
+ await shot('native-tracking');
+ await page.keyboard.press('t');await paint();await tracking(false);
+ await tap('#focusTracking');await tracking(true);
+ assert.equal(await time(),3.7);
  await tap('#supportButton');
  await tap(choice('Pedal Support'));
  await page.touchscreen.tap(420,191);await paint();
@@ -162,10 +197,12 @@ try{
  await page.evaluate(()=>document.exitFullscreen());
  await el('body.phone-focus').waitFor({state:'detached'});
  assert.ok(await el('#graphics').isVisible());
+ assert.ok(!await el('#tracking').isChecked(),'Full screen changed the main view');
+ assert.ok(!await el('#toggle-arms').isChecked());
  assert.ok(await el('#signals').isHidden());
  assert.equal(await mode(),'Pedal Support');
  assert.equal(await time(),3.7);
- await tap('#full');await tap('#focusExit');
+ await tap('#full');await tracking(true);await tap('#focusExit');
  await page.waitForFunction(()=>!document.fullscreenElement);
  assert.ok(await el('#play').isVisible());
  console.log('Native full screen, pinch zoom, clock, mode and browser exit passed.');

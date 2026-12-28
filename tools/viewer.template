@@ -14,8 +14,10 @@
 <body>
 <header>
  <div class="identity">
+  <a id="brandHome" class="brandHome" href="./" aria-label="DriverScope home" title="DriverScope home">
   <svg class="logo" viewBox="0 0 42 42" aria-hidden="true"><path d="M4 21Q21 -4 38 21Q21 46 4 21Z" fill="none" stroke="currentColor" stroke-width="3.3"/><circle cx="21" cy="21" r="5.5" fill="currentColor"/><path d="M3 12V8Q3 4 7 4H12M30 38H35Q39 38 39 34V30" stroke="#009c8c" fill="none" stroke-linecap="round" stroke-width="3.2"/></svg>
   <strong><!--wordmark--></strong>
+  </a>
   <span class="subtitle">E-Class sedan study</span>
  </div>
  <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="experimental" aria-label="Experimental" aria-haspopup="dialog" aria-controls="experiments" title="Experimental (E)" disabled><i data-icon="flask"></i><span>Experimental</span></button><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
@@ -32,6 +34,7 @@
  </div>
  <div id="focusControls" role="group" aria-label="Full-screen driving controls" hidden>
   <button id="focusExit" data-icon="shrink" aria-label="Exit full screen" title="Exit full screen"></button>
+  <button id="focusTracking" role="switch" aria-checked="false" aria-label="Tracking lines" aria-controls="graphics" title="Tracking lines (T)">Tracking<span aria-hidden="true"></span></button>
  </div>
  <button id="cameraPin" hidden title="Drag to move the camera" aria-label="Move camera. Drag or use arrow keys." data-icon="camera"></button>
  <button id="lowerPin" hidden title="Drag to move the footwell camera" aria-label="Move camera B, feet and pedals. Drag or use arrow keys.">B</button>
@@ -245,7 +248,8 @@
   <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select a scenario or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes. The arrow beside Repeat folds the scenario row.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
-  <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap the scene to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
+  <p>Turn your phone sideways and tap the full-screen icon at the top right. Use <b>Tracking</b> to show or hide your selected lines. Tap the scene to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
+  <p>Tap the DriverScope logo to open the home view and restart the simulation.</p>
   <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use the <b>Inspect</b> icons while playing or paused. Press <kbd>R</kbd> to return to Orbit view or <kbd>D</kbd> to hide or show Driver signals.</p>
   <p>Click a legend item to hide its line. Click again to restore it. Teal shows the gaze target, amber shows head direction and dashed yellow lines follow each leg. Toggle all marks under <b>Layers → Tracking overlays</b> or press <kbd>T</kbd>.</p>
  </details>

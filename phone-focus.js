@@ -1,6 +1,6 @@
 // Use the original controls and player. Only the presentation changes, so
 // a mode transition, orbit or long drive can continue through entry and exit.
-export function phoneFocus({eligible,closeMenus,resize}){
+export function phoneFocus({eligible,closeMenus,resize,showTracking}){
  const get=id=>document.getElementById(id);
  const full=get('full'),viewer=get('viewer'),controls=get('focusControls');
  const label=viewer.getAttribute('aria-label');
@@ -8,6 +8,16 @@ export function phoneFocus({eligible,closeMenus,resize}){
  const root=document.documentElement;
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
  let active=false,enteredNative=false;
+ // Start clean and remember this view's switch independently. The mask
+ // for individual lines continues to come from the normal Layers menu.
+ const tracking=get('focusTracking'),graphics=get('graphics');
+ let previousTracking;
+ function setTracking(on){
+  tracking.setAttribute('aria-checked',String(on));
+  graphics.hidden=!on;
+  showTracking(on);
+ }
+ tracking.onclick=()=>setTracking(tracking.getAttribute('aria-checked')!=='true');
  const moved=[];
  function layout(on){
   if(active===on)return;
@@ -16,6 +26,8 @@ export function phoneFocus({eligible,closeMenus,resize}){
   document.body.classList.toggle('phone-focus',on);
   controls.hidden=!on;
   if(on){
+   previousTracking=get('tracking').checked;
+   setTracking(tracking.getAttribute('aria-checked')==='true');
    for(const id of ['play','spin','supportBox']){
     const node=get(id),slot=document.createComment(id);
     node.before(slot);
@@ -26,6 +38,8 @@ export function phoneFocus({eligible,closeMenus,resize}){
    delete viewer.dataset.hit;
    viewer.setAttribute('aria-label','Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.');
   }else{
+   graphics.hidden=false;
+   showTracking(previousTracking);
    for(const {node,slot} of moved)slot.replaceWith(node);
    moved.length=0;
    viewer.setAttribute('aria-label',label);
