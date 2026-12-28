@@ -162,8 +162,8 @@ try{
  // Also exercise the path that starts without a query string, on a touch viewport.
  await page.setViewportSize(phone);
  await page.goto(root.href,{timeout:90000});
- await el('body[data-ready=yes] #openLabs').waitFor({timeout:90000});
- await click('#openLabs');await click('[data-lab=environment]');
+ await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
+ await click('#toolsButton');await click('#openLabs');await click('[data-lab=environment]');
  await el('#labStudio[open] #environmentLab').waitFor();
  const details=el('details:not([open])').filter({has:el('#envMissing')});
  if(await details.count())await details.locator('summary').first().click();

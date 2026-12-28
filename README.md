@@ -1,12 +1,18 @@
 # DriverScope 360° · E-Class sedan study
 
-See the [feedback audit and methods](V5-AUDIT.md) and [replay benchmark and v5 lab guide](V5-REVIEW.md). Select **Labs → Synthetic drivers** and choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
+See the [feedback audit and methods](V5-AUDIT.md) and [replay benchmark and v5 lab guide](V5-REVIEW.md). Select **Tools → Labs → Synthetic drivers** and choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
 
 [Open DriverScope](https://reubenask.github.io/driverscope/) on a phone, tablet or computer with a WebGL 2 browser. Press **Play** to begin. The viewer is a scripted demonstration and uses no webcam or live driver data.
 
 The public web edition loads the models from this repository. Its **Vehicle** panel includes a rendered portrait. The original reference photograph, studio files and video exports stay in the local project.
 
 For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html**. If you have the studio ZIP, extract it first. To update the Pages site, run `npm run build:pages` and commit the regenerated **index.html** alongside your source changes. Pages serves the root of the main branch.
+
+## Home view
+
+Use **Inspect** on the left to frame a body part. Open **Driver signals** on the right for the live readings. The panel starts folded unless the URL includes `?signals=on`. The top controls change the camera, rotation, weather, driving mode and hands or warnings. The **Layers** gear sits beside the tracking legend.
+
+Open **Tools** in the top right for Labs, Experimental, Camera coverage, Review run & export, 4K presentation, Vehicle and Help. The clock beside Play also opens run history.
 
 ## Review a drive
 
@@ -22,7 +28,7 @@ Select the **clock** next to Play to open **Run history**. Choose a timestamp, r
 
 ## Experimental
 
-Open the flask in the header or press **E**. The main viewer pauses while the experiments use their own copy of the final eight seconds of the stop. Close with **Esc** or the × to return to the original view and playback position.
+Open **Tools → Experimental** or press **E**. The main viewer pauses while the experiments use their own copy of the final eight seconds of the stop. Close with **Esc** or the × to return to the original view and playback position.
 
 - [Driver visibility](https://reubenask.github.io/driverscope/?experiment=visibility&time=31.6) checks 12 target points on the illuminated rim from each eye. Try a 55° turn, lower the eye origin or change the seat position. **Sightlines CSV** exports points, gaze angle, geometry and blockers. The height offset moves the optical origin rather than scaling the driver. Light presets illustrate appearance. Clear paths cannot establish that a driver noticed a cue or that the cue was legible.
 - [Posture](https://reubenask.github.io/driverscope/?experiment=posture&time=32.52) switches between two editable setups at the same instant. Copy the current setup into the other slot to vary a single setting. Adjust the backrest and forward lean independently, hold the lean or use it only during braking, and select no added pad, lumbar or full back support. The backrest and wheel cues illustrate a possible response to a lean of at least 5°. No forces are measured.
@@ -54,14 +60,14 @@ Drag the **horizontal divider** below the road to resize both lower views togeth
 
 Drag to rotate, pinch to zoom, or use **360°** to orbit automatically. The tracking picker adapts to the selected body part. Tap the scene to dismiss an open menu, then tap to hide or restore the floating controls. The top-left exit button or turning upright restores your previous panels and keeps the selected view. On browsers that block native full screen the viewer fills the available tab.
 
-On a phone, [open the expanded driver](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&time=3.7&signals=off) and turn the phone sideways. Press **Play**, then drag or tap **360°**. Use the mode picker to switch between Manual, Steering Support, Pedal Support and Combined Support without stopping playback. Tap **Show signals** to bring back the readings. The arrow beside Repeat reopens the scenarios on short screens.
+On a phone, [open the orbit view](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&time=3.7&signals=off) and turn the phone sideways. Press **Play**, then drag or tap **360°**. Use the mode picker to switch between Manual, Steering Support, Pedal Support and Combined Support without stopping playback. Tap the pulse icon on the right for **Driver signals**.
 
 1. Open **DriverScope.html** in a browser and press **Play**. Drag anywhere on the model to look around. Scroll or pinch to zoom. Press **360°** to orbit the current selection. Drag to take over.
 2. Click the driver or use the **Inspect** icons to focus on the head, eyes, upper body, arms, hands, lower body or feet and pedals. Click **Whole driver** to return. The left arrow in Inspect folds the labels away. Click it again to expand them.
-3. Select **Expand driver** or press **D** to hide the signal panel. **Show signals** restores it. The eye image, Wheel contact and Pedal travel headings also select close-ups.
-4. Choose a scenario along the bottom. While playing, the simulation continues from that moment. While paused, it holds the pose so you can examine it from every angle. Dragging the timeline pauses the driver. **Braking** starts the eight-second stopping sequence. Use the arrow beside Repeat to fold or restore the scenario row while keeping the play button and timeline.
+3. Use **D** to toggle Driver signals. The eye image, Wheel contact and Pedal travel headings also select close-ups. **Expand driver** hides both side panels and enlarges the view. **Restore view** returns to the previous panel settings.
+4. Open the scenario row beside Repeat and choose a scene. While playing, the simulation continues from that moment. While paused, it holds the pose so you can examine it from every angle. Dragging the timeline pauses the driver. **Braking** starts the eight-second stopping sequence.
 5. Click a name or symbol in the legend to hide its line. Click the crossed-out item to show it again, even during playback. **Layers** mirrors your choices and also controls the belt, dashboard camera, seat and cockpit transparency.
-6. Press **T** or switch off **Layers → Tracking overlays** for a clean look at the model. Switch it on again to restore your previous choices. The belt and seat stay visible. You can press **D** to enlarge the model, then zoom and rotate it while playing or paused.
+6. Press **T** or switch off **Layers → Tracking overlays** for a clean look at the model. The gear stays available so you can restore your previous choices. You can zoom and rotate while playing or paused.
 
 ## Watch the steering and pedals together
 

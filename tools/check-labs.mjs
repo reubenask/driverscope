@@ -205,7 +205,7 @@ try{
  assert.equal(fov,+cams.find(c=>c.setup==='A').vertical_fov_deg);
  const changed=fov>55?45:80;
  await el('#sensorFov').fill(String(changed));await paint();await shot('edit');
- await click('#openLabs');await ready();
+ await click('#openLabs.applying');await ready();
  const edited=verifyReport(await download(),{A:1,B:2});
  assert.equal(+edited.cams.find(c=>c.setup==='A').vertical_fov_deg,changed);
  assert.deepEqual(edited.cams.filter(c=>c.setup==='B'),cams.filter(c=>c.setup==='B'));
@@ -221,12 +221,12 @@ try{
  await click('#resetPairLab');await ready();
  assert.ok(await download()===original,'Reset did not restore the original report');
  await click('#labClose');await el('#labStudio').waitFor({state:'hidden'});
- await click('#openLabs');await ready();
+ await click('#toolsButton');await click('#openLabs');await ready();
  await click('#restorePair');await ready();
  assert.ok(await download()===saved,'Saved setup did not reproduce the report');
  await click(side('A')+' button.editLens');
  for(const [key,value] of [['X',0],['Y',72],['Z',86]])await el('#sensor'+key).fill(String(value));
- await click('#openLabs');await ready();
+ await click('#openLabs.applying');await ready();
  assert.match(await el(side('A')+' .camWarning').innerText(),/invalid.*dashboard/i);
  assert.match(await download(),/sample,A,union,leftEye,true,0,0.1,invalid/);
  await fallback();

@@ -86,7 +86,7 @@ async function layout(width,height){
  const issues=await page.evaluate(feeds=>{
   const rect=s=>document.querySelector(s).getBoundingClientRect();
   const issues=[],panel=rect('#coverage');
-  for(const s of ['#viewer','#coverage','#coverageToggle','#time','[data-mount=dual]',...feeds]){
+  for(const s of ['#viewer','#coverage','#toolsButton','#time','[data-mount=dual]',...feeds]){
    const r=rect(s);
    if(r.width<8||r.height<8||r.left< -2||r.top< -2||r.right>innerWidth+2||r.bottom>innerHeight+2)issues.push(s+' off screen');
   }
@@ -118,6 +118,7 @@ async function layout(width,height){
  assert.equal(await el('#expandPair').getAttribute('aria-expanded'),'false');
 }
 async function export4K(){
+ await el('#toolsButton').click();
  await el('#present').click();await paint();
  const download=page.waitForEvent('download',{timeout:60000});
  await el('#snapshot').click();

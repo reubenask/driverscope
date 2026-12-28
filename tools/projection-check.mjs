@@ -10,6 +10,7 @@ page.on('pageerror',e=>{console.log(e);errors.push(e)});
 page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')console.log(msg.text().slice(0,250))});
 await page.goto(pathToFileURL(process.cwd()+'/DriverScope.html').href);
 await page.waitForSelector('[data-ready]',{timeout:90000});
+await page.click('#toolsButton');
 await page.click('#present');
 await page.waitForFunction(()=>document.getElementById('webgl').width===3840,null,{timeout:10000});
 await page.mouse.move(20,8);
@@ -21,6 +22,7 @@ async function shot(id){
 }
 await shot('orbit');
 assert.equal(await page.getAttribute('#autoCamera','aria-pressed'),'true');
+await page.focus('#viewer');
 await page.keyboard.press('Space');
 await page.waitForFunction(()=>+document.querySelector('#time').value>.25);
 await page.keyboard.press('Space');
@@ -41,13 +43,19 @@ const png=fs.readFileSync(await snap.path());assert.equal(png.readUInt32BE(16),3
 fs.writeFileSync('tools/.checks/screen-full.png',png);
 await page.keyboard.press('5');await page.waitForTimeout(850);await shot('portrait');
 await page.keyboard.press('p');
+await page.waitForSelector('#projectionTools',{state:'hidden'});
+await page.click('#toolsButton');
 await page.waitForSelector('#present');
 assert.equal(await page.locator('#projector').isVisible(),false);
+await page.click('#foldChapters');
 await page.click('#chapters button:last-child');
 await page.locator('#time').fill('33.15');
 await page.keyboard.press('p');await page.waitForTimeout(2400);await shot('braking');
 await page.keyboard.press('Escape');
+await page.waitForSelector('#projectionTools',{state:'hidden'});
+await page.click('#toolsButton');
 await page.waitForSelector('#present');
+await page.keyboard.press('Escape');
 assert.ok(await page.locator('#viewer').isVisible());
 assert.ok(!errors.length);
 console.log('UHD mode and still export passed');

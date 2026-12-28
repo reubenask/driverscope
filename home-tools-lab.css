@@ -1,0 +1,76 @@
+/* Keep the home header quiet. The vehicle model lives in Tools. */
+header .identity .subtitle{display:none}
+body>header:has(#toolsMenu:not([hidden])){z-index:8}
+header .header-right{gap:10px}
+header .identity .brandHome .logo{display:block}
+@media(min-width:540px){
+ body:not(.show) header .header-right .sim{display:flex;margin-right:4px}
+}
+body.show header .header-right .sim{display:none}
+
+#toolsButton{
+ gap:9px;padding:0 12px;height:37px;font-size:13px;font-weight:560;
+ color:#17394a;background:#eff4f7;border:1px solid #dfe9ed;border-radius:10px
+}
+#toolsButton svg{width:17px;height:17px}
+#toolsButton svg:last-child{width:15px;height:15px}
+#toolsButton:hover{background:#e5edf1}
+#toolsButton[aria-expanded=true]{background:#e1f5f2;color:#006c61;border-color:#94d0c8}
+#toolsButton[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#toolsMenu{
+ position:fixed;top:var(--tools-top,62px);right:20px;z-index:5;
+ width:min(278px,calc(100vw - 20px));max-height:calc(var(--tools-height,100dvh) - var(--tools-top,62px) - 12px - env(safe-area-inset-bottom,0px));
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 9px 9px;
+ color:var(--ink);background:white;border:1px solid #d5e0e6;border-radius:15px;
+ box-shadow:0 4px 10px #18354809,0 12px 34px #172f431e
+}
+#toolsMenu section+section{margin-top:5px;border-top:1px solid var(--line);padding-top:2px}
+#toolsMenu h2{
+ padding:10px 11px 6px;font-size:11px;line-height:14px;letter-spacing:.085em;
+ font-weight:650;text-transform:uppercase;color:#567084
+}
+#toolsBox #toolsMenu button{
+ display:flex;justify-content:flex-start;align-items:center;width:100%;height:39px;
+ padding:0 11px;gap:11px;font-size:13px;font-weight:500;
+ color:var(--ink);background:transparent;border:none;border-radius:8px
+}
+#toolsMenu button span{display:inline;margin:0}
+#toolsBox #toolsMenu button svg{
+ display:block;flex:none;width:18px;height:18px;color:#405f73;margin:0
+}
+#toolsMenu kbd,#toolsMenu small{margin-left:auto;font-size:12px;font-weight:450;color:#516b7c}
+#toolsMenu kbd{
+ font-size:11px;min-width:21px;line-height:19px;border:1px solid #e0e8ed;
+ border-radius:5px;background:#f7fafb
+}
+#toolsBox #toolsMenu button:hover,#toolsBox #toolsMenu button:focus-visible{background:#eff5f7}
+#toolsBox #toolsMenu button[aria-pressed=true]{color:#006c60;background:#e1f5f2}
+#toolsBox #toolsMenu button[aria-pressed=true] svg{color:inherit}
+.show #toolsPresentation{display:none}
+
+@media(pointer:coarse){
+ #toolsBox #toolsMenu button{height:44px}
+ #toolsMenu kbd{display:none}
+ #toolsButton{height:40px}
+}
+@media(max-height:500px){
+ #toolsBox #toolsMenu button{height:37px}
+ #toolsMenu h2{padding-block:7px 4px}
+}
+@media(max-height:440px){
+ /* Fit all seven choices above the bottom edge in phone landscape. */
+ #toolsMenu h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+ #toolsBox #toolsMenu button{height:clamp(34px,calc((var(--tools-height) - var(--tools-top) - 48px) / 7),42px)}
+}
+@media(max-width:540px){
+ header .header-right{gap:6px}
+ header .header-right #full{min-width:38px;height:38px}
+ #toolsButton{padding-inline:10px;gap:6px}
+ header .header-right>#openLabs.applying{min-width:47px}
+ .show header .identity .brandHome strong,
+ header:has(.header-right>#openLabs.applying) .identity strong{display:none}
+ .show header .identity .brandHome .logo{width:26px;margin:0}
+ .show #toolsButton{font-size:0;gap:0;min-width:34px;padding:0}
+ .show #toolsButton svg:last-child{display:none}
+ .show .header-right>#openLabs.applying{min-width:41px;padding:0 3px}
+}

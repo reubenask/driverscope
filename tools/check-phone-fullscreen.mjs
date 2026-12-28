@@ -92,7 +92,7 @@ async function drag(width,height){
 
 async function check(width,height,signals){
  await page.setViewportSize({width,height});
- await page.goto(new URL('?view=orbit&time=3.7'+(signals?'':'&signals=off'),root).href,{timeout:90000});
+ await page.goto(new URL('?view=orbit&time=3.7&signals='+(signals?'on':'off'),root).href,{timeout:90000});
  await el('body[data-ready=yes] #full').waitFor({timeout:90000});
  await paint();
  assert.equal(await el('#signals').isVisible(),signals);

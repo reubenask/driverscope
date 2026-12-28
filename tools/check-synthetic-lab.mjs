@@ -94,7 +94,7 @@ try{
  assert.equal(await el('#syScrub').inputValue(),'542');
  await click('#labClose');await paint();
  assert.equal(await el('#time').inputValue(),'0');
- await click('#openLabs');await el('#syLab').waitFor();
+ await click('#toolsButton');await click('#openLabs');await el('#syLab').waitFor();
  assert.deepEqual(errors,[]);
  console.log('Verified local entry, cue ±1 frame, profile controls, 4 CSV downloads, play, rotation, replay, 11 layouts, methods and tab restoration.');
 }finally{await browser.close()}

@@ -28,15 +28,15 @@ async function inspect(){
 try{
  await load('inspect=stop');
  const first=await inspect();
- await tap('#openLabs');
+ await tap('#toolsButton');await tap('#openLabs');
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
  await tap('[data-side=A] .editLens');
  await el('#sensorFov').waitFor();
- await tap('#openLabs');
+ await tap('#openLabs.applying');
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
  await tap('#labClose');
  assert.equal(await inspect(),first);
- await tap('#chapters [data-stage="braking"]');
+ await tap('#foldChapters');await tap('#chapters [data-stage="braking"]');
  assert.equal(await el('#time').inputValue(),'25');
  await tap('#alertRespond');await seek(29);
  assert.equal(await el('#velocity').textContent(),'3.6');
@@ -51,7 +51,7 @@ try{
  assert.ok(end>180&&end<181);
  await seek(179);await el('#time').press('End');await paint();
  assert.equal(await inspect(),weather);
- await tap('#openLabs');await el('#environmentLab').waitFor();await tap('#labClose');
+ await tap('#toolsButton');await tap('#openLabs');await el('#environmentLab').waitFor();await tap('#labClose');
  assert.equal(await inspect(),weather);
  assert.deepEqual(errors,[]);
  console.log('History kept across camera edits, exact-boundary takeover, fractional end, and Environment lab return.');

@@ -123,6 +123,9 @@ try{
  await paint();
  await shot('portrait-before');
  assert.ok(await bodySpan()>165,'Driver too small in portrait');
+ assert.ok(await el('#chapters').isHidden());
+ await tap('#foldChapters');
+ await tap('#showSignals');
  await tap('#play');
  await running();
  await rotate(844,390);
@@ -131,6 +134,7 @@ try{
  assert.ok(normal>130,'Driver too small in landscape');
  await switchModes(844);
  const open=await el('#signals').isVisible();
+ assert.ok(open);
  for(const show of [!open,open]){
   await tap('#expandDriver');
   assert.equal(await el('#signals').isVisible(),show);
@@ -173,7 +177,7 @@ try{
  assert.equal(await time(),3.7);
  await reachable(['#play','#time','#supportButton','#spin','#expandDriver']);
  await shot('shared-landscape');
- await tap('#expandDriver');
+ await tap('#showSignals');
  assert.ok(await el('#signals').isVisible());
  assert.equal(await time(),3.7);
  const withSignals=await bodySpan();

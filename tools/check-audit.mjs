@@ -32,6 +32,7 @@ try{
  await el('#tracking').press('Space');
  assert.equal(await el('#tracking').isChecked(),false);
  await page.keyboard.press('Escape');
+ await el('#toolsButton').press('Space');
  await el('#help').press('Space');
  assert.equal(await el('#guide li').count(),3);
  await el('#guide summary').first().press('Space');
@@ -52,11 +53,12 @@ try{
  await page.setViewportSize({width:320,height:568});
  await open('?time=500');
  assert.equal(await value(),38);
- assert.equal(await el('#expandDriver').getAttribute('aria-expanded'),'false');
+ assert.equal(await el('#showSignals').getAttribute('aria-expanded'),'false');
  assert.ok(await el('#signals').isHidden());
  await shot('short-portrait');
- await el('#expandDriver').click();await paint();
+ await el('#showSignals').click();await paint();
  assert.ok(await el('#signals').isVisible());
+ await el('#toolsButton').click();
  await el('#help').click();
  await shot('help-phone');
  assert.ok(await el('#guide').evaluate(d=>d.scrollWidth<=d.clientWidth+1));

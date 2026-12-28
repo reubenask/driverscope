@@ -32,7 +32,7 @@ try{
   assert.equal(await mode(),'Manual');
   assert.equal(await el('#time').inputValue(),'0');
   assert.equal(await el('#play').getAttribute('aria-label'),'Play');
-  assert.ok(await el('#signals').isVisible());
+  assert.ok(await el('#signals').isHidden()&&await el('#showSignals').isVisible());
   await page.close();
   console.log(part,'returned to the default viewer at',home.href);
  }

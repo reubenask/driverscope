@@ -90,6 +90,7 @@ async function layout(width,height,dual=false){
 }
 async function exportNight(){
  const before=await time();
+ await click('#toolsButton');
  await click('#present');
  const download=page.waitForEvent('download',{timeout:60000});
  await click('#snapshot');
@@ -121,6 +122,7 @@ async function returnToOrbit(frame,period){
 try{
  await page.goto(new URL('?example=transition',url).href,{timeout:90000});
  await el('body[data-ready=yes] #weatherButton').waitFor({timeout:90000});
+ await click('#showSignals');
  await seek(5.45);
  const fixed=await signals(),studio=await pixels();
  const scenes={};
@@ -202,6 +204,7 @@ try{
  assert.equal(await playing(),true,'Playback did not carry over from lab');
  await click('#play');if(await spin())await click('#spin');
  await click('#home');await choose('Night');await seek(20.8);
+ await click('#toolsButton');
  await click('#coverageToggle');await click('[data-mount=dual]');
  const coverage=await signals();
  assert.deepEqual(coverage.slice(-2),['3/4','2/2']);

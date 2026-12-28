@@ -1,0 +1,148 @@
+/* The folded panel leaves the full scene available for orbiting. */
+#showSignals{
+ position:absolute;right:var(--margin);top:50%;transform:translateY(-50%);
+ display:flex;flex-direction:column;gap:11px;width:40px;height:auto;padding:13px 0;
+ background:#fffffff5;border:1px solid #d5e0e6;box-shadow:var(--shadow);
+ color:#234052;border-radius:12px;font-size:12px;font-weight:580
+}
+#showSignals span{writing-mode:vertical-rl}
+#showSignals i:first-child{color:#00867b}
+#showSignals i:last-child svg{width:15px;height:15px}
+#showSignals:hover{background:#e6f7f4;color:#006e65;border-color:#94d0c8}
+.driver-expanded main>:is(.parts,.orbit-tools,.drag-hint){display:none}
+.driver-expanded #expandDriver{color:#006d65;background:#e1f6f2;border-color:#80cbc2}
+.solo:not(.driver-expanded) #expandDriver{background:#fff;color:#155a59;border-color:#b9d8d5}
+.solo:not(.driver-expanded) #expandDriver:hover{background:#e5f6f3}
+.solo:not(.phone-focus) main .orbit-tools{
+ display:flex;top:auto;bottom:18px;right:var(--margin);transform:none;padding:2px;gap:0
+}
+.solo main .orbit-tools button:last-child{border-top:none;border-left:1px solid var(--line);border-radius:0 7px 7px 0}
+.solo main .drag-hint{display:none}
+#foldSignals{width:32px;height:30px}
+#signals .signals-title{position:sticky;top:0;background:#fff}
+#foldParts{letter-spacing:.055em}
+#toolbar #expandDriver{order:1;margin-left:0}
+body.solo #toolbar{right:var(--margin)}
+#toolbar #gripBox,#toolbar #alertBox{margin-left:auto}
+#toolbar>:is(#gripBox,#alertBox)>.menu{right:0;left:auto}
+@media(min-width:1121px){
+ #toolbar .pill{height:37px;font-size:12.5px}
+ #toolbar, .solo #toolbar{gap:9px}
+}
+body:is([data-view=face],[data-view=eyes],[data-view=sensor]) #eyeFrame,
+body:is([data-view=hands],[data-view=arms]) #signals .hands button,
+body:is([data-view=pedals],[data-view=legs]) #pedalSignals{
+ outline:2px solid #009b8c6b;outline-offset:1px;border-radius:8px
+}
+body:is([data-view=pedals],[data-view=legs]) #pedalSignals{outline-offset:3px}
+
+/* Keep the settings button reachable even with every overlay switched off. */
+.legend #layerBox{display:flex;align-items:center}
+.legend:not(.tracking-off) #layerBox:before{
+ content:"";height:17px;border-left:1px solid #dce5eb;margin:0 4px 0 2px
+}
+.legend #layerButton{
+ border:0;background:transparent;box-shadow:none;padding-inline:8px;
+ height:33px;font-size:12px;gap:6px;color:#294659;border-radius:7px
+}
+.legend #layerButton i{display:flex}
+.legend #layerButton:hover,.legend #layerButton[aria-expanded=true]{background:#e1f5f2;color:#006d65}
+.legend #layerMenu{
+ position:fixed;top:var(--top);left:var(--left);right:auto;z-index:6;
+ max-height:var(--room);overscroll-behavior:contain;color:var(--ink);
+ font-weight:480;box-shadow:0 4px 10px #18354809,0 12px 34px #172f431e
+}
+.legend:has(#layerMenu:not([hidden])){z-index:6}
+#layerMenu input{cursor:pointer}
+#layerMenu .opacity{margin-bottom:4px}
+#layerMenu .opacity label{height:34px}
+@media(max-width:1120px){
+ .legend:not(.tracking-off) #layerButton span{display:none}
+ .legend #layerButton{width:34px;padding-inline:4px}
+ .legend.tracking-off #layerButton{width:auto;padding-inline:8px}
+ .legend #layerBox:before{margin:0 1px}
+}
+@media(min-width:701px) and (max-width:980px){
+ .legend .suffix{display:none}
+ .legend button[data-track]{padding-inline:6px;gap:5px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ /* Two small tabs flank the scene. The body list opens from the left. */
+ body:not(.covering) main .parts{
+  top:55px;left:var(--margin);bottom:auto;right:auto;width:125px;
+  max-height:calc(100% - 104px);flex-direction:column;transform:none;padding:4px;background:white
+ }
+ body:not(.covering) .parts #foldParts{
+  display:flex;height:30px;width:100%;margin:0;text-transform:none;
+  font-size:12px;letter-spacing:0;font-weight:570;justify-content:space-between;color:#294459
+ }
+ body:not(.covering) .parts button span{display:block}
+ body:not(.covering) .parts #partList{display:flex;flex-direction:column;width:100%;gap:2px}
+ body:not(.covering) #partList button{flex:none;padding-inline:6px;height:37px;justify-content:flex-start;font-size:12px}
+ body.folded:not(.covering) main .parts{width:85px;box-shadow:0 2px 6px #17324a0a}
+ body.folded:not(.covering) .parts #partList{display:none}
+ body.folded:not(.covering) .parts #foldParts{border:0;padding-inline:7px 2px}
+ body:not(.covering) #viewer{top:68px}
+ body.solo:not(.driver-expanded,.phone-focus):is(.braking,.footwell) #viewer{bottom:111px}
+ body.driver-expanded #viewer{top:40px}
+ body:not(.phone-focus) #showSignals{
+  right:var(--margin);top:55px;width:auto;height:40px;flex-direction:row;
+  transform:none;gap:7px;padding:0 10px;box-shadow:0 2px 6px #17324a0a
+ }
+ #showSignals span{writing-mode:horizontal-tb}
+ #showSignals i:last-child svg{transform:rotate(-90deg);height:14px;width:14px}
+ body:not(.phone-focus) #orbitWarning{top:101px}
+ #signals .signals-title{position:absolute;top:4px;background:none}
+ .legend #layerButton{height:30px}
+ main .legend{max-width:calc(100% - 2*var(--margin));padding-inline:3px}
+ main .legend button[data-track]{padding-inline:clamp(4px,1.35vw,8px);gap:4px;font-size:11px}
+ main .legend em:not(.joint,.held,.free){width:14px}
+ body.solo:not(.phone-focus) main .orbit-tools{bottom:10px}
+ body:not(.solo) main .orbit-tools{bottom:192px}
+ #stopPanel:not([hidden]) + .legend{top:auto;bottom:192px}
+ .solo #stopPanel:not([hidden]) + .legend{bottom:10px}
+ body:not(.covering) #stopPanel{bottom:234px}
+ body.solo:not(.covering) #stopPanel{bottom:54px}
+ #foldChapters[aria-expanded=false]{width:auto;min-width:32px;padding:0 7px;gap:3px}
+ #foldChapters[aria-expanded=false] span{display:block;max-width:21vw;text-overflow:ellipsis;overflow:hidden;font-size:11px}
+ .play-row #runHistory i{display:none}
+ #runHistory span{display:inline}
+ footer .play-row{flex-wrap:wrap;justify-content:space-between;gap:3px}
+ footer .play-row .track{order:-1;flex:0 0 100%;margin:0}
+ .play-row #speed{min-width:32px}
+}
+@media(min-width:370px) and (max-width:700px) and (orientation:portrait){
+ #toolbar #weatherButton[data-mode]{width:auto;padding-inline:7px;gap:4px}
+ #toolbar #weatherButton[data-mode] span{display:inline;max-width:19vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+}
+@media(max-width:420px) and (orientation:portrait){
+ .play-row #runHistory{flex-direction:column;gap:0;line-height:14px;margin-inline:0}
+ #toolbar #alertMenu{max-width:calc(100vw - 60px)}
+}
+@media(max-width:435px) and (orientation:portrait){
+ body:not(.phone-focus) main .orbit-tools{bottom:235px;right:var(--margin)}
+ body.solo:not(.phone-focus) main .orbit-tools{bottom:55px}
+ main .legend{right:var(--margin);justify-content:space-between}
+ main .legend.tracking-off{width:max-content}
+ main .legend button[data-track]{flex:1}
+}
+@media(max-width:1100px) and (max-height:580px) and (orientation:landscape){
+ body.folded:not(.covering,.phone-focus) .parts #foldParts{gap:1px;justify-content:center}
+ body.folded:not(.covering,.phone-focus) .parts #foldParts span{display:inline;letter-spacing:0;text-transform:none;font-size:11px}
+ body:not(.covering,.show) #toolbar :is(#alertBox,#gripBox){margin-left:0}
+ body:not(.covering) #toolbar #supportBox{margin-left:auto}
+ .solo:not(.phone-focus) main .orbit-tools{bottom:8px}
+ .solo:not(.phone-focus) main .orbit-tools button{height:30px;width:30px}
+ #showSignals{top:48%;font-size:11.5px;gap:7px;min-width:34px;width:34px;padding-block:9px}
+ body:has(#orbitWarning:not([hidden])) #showSignals{top:57%}
+ footer .legend #layerButton{height:32px}
+ .legend #layerButton i svg{width:16px;height:16px}
+}
+@media(max-width:360px) and (orientation:portrait){
+ #runHistory span{display:none}
+ .play-row #foldChapters[aria-expanded=false]{width:auto}
+}
+@media(max-height:365px) and (orientation:landscape){
+ #showSignals span{display:none}
+ #showSignals{top:55%}
+}

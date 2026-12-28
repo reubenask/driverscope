@@ -43,7 +43,8 @@ try{
  for(const key of keys)await button(key).click();
  for(const key of keys)await check(key,false);
  await page.keyboard.press('t');
- assert.equal(await page.isVisible('.legend'),false);
+ assert.equal(await page.locator('.legend [data-track]:visible').count(),0);
+ assert.ok(await page.isVisible('.legend #layerButton'));
  await page.keyboard.press('t');
  for(const key of keys)await check(key,false);
  await page.click('#layerButton');

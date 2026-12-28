@@ -55,12 +55,18 @@ try{
  const parts=page.locator('#partList button');
  assert.equal(await parts.count(),8);
  await shot('phone');
- for(const part of await parts.all()){
+ const inspect=async part=>{
+   if(!await part.isVisible())await page.tap('#foldParts');
    await part.tap();
    assert.equal(await part.getAttribute('aria-pressed'),'true');
+ };
+ for(const part of await parts.all()){
+   await inspect(part);
  }
- await parts.first().tap();
+ await inspect(parts.first());
+ await page.tap('#showSignals');
  assert.ok(await page.isVisible('#phoneAngle'));
+ await page.tap('#foldChapters');
  await page.tap('#closedChapter');
  await page.waitForFunction(()=>document.getElementById('closedTravel').textContent==='0.59 s · 5.8 m');
  assert.equal(await page.textContent('#eyes'),'Closed');
@@ -80,6 +86,7 @@ try{
  await page.tap('.legend [data-track=legs]');
  assert.ok(!await page.isChecked('#toggle-legs'));
  await page.tap('.legend [data-track=legs]');
+ await page.tap('#toolsButton');
  await page.tap('#vehicle');
  await page.waitForFunction(()=>document.querySelector('#vehicleImage').naturalWidth>0);
  await page.tap('#referenceSwitch');

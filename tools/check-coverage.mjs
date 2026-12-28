@@ -64,7 +64,7 @@ async function checkLayout(width,height){
   const rect=s=>document.querySelector(s).getBoundingClientRect();
   const mark=rect('.wordmark'),controls=rect('.header-right'),header=document.querySelector('header');
   if(mark.right>controls.left+2||controls.right>innerWidth+2||header.scrollWidth>header.clientWidth+2)issues.push('header overflow');
-  for(const s of ['#coverageToggle','#coverage','#viewer','#sensorMarks','#time']){
+  for(const s of ['#toolsButton','#coverage','#viewer','#sensorMarks','#time']){
    const r=rect(s);
    if(r.width<8||r.height<8||r.left< -2||r.top< -2||r.right>innerWidth+2||r.bottom>innerHeight+2)issues.push(s+' '+JSON.stringify(r));
   }
@@ -96,6 +96,7 @@ try{
  await el('body[data-ready=yes]').waitFor({timeout:90000});
  await active(false);
  await el('#time').fill('5.45');
+ await el('#toolsButton').click();
  await el('#coverageToggle').click();
  await active(true);
  assert.equal(await time(),5.45);
@@ -165,6 +166,7 @@ try{
  const paused=await time();
  await el('#closeCoverage').click();await active(false);
  assert.equal(await time(),paused);
+ await el('#toolsButton').click();
  await el('#coverageToggle').click();await active(true);
  assert.equal(await time(),paused);
  await el('#home').click();
@@ -185,14 +187,17 @@ try{
    const feet=await mount('footwell',true);
    assert.ok([feet.leftFoot,feet.rightFoot].includes('visible'));
    await shot('mobile-braking');
+   await el('#toolsButton').tap();
    await el('#coverageToggle').tap();await active(false);
    assert.equal(await time(),33.4);
+   await el('#toolsButton').tap();
    await el('#coverageToggle').tap();await active(true);
    await el('#time').fill('0');await mount('dashboard',true);
   }
  }
  await mount('pillar');
  await el('[data-landmark=rightHand]').click();await paint();
+ await el('#toolsButton').click();
  await el('#present').click();await paint();
  const saving=page.waitForEvent('download',{timeout:60000});
  await el('#snapshot').click();
@@ -202,6 +207,7 @@ try{
  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[3840,2160]);
  if(!live&&process.argv.includes('--still'))copyFileSync(file,new URL('../DriverScope 4K coverage.png',import.meta.url));
  await el('#leaveShow').click();await paint();
+ await el('#toolsButton').click();
  await el('#coverageToggle').click();await active(false);
  await page.setViewportSize({width:1366,height:768});
  await page.goto(url+'?coverage=pillar&point=rightEye&time=12.7',{timeout:90000});

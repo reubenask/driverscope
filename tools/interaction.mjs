@@ -26,6 +26,9 @@ try{
  const frame=()=>page.locator('#graphics').evaluate(c=>c.toDataURL().slice(-16000));
  const part=id=>click('[data-part="'+id+'"]');
  async function checkControls(){
+  // Inspect collapses after a phone camera selection. Exercise the
+  // disclosure before measuring the controls in its expanded layout.
+  if(!await page.isVisible('#partList'))await click('#foldParts');
   for(const sel of ['#viewButton','#layerButton','#expandDriver','#spin','#time','#prev','#next','#play','#clock','#speed','#loop','#partList','#chapters']){
    assert.ok(await page.isVisible(sel),sel);
   }
@@ -42,6 +45,8 @@ try{
   await part('orbit');await wait(680);
  };
  await shot('interactive');
+ assert.ok(!await page.isVisible('#signals')&&!await page.isVisible('#chapters'));
+ await click('#showSignals');await click('#foldChapters');await wait(190);
  await checkControls();
  const size=await page.locator('#viewer').boundingBox();
  await click('#foldChapters');await wait(190);
@@ -52,7 +57,8 @@ try{
  assert.ok(!await page.isVisible('#signals'));
  const full=await page.locator('#viewer').boundingBox();
  assert.ok(full.width>size.width+270);
- await click('#expandDriver');
+ await click('#showSignals');
+ assert.ok(await page.isVisible('#signals'));
  await click('#foldParts');
  assert.equal(await page.getAttribute('#foldParts','aria-expanded'),'false');
  await click('#foldParts');await wait(350);
@@ -89,9 +95,11 @@ try{
  assert.equal(await active(),'Pause');assert.ok(+await value()>5.45);
  await part('arms');const start=+await value();
  await click('#expandDriver');await shot('large-arms');assert.ok(+await value()>start);
+ assert.ok(!await page.isVisible('#signals')&&!await page.isVisible('#foldParts'));
  assert.equal(await active(),'Pause');
  await click('#play');await click('#expandDriver');
- await part('orbit');await wait(670);await click('#present');
+ assert.ok(await page.isVisible('#signals')&&await page.isVisible('#foldParts'));
+ await part('orbit');await wait(670);await click('#toolsButton');await click('#present');
  await wait(2800);await checkControls();
  await click('#layerButton');await click('#toggle-seat');await click('#toggle-seat');await click('#layerButton');
  for(let i=0;i<8;i++){
@@ -110,9 +118,10 @@ try{
  assert.equal(await page.getAttribute('#autoCamera','aria-pressed'),'false');
  await click('#play');await part('torso');await click('#expandDriver');
  await shot('interactive-wide');
+ await click('#expandDriver');
  await click('#foldChapters');await click('#foldParts');await shot('interactive-folded');
  await click('#foldChapters');await click('#foldParts');
- await click('#expandDriver');await click('#leaveShow');await click('#home');
+ await click('#leaveShow');await click('#home');
  for(const [width,height] of [[1396,790],[1280,720],[1024,768],[768,1024],[390,844],[360,780],[844,390],[1920,1080],[3840,2160]]){
   await page.setViewportSize({width,height});await wait(220);
   await click('#home');await shot('layout-'+width);
@@ -127,7 +136,8 @@ try{
   if(width===390){
    await page.tap('[data-part="hands"]');assert.equal(await selected(),'hands');
    await page.tap('#expandDriver');await shot('touch-390');
-   await page.tap('#expandDriver');await page.tap('#present');await wait(300);await checkControls();
+   await page.tap('#expandDriver');await page.tap('#toolsButton');await page.tap('#present');
+   await wait(300);await checkControls();
    await page.tap('#leaveShow');
   }
  }

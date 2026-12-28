@@ -26,7 +26,7 @@ try{
  const ready=()=>page.waitForSelector('body[data-ready=yes]',{timeout:65000});
  await page.goto(base+'?coverage=dual&time=19.8',{timeout:65000});await ready();
  await shot('main');
- await click('#experimental');await shot('posture');
+ await click('#toolsButton');await click('#experimental');await shot('posture');
  assert.equal(await el('#experiments').getAttribute('data-page'),'posture');
  const tilt=()=>el('#exTilt').textContent();
  const before=await tilt();
@@ -58,7 +58,7 @@ try{
  await page.keyboard.press('Escape');await paint();
  assert.equal(await el('#time').inputValue(),'19.8');assert.ok(await el('#dualMonitor').isVisible());
  await shot('restore');assert.ok(await el('main > #viewer').isVisible());
- await click('#experimental');await click('#exReset');
+ await click('#toolsButton');await click('#experimental');await click('#exReset');
  for(const [width,height] of [[390,844],[320,690],[844,390],[1024,768],[1440,900]]){
   await page.setViewportSize({width,height});
   for(const p of ['posture','fit','driver','period','cameras','signals']){

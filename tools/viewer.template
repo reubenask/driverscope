@@ -77,13 +77,6 @@
    <button class="pill" id="viewButton" aria-expanded="false" aria-controls="viewMenu"><i data-icon="cube"></i><span>Orbit view</span><i data-icon="down"></i></button>
    <div class="menu" id="viewMenu" hidden></div>
   </div>
-  <div class="tool-box">
-   <button class="pill" id="layerButton" aria-expanded="false" aria-controls="layerMenu" title="Layers"><i data-icon="layers"></i><span>Layers</span><i data-icon="down"></i></button>
-   <div class="menu" id="layerMenu" hidden>
-    <label for="tracking" title="Show or hide tracking overlays (T)">Tracking overlays <kbd>T</kbd><input id="tracking" type="checkbox" checked></label>
-    <div id="layerOptions"></div><div class="opacity"><label for="opacity">Cockpit opacity <output id="alpha">32%</output></label><input id="opacity" type="range" min="0" max="100" value="32" step="1"></div>
-   </div>
-  </div>
   <button class="pill" id="spin" aria-label="Automatic 360 degree orbit" aria-pressed="false" title="Rotate continuously around the driver"><i data-icon="spin"></i><span>360°</span></button>
   <div class="tool-box" id="weatherBox">
    <button class="pill" id="weatherButton" title="Weather and lighting" aria-label="Weather and lighting" aria-expanded="false" aria-controls="weatherMenu"><i data-icon="weather"></i><span>Weather</span><i data-icon="down"></i></button>
@@ -102,7 +95,7 @@
     <button id="openWarnings" aria-haspopup="dialog"><span><i data-icon="alert"></i>Warning lab</span><i data-icon="right"></i></button>
    </section>
   </div>
-  <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="signals" aria-expanded="true" title="Enlarge the driver and hide signals (D)"><i data-icon="expand"></i><span>Expand driver</span></button>
+  <button class="pill" id="expandDriver" aria-label="Expand driver" aria-controls="viewer" aria-pressed="false" title="Enlarge the driver and hide side controls"><i data-icon="expand"></i><span>Expand driver</span></button>
   <div class="tool-box" id="gripBox">
    <button class="pill" id="gripButton" aria-label="Wheel contact controls" title="Choose hands on the wheel (H)" aria-expanded="false" aria-controls="gripMenu">
     <i data-icon="wheel"></i><span id="gripLabel">Both on</span><i data-icon="down"></i>
@@ -216,7 +209,8 @@
   <button id="coneToggle" aria-pressed="true"><i data-icon="cone"></i>Field of view</button>
   <button id="pointsToggle" aria-pressed="true"><i data-icon="focus"></i>Landmarks</button>
  </div>
- <aside id="signals">
+ <button id="showSignals" aria-label="Show driver signals" aria-controls="signals" aria-expanded="false" title="Show driver signals (D)"><i data-icon="pulse"></i><span>Driver signals</span><i data-icon="fold"></i></button>
+ <aside id="signals" hidden>
    <div class="signals-title"><h1>Driver signals</h1><button id="foldSignals" data-icon="panel" title="Collapse driver signals" aria-label="Collapse driver signals" aria-controls="signals"></button></div>
    <button class="eye-frame" id="eyeFrame" data-focus="eyes" title="Inspect eyes" aria-label="Inspect eyes"><canvas id="irises"></canvas></button>
    <div class="readouts">
@@ -263,6 +257,13 @@
   <button data-track="arms" aria-label="Arm tracking"><em class="joint"></em><span>Arm<span class="suffix"> tracking</span></span></button>
   <button data-track="legs" aria-label="Leg tracking"><em class="leg"></em><span>Leg<span class="suffix"> tracking</span></span></button>
   <button data-track="hands" aria-label="Wheel contact markers" hidden><em class="held"></em>On wheel <em class="free"></em>Off wheel</button>
+  <div class="tool-box" id="layerBox">
+   <button class="pill" id="layerButton" aria-label="Layers" aria-expanded="false" aria-controls="layerMenu" title="Tracking and scene layers"><i data-icon="settings"></i><span>Layers</span></button>
+   <div class="menu" id="layerMenu" hidden>
+    <label for="tracking" title="Show or hide tracking overlays (T)">Tracking overlays <kbd>T</kbd><input id="tracking" type="checkbox" checked></label>
+    <div id="layerOptions"></div><div class="opacity"><label for="opacity">Cockpit opacity <output id="alpha">32%</output></label><input id="opacity" type="range" min="0" max="100" value="32" step="1"></div>
+   </div>
+  </div>
  </div>
  <div id="loading"><div></div><span><span id="loadPhase" role="status">Preparing the driver…</span><span id="loadProgress" aria-hidden="true"></span></span></div>
 </main>
@@ -305,11 +306,12 @@
  <details><summary>Playback and keyboard shortcuts</summary>
   <p>Click the 3D view, then press <kbd>Space</kbd> to play or pause. With a button in focus, <kbd>Space</kbd> activates that button.</p>
   <p>Select the time beside Play for <b>Run history</b>. Click an event to inspect it. Play from standstill replays the same run. Restart begins a fresh drive. The CSV reconstructs this run up to the furthest time visited, including skipped intervals.</p>
-  <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select a scenario or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes. The arrow beside Repeat folds the scenario row.</p>
+  <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select the current scenario beside Repeat to open the full row. Choose a scene or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes.</p>
+  <p>Open <b>Tools</b> at the top right for labs, camera coverage, run history, CSV export, 4K presentation, the vehicle and help.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
   <p>Choose <b>Orbit view → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
-  <p>Open <b>Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
+  <p>Open <b>Tools → Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
   <p>Choose <b>Orbit view → Split view</b> or tap <b>Split</b> in full screen to see the wheel and road from between the driver’s eyes while watching the upper body and feet. The top camera follows the head. Tap <b>Driver’s eye</b> to switch to the forward road alone. Tap <b>Road only</b> to return.</p>
   <p>For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
@@ -318,7 +320,9 @@
   <p>Tap the arrow beside <b>Tracking</b> to choose lines and markers for the current view. When tracking is off, tap <b>Gaze</b> to see it alone or tap <b>Arms</b> and <b>Legs</b> to combine them. Use <b>Clear</b> to start over. The switch hides and restores your selection.</p>
   <p>Tap the scene to dismiss the picker, then tap to hide or show the controls. Drag to orbit and pinch to zoom. Tap the top-left exit icon or turn upright to return.</p>
   <p>Tap the DriverScope logo to open the home view and restart the simulation.</p>
-  <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use the <b>Inspect</b> icons while playing or paused. Press <kbd>R</kbd> to return to Orbit view or <kbd>D</kbd> to hide or show Driver signals.</p>
+  <p>Pinch or scroll to zoom. Choose <b>360°</b> for automatic rotation and drag to stop. Use <b>Inspect</b> on the left while playing or paused. Press <kbd>R</kbd> to return to Orbit view.</p>
+  <p>Open <b>Driver signals</b> on the right or press <kbd>D</kbd> to see live readings. <b>Expand driver</b> hides both side panels. <b>Restore view</b> brings them back as you left them.</p>
+  <p>The settings icon beside the tracking legend opens <b>Layers</b>. The icon stays available when tracking is off.</p>
   <p>Click a legend item to hide its line. Click again to restore it. Teal shows the gaze target, amber shows head direction and dashed yellow lines follow each leg. Toggle all marks under <b>Layers → Tracking overlays</b> or press <kbd>T</kbd>.</p>
  </details>
  <details><summary>Driving modes, eyes, hands and pedals</summary>
@@ -345,7 +349,7 @@
   <p>Press <kbd>P</kbd> to enter or exit presentation mode. <b>Auto camera</b> follows the scenario. Drag or select a body part to take control. <b>Save 4K PNG</b> captures the current frame.</p>
  </details>
  <details><summary>Labs and Experimental</summary>
-  <p>Open <b>Labs → Synthetic drivers</b> to replay a seeded simulation and export all 38 seconds as a CSV. Other labs explore camera coverage, control, comprehension, signal timing and weather.</p>
+  <p>Open <b>Tools → Labs → Synthetic drivers</b> to replay a seeded simulation and export all 38 seconds as a CSV. Other labs explore camera coverage, control, comprehension, signal timing and weather.</p>
   <p>Open <b>Experimental</b> with <kbd>E</kbd> to compare seat settings, adjust height and head support, inspect posture in 3D or explore a longer session. Press Escape to return.</p>
  </details>
  <p class="note">This simulation uses scripted motion. It does not access a camera, measure a real driver or establish regulatory compliance.</p>

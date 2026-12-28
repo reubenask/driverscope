@@ -85,8 +85,8 @@ async function capture(name,size=desktop,bottom=false){
 
 try{
  await page.goto(new URL('?example=transition',url).href,{timeout:90000});
- await el('body[data-ready=yes] #openLabs').waitFor({timeout:90000});
- await click('#openLabs');await click('[data-lab=environment]');
+ await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
+ await click('#toolsButton');await click('#openLabs');await click('[data-lab=environment]');
  await el('#labStudio[open] #environmentLab').waitFor();
  await click('.enGuide summary');await click('#envViews');
  await click('#env119');await inspect(119,'Day',119/30,4.1);
@@ -230,7 +230,7 @@ try{
  await click('.enInside summary');await click('#envEditCamera');
  await click('[data-side=A] .editLens');
  await el('#sensorFov').fill('68');await paint();
- await click('#openLabs');await click('.labTabs [data-lab=environment]');
+ await click('#openLabs.applying');await click('.labTabs [data-lab=environment]');
  assert.equal(await frame(),120);
  assert.equal(await text('.enFeed:first-child .enFov'),'68° FOV');
  await el('#envLens1').selectOption('Viewer1');await paint();

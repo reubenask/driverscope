@@ -13,6 +13,7 @@ try{
  const url=new URL(process.env.DRIVER_URL||pathToFileURL(process.cwd()+'/DriverScope.html'));
  url.search='?view=legs&time=30';
  await page.goto(url.href);await page.waitForSelector('[data-ready]',{timeout:90000});
+ await page.click('#showSignals');
  const wait=ms=>page.waitForTimeout(ms);
  const shot=async name=>{await page.mouse.move(5,24);await wait(220);await page.screenshot({path:folder+name+'.png'})};
  const visiblePart=()=>page.getAttribute('#partList [aria-pressed=true]','data-part');
@@ -58,7 +59,8 @@ try{
  await wait(150);
  assert.equal(await page.isDisabled('#toggle-arms'),true);
  assert.equal(await page.isDisabled('#toggle-belt'),false);
- assert.equal(await page.isVisible('.legend'),false);
+ assert.equal(await page.locator('.legend [data-track]:visible').count(),0);
+ assert.ok(await page.isVisible('.legend #layerButton'),'Layers remains reachable with tracking off');
  await shot('layers');
  await page.keyboard.press('t');await wait(150);
  assert.equal(await page.isChecked('#toggle-legs'),false);
@@ -84,6 +86,7 @@ try{
   await shot('size-'+width);
  }
  await page.setViewportSize({width:1440,height:900});await wait(350);
+ await page.click('#toolsButton');
  await page.click('#present');await wait(470);
  for(const [t,name] of [[30,'legs'],[31.5,'transfer']]){
   await time(t);

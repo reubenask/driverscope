@@ -13,6 +13,8 @@ try{
  await page.goto(process.env.DRIVER_URL||pathToFileURL(process.cwd()+'/DriverScope.html').href);
  await page.waitForSelector('[data-ready]',{timeout:90000});
  const click=s=>page.click(s);
+ await click('#showSignals');
+ await click('#foldChapters');
  const shot=async name=>{await page.mouse.move(12,18);await page.waitForTimeout(220);await page.screenshot({path:dir+'hands-'+name+'.png'})};
  const mode=async id=>{
   if(!await page.isVisible('#gripMenu'))await click('#gripButton');
@@ -64,7 +66,7 @@ try{
  await click('#play');
  await click('#chapters button:nth-child(3)');await hands(false,true);
  await click('#expandDriver');await page.keyboard.press('h');await mode('both');await hands(false,false);
- await click('#expandDriver');await click('#present');await mode('both');await hands(false,false);
+ await click('#expandDriver');await click('#toolsButton');await click('#present');await mode('both');await hands(false,false);
  await click('#closeGrip');
  const [snap]=await Promise.all([page.waitForEvent('download'),click('#snapshot')]);
  const png=readFileSync(await snap.path());

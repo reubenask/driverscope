@@ -9,6 +9,7 @@ import {runReview} from './run-review.js';
 import {orbitAlerts} from './orbit-alerts.js';
 import {speedLabel} from './orbit-stop.js';
 import {phoneFocus} from './phone-focus.js';
+import {installHomeTools} from './home-tools.js';
 import {modes,systemControls} from './interaction-study.js';
 import {initialEnvironment} from './environment-clock.js';
 import {stamp} from './weather-session.js';
@@ -79,14 +80,13 @@ let experiments,suite,weather;
 const environment=initialEnvironment({demo:new URLSearchParams(location.search).get('example')==='transition'});
 let handPreview=false;
 let showing=false,automatic=false,manualAngle=false,exporting=false,liveScale=1;
-let coverage=null,lab=null,wasSolo=false;
+let coverage=null,lab=null;
+let signalsOpen=new URLSearchParams(location.search).get('signals')==='on',expandedDriver=false;
 function coverageMode(on){
  if(!stage||on===!!coverage)return;
  closeMenus();
  if(on){
   direct(false);handPreview=false;
-  wasSolo=document.body.classList.contains('solo');
-  if(wasSolo)togglePanel();
   lab??=createCoverage(stage,()=>{dirty=true},()=>{spin(false);direct(false);stage.zoom(1)},()=>{doResize=true});
   coverage=lab;coverage.invalidate();
  }else{
@@ -97,9 +97,11 @@ function coverageMode(on){
  document.body.classList.toggle('covering',on);
  $('coverageToggle').setAttribute('aria-pressed',String(on));
  $('coverage').hidden=$('coverageTools').hidden=!on;
- $('signals').hidden=on;
- if(!on&&wasSolo)togglePanel();
- if(!on)$('coverageToggle').focus({preventScroll:true});
+ // Coverage replaces the legend but still uses the seat and opacity controls.
+ if(on)$('spin').before($('layerBox'));
+ else legend.append($('layerBox'));
+ layoutPanels();
+ if(!on)$('toolsButton').focus({preventScroll:true});
  resize();
 }
 $('coverageToggle').onclick=()=>coverageMode(!coverage);
@@ -119,7 +121,7 @@ function presentation(enabled){
  document.body.classList.toggle('show',showing);
  $('projectionTools').hidden=!showing;
  if(showing&&exporting)output.begin();
- if(!showing)$('present').focus({preventScroll:true});
+ if(!showing)$('toolsButton').focus({preventScroll:true});
  resize();
 }
 $('present').onclick=()=>presentation(true);
@@ -296,7 +298,7 @@ const shortTimeline=matchMedia('(max-height:599px) and (orientation:landscape), 
 const timelineFolds=new Map();
 const timelineKey=()=>[!!weather?.session.active,shortTimeline.matches].join('/');
 function layoutTimeline(){
- foldChapters(timelineFolds.get(timelineKey())??(shortTimeline.matches&&!weather.session.active));
+ foldChapters(timelineFolds.get(timelineKey())??!weather.session.active);
 }
 $('foldChapters').onclick=()=>{
  foldChapters(!$('chapters').hidden);
@@ -318,7 +320,8 @@ chapters.forEach(([name,t,key],i)=>{
 });
 const focusMenus=['body','support','lines','alert'];
 const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
-const menuIds=['view','layer','grip','weather',...focusMenus];
+const menuIds=['tools','view','layer','grip','weather',...focusMenus];
+installHomeTools({closeMenus});
 function closeMenus(){
  if(openFocusMenu())dirty=true;
  for(const t of menuIds){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
@@ -327,8 +330,12 @@ for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
  if(focusMenus.includes(t))dirty=true;
  if(open&&t==='weather')weather?.refresh();
+ if(open&&t==='layer')placeLayers();
 };
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focusControls>div'))closeMenus()});
+document.addEventListener('pointerdown',e=>{
+ const open=menuIds.find(id=>!$(id+'Menu').hidden);
+ if(open&&!$(open+'Button').contains(e.target)&&!$(open+'Menu').contains(e.target))closeMenus();
+});
 function chapterName(i){
  const [name,,id]=chapters[i];
  if(id==='closed'&&support.mode!==modes[0])return 'Mirror recheck';
@@ -449,18 +456,34 @@ function placeLegend(){
  if(dockLegend.matches)document.querySelector('footer').prepend(legend);
  else $('stopPanel').after(legend);
 }
+// The legend can live in the scene or the landscape phone footer. Anchor
+// the settings panel to its button even when the visible lines change.
+function placeLayers(){
+ const menu=$('layerMenu');
+ if(menu.hidden||coverage)return;
+ const rect=legend.getBoundingClientRect();
+ const zoom=document.body.getBoundingClientRect().width/document.body.clientWidth;
+ const spaceAbove=rect.top/zoom-16,spaceBelow=(innerHeight-rect.bottom)/zoom-16;
+ const above=spaceAbove>=spaceBelow;
+ menu.style.setProperty('--room',Math.floor(Math.max(spaceAbove,spaceBelow))+'px');
+ const left=innerWidth>=980&&!dockLegend.matches?rect.left/zoom:rect.right/zoom-menu.offsetWidth;
+ menu.style.setProperty('--left',Math.max(8,Math.min(innerWidth/zoom-menu.offsetWidth-8,left))+'px');
+ menu.style.setProperty('--top',(above?rect.top/zoom-8-menu.offsetHeight:rect.bottom/zoom+8)+'px');
+}
 dockLegend.addEventListener('change',placeLegend);
 placeLegend();
 function syncLegend(){
  const available=trackingForView(currentView);
- legend.hidden=!$('tracking').checked;
+ const on=$('tracking').checked;
+ legend.classList.toggle('tracking-off',!on);
  for(const button of legendButtons){
   const key=button.dataset.track;
-  button.hidden=!available[key];
+  button.hidden=!on||!available[key];
   button.setAttribute('aria-pressed',layers[key]);
   const name=button.getAttribute('aria-label')||button.textContent;
   button.title=(layers[key]?'Hide ':'Show ')+name.toLowerCase();
  }
+ placeLayers();
 }
 // Use the same checkboxes as Layers so the master switch remembers the selection.
 for(const button of legendButtons){
@@ -506,7 +529,10 @@ for(const [id,name,key] of parts){
  const b=document.createElement('button');
  b.innerHTML=icon(key)+'<span>'+name+'</span>';
  b.title=name;b.dataset.part=id;b.setAttribute('aria-label',name);
- b.onclick=()=>view(id);
+ b.onclick=()=>{
+  view(id);
+  if(phoneView.matches&&!coverage)foldParts(true);
+ };
  $('partList').append(b);
 }
 // Use the Inspect cameras so a switch changes only the framing, never the clock.
@@ -538,22 +564,41 @@ function foldParts(fold){
 compact.addEventListener('change',()=>foldParts(compact.matches));
 foldParts(compact.matches);
 $('foldParts').onclick=()=>foldParts(!document.body.classList.contains('folded'));
+// Folding the instruments and expanding the scene are independent choices.
+// Coverage temporarily owns the right rail without changing either choice.
+function layoutPanels(){
+ const expanded=expandedDriver&&!coverage;
+ const visible=signalsOpen&&!expanded&&!coverage;
+ document.body.classList.toggle('solo',!coverage&&!visible);
+ document.body.classList.toggle('driver-expanded',expanded);
+ $('signals').hidden=!visible;
+ $('showSignals').hidden=!!coverage||visible||expanded;
+ $('showSignals').setAttribute('aria-expanded',visible);
+ const button=$('expandDriver');
+ button.setAttribute('aria-pressed',expanded);
+ const title=expanded?'Restore view':'Expand driver';
+ button.querySelector('span').textContent=title;
+ button.setAttribute('aria-label',title);
+ button.querySelector('i').innerHTML=icon(expanded?'shrink':'expand');
+ button.title=expanded?'Restore previous panels':'Enlarge the driver and hide side controls';
+}
+layoutPanels();
 function togglePanel(){
  if(!stage)return;
  if(coverage){coverageMode(false);return}
- const solo=document.body.classList.toggle('solo');
- $('signals').hidden=solo;
- const button=$('expandDriver');
- button.setAttribute('aria-expanded',!solo);
- const title=solo?'Show signals':'Expand driver';
- button.querySelector('span').textContent=title;
- button.setAttribute('aria-label',title);
- button.querySelector('i').innerHTML=icon(solo?'panel':'expand');
- button.title=title+' (D)';
+ signalsOpen=$('signals').hidden;
+ expandedDriver=false;
  closeMenus();
- resize();
+ layoutPanels();doResize=true;
+ $(signalsOpen?'foldSignals':'showSignals').focus({preventScroll:true});
 }
-$('expandDriver').onclick=$('foldSignals').onclick=togglePanel;
+$('showSignals').onclick=$('foldSignals').onclick=togglePanel;
+$('expandDriver').onclick=()=>{
+ if(!stage||coverage)return;
+ closeMenus();
+ expandedDriver=!expandedDriver;
+ layoutPanels();doResize=true;
+};
 Object.keys(layers).forEach((key,i)=>{
  let label=document.createElement('label');label.textContent=layerNames[i];let check=document.createElement('input');check.type='checkbox';check.checked=true;
  check.onchange=()=>{layers[key]=check.checked;syncLegend();coverage?.invalidate();dirty=true};check.id='toggle-'+key;
@@ -603,13 +648,14 @@ window.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
  if(e.key==='Escape'){
   if(menuIds.some(id=>!$(id+'Menu').hidden)){
-   const open=openFocusMenu();
+   const open=menuIds.find(id=>!$(id+'Menu').hidden);
    if(open)$(open+'Button').focus({preventScroll:true});
    closeMenus();
   }
   else if(coverage?.expanded)coverage.expand(false);
   else if(coverage)coverageMode(false);
   else if(showing)presentation(false);
+  else if(expandedDriver)$('expandDriver').click();
   return;
  }
  if(e.key.toLowerCase()==='c'&&!e.repeat){e.preventDefault();coverageMode(!coverage);return}
@@ -717,12 +763,13 @@ function resize(capture=false){
   liveScale=showing?Math.min(3840/canvas.clientWidth,2160/canvas.clientHeight):Math.min(devicePixelRatio*zoom,4);
   const phone=focusPlayer.active||(phoneView.matches&&!coverage&&!showing);
   // The tighter full-body framing already fills the height on phones.
-  const expanded=focusPlayer.active||(!coverage&&$('signals').hidden);
+  const expanded=focusPlayer.active||(!coverage&&expandedDriver);
   stage.camera.zoom=expanded?(phone&&currentView==='orbit'?1.035:1.13):1;
   stage.resize({scale:liveScale,top:v.offsetTop,capture,phone});
   measureEye();
  }
  dirty=true;doResize=false;
+ placeLayers();
 }
 function measureEye(){
  if(exporting)return;
@@ -853,9 +900,6 @@ async function run(){
  const orbitParams=new URLSearchParams(params);
  if(params.get('lab')==='environment'&&params.get('drive')==='continuous')orbitParams.delete('event');
  weather.initialize(orbitParams);
- const shortScreen=matchMedia('(max-height:599px)').matches;
- const startExpanded=shortScreen&&(weather.session.active||matchMedia('(orientation:portrait)').matches);
- if(params.get('signals')==='off'||startExpanded)togglePanel();
  layoutTimeline();
  shortTimeline.addEventListener('change',layoutTimeline);
  if(params.has('weather')&&$('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);

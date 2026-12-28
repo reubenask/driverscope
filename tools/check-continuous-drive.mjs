@@ -52,6 +52,8 @@ async function fit(width,height){
 try{
  await open('?weather=Day');
  assert.equal(await el('#time').getAttribute('max'),'38');
+ await click('showSignals');
+ await click('foldChapters');
  for(const minutes of [1,5,10,17,30]){
   await menu();
   await select('wxDuration',minutes);
@@ -85,6 +87,7 @@ try{
  await click('foldChapters');assert.equal(await el('#driveBar').isVisible(),false);
  await click('foldChapters');assert.ok(await el('#driveBar').isVisible());
  await seek(1786);
+ await click('toolsButton');
  await click('present');
  if(await el('#autoCamera').getAttribute('aria-pressed')!=='true')await click('autoCamera');
  await shot('late-camera');
@@ -105,6 +108,7 @@ try{
  const base=Number(await text('driveSpeed'));
  await click('driveCompare');
  assert.ok(Math.abs(Number(await text('driveSpeed'))-base+10)<.01);
+ await click('toolsButton');
  await click('coverageToggle');await el('[data-mount=dual]').click();await paint();
  await seek(165);await shot('dual');
  await click('spin');await click('play');

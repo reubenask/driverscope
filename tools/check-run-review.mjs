@@ -25,6 +25,7 @@ try{
  await p.goto(target.href,{timeout:90000});await phase('stopped');
  await shot('stop');
  assert.equal(await el('#time').getAttribute('max'),'30');
+ await tap('#toolsButton');
  await tap('#present');
  assert.equal(await el('body').getAttribute('data-view'),'torso');
  await shot('4k');
@@ -38,7 +39,7 @@ try{
  assert.equal(await el('#right').textContent(),'Off wheel');
  assert.equal(await el('#orbitWarning').getAttribute('data-hazards'),'on');
  await shot('rewind');
- await tap('#runHistory');await shot('history');
+ await tap('#toolsButton');await tap('#toolsReview');await shot('history');
  const first=await csv('#runCSV');
  assert.ok(first.includes('Emergency braking')&&first.includes('Standstill · Brake hold'));
  await tap('#runEvents [data-event=request]');await phase('request');
@@ -68,6 +69,8 @@ try{
  for(const [width,height] of [[844,390],[568,320],[390,844],[320,690]]){
   await p.setViewportSize({width,height});await paint();
   if(width<height){
+   if(await el('#signals').isHidden())await tap('#showSignals');
+   assert.ok(await el('#signals').isVisible());
    for(const t of [2,4]){
     await seek(t);
     assert.ok(await el('#signals').evaluate(s=>s.scrollHeight<=s.clientHeight+1),
@@ -87,7 +90,7 @@ try{
   assert.ok(await el('#runReview').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
   await tap('#reviewClose');
  }
- await tap('#openLabs');await tap('[data-lab=interaction]');
+ await tap('#toolsButton');await tap('#openLabs');await tap('[data-lab=interaction]');
  await tap('#authorityPlay');await p.waitForFunction(()=>document.getElementById('authorityScrub').valueAsNumber>.2);
  await tap('[data-mode="Pedal Support"]');await tap('#authorityPlay');
  const ax=await csv('#exportInteraction');

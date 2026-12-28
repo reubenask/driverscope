@@ -164,9 +164,11 @@ try{
  await choose(3);
  assert.equal(await el('#gaze').textContent(),'Rearview mirror');
  assert.equal(await el('#closedChapter').textContent(),'Mirror recheck');
+ await click(el('#showSignals'));assert.ok(await el('#signals').isVisible());
  await click(el('#expandDriver'));await choose(2);await pose(2);
  assert.ok(await el('#signals').isHidden());
  // The two views share a mode without overwriting each other's clocks.
+ await click(el('#toolsButton'));
  await click(el('#openLabs'));await click(el('.labTabs [data-lab=interaction]'));
  assert.equal(await el('[data-mode="Pedal Support"]').getAttribute('aria-pressed'),'true');
  await click(el('[data-mode="Combined Support"]'));await click(el('#labClose'));
