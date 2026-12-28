@@ -21,17 +21,21 @@ export function gripControl(){
  function select(next,from,start,duration=720){
   if(next!=='timeline'&&!grips[next])throw Error('Unknown wheel contact mode');
   mode=next;
-  blend={from,start,duration};
+  // When swapping hands, re-establish contact before lifting the other.
+  // Otherwise the interpolation itself manufactures a two-hand lapse.
+  const swap=(next==='left'&&gripId(from)==='right')||(next==='right'&&gripId(from)==='left');
+  blend={from,start,duration,swap};
  }
  function apply(s,now){
   const target=mode==='timeline'?s:grips[mode];
-  let k=1;
+  let t=1;
   if(blend){
-   const t=blend.duration?Math.max(0,Math.min(1,(now-blend.start)/blend.duration)):1;
-   k=t*t*(3-2*t);
+   t=blend.duration?Math.max(0,Math.min(1,(now-blend.start)/blend.duration)):1;
    if(t===1)blend=null;
   }
   for(const key of ['leftRelease','rightRelease']){
+   const u=blend?.swap?Math.max(0,Math.min(1,2*t-target[key])):t;
+   const k=u*u*(3-2*u);
    s[key]=blend?blend.from[key]+(target[key]-blend.from[key])*k:target[key];
   }
   // When neither hand drives the rim, ease it back to centre after release.

@@ -1,4 +1,4 @@
-import {gripControl,gripId,grips} from './grip.js';
+import {gripControl,gripId,grips,handOff} from './grip.js';
 import {orbitSupport} from './orbit-support.js';
 import {engagementMonitor,inDriveThresholds,lapseMotion} from './orbit-monitor.js';
 import {emergencyStop} from './orbit-stop.js';
@@ -50,6 +50,15 @@ function cursor(config,commands,emit){
   if(stop)stop.apply(frame);
   return frame;
  }
+ // The warning shortcut, hand cards and wheel picker all write to one
+ // contact track. A cue cannot silently override the next hand choice.
+ function contact(id,t,instant){
+  grip.select(id,pose(t).signals,t*1000,instant?0:720);
+  watchUntil=t+1;
+ }
+ function held(trigger){
+  return trigger==='hands'?grip.mode==='both':motion.gaze.held;
+ }
  function apply(c){
   const {t,type,value,instant}=c;
   if(type==='mode'){
@@ -57,7 +66,7 @@ function cursor(config,commands,emit){
    if(warning&&!stop&&![modes[1],modes[3]].includes(value))emit(t,'cancel','Monitoring ended by mode change');
    mode(value,t,instant);emit(t,type,value);
   }else if(type==='grip'){
-   grip.select(value,pose(t).signals,t*1000,instant?0:720);
+   contact(value,t,instant);
    emit(t,type,grips[value]?.name??'Follow scripted grip');
   }else if(type==='delay'){
    delay=value;emit(t,type,'Hands reminder · '+value+' s');
@@ -74,12 +83,15 @@ function cursor(config,commands,emit){
    emit(t,type,timing?'Warnings · '+timing.join(' / ')+' s':'Default warning times');
   }else if(type==='respond'){
    emit(t,type,value?'Takeover requested':'Response pressed');
+   if(grip.mode==='both'||value)contact('on',t,instant);
    motion.clear(t,instant);
    if(value)taking=instant?t:round(t+.8);
    else if(instant&&warning?.phase!=='direct'){clear(t);emit(t,'recovered','Return confirmed')}
    watchUntil=t+1;
   }else{
-   motion[type].set(value,t,instant);watchUntil=t+1;
+   if(type==='hands')contact(value?'both':'on',t,instant);
+   else motion.gaze.set(value,t,instant);
+   watchUntil=t+1;
    emit(t,'input',value?triggerLabel(type)+' requested':type==='hands'?'Return hands requested':'Return gaze requested');
   }
  }
@@ -107,7 +119,7 @@ function cursor(config,commands,emit){
    phase=null;return;
   }
   const key=warning.trigger+warning.phase;
-  if(phase!==key&&(warning.elapsed>=.8||motion[warning.trigger].held||phase)){
+  if(phase!==key&&(warning.elapsed>=.8||held(warning.trigger)||phase)){
    phase=key;
    emit(t,warning.phase,labels[warning.phase]+' · '+triggerLabel(warning.trigger),warning.trigger);
   }
@@ -120,7 +132,7 @@ function cursor(config,commands,emit){
   while(true){
    const next=commands[pos]?.t??Infinity;
    const watching=(!stop&&warnings&&support.machine.steeringActive&&
-    (motion.hands.held||motion.gaze.held||warning||grid/monitorHz<=watchUntil));
+    (held('hands')||motion.gaze.held||warning||grid/monitorHz<=watchUntil));
    if(!watching)grid=Math.max(grid,Math.floor(Math.min(target,next,taking??Infinity)*monitorHz));
    const deadline=watching&&warning?warning.nextAt:Infinity;
    const at=Math.min(grid/monitorHz,next,taking??Infinity,deadline);
@@ -145,7 +157,7 @@ function cursor(config,commands,emit){
   const s=frame.signals;
   s.warningPhase=stop?(s.speed?'braking':'stopped'):warning?.phase??'';
   s.warningTrigger=trigger??warning?.trigger??'';
-  return {...frame,warning,stop,taking,delay,warnings,timing,grip:grip.mode,hands:motion.hands.held,gaze:motion.gaze.held};
+  return {...frame,warning,stop,taking,delay,warnings,timing,grip:grip.mode,hands:held('hands'),gaze:motion.gaze.held};
  }
  return {read};
 }
@@ -196,7 +208,8 @@ export function driveJournal(){
  function csv(){
   const columns=['source','scenario','monitor_hz','time_s','events','mode','steering_owner','pedal_owner','warning_trigger','warning_stage','hazards_active','brake_hold','speed_kmh','stop_travel_m','steering_deg','throttle_pct','brake_pct','physical_throttle_pct','physical_brake_pct','wheel_contact','right_foot','gaze','eyes','head_yaw_deg','head_pitch_deg','hands_reminder_s','weather'];
   columns.push('warnings_enabled','warning_timing','hands_urgent_s','hands_takeover_s','hands_braking_s',
-   'gaze_reminder_s','gaze_urgent_s','gaze_takeover_s','gaze_braking_s');
+   'gaze_reminder_s','gaze_urgent_s','gaze_takeover_s','gaze_braking_s',
+   'left_on_wheel','right_on_wheel','left_release_pct','right_release_pct');
   // Match events at the precision written to the file. Retain the original
   // instant for reconstruction, including the exact brake-hold endpoint.
   const rows=[columns.join(',')],ticks=new Map([[0,0]]);
@@ -221,7 +234,8 @@ export function driveJournal(){
     num(s.throttle*100),num(s.brake*100),num(p.throttle*100),num(p.brake*100),gripId(s),
     s.feet.right.state,s.zone,s.eyeState,num(s.yaw*180/Math.PI),num(s.pitch*180/Math.PI),hands.first,s.driveWeather??'',
     warnings,timing?'custom':'default',hands.escalation,num(hands.direct),hands.intervention,
-    gaze.first,gaze.escalation,gaze.direct,gaze.intervention].map(quote).join(','));
+    gaze.first,gaze.escalation,gaze.direct,gaze.intervention,
+    !handOff(s,'left'),!handOff(s,'right'),num(s.leftRelease*100),num(s.rightRelease*100)].map(quote).join(','));
   }
   return rows.join('\r\n')+'\r\n';
  }

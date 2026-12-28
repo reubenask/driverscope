@@ -105,9 +105,8 @@ async function check(width,height,mobile){
 
   for(const mode of ['Steering Support','Combined Support','Pedal Support','Manual']){
    await activate('#supportButton');await activate('#supportMenu [data-support="'+mode+'"]');
-   const auto=mode==='Steering Support'||mode==='Combined Support';
-   await reachable(main.filter(s=>!auto||s!=='#gripButton'));
-   assert.equal(await el('#gripButton').isHidden(),auto,'Wrong grip visibility in '+mode);
+   await reachable(main);
+   assert.ok(await el('#gripButton').isEnabled(),'Wheel contact unavailable in '+mode);
    assert.equal(await el('#supportMenu [aria-pressed=true]').getAttribute('data-support'),mode);
    const drive=await el('#supportButton').boundingBox(),alert=await el('#alertButton').boundingBox();
    const gap=alert.x-(drive.x+drive.width);

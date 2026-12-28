@@ -26,6 +26,8 @@ time_s,steering_deg,left_release_pct,right_release_pct,accelerator_pct,brake_pct
 
 Use the columns in this order on one elapsed-time clock. Start at 0 s, increase strictly and leave no gaps longer than 0.25 s. Use 2–50,000 rows, at most 30 minutes and 4 MiB. Wheel rotation is −10° to +10°, positive right. Speed is 0–300 km/h. Each hand moves from 0% on the rim to 100% in the lap. This manual example requires a centered wheel while both hands are off. Each pedal travels 0–100%. The right foot moves from 0% at the accelerator to 100% at the brake. Both pedals must be released at both ends of each transfer step.
 
+[Watch three right-hand releases](https://reubenask.github.io/driverscope/?replay=one-hand&view=torso&time=2) or import the [one-hand example](examples/synthetic-one-hand.csv). The optional ninth column `steering_owner` takes `driver` or `system` at each capture. Eight-column files assume driver steering. The value holds until the next sample. System steering keeps a resting hand steady and allows the wheel to turn with both hands off. In both formats, the driver operates the pedals. Steering authority is independent of hand position. The run history export contains additional diagnostic columns and has a different format.
+
 The player interpolates the supplied values linearly. One clock drives every camera, the controls and the readings. The model calculates joint positions and foot lift, keeps the left foot on its rest and simulates head motion, gaze and blinks. Mode and warning controls are suspended during replay. **Signal sync** retains its separate format for independent streams and can also open a complete drive CSV in this player. No live hardware, measured joint tracking or warning validation is involved.
 
 ## Review a drive
@@ -134,13 +136,15 @@ These are estimates of geometric visibility. The test checks the camera projecti
 
 ## Change wheel contact
 
-In **Steering Support** and **Combined Support**, the wheel turns beneath both hands. The wrists and fingers stay in place relative to the cabin as the driver looks around. The simulation assigns no steering command to the driver in these modes. A released hand returns to the wheel when support starts. This illustrates sliding contact without modeling grip force or friction. An animation cannot establish compliance with [UN Regulation No. 171](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22).
+In **Steering Support** and **Combined Support**, the wheel turns beneath the hands resting on it. Both start on the wheel by default. [Try one hand off in Combined Support](https://reubenask.github.io/driverscope/?mode=Combined%20Support&hands=right&view=torso&time=1.62). The supporting hand stays steady in the cabin. The system keeps steering even when both hands are released. Sliding contact is illustrative and does not model force or friction.
 
 In **Manual** or **Pedal Support**, select **Hand off** for the demonstration. From the default view the camera moves above the driver so you can see both hands and the rim. To keep your own angle, rotate or choose a view first.
 
-While the driver steers, press **H** or click the wheel icon to choose **Both on**, **Left off**, **Right off** or **Both off**. The two hand cards in Driver signals also work as independent switches. A teal marker follows a grip, and an amber marker follows an open hand. Left and right refer to the driver.
+In every mode, press **H** or click the wheel icon to choose **Both on**, **Left off**, **Right off** or **Both off**. This works in the full-screen split view too. The two hand cards in Driver signals also work as independent switches. A teal marker follows a grip, and an amber marker follows an open hand. Left and right refer to the driver. When changing from one hand to the other, the returning hand reaches the rim first.
 
-Your choice persists during playback, camera changes, scrubbing and braking. Select **Follow timeline** to restore the original right-hand example between 20 and 25 seconds. Changing the hands while paused animates only the reach and keeps the scenario clock fixed. Switching from driver steering to system steering ends a **Both off** exercise so a later handover can resume normal steering. You can also reselect **Manual** to resume the scripted grip.
+Single-hand choices persist through mode changes. **Follow timeline** restores the original right-hand example between 20 and 25 seconds while the driver steers, or both hands on the rim while the system steers. Returning control to the driver ends a **Both off** exercise. Changing contact while paused keeps the simulation clock fixed. Scrubbing restores the choices recorded at that time.
+
+**This run CSV** includes independent `left_on_wheel` and `right_on_wheel` flags plus `left_release_pct` and `right_release_pct` for the animation. Release above 12% counts as off in this model. That threshold describes a pose, not a sensor measurement. For later hardware studies, keep separate timestamps, per-hand validity and steering authority. Missing readings must remain unknown. The current drive importer requires complete rows.
 
 ## Driver warnings
 
@@ -148,7 +152,9 @@ Your choice persists during playback, camera changes, scrubbing and braking. Sel
 
 Open the current mode beside **Warnings** and select **Steering Support** or **Combined Support**. Open **Warnings** beside it to switch monitoring on or off. With Manual or Pedal Support, monitoring stays on standby. The switch and timing preferences follow the simulation clock. The review CSV includes the setting and each warning deadline. Switching off ends monitoring without moving the driver's hands or eyes. Switching it back on starts a new timer for any continuing lapse. A stop already underway always finishes.
 
-Choose **Both hands off** or **Look away** to try a warning. Use the main Play button if paused. An ordinary mirror check, blink or one-handed release does not trigger a warning. Hands and gaze use independent timers. The most urgent current warning sounds, and the earliest unresolved braking deadline wins. The two small icons beside the switch control the chime and pulsing lights.
+Choose **Left off** or **Right off** in Warnings to simulate one-handed contact, then **Both hands off** or **Look away** to try a warning. Use the main Play button if paused. An ordinary mirror check, blink or single hand release does not trigger a warning. The hands timer starts only after both hands leave the wheel. Returning either hand clears the hands reminder before the takeover stage. Gaze runs independently. The most urgent current warning sounds, and the earliest unresolved braking deadline wins. The two small icons beside the switch control the chime and pulsing lights.
+
+This zero-contact rule is a simulation choice. [UN R171, 01 series, §§5.5.4.2.3–6](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22) describes driver disengagement and example warning symbols. The symbols do not establish mandatory grip positions. The demonstration cannot establish regulatory compliance.
 
 Choose three increasing times between 1 and 30 seconds before a lapse. All three are measured from confirmed hands-off or gaze loss. The simulation defaults to a reminder at 3 s, an urgent warning at 5 s and a request to take steering at 10 s. **Respond** restores attention and contact. After the third warning, use **Take over** to resume steering. With no response, simulated braking starts five seconds after the third warning. These are adjustable demonstration settings. They do not establish a regulatory requirement.
 

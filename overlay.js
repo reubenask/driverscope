@@ -98,7 +98,7 @@ function arrow(c,a,b,col,width,dash=[]){
 // Full-screen captions share the canvas coordinates of the phone controls.
 // Drop an obstructed caption rather than drawing a detached leader line.
 function behindControls(x,y,width,height){
- for(const button of document.querySelectorAll('#focusControls:not([hidden]) > :not([hidden]), #focusControls section:not([hidden]), #focusControls #alertButton')){
+ for(const button of document.querySelectorAll('#focusControls:not([hidden]) > :not([hidden]), #focusControls section:not([hidden]), #focusControls :is(#alertButton,#gripButton)')){
   const r=button.getBoundingClientRect();
   if(x+width>r.left-4&&x<r.right+4&&y+height>r.top-4&&y<r.bottom+4)return true;
  }

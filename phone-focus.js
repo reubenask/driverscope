@@ -91,7 +91,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
   controls.hidden=!on;
   if(on){
    refreshLines();
-   for(const id of ['play','spin','supportBox']){
+   for(const id of ['play','spin','supportBox','gripBox']){
     const node=get(id),slot=document.createComment(id);
     node.before(slot);
     moved.push({node,slot});
@@ -99,7 +99,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
    }
    // The live alert control travels with Driving mode. The warning itself
    // stays on the scene even if the viewer taps to hide the controls.
-   get('supportBox').append(get('alertBox'));
+   get('supportBox').append(get('alertBox'),get('gripBox'));
    viewer.removeAttribute('title');
    delete viewer.dataset.hit;
    viewer.setAttribute('aria-label','Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.');

@@ -163,6 +163,7 @@ function resetJournal(legacyExample=false){
  alerts.reset();lastState=null;refreshTimeline();
 }
 function freshDrive(run){
+ if(grip.mode==='both'&&support.machine.steeringActive)selectGrip('timeline',true,false);
  closeMenus();singleStop=false;resetJournal();setTime(0);playing=run;syncPlay();
 }
 function setTime(t,advancing=false){
@@ -205,7 +206,7 @@ function choose(i){
  if(singleStop&&currentView==='pedals'&&!automatic)view('orbit');
  singleStop=false;
  setTime(chapters[dest][3]);
- if(chapters[dest][2]==='hand'&&!support.machine.steeringActive){
+ if(chapters[dest][2]==='hand'){
   if(!automatic&&!manualAngle&&!coverage){view('hands');handPreview=true}
   if(!coverage?.expanded)$('gripButton').click();
  }
@@ -329,9 +330,9 @@ chapters.forEach(([name,t,key],i)=>{
  $('chapters').append(b);
  if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
 });
-const focusMenus=['body','support','lines','alert'];
+const focusMenus=['body','support','lines','alert','grip'];
 const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
-const menuIds=['tools','view','layer','grip','weather',...focusMenus];
+const menuIds=['tools','view','layer','weather',...focusMenus];
 installHomeTools({closeMenus});
 // Preserve the entire current drive (including future history after a seek).
 // The CSV has its own clock and cannot append commands to the original run.
@@ -392,7 +393,7 @@ document.addEventListener('pointerdown',e=>{
 function chapterName(i){
  const [name,,id]=chapters[i];
  if(id==='closed'&&support.mode!==modes[0])return 'Mirror recheck';
- if(id==='hand'&&support.machine.steeringActive)return 'Hands on wheel';
+ if(id==='hand'&&support.machine.steeringActive)return 'Wheel contact';
  return name;
 }
 function setSupport(mode,immediate,record=true){
@@ -408,12 +409,9 @@ function setSupport(mode,immediate,record=true){
  for(const b of $('supportMenu').querySelectorAll('[data-support]')){
   b.setAttribute('aria-pressed',String(mode===b.dataset.support));
  }
- // A hands preset in a shared URL can open this menu before mode selection.
- if(steeringActive&&!$('gripMenu').hidden)closeMenus();
  alerts.mode(steeringActive);
- $('gripButton').disabled=steeringActive;
- $('gripButton').classList.toggle('manual',!steeringActive&&grip.mode!=='timeline');
- for(const b of handCards)b.disabled=steeringActive;
+ $('gripButton').classList.toggle('manual',grip.mode!=='timeline');
+ for(const b of handCards)b.disabled=!!twin;
  // Keep chapter labels and direct jumps consistent with the displayed pose.
  chapters.forEach(([,,id],i)=>{
   if(id!=='closed'&&id!=='hand')return;
@@ -429,11 +427,10 @@ function setSupport(mode,immediate,record=true){
 for(const b of $('supportMenu').querySelectorAll('[data-support]'))b.onclick=()=>{
  const mode=b.dataset.support;
  const parked=time>=span()||lastState?.speed===0;
- // End an explicit both-off exercise when handing the wheel to support,
- // or reselecting Manual to drive again. Never let a suspended exercise
- // silently centre the rim when control comes back to the driver.
- if(grip.mode==='both'&&(parked||!support.machine.steeringActive&&
-    (systemControls(mode).steeringActive||mode===modes[0])))selectGrip('timeline',parked||!playing);
+ // A handover to driver steering ends a two-hand release. A single
+ // release persists independently of either axis of control.
+ if(grip.mode==='both'&&(parked||!systemControls(mode).steeringActive))
+  selectGrip('on',parked||!playing);
  setSupport(mode,!playing||matchMedia('(prefers-reduced-motion: reduce)').matches);
  nextDriveMode=parked?mode:null;
  closeMenus();$('supportButton').focus({preventScroll:true});
@@ -475,8 +472,8 @@ function updateGrip(s){
  const name=gripName(s);
  text('gripLabel',name);
  $('gripButton').classList.toggle('released',gripId(s)!=='on');
- const lock=twin?'Hand contact follows the drive CSV.':s.systemSteering?'Choose Warnings to simulate a lapse. Individual hand controls are available in Manual or Pedal Support.':'';
- $('gripButton').title=lock||name+' · '+(grip.mode==='timeline'?'Following timeline':'Manual')+' · Choose wheel contact (H)';
+ const lock=twin?'Hand contact follows the drive CSV.':'';
+ $('gripButton').title=lock||name+' · '+(grip.mode==='timeline'?'Following timeline':'Selected')+' · Choose wheel contact (H)';
  for(const b of handCards){
   const side=b.dataset.hand,off=handOff(s,side);
   text(side,off?'Off wheel':'On wheel');
@@ -739,7 +736,7 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(e.key.toLowerCase()==='c'&&!e.repeat){e.preventDefault();coverageMode(!coverage);return}
- if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();coverage?.expand(false);$(support.machine.steeringActive?'alertButton':'gripButton').click();return}
+ if(e.key.toLowerCase()==='h'&&!e.repeat){e.preventDefault();coverage?.expand(false);$('gripButton').click();return}
  if(e.key.toLowerCase()==='t'&&!e.repeat){
   e.preventDefault();
   if(coverage)coverage.toggleOverlays();else showTracking(!$('tracking').checked);
@@ -871,9 +868,12 @@ function readDrive(now){
  if(grip.moving){
   // Ease paused manual adjustments in wall time. The saved pose at
   // this simulation instant is the final selected contact.
-  const manual=grip.apply({...driverAt(time)},now);
-  if(!playing&&!signals.systemSteering){
+  const base={...driverAt(time)};
+  if(signals.systemSteering)base.leftRelease=base.rightRelease=0;
+  const manual=grip.apply(base,now);
+  if(!playing){
    for(const key of ['leftRelease','rightRelease','steer']){
+    if(key==='steer'&&signals.systemSteering)continue;
     physical[key]=signals[key]=manual[key];
    }
   }
@@ -995,7 +995,8 @@ async function run(){
  if(params.has('weather')&&$('weatherButton').dataset.mode!=='Studio')stage.setup('orbit',true);
  if(params.get('tracking')==='off')showTracking(false);
  if(Object.hasOwn(grips,preset)){
-  choose(chapters.findIndex(c=>c[2]==='hand'));
+  if(!systemControls(modes.includes(params.get('mode'))?params.get('mode'):modes[0]).steeringActive)
+   choose(chapters.findIndex(c=>c[2]==='hand'));
   stage.setup('hands',true);selectGrip(preset,true);
  }
  if(Object.hasOwn(views,focus)){
@@ -1092,6 +1093,7 @@ async function run(){
  // This link fills the tab. Native full screen still requires a user tap.
  if(!params.has('lab')&&!params.has('experiment')&&!coverage){
   if(params.get('replay')==='synthetic')replayUI.example(false,Number.isFinite(+start)?+start:0);
+  else if(params.get('replay')==='one-hand')replayUI.example(false,Number.isFinite(+start)?+start:0,'one-hand');
   else if(params.get('replay')==='import')replayUI.show();
  }
  if(focus==='split'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.openSplit();

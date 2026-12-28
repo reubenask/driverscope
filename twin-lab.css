@@ -62,6 +62,11 @@
 .twinBody strong{font-size:14px;color:#1c394b;font-weight:610;overflow-wrap:anywhere}
 .twinBody small{font-size:11.5px;color:#496477;white-space:nowrap;font-variant-numeric:tabular-nums}
 .twinBody section p{margin:5px 0 12px;font-size:12px}
+#twinExample{
+ display:block;width:100%;margin-top:10px;padding:8px var(--arrow-space) 8px 10px;
+ color:#18394e;border:1px solid #cddce3;border-radius:8px;background-color:white;
+ font:550 12.5px Roboto,sans-serif;cursor:pointer
+}
 .twinBody button,.twinBody input{
  min-height:38px;gap:7px;border-radius:9px;padding:6px 12px;border:1px solid #d6e1e9;
  background:#fff;color:#254658;font-size:12.5px;font-weight:560

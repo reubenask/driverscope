@@ -11,7 +11,7 @@ const colors={monitor:'blue',request:'amber',escalated:'red',direct:'red'};
 export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,journal}){
  const box=$('alertBox'),banner=$('orbitWarning'),lamp=$('alertLamp');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
- let hands=false,gaze=false;
+ let hands=false,gaze=false,grip='timeline';
  const respond=$('alertRespond'),active=$('alertActive'),info=$('alertInfo');
  const fields=['alertFirst','alertSecond','alertThird'].map($);
  const tests=box.querySelector('.alertChoices');
@@ -57,10 +57,10 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   closeMenus();$('alertButton').focus({preventScroll:true});
  }
  function controls(){
-  const key=[enabled,warnings,timing,hands,gaze,warning?.trigger,warning?.phase,!!stop,stopped,taking].join('|');
+  const key=[enabled,warnings,timing,grip,hands,gaze,warning?.trigger,warning?.phase,!!stop,stopped,taking].join('|');
   if(key===lastControls)return;
   lastControls=key;
-  const held=hands||gaze||!!warning;
+  const held=enabled&&(hands||gaze||!!warning);
   const busy=!!stop||taking!=null;
   const locked=busy||held;
   active.disabled=busy;
@@ -86,6 +86,11 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   write($('alertTiming'),legacy?'Replay · Reminder '+limits.first+' s, urgent '+limits.escalation+' s, braking '+limits.intervention+' s.':
    'Without a response, braking starts at '+limits.intervention+' s.');
   $('alertHands').setAttribute('aria-pressed',String(hands));
+  for(const button of tests.querySelectorAll('[data-release]')){
+   const selected=grip===button.dataset.release;
+   button.setAttribute('aria-pressed',String(selected));
+   button.title=selected?'Return both hands to the wheel':'Release only the '+button.dataset.release+' hand';
+  }
   $('alertGaze').setAttribute('aria-pressed',String(gaze));
   write($('alertHands').querySelector('span'),hands?'Return hands':'Both hands off');
   write($('alertGaze').querySelector('span'),gaze?'Look ahead':'Look away');
@@ -95,10 +100,11 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   write(info,stopped?'Restart the drive to try a warning.':stop?'Emergency braking is in progress.':
    !warnings?'Warnings are off for this drive.':!enabled?'Choose Steering Support or Combined Support to try a warning.':
    taking!=null?'Returning control to the driver.':warning?.phase==='direct'?'Take over on the main screen to resume steering.':
-   held?'Respond before changing the times.':'Try a warning');
+   held?'Respond before changing the times.':
+   grip==='left'||grip==='right'?'One hand on · Tap the selection to return both.':'The hand timer starts when both hands are off.');
  }
  function reset(){
-  sound.silence();warning=taking=previous=stop=null;stopped=hands=gaze=false;
+  sound.silence();warning=taking=previous=stop=null;stopped=hands=gaze=false;grip='timeline';
   flashStart=null;delete banner.dataset.hazards;
   respond.hidden=respond.disabled=false;
   banner.hidden=true;box.dataset.color='green';
@@ -107,7 +113,6 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  }
  function mode(active){
   enabled=active;
-  $('gripBox').hidden=active;
   if(active&&warnings&&playing())sound.unlock();
   controls();
  }
@@ -122,6 +127,14 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   return inspectStop?inDriveThresholds(id,5,journal.current.timing).intervention+5:null;
  }
  $('alertHands').onclick=()=>simulate('hands');
+ for(const button of tests.querySelectorAll('[data-release]')){
+  button.onclick=()=>{
+   if(!enabled||stop||stopped||taking!=null)return;
+   const side=button.dataset.release;
+   journal.command(clock(),'grip',side===grip?'on':side,!playing());
+   dismiss();refresh();
+  };
+ }
  $('alertGaze').onclick=()=>simulate('gaze');
  respond.onclick=()=>{
   if(stop&&stopped){restart();return}
@@ -130,7 +143,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  };
  function update(frame){
   const was=stop;
-  ({warning,stop,taking,hands,gaze,warnings,timing}=frame);
+  ({warning,stop,taking,hands,gaze,grip,warnings,timing}=frame);
   if(was&&!stop||(!enabled||!warnings)&&!stop){
    if(was||previous||!banner.hidden){
     sound.silence();previous=flashStart=null;

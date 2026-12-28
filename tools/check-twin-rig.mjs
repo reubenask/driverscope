@@ -98,6 +98,14 @@ const mirror=render(2,other);
 near(mirror.angle,-a.angle,'Edited wheel input');
 for(const hand of ['left','right'])assert.ok(a[hand].distanceTo(mirror[hand])>.06);
 near(mirror.rightToe.distanceTo(a.rightToe),0,'Edited steering altered the foot');
+const assisted=createTwinReplay(parseTwinCSV(exampleTwinCSV('one-hand')));
+for(const t of [0,2,5,7,10,12,14,17,18,23,5]){
+ const p=render(t,assisted);
+ near(p.left.distanceTo(initial.left),0,'System steering moved the left wrist at '+t);
+ near(p.angle,replay.sample(t).steer,'System wheel at '+t);
+ if(assisted.sample(t).rightRelease===1)assert.ok(p.right.distanceTo(initial.right)>.2,'Right wrist still on rim at '+t);
+ else near(p.right.distanceTo(initial.right),0,'System steering moved the right grip at '+t);
+}
 const mm=n=>(n*1000).toFixed(3);
 console.log('Twin rig passed ·',lines.length,'samples, wheel, both hands, footrest, transfer, pedals, seek and changed CSV.');
 console.log('Wrist displacements (mm)',wrists.map(mm),'Brake pad displacement (mm)',mm(brakeTravel),'Max shoe contact error (mm)',mm(worstContact));

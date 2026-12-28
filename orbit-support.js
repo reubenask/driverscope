@@ -14,12 +14,14 @@ export function orbitSupport(grip){
  }
  function at(t,now,drive,adjustPose){
   const state=drive??(mode===modes[0]?sample(t):supervisedSample(t));
-  // An explicit grip choice is suspended during steering support. It must
-  // never pull a system-controlled wheel back to centre.
+  // Support defaults to two resting hands. Contact is an independent
+  // observation and must never centre a machine-controlled wheel.
   const steer=state.steer;
+  if(machine.steeringActive)state.leftRelease=state.rightRelease=0;
+  const override=grip.mode!=='timeline'||grip.moving;
   grip.apply(state,now);
   if(machine.steeringActive)state.steer=steer;
-  const physical=limbs.pose({state},state);
+  const physical=limbs.pose({state},state,override);
   // Apply a live lapse once, before the rig and all readouts receive it.
   adjustPose?.(physical);
   // The scene uses physical pedal travel. Charts and paired camera readouts

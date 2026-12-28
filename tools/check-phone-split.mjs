@@ -99,9 +99,9 @@ async function select(name){
  await tap('#supportMenu [data-support="'+name+'"]');
  assert.equal(await mode(),name);
 }
-async function hands(){
- assert.deepEqual(await el('[data-hand]').evaluateAll(list=>list.map(b=>b.getAttribute('aria-pressed'))),['true','true'],
-  (await mode())+' should retain both hands on the wheel');
+async function hands(left=true){
+ assert.deepEqual(await el('[data-hand]').evaluateAll(list=>list.map(b=>b.getAttribute('aria-pressed'))),[String(left),'true'],
+  (await mode())+' should preserve the selected contact');
 }
 async function running(after){
  assert.equal(await el('#play').getAttribute('aria-label'),'Pause','Playback stopped');
@@ -110,9 +110,9 @@ async function running(after){
 async function check(width,height,support,other){
  await page.setViewportSize({width,height});
  // Start the compact screen from a shared hand exercise. Crossing 25 s
- // must not dismiss split, and support must supersede the release preset.
+ // must not dismiss split or change the explicit release preset.
  const startTime=width===568?24.6:21.5;
- const url=new URL(width===568?'?hands=both&signals=off':'?view=orbit&signals=off',root);
+ const url=new URL(width===568?'?hands=left&signals=off':'?view=orbit&signals=off',root);
  url.searchParams.set('time',startTime);
  url.searchParams.set('mode',support);
  await page.goto(url.href,{timeout:90000});
@@ -125,7 +125,7 @@ async function check(width,height,support,other){
  assert.equal(await mode(),support);
  for(const name of [support,other]){
   if(name===other)await select(name);
-  await hands();await shot(name.split(' ')[0].toLowerCase());
+  await hands(width!==568);await shot(name.split(' ')[0].toLowerCase());
  }
  // The body menu covers part of the upper-body canvas.
  await tap('#bodyButton');await tap(panes[1]);
@@ -160,7 +160,11 @@ async function check(width,height,support,other){
  }
  await select(support);await running(start);
  if(width===568)await page.waitForFunction(()=>document.querySelector('#time').valueAsNumber>=25);
- await hands();await split(true);
+ await hands(width!==568);await split(true);
+ await tap('#gripButton');await tap('[data-grip=on]');
+ await page.waitForFunction(()=>document.querySelector('#gripLabel').textContent==='Both on');
+ await hands();await split(true);await running(start);
+ assert.ok(await el('#orbitWarning').isHidden());
  assert.equal(await native(),isNative);
  await tap('#play');
  const paused=await time();

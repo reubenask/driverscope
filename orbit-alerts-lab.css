@@ -44,6 +44,9 @@
 }
 #alertMenu .alertChoices button:hover{background:#edf5f7}
 #alertMenu .alertChoices button[aria-pressed=true]{color:#00675e;background:#e1f5f1;border-color:#94d1c9}
+#alertMenu .alertChoices [data-release][aria-pressed=true]{color:#864800;background:#fff3e3;border-color:#e9bf86}
+#alertLeft svg{transform:scaleX(-1)}
+#alertMenu #alertInfo:has(+.alertChoices:not([hidden])){font-size:11.5px;line-height:1.3}
 #alertMenu label{font-size:12px;color:#42596b;height:42px;padding:0 2px}
 #alertMenu select{
  font:inherit;font-weight:550;color:var(--ink);border:1px solid #cfdee5;
@@ -130,7 +133,19 @@
  #orbitWarning>div{min-width:96px;gap:0}
  #alertRespond{font-size:11.5px;padding:0 6px;min-width:65px;height:33px}
 }
-#focusControls #alertBox{position:static}
+#focusControls :is(#alertBox,#gripBox){position:static}
+#focusControls #gripButton{
+ position:absolute;right:calc(100% + 60px);top:0;width:44px;min-width:44px;
+ padding:0;border-radius:50%;background:#fffffff5;border-color:#c8d6dd;color:#173347
+}
+#focusControls #gripButton.released{color:#965204;background:#fff2df;border-color:#e4b978}
+#focusControls #gripButton span,#focusControls #gripButton i:last-child{display:none}
+#focusControls #gripMenu{top:50px;max-height:calc(100dvh - 84px);overflow:auto}
+#focusControls #gripMenu button{border-radius:8px;min-width:0}
+#focusControls #gripMenu #closeGrip{width:30px;height:30px}
+@media(max-width:380px){
+ #focusControls #gripButton{right:calc(100% + 50px);width:38px;min-width:38px}
+}
 #focusControls #alertButton{
  position:absolute;right:calc(100% + 8px);top:0;width:44px;min-width:44px;
  padding:0;border-radius:50%;background:#fffffff5;border-color:#c8d6dd;color:#173347
@@ -158,6 +173,8 @@
  #alertMenu #alertInfo{margin:5px 0 0;padding-top:5px}
 }
 @media(max-height:355px){
+ #gripMenu p{display:none}
+ #focusControls #gripMenu #followGrip{height:32px}
  #alertMenu #alertInfo:has(+.alertChoices:not([hidden])){display:none}
  #alertMenu #alertTiming{margin-bottom:7px}
 }

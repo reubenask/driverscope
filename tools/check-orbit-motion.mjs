@@ -40,22 +40,22 @@ for(const mode of modes){
  for(let i=0;i<=duration*30;i++)check(mode,i/30,false);
  for(let i=0;i<=600;i++)check(mode,i,true);
 }
-// A manual contact exercise can neither centre the machine's wheel nor
-// release passive hands. Restore that exercise when the driver steers.
+// Explicit hand contact persists during the authority transition. The
+// wheel follows the machine even when the driver releases both hands.
 viewer.select(manual,0,true);
 for(const mode of [steering,combined])for(const id of ['both','left','right','on']){
  grip.select(id,sample(1.62),0,0);
  viewer.select(mode,1.62,true);
  const {physical}=viewer.at(1.62,1000);
- assert.equal(gripId(physical),'on');
+ assert.equal(gripId(physical),id);
  assert.equal(physical.steer,sample(1.62).steer);
  viewer.select(pedal,1.62,true);
  assert.equal(gripId(viewer.at(1.62,1000).physical),id);
  viewer.select(mode,1.62,false);
  const mid=viewer.at(2.02,1400).physical;
- near(mid.leftRelease,Number(['both','left'].includes(id))*.5);
- near(mid.rightRelease,Number(['both','right'].includes(id))*.5);
- assert.equal(gripId(viewer.at(2.42,1800).physical),'on');
+ near(mid.leftRelease,Number(['both','left'].includes(id)));
+ near(mid.rightRelease,Number(['both','right'].includes(id)));
+ assert.equal(gripId(viewer.at(2.42,1800).physical),id);
 }
 // An interrupted pedal transition must leave the steering trajectory alone.
 viewer.select(manual,0,true);viewer.select(combined,1,false);

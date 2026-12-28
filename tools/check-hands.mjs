@@ -34,7 +34,7 @@ const rest=sides.map((_,i)=>wrist(i)),legs=pants.geometry.clone();
 // stationary in the vehicle as the same wheel turns through the grip.
 const wheel=createWheel(),rotor=wheel.getObjectByName('Wheel rotor');
 wheel.position.copy(wheelOrigin);wheel.rotation.x=tilt;
-const viewer=orbitSupport(gripControl());
+const grip=gripControl(),viewer=orbitSupport(grip);
 const rain=createContinuousRun({target:'Rain',start:300,duration:600});
 const tracks=sides.map(side=>Object.entries(bones).filter(([key])=>key.startsWith(side+'Hand')).map(([,bone])=>bone));
 const points=(frame,i)=>[
@@ -73,6 +73,22 @@ for(const mode of ['Manual','Pedal Support','Steering Support','Combined Support
   console.log(mode,long?'rain':'script',steps+1,'poses, peak grip error (mm)',error*1000);
  }
 }
+// Verify the remaining hand is stationary in the cabin while a machine
+// rotates the wheel. The released wrist must actually reach the lap.
+for(const mode of ['Steering Support','Combined Support']){
+ viewer.select(mode,0,true);
+ for(const [id,index] of [['left',0],['right',1]]){
+  grip.select(id,sample(0),0,0);
+  for(const time of [1.62,6.37,21.75]){
+   const frame=pose(viewer.at(time,time*1000).physical);
+   wheel.setSteer(frame.steer);
+   assert.equal(rotor.rotation.z,sample(time).steer);
+   assert.ok(wrist(index).y<rest[index].y-.095);
+   assert.ok(wrist(1-index).distanceTo(rest[1-index])<1e-5);
+  }
+ }
+}
+grip.select('timeline',sample(0),0,0);
 // Switching authority mid-turn must not teleport a wrist to the resting
 // angle. Check the first, midpoint and settled frames at a steering peak.
 for(const mode of ['Steering Support','Combined Support']){

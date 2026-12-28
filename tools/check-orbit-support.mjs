@@ -65,8 +65,7 @@ async function pose(i,braking=false){
   if(i===0||i===2)assert.equal(hands,'Both on');
   if(i===0||i===1)assert.equal(foot,'Brake');
   assert.equal(await el('#brake').textContent(),'68%','Applied brake command must persist');
-  assert.equal(await el('#gripButton').isDisabled(),i===1||i===3);
-  assert.equal(await el('#handRight').isDisabled(),i===1||i===3);
+  for(const id of ['#gripButton','#handRight','#handLeft'])assert.ok(await el(id).isEnabled());
   assert.equal(await el('#pedalLabel').textContent(),i>=2?'System input':'Pedal travel');
   assert.equal(await el('#rightCount').textContent(),i>=2?'System control':'6 total contacts');
  }
@@ -175,14 +174,16 @@ try{
  assert.equal(await el('[data-mode="Pedal Support"]').getAttribute('aria-pressed'),'true');
  await click(el('[data-mode="Combined Support"]'));await click(el('#labClose'));
  await selected(3);await pose(3);assert.equal(await time(),26.84);
- // A shared manual grip preset is suspended even when loaded directly.
- await page.goto(new URL('?hands=both&mode=Combined%20Support&time=21.75',root).href,{timeout:90000});
+ // A shared single-hand preset overrides the scripted hand during support.
+ await page.goto(new URL('?hands=left&view=orbit&mode=Combined%20Support&time=21.75',root).href,{timeout:90000});
  await el('body[data-ready=yes] #supportButton').waitFor({timeout:90000});await paint();
- await pose(3);
+ assert.equal(await el('#gripLabel').textContent(),'Left off');
+ assert.equal(await el('#rightFoot').textContent(),'Resting');
+ assert.ok(await el('#orbitWarning').isHidden());
  assert.ok(await el('#gripMenu').isHidden());
- assert.ok(await el('#gripButton').isDisabled());
+ assert.ok(await el('#gripButton').isEnabled());
  await menu();await click(mode(0));
- assert.equal(await el('#gripLabel').textContent(),'Both off');
+ assert.equal(await el('#gripLabel').textContent(),'Left off');
  // Long drives have their own pose and clock. Do not fall back to the
  // 38-second clip, even when changing assistance during the rain event.
  await page.goto(new URL('?view=orbit&event=Rain&after=120&elapsed=150&mode=Steering%20Support',root).href,{timeout:90000});

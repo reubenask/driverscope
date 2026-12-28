@@ -17,19 +17,15 @@ function motion(duration){
 }
 
 export function lapseMotion(){
- const hands=motion(.78),gaze=motion(.5);
+ const gaze=motion(.5);
  function apply(pose){
-  const release=hands.weight(pose.t),turn=gaze.weight(pose.t);
-  if(release){
-   pose.leftRelease=MathUtils.lerp(pose.leftRelease,1,release);
-   pose.rightRelease=MathUtils.lerp(pose.rightRelease,1,release);
-  }
+  const turn=gaze.weight(pose.t);
   if(turn)lookAway(pose,turn,pose.t);
  }
  function clear(t,instant=false){
-  hands.set(false,t,instant);gaze.set(false,t,instant);
+  gaze.set(false,t,instant);
  }
- return {hands,gaze,apply,clear};
+ return {gaze,apply,clear};
 }
 
 // Custom stages are elapsed seconds from confirmed loss, not delays

@@ -78,7 +78,7 @@ read(5);
 assert.equal(read(5.2),null);
 assert.equal(read(7,gaze).brakeAt,25);
 
-const viewer=orbitSupport(gripControl());
+const grip=gripControl(),viewer=orbitSupport(grip);
 const drive=createContinuousRun({target:'Rain',start:120,duration:600});
 let normal=0,held=0;
 for(const mode of modes){
@@ -95,7 +95,8 @@ for(const mode of modes){
   for(const trigger of ['hands','gaze']){
    const motion=lapseMotion(),start=long?150:0;
    monitor.reset();
-   motion[trigger].set(true,start);
+   grip.select(trigger==='hands'?'both':'timeline',base,start*1000,trigger==='hands'?720:0);
+   if(trigger==='gaze')motion.gaze.set(true,start);
    let first;
    for(let i=0;i<=(long?40:38)*20;i++){
     const t=start+i/20;

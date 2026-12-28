@@ -98,6 +98,39 @@ rejects(run('0,0,0,0,0,0,50,36','.25,0,0,0,0,50,100,36'),/transfer step/);
 rejects(run(first,'.1,2,100,100,0,0,0,36'),/both hands/);
 // Neither sample has two free hands, but the interpolated midpoint would.
 rejects(run('0,1,25,0,0,0,0,36','.2,1,0,25,0,0,0,36'),/both hands/);
+const assistedCSV=readFileSync(new URL('../examples/synthetic-one-hand.csv',import.meta.url),'utf8');
+assert.equal(assistedCSV,exampleTwinCSV('one-hand'));
+const assisted=createTwinReplay(parseTwinCSV(assistedCSV));
+assert.equal(assisted.count,481);assert.equal(assisted.duration,24);
+let lifts=0,released=false;
+for(const t of assisted.times){
+ const s=assisted.sample(t);
+ assert.equal(s.leftRelease,0);
+ assert.equal(s.steeringRest,1);
+ assert.equal(s.systemSteering,true);
+ assert.equal(s.systemPedals,false);
+ assert.equal(s.mode,'Steering Support');
+ assert.equal(s.steer,sample(t).steer);
+ assert.equal(s.speed,sample(t).speed);
+ if(!released&&s.rightRelease>.12)lifts++;
+ released=s.rightRelease>.12;
+}
+assert.equal(lifts,3);assert.equal(released,false);
+const owner=(...rows)=>[TWIN_HEADER+',steering_owner',...rows].join('\n');
+const free='2,100,100,0,0,0,36';
+const both=owner('0,'+free+',system','.1,'+free+',system');
+assert.equal(parseTwinCSV(both).sample(.05).steeringOwner,'system');
+rejects(both.replace(',system\n',',driver\n'),/both hands/);
+rejects(both.replace(/system$/,'driver'),/both hands/);
+rejects(both.replace(/system$/,'unknown'),/steering_owner/);
+rejects(both.replace(/,system$/,''),/nine columns/);
+rejects(both+',extra',/nine columns/);
+rejects(owner('0,1,25,0,0,0,0,36,driver','.2,1,0,25,0,0,0,36,system'),/both hands/);
+const switching=createTwinReplay(parseTwinCSV(owner(first+',driver','.1,2,0,0,0,0,0,36,system','.2,2,0,0,0,0,0,36,driver')));
+for(const [t,expected] of [[.099,false],[.1,true],[.199,true],[.2,false],[.15,true],[0,false]]){
+ assert.equal(switching.sample(t).systemSteering,expected);
+}
+console.log('System steering replay passed · three right-hand releases, continuous left contact, unchanged wheel path and timestamped ownership.');
 console.log('Synthetic drive data passed · 481 captures, interpolation, contact boundaries, distances, seek, file validation and impossible transitions.');
 
 // A 10 ms spike in nonuniform input must keep its actual amplitude and time.

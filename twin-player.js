@@ -5,7 +5,7 @@ import {gripName} from './grip.js';
 
 const $=id=>document.getElementById(id);
 const put=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
-const exampleName='synthetic-drive.csv';
+const exampleName=key=>key==='one-hand'?'synthetic-one-hand.csv':'synthetic-drive.csv';
 const pct=x=>Math.round(x*100)+'%';
 const angle=x=>Number((x*180/Math.PI).toFixed(1));
 const channels=[
@@ -58,7 +58,11 @@ export function installTwinPlayer({start,end,pause,seek,inspect,download}){
   </section>
   <section class="twinExample">
    <div><strong>Synthetic drive</strong><small>24 s · 20 Hz · 481 samples</small></div>
-   <p>Two turns, a release of each hand and two braking events.</p>
+   <select id="twinExample" aria-label="Synthetic drive example">
+    <option value="manual">Manual · Both hands in turn</option>
+    <option value="one-hand">Steering Support · One hand</option>
+   </select>
+   <p id="twinDescription"></p>
    <div class="twinActions"><button id="tryTwin">${icon('play')} Play example</button>
     <button id="saveTwin">${icon('save')} Download CSV</button></div>
   </section>
@@ -68,13 +72,22 @@ export function installTwinPlayer({start,end,pause,seek,inspect,download}){
   <details><summary>CSV format and modeled motion</summary>
    <code>${TWIN_HEADER}</code>
    <p>Use the downloaded column order. Start at 0 seconds and increase time by at most 0.25 s per row. All eight values are required. Up to 4 MiB, 50,000 samples and 30 min.</p>
-   <p>Positive angles turn right (−10° to +10°). Each hand moves from 0% on the wheel to 100% in the lap. Center the wheel before releasing both hands.</p>
+   <p>Positive angles turn right (−10° to +10°). Each hand moves from 0% on the wheel to 100% in the lap. With driver steering, center the wheel before releasing both hands.</p>
+   <p>Optionally add <b>steering_owner</b> at the end. Use <b>driver</b> or <b>system</b> on every row. Without the column the driver steers. With system steering, the wheel turns beneath resting hands. The owner changes at the supplied timestamp. Replay does not generate warnings.</p>
    <p>Pedal positions run from 0 to 100%. The right foot moves from 0% at the accelerator to 100% at the brake. Release both pedals before transfer and keep them released until landing. Speed is in km/h.</p>
    <p>Values between rows are linearly interpolated. The model calculates joint positions and foot lift. The left foot stays on the footrest. Head, gaze and blinks are simulated. Steering and pedal overrides resume when you end replay.</p>
   </details>
   <p class="twinFine">Files stay in this tab. The figure is animated from control values. Head and eye motion are simulated.</p>
  </div>`;
  document.body.append(dialog);
+ const choice=$('twinExample');
+ function describe(){
+  put('twinDescription',choice.value==='one-hand'?
+   'The system steers. The right hand lifts three times while the left rests on the wheel.':
+   'The driver steers, releases each hand in turn and brakes twice.');
+ }
+ choice.onchange=describe;
+ describe();
  let active=null,sourceName='',ticket=0,currentTime=0;
  const input=$('twinFile'),error=$('twinError'),drop=$('importTwin'),clock=$('runHistory');
  const gaze=$('gazeLabel');
@@ -89,7 +102,7 @@ export function installTwinPlayer({start,end,pause,seek,inspect,download}){
    put('twinName',sourceName);
    put('twinCount',active.count.toLocaleString('en-US')+' samples · '+active.duration+' s');
    const point=active.times[s.row]===s.t?'Sample '+(s.row+1):'Between samples '+(s.row+1)+' and '+(s.row+2);
-   put('twinSample',point+' · '+angle(s.steer)+'° steering · L / R release '+pct(s.leftRelease)+' / '+pct(s.rightRelease)+' · Foot to brake '+pct(s.transfer));
+   put('twinSample',point+' · '+(s.systemSteering?'System':'Driver')+' steers · '+angle(s.steer)+'° · L / R release '+pct(s.leftRelease)+' / '+pct(s.rightRelease)+' · Foot to brake '+pct(s.transfer));
    $('twinSeek').max=active.duration;
    $('twinSeek').value=s.t;
   }
@@ -130,9 +143,12 @@ export function installTwinPlayer({start,end,pause,seek,inspect,download}){
   clock.title=original.title;clock.setAttribute('aria-label',original.label);clock.onclick=original.click;
   end();
  }
- function example(run=true,at=0){load(parseTwinCSV(exampleTwinCSV()),exampleName,true,run,at)}
+ function example(run=true,at=0,key=choice.value){
+  choice.value=key;describe();
+  load(parseTwinCSV(exampleTwinCSV(key)),exampleName(key),true,run,at);
+ }
  $('tryTwin').onclick=()=>example();
- $('saveTwin').onclick=()=>download(exampleName,exampleTwinCSV());
+ $('saveTwin').onclick=()=>download(exampleName(choice.value),exampleTwinCSV(choice.value));
  entry.onclick=$('twinSource').onclick=show;
  $('twinClose').onclick=()=>dialog.close();
  $('twinDone').onclick=$('twinExit').onclick=leave;

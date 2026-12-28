@@ -145,6 +145,25 @@ try{
  await open('?replay=synthetic&time=7&view=hands');
  assert.equal(await text('#right'),'Off wheel');assert.equal(await time(),7);
  await shot('deep-link');
+ await tap('#twinSource');await el('#twinExample').selectOption('one-hand');
+ const [oneHand]=await Promise.all([page.waitForEvent('download'),tap('#saveTwin')]);
+ assert.equal(readFileSync(await oneHand.path(),'utf8'),readFileSync('examples/synthetic-one-hand.csv','utf8'));
+ await tap('#tryTwin');await el('#twinDialog').waitFor({state:'hidden'});await paint();
+ await el('#time').fill('10');await paint();
+ assert.equal(await text('#left'),'On wheel');assert.equal(await text('#right'),'Off wheel');
+ await tap('#twinSource');assert.match(await text('#twinSample'),/System steers/);
+ await el('#twinFile').setInputFiles(await oneHand.path());await imported();
+ for(const [t,released] of [[2,true],[7,false],[10,true],[14,false],[18,true],[23,false],[5,true]]){
+  await el('#time').fill(String(t));await paint();
+  assert.equal(await text('#left'),'On wheel');
+  assert.equal(await text('#right'),released?'Off wheel':'On wheel');
+  assert.ok(await el('#orbitWarning').isHidden());
+ }
+ await open('?replay=one-hand&time=2&view=torso');
+ assert.equal(await text('#right'),'Off wheel');assert.equal(await time(),2);
+ await shot('one-hand');await tap('#twinSource');
+ assert.equal(await el('#twinExample').inputValue(),'one-hand');
+ assert.match(await text('#twinSample'),/System steers/);await tap('#twinClose');
  assert.deepEqual(errors,[]);
  console.log(engine,'rotating, standstill, phone, split, restored prior mode, Signal sync import and shared link passed');
 } catch(e){await shot('failure');console.log('Page errors',errors);throw e} finally{await browser.close()}

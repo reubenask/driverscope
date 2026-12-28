@@ -101,9 +101,9 @@
    <section class="menu" id="supportMenu" aria-label="Driver mode" hidden>
     <h2>Driver mode</h2>
     <button data-support="Manual" aria-pressed="true"><span>Manual</span><small>Driver steers and uses the pedals</small></button>
-    <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and keeps both hands on the wheel.</small></button>
+    <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and monitors the road.</small></button>
     <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed.</small></button>
-    <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver keeps both hands on the wheel.</small></button>
+    <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver monitors the road.</small></button>
    </section>
   </div>
   <div class="tool-box" id="alertBox" data-color="idle">
@@ -118,7 +118,7 @@
      <button id="alertClose" data-icon="close" aria-label="Close warning controls"></button>
     </div>
     <div id="alertSettings">
-     <h2>Seconds from hands off or looking away</h2>
+     <h2>Seconds from both hands off or looking away</h2>
      <div id="alertTimes">
       <label>Reminder<select id="alertFirst" aria-label="First warning, reminder in seconds"></select></label>
       <label>Urgent<select id="alertSecond" aria-label="Second warning, urgent in seconds"></select></label>
@@ -127,7 +127,9 @@
      <p id="alertTiming"></p>
     </div>
     <p id="alertInfo" role="status"></p>
-    <div class="alertChoices" role="group" aria-label="Simulate a lapse">
+    <div class="alertChoices" role="group" aria-label="Simulate hand contact and gaze">
+     <button id="alertLeft" data-release="left" aria-pressed="false"><i data-icon="hand"></i><span>Left off</span></button>
+     <button id="alertRight" data-release="right" aria-pressed="false"><i data-icon="hand"></i><span>Right off</span></button>
      <button id="alertHands" aria-pressed="false"><i data-icon="hand"></i><span>Both hands off</span></button>
      <button id="alertGaze" aria-pressed="false"><i data-icon="eye"></i><span>Look away</span></button>
     </div>
@@ -142,7 +144,7 @@
     <div class="grip-title"><h2>Wheel contact</h2><button id="closeGrip" data-icon="close" title="Close hand controls" aria-label="Close hand controls"></button></div>
     <div id="gripChoices" role="group" aria-label="Hand positions"></div>
     <button id="followGrip" aria-pressed="true" data-grip="timeline"><i data-icon="reset"></i>Follow timeline</button>
-    <p>Manual positions stay selected until you choose Follow timeline.</p>
+    <p>Left and right are the driver’s. The timer starts when both hands leave the wheel.</p>
    </section>
   </div>
  </div>
@@ -354,7 +356,7 @@
   <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. Open <b>Tools → Labs → Warnings</b> for separate timing examples and trials. All warning and braking behaviour is simulated.</p>
   <p>Small posture changes, breathing, contact, braking motion and light reflections are illustrative animation. They do not measure physical forces, perception or fatigue.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
-  <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>
+  <p>In every mode, press <kbd>H</kbd>, open <b>Wheel contact</b> or click either hand in Driver signals. Choose <b>Follow timeline</b> to restore scripted contact. One hand off is recorded without starting a hands-off alert. Returning either hand clears a hands reminder before the takeover stage. Gaze is tracked independently.</p>
   <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>
  </details>
  <details><summary>Replay a drive from CSV</summary>

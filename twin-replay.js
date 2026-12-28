@@ -54,8 +54,9 @@ export function createTwinReplay(data){
   const s=data.sample(t);
   // Only the visual head, eyes and blink channels are animated separately.
   // Never apply grip control, intervention logic or support blending here.
-  return {...pose(s.t,s),...s,mode:'Manual',steeringRest:0,footRest:0,
-   systemSteering:false,systemPedals:false,vehicleBrake:s.brake,
+  const systemSteering=s.steeringOwner==='system';
+  return {...pose(s.t,s),...s,mode:systemSteering?'Steering Support':'Manual',steeringRest:Number(systemSteering),footRest:0,
+   systemSteering,systemPedals:false,vehicleBrake:s.brake,
    replay:true,runDuration:duration,row:index(s.t)};
  }
  return {duration,count,times,sample,step,vehicle:data.sample,trace:tracePoints(data)};

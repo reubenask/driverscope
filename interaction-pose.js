@@ -34,12 +34,12 @@ export function interactionMotion(){
   }
   foot.set(machine.pedalsActive,state.t,immediate);
  }
- function pose({state},s=supervisedSample(state.t)){
+ function pose({state},s=supervisedSample(state.t),explicitGrip=false){
   const t=state.t,footRest=foot.at(t);
   // The rig uses steeringRest to settle the hands and torso independently
   // of the wheel angle. A released hand still needs to return to the rim.
   const blend=fromGrip?hands.progress(t):1;
-  const release=key=>blend*(assisted?0:s[key])+(1-blend)*(fromGrip?.[key]??0);
+  const release=key=>explicitGrip?s[key]:blend*(assisted?0:s[key])+(1-blend)*(fromGrip?.[key]??0);
   // The wheel follows the applied command. The physical pedals in this
   // mock-up are passive inputs and return to neutral under system control.
   const right=footRest===1?'Resting':footRest>0?'In transit':s.feet.right.state;
