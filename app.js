@@ -252,7 +252,9 @@ function foldChapters(hidden){
 const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
 const focusPlayer=phoneFocus({
  eligible:()=>stage&&phoneView.matches&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
- closeMenus,resize,showTracking
+ closeMenus,resize,
+ lineOptions:()=>trackingForView(currentView),
+ invalidate:()=>{dirty=true}
 });
 const shortTimeline=matchMedia('(max-height:599px) and (orientation:landscape), (max-width:700px) and (max-height:740px) and (orientation:portrait)');
 // Remember the user's choice for each layout and timeline. Continuous
@@ -280,15 +282,17 @@ chapters.forEach(([name,t,key],i)=>{
  $('chapters').append(b);
  if(i){const tick=document.createElement('b');tick.style.left=(100*t/duration)+'%';$('ticks').append(tick)}
 });
-const menuIds=['view','layer','grip','weather','support'];
+const menuIds=['view','layer','grip','weather','support','lines'];
 function closeMenus(){
+ if(!$('linesMenu').hidden||!$('supportMenu').hidden)dirty=true;
  for(const t of menuIds){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
 }
 for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
+ if(t==='support'||t==='lines')dirty=true;
  if(open&&t==='weather')weather?.refresh();
 };
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focusControls #supportBox'))closeMenus()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focusControls #supportBox,#linesBox'))closeMenus()});
 function chapterName(i){
  const [name,,id]=chapters[i];
  if(id==='closed'&&support.mode!==modes[0])return 'Mirror recheck';
@@ -498,7 +502,7 @@ window.addEventListener('keydown',e=>{
  if(experiments?.active){experiments.key(e);return}
  if(focusPlayer.active){
   if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();$('focusTracking').click();return}
-  if(e.key==='Escape'&&$('supportMenu').hidden){focusPlayer.exit();return}
+  if(e.key==='Escape'&&$('supportMenu').hidden&&$('linesMenu').hidden){focusPlayer.exit();return}
   if(e.key==='Tab')focusPlayer.reveal();
   if(e.code!=='Space'&&e.key!==' '&&e.key!=='Escape')return;
  }
@@ -515,6 +519,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(menuIds.some(id=>!$(id+'Menu').hidden)){
    if(!$('supportMenu').hidden)$('supportButton').focus({preventScroll:true});
+   if(!$('linesMenu').hidden)$('linesButton').focus({preventScroll:true});
    closeMenus();
   }
   else if(coverage?.expanded)coverage.expand(false);
@@ -675,7 +680,7 @@ function tick(now){
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
   weather.render(lastPose,eyeBox,coverage,lastState.t);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
-  else if(!$('graphics').hidden)draw(stage,lastPose,lastState,layers,shot,exporting?output.layers:null,liveScale);
+  else if(!$('graphics').hidden)draw(stage,lastPose,lastState,focusPlayer.active?focusPlayer.layers:layers,shot,exporting?output.layers:null,liveScale);
   if(exporting)output.compose(lastState,layers,currentView);
   dirty=false;
  }
@@ -808,7 +813,7 @@ function installPicking(viewer){
  }
  viewer.addEventListener('pointerdown',e=>{
   clearHover();
-  if(experiments?.active||(focusPlayer.active&&!$('supportMenu').hidden)){tap=null;return}
+  if(experiments?.active||(focusPlayer.active&&(!$('supportMenu').hidden||!$('linesMenu').hidden))){tap=null;return}
   tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
  },true);
  viewer.addEventListener('pointermove',e=>{

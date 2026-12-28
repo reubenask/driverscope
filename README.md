@@ -25,7 +25,9 @@ After building, run `node tools/check-seat-fit.mjs` and `node tools/check-experi
 
 ## Inspect the driver
 
-The **DriverScope** icon and name open the default 360° home view and restart the simulation. In landscape full screen, use **Tracking** at the bottom right to show or hide your selected overlays. This switch starts off and remembers your choice until the page reloads. Leaving full screen restores the main viewer’s tracking setting.
+The **DriverScope** icon and name open the default 360° home view and restart the simulation. In landscape full screen, tap the arrow beside **Tracking** at the bottom right. Choose **Gaze** alone or combine **Arms** and **Legs**. **Eyes** controls the iris markers and **Hands** controls wheel contact markers. Options depend on the view. Tap **Clear** to start a new selection or **All** to show everything available. Tap outside the picker to dismiss it.
+
+The **Tracking** switch starts off. It hides and restores your full-screen selection without changing the main viewer. Until you customize the selection, switching on uses your checked **Layers**. Choosing a subset hides target captions so you can isolate the selected marks. **All** brings the captions back wherever they fit, if enabled in Layers. The full-screen selection lasts until the page reloads.
 
 **Landscape full screen on phones.** In the main 3D viewer, turn the phone sideways and tap the four corners at the top right. Drag to rotate, pinch to zoom, or use **360°** to orbit automatically. Play, pause and change driving mode during the drive. Tap the scene to hide the floating controls and tap again to restore them. The top-left exit button or turning upright brings back your previous panels. On browsers that block native full screen the viewer fills the available tab.
 

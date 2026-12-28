@@ -1407,17 +1407,47 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
  height:44px;min-width:44px;touch-action:manipulation;
  -webkit-tap-highlight-color:transparent;
 }
-#focusControls>button,#focusControls #supportButton{
+#focusControls>button,#focusControls #supportButton,#linesBox{
  background:#fffffff5;border-radius:24px;
  color:#173347;box-shadow:0 2px 12px #112e4617,0 1px 3px #1529380a;
  border:1px solid #c8d6dd;
 }
 #focusControls #focusExit{position:absolute;top:0;left:0}
 #focusControls #focusExit svg{width:21px;height:21px}
-#focusControls #focusTracking{
- position:absolute;bottom:4px;right:0;gap:8px;
- padding:0 12px 0 15px;font-size:13px;
+#linesBox{position:absolute;bottom:3px;right:0;display:flex;align-items:center}
+#focusControls #focusTracking{gap:8px;padding:0 12px 0 15px;font-size:13px;border-radius:22px 0 0 22px}
+#focusControls #linesButton{position:relative;border-radius:0 22px 22px 0}
+#linesButton:before{content:"";position:absolute;left:0;height:22px;width:1px;background:#1a566c30}
+#linesButton svg{transform:rotate(180deg);width:17px}
+#linesButton[aria-expanded=true] svg{transform:none}
+#linesBox:has([aria-checked=true]),#linesButton[aria-expanded=true]{background:#d9f6f1;border-color:#76c8bd;color:#006b61}
+#linesMenu{
+ position:absolute;bottom:calc(100% + 8px);right:-1px;width:222px;overflow:auto;
+ max-height:calc(100dvh - 2 * var(--gap) - 109px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));
+ display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:6px;
+ color:#173347;background:#fffffffa;border:1px solid #c8d6dd;border-radius:16px;
+ box-shadow:0 6px 26px #142c4226;overscroll-behavior:contain;
 }
+#linesMenu>div{grid-column:1/-1;display:flex;align-items:center;padding-left:7px}
+#linesMenu h2{flex:1;font-size:13px;letter-spacing:0}
+#linesMenu :nth-child(odd of [data-line]:not([hidden])):nth-last-child(1 of [data-line]:not([hidden])){grid-column:1/-1}
+#focusControls #linesMenu button{height:clamp(34px,calc(25dvh - 40px),44px);font-size:13px}
+#linesMenu>div button{color:var(--teal);font-weight:600;padding-inline:8px}
+#linesMenu>div button:disabled{color:#7a8a95;cursor:default;background:none}
+#linesMenu [data-line]{
+ justify-content:flex-start;gap:6px;padding:0 8px;color:#314e61;
+ border:1px solid #e4ebf0;background:#f5f8fa;
+}
+#linesMenu [data-line] svg{width:16px;height:16px}
+#linesMenu [aria-pressed=true]{background:#e2f6f2;border-color:#96d8ce;color:#00665f}
+#linesMenu [aria-pressed=true]:after{
+ content:"";width:4px;height:8px;margin:-2px 2px 0 auto;
+ border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);
+}
+#linesMenu [aria-pressed=true] i{color:#00867a}
+#linesMenu [data-line=head][aria-pressed=true] i{color:#bd6a05}
+#linesMenu [data-line=arms][aria-pressed=true] i{color:#177ccd}
+#linesMenu [data-line=legs][aria-pressed=true] i{color:#a76f00}
 #focusTracking span{
  display:flex;align-items:center;width:30px;height:18px;
  background:#738694;padding:2px;border-radius:12px;
@@ -1454,6 +1484,10 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
 }
 #focusControls #supportMenu [aria-pressed=true]:after{grid-row:1}
 @media(max-width:680px){
+ #focusControls #focusTracking{gap:6px;padding-inline:11px 8px;font-size:12px}
+ #focusControls #focusTracking span{width:26px}
+ #linesMenu{width:202px}
+ #focusControls #linesMenu [data-line]{font-size:12px;padding-inline:7px;gap:4px}
  #focusControls #supportButton{min-width:112px;font-size:12px;gap:6px}
  #focusControls #supportButton i:first-child{display:none}
  #focusControls #spin{position:absolute;top:0;left:53px;margin:0;padding-inline:10px}
@@ -1464,4 +1498,10 @@ body.phone-focus #viewer:focus-visible{outline-offset:-3px}
   max-height:calc(100dvh - 2 * var(--gap) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
  }
  #focusControls #supportMenu button{font-size:12px;padding-inline:7px}
+}
+@media(max-width:600px){
+ /* Leave space for the gaze target. The menu still spells out each mode. */
+ #focusControls #supportButton{min-width:94px;gap:3px;padding-inline:9px}
+ #focusControls #supportLabel{display:none}
+ #focusControls #supportButton:before{content:attr(data-short);flex:1}
 }

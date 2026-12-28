@@ -1,6 +1,6 @@
 // Use the original controls and player. Only the presentation changes, so
 // a mode transition, orbit or long drive can continue through entry and exit.
-export function phoneFocus({eligible,closeMenus,resize,showTracking}){
+export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
  const get=id=>document.getElementById(id);
  const full=get('full'),viewer=get('viewer'),controls=get('focusControls');
  const label=viewer.getAttribute('aria-label');
@@ -8,16 +8,47 @@ export function phoneFocus({eligible,closeMenus,resize,showTracking}){
  const root=document.documentElement;
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
  let active=false,enteredNative=false;
- // Start clean and remember this view's switch independently. The mask
- // for individual lines continues to come from the normal Layers menu.
+ // Keep a separate full-screen selection. Until the first edit, the
+ // switch recalls the ordinary Layers checks, even if its master is off.
  const tracking=get('focusTracking'),graphics=get('graphics');
- let previousTracking;
+ const choices=[...get('linesMenu').querySelectorAll('[data-line]')];
+ const keys=choices.map(b=>b.dataset.line);
+ let available,selection,layers;
+ const enabled=()=>tracking.getAttribute('aria-checked')==='true';
  function setTracking(on){
+  const saved=selection??keys.filter(key=>get('toggle-'+key).checked);
+  const shown=on?saved.filter(key=>available.includes(key)):[];
+  // A new detail view might not contain any of the previous view's lines.
+  if(on&&!shown.length)shown.push(...available);
+  layers=Object.fromEntries(keys.map(key=>[key,shown.includes(key)]));
+  // Custom subsets show just the chosen marks. All brings back the
+  // regular target captions if the viewer's label setting allows them.
+  const labels=get('toggle-labels').checked&&(!selection||shown.length===available.length);
+  layers.labels=labels&&layers.gaze;
+  layers.pedalLabels=labels&&layers.legs;
+  layers.profileEye=!!selection&&layers.face&&!layers.gaze;
+  for(const button of choices){
+   const key=button.dataset.line;
+   button.hidden=!available.includes(key);
+   button.setAttribute('aria-pressed',String(layers[key]));
+  }
+  get('linesClear').disabled=!on;
+  get('linesAll').disabled=shown.length===available.length;
   tracking.setAttribute('aria-checked',String(on));
   graphics.hidden=!on;
-  showTracking(on);
+  invalidate();
  }
- tracking.onclick=()=>setTracking(tracking.getAttribute('aria-checked')!=='true');
+ tracking.onclick=()=>setTracking(!enabled());
+ function choose(next){
+  selection=next;
+  setTracking(next.length>0);
+ }
+ for(const button of choices)button.onclick=()=>{
+  const key=button.dataset.line;
+  choose(available.filter(k=>k===key?!layers[k]:layers[k]));
+ };
+ get('linesAll').onclick=()=>choose(available);
+ get('linesClear').onclick=()=>choose([]);
  const moved=[];
  function layout(on){
   if(active===on)return;
@@ -26,8 +57,9 @@ export function phoneFocus({eligible,closeMenus,resize,showTracking}){
   document.body.classList.toggle('phone-focus',on);
   controls.hidden=!on;
   if(on){
-   previousTracking=get('tracking').checked;
-   setTracking(tracking.getAttribute('aria-checked')==='true');
+   const view=lineOptions();
+   available=keys.filter(key=>key==='face'?view.gaze:key==='hands'?view.arms||view.hands:view[key]);
+   setTracking(enabled());
    for(const id of ['play','spin','supportBox']){
     const node=get(id),slot=document.createComment(id);
     node.before(slot);
@@ -39,7 +71,6 @@ export function phoneFocus({eligible,closeMenus,resize,showTracking}){
    viewer.setAttribute('aria-label','Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.');
   }else{
    graphics.hidden=false;
-   showTracking(previousTracking);
    for(const {node,slot} of moved)slot.replaceWith(node);
    moved.length=0;
    viewer.setAttribute('aria-label',label);
@@ -85,12 +116,14 @@ export function phoneFocus({eligible,closeMenus,resize,showTracking}){
  landscape.addEventListener('change',()=>{if(!landscape.matches)exit()});
  return {
   get active(){return active},
+  get layers(){return layers},
   exit,
   toggleControls(){
    if(!active)return;
    controls.hidden=!controls.hidden;
+   invalidate();
    viewer.focus({preventScroll:true});
   },
-  reveal(){if(active)controls.hidden=false}
+  reveal(){if(active&&controls.hidden){controls.hidden=false;invalidate()}}
  };
 }

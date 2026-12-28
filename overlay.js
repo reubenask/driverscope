@@ -94,13 +94,27 @@ function arrow(c,a,b,col,width,dash=[]){
  stroke(c,a,point,'#ffffffaf',width+2.2,dash);stroke(c,a,point,col,width,dash);
  c.save();c.translate(b[0],b[1]);c.rotate(angle);c.beginPath();c.moveTo(1,0);c.lineTo(-11,4.8);c.lineTo(-8,0);c.lineTo(-11,-4.8);c.closePath();c.fillStyle=col;c.fill();c.restore();
 }
+// Full-screen captions share the canvas coordinates of the phone controls.
+// Drop an obstructed caption rather than drawing a detached leader line.
+function behindControls(x,y,width,height){
+ for(const button of document.querySelectorAll('#focusControls:not([hidden]) > :not([hidden]), #linesMenu:not([hidden]), #focusControls #supportMenu:not([hidden])')){
+  const r=button.getBoundingClientRect();
+  if(x+width>r.left-4&&x<r.right+4&&y+height>r.top-4&&y<r.bottom+4)return true;
+ }
+ return false;
+}
 function tag(c,pt,label,col,w,h,output,anchored=false){
  c.save();c.font=output?'600 16px Roboto, sans-serif':w<550?'580 11px Roboto, sans-serif':'570 12px Roboto, sans-serif';const width=c.measureText(label).width+30;
  const x=Math.min(w-width-9,Math.max(9,pt[0]-width/2));
  let y=Math.max(anchored?5:8,pt[1]-44);
  // In expanded landscape the controls share the top of the scene. Drop a
  // high gaze caption below its endpoint if it would overlap either group.
- if(!output&&!anchored&&w<=1100&&h<540&&y<46&&document.body.matches('.solo[data-view=orbit]')){
+ const phone=!output&&document.body.classList.contains('phone-focus');
+ if(phone&&!anchored&&behindControls(x,y,width,27)){
+  y=pt[1]+13;
+  if(behindControls(x,y,width,27)){c.restore();return}
+ }
+ if(!phone&&!output&&!anchored&&w<=1100&&h<540&&y<46&&document.body.matches('.solo[data-view=orbit]')){
   const bar=document.getElementById('toolbar');
   const start=bar.offsetLeft,end=start+document.getElementById('supportBox').offsetLeft;
   const weather=document.getElementById('weatherBox');
@@ -142,7 +156,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
   const left=document.querySelector('.parts').getBoundingClientRect();
   const right=document.querySelector('.orbit-tools').getBoundingClientRect();
   if(left.bottom>viewer.top&&left.width<viewer.width*.4)box[0]=Math.max(18,(left.right-viewer.left)*w/viewer.width+14);
-  if(right.top<viewer.top+viewer.height*.8)box[2]=Math.min(w-18,(right.left-viewer.left)*w/viewer.width-14);
+  if(right.width&&right.top<viewer.top+viewer.height*.8)box[2]=Math.min(w-18,(right.left-viewer.left)*w/viewer.width-14);
   if(left.top>viewer.top)box[1]=Math.min(72,h*.16);
  }
  const inside=p=>p[2]>-1&&p[2]<1&&p[0]>=box[0]&&p[0]<=box[2]&&p[1]>=box[1]&&p[1]<=box[3];
@@ -170,7 +184,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  const padStrength=detail?1:sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
  // These annotations describe physical pedal travel. System commands stay
  // in the readouts, without drawing a false connection to a resting shoe.
- const pads=layers.labels&&padStrength>0&&!sample.systemPedals&&!sample.footRest
+ const pads=(layers.pedalLabels??layers.labels)&&padStrength>0&&!sample.systemPedals&&!sample.footRest
      ?{gas:pad('Accelerator'),brake:pad('Brake')}:null;
  if(tracking.legs)legPaths(ctx,pose,sample,P,near,detail,w,camera.position.clone().sub(scene.controls.target).normalize(),pads);
  for(const name of ['left','right']){
@@ -240,9 +254,10 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
   }
   ctx.globalAlpha=1;
  }
- if(view!=='hands'&&view!=='arms'&&layers.face&&faceVisible&&pose.blink<.65&&(dist<1.55||normal.z>.87)){
+ if(view!=='hands'&&view!=='arms'&&layers.face&&faceVisible&&pose.blink<.65&&(dist<1.55||normal.z>.87||layers.profileEye)){
   ctx.save();ctx.globalAlpha=1-ease(pose.blink,.12,.65);
   for(let i=0;i<2;i++){
+   if(layers.profileEye&&faceAspect<.5&&i!==Number(rightness>0))continue;
    const pos=P(eyes[i]);
    if(visible(pos))dot(ctx,pos,Math.max(3.8,Math.min(11,6/dist)),null,'#57f1da',1.45)
   }
@@ -280,6 +295,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
          }
        }
      }
+     if(!output&&document.body.classList.contains('phone-focus')&&behindControls(destX-span/2,destY-14,span,28))continue;
      const dest=[destX,destY];
      const elbow=[x+sideShift*.42*shift,destY];
      for(const [a,b] of [[o.pt,elbow],[elbow,dest]]){
