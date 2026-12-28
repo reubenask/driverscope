@@ -190,9 +190,14 @@ try{
  assert.equal(await frame(),119);
  assert.ok(delta(day,await pixels('#envLeft'))<1,'Swapping the right camera changed the left feed');
  await capture('cameras');
+ await seek(650); // The scripted right hand is fully off the rim.
+ const manualGrip=await pixels('#envLeft');
+ assert.equal(await text('#envChapter option:checked'),'Hand off');
  await el('#envMode').selectOption('Steering Support');await paint();
  assert.match(await text('#enSteering'),/Machine/);
  assert.match(await text('#enPedals'),/Human/);
+ assert.equal(await text('#envChapter option:checked'),'Hands on wheel');
+ assert.ok(delta(manualGrip,await pixels('#envLeft'))>.15,'Steering Support still released the hand');
  await seek(995);
  const braking=await signals();
  await click('[data-period="Dusk"]');

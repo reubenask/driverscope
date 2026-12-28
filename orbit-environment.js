@@ -130,10 +130,13 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   }
   close();compare(frame);
  };
- function render(pose,box,coverage,time){
+ function render(pose,box,coverage,time,details){
   const settings=appearance();
   if(mode==='Trace')data.frame=captureFrame(time);
   sync(settings);
+  // Independent detail cameras share the current cabin lighting and clock.
+  // They frame the driver and pedals without rendering the outside road.
+  if(details)return settings?light.draw(settings,()=>details(settings)):details(null);
   if(!settings){stage.render(pose,box,coverage);return}
   if(!sky){
    sky=createOrbitSky();road=createOrbitRoad();group.add(sky.group,road.group);

@@ -31,6 +31,8 @@ The **Tracking** switch starts off. It hides and restores your full-screen selec
 
 **Landscape full screen on phones.** Turn the phone sideways and tap the four corners at the top right. Tap **Full body** beside the exit button to choose Full body, Upper body, Head, Eyes, Arms, Hands, Legs or Pedals. The button then shows your current view. Switching views keeps the same playback time and driving mode. You can also pause and examine the same moment from several views.
 
+Tap **Split** beside **360°** to see the upper body on the left and the feet and pedals on the right. Both cameras share the same driver and clock. Drag, pinch or tap **360°** in either half to adjust just that view. Double-tap a view to reset its angle and zoom. Tap **Single** in the middle to return to your original camera or use the body picker for a different view.
+
 Drag to rotate, pinch to zoom, or use **360°** to orbit automatically. The tracking picker adapts to the selected body part. Tap the scene to dismiss an open menu, then tap to hide or restore the floating controls. The top-left exit button or turning upright restores your previous panels and keeps the selected view. On browsers that block native full screen the viewer fills the available tab.
 
 On a phone, [open the expanded driver](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&time=3.7&signals=off) and turn the phone sideways. Press **Play**, then drag or tap **360°**. Use the mode picker to switch between Manual, Steering Support, Pedal Support and Combined Support without stopping playback. Tap **Show signals** to bring back the readings. The arrow beside Repeat reopens the scenarios on short screens.
@@ -82,9 +84,11 @@ These are estimates of geometric visibility. The test checks the camera projecti
 
 ## Change wheel contact
 
-Select **Hand off** for the demonstration. From the default view the camera moves above the driver so you can see both hands and the rim. To keep your own angle, rotate or choose a view first.
+In **Steering Support** and **Combined Support**, both hands follow the rim while the system steers. The simulation assigns no steering command to the driver in these modes. A released hand returns to the wheel when support starts. This is a demonstration policy. An animation cannot establish compliance with [UN Regulation No. 171](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22).
 
-Press **H** or click the wheel icon at any point to choose **Both on**, **Left off**, **Right off** or **Both off**. The two hand cards in Driver signals also work as independent switches. A teal marker follows a grip, and an amber marker follows an open hand. Left and right refer to the driver.
+In **Manual** or **Pedal Support**, select **Hand off** for the demonstration. From the default view the camera moves above the driver so you can see both hands and the rim. To keep your own angle, rotate or choose a view first.
+
+While the driver steers, press **H** or click the wheel icon to choose **Both on**, **Left off**, **Right off** or **Both off**. The two hand cards in Driver signals also work as independent switches. A teal marker follows a grip, and an amber marker follows an open hand. Left and right refer to the driver.
 
 Your choice persists during playback, camera changes, scrubbing and braking. Select **Follow timeline** to restore the original right-hand example between 20 and 25 seconds. Changing the hands while paused animates only the reach and keeps the scenario clock fixed.
 

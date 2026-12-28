@@ -2,6 +2,7 @@ import {cameraPair,lens} from './camera-lab.js';
 import {assessSet} from './visibility.js';
 import {renderFeeds} from './lab-feeds.js';
 import {authority,modes} from './interaction-study.js';
+import {interactionMotion} from './interaction-pose.js';
 import {chapters} from './motion.js';
 import {mountResults} from './environment-results.js';
 import {scenarioCSV} from './environment-analysis.js';
@@ -205,6 +206,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const data=memory.environment??=initialEnvironment();
  const drive=memory.continuous??={enabled:false,elapsed:0,run:null};
  const interaction=memory.interaction??={mode:modes[0],t:0};
+ const motion=interactionMotion();
  const rigs=configure(stage,memory,getSensors());
  const preview=cabinPreview(stage);
  host.innerHTML=layout(rigs);
@@ -212,6 +214,7 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  const lab=$('#environmentLab'),toggle=get('compare');
  const cards=[...host.querySelectorAll('.enFeed')],feeds=cards.map(c=>c.querySelector('.enCab canvas'));
  const play=get('play'),scrub=get('scrub'),chapter=get('chapter'),reference=get('reference');
+ const handIndex=chapters.findIndex(c=>c[2]==='hand');
  const file=get('import'),notice=get('notice'),mode=get('mode');
  const sliders=[...outdoor,...cabin].map(([k])=>[k,get(k)]);
  const choices=[get('lens0'),get('lens1')];
@@ -666,6 +669,8 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
   const deg=n=>Math.round(180*n/Math.PI)+'°';
   $('#enHead').textContent=`${deg(state.yaw)} yaw · ${deg(state.pitch)} pitch`;
   $('#enSpeed').textContent=output.speed.toFixed(1)+' km/h';
+  const handLabel=human.steeringActive?chapters[handIndex][0]:'Hands on wheel';
+  if(chapter.options[handIndex].text!==handLabel)chapter.options[handIndex].text=handLabel;
   chapter.selectedIndex=state.chapter;
  }
  function paint(){
@@ -724,11 +729,15 @@ export function mountEnvironment(host,{stage,memory,params,download,open,getSens
  function draw(script,settings,indices,time,distance,drift){
   const {comparing}=data;
   showScript(script);
-  const pose=stage.driver.pose(script.state);
-  stage.pedals.setPose(script.state);stage.wheel.setSteer(pose.steer);
+  // Both comparisons use the same settled grip and foot placement. Keep
+  // this replay's gaze, vehicle commands and weather response unchanged.
+  motion.set(script,true);
+  const physical=motion.pose(script,script.state);
+  const pose=stage.driver.pose(physical);
+  stage.pedals.setPose(physical);stage.wheel.setSteer(pose.steer);
   const pair=indices.map(i=>rigs.find(r=>r.id===data.lenses[i])),cameras=pair.map(r=>r.camera);
   const observations=assessSet(cameras,pose,stage);
-  if(observer.active)preview.draw(settings[0],()=>observer.draw(pose,script.state,settings[0],distance,script.output.speed));
+  if(observer.active)preview.draw(settings[0],()=>observer.draw(pose,physical,settings[0],distance,script.output.speed));
   else renderFeeds(stage,pose,cameras,indices.map(i=>feeds[i]),null,(i,render)=>preview.draw(settings[i],render));
   for(const [index,i] of indices.entries()){
    const card=cards[i],rig=pair[index],sky=settings[index];

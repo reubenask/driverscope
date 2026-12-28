@@ -252,8 +252,8 @@ function foldChapters(hidden){
 const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
 const focusPlayer=phoneFocus({
  eligible:()=>stage&&phoneView.matches&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
- closeMenus,resize,
- lineOptions:()=>trackingForView(currentView),
+ closeMenus,resize,updateBody,menuOpen:()=>openFocusMenu(),
+ lineOptions:split=>trackingForView(split?'orbit':currentView),
  invalidate:()=>{dirty=true}
 });
 const shortTimeline=matchMedia('(max-height:599px) and (orientation:landscape), (max-width:700px) and (max-height:740px) and (orientation:portrait)');
@@ -298,7 +298,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbar,#focu
 function chapterName(i){
  const [name,,id]=chapters[i];
  if(id==='closed'&&support.mode!==modes[0])return 'Mirror recheck';
- if(id==='hand'&&support.machine.steeringActive)return 'Hands resting';
+ if(id==='hand'&&support.machine.steeringActive)return 'Hands on wheel';
  return name;
 }
 function setSupport(mode,immediate){
@@ -313,7 +313,10 @@ function setSupport(mode,immediate){
  for(const b of $('supportMenu').querySelectorAll('[data-support]')){
   b.setAttribute('aria-pressed',String(mode===b.dataset.support));
  }
+ // A hands preset in a shared URL can open this menu before mode selection.
+ if(steeringActive&&!$('gripMenu').hidden)closeMenus();
  $('gripButton').disabled=steeringActive;
+ $('gripButton').classList.toggle('manual',!steeringActive&&grip.mode!=='timeline');
  for(const b of handCards)b.disabled=steeringActive;
  text('pedalLabel',pedalsActive?'System input':'Pedal travel');
  trace.setAttribute('aria-label',pedalsActive?'Seek by system commands':'Seek by accelerator and brake travel');
@@ -324,6 +327,7 @@ function setSupport(mode,immediate){
   b.title=name;b.setAttribute('aria-label',name);
   b.querySelector('span').textContent=name;
   if(id==='closed')b.firstElementChild.outerHTML=icon(mode===modes[0]?'closed':'mirror');
+  if(id==='hand')b.firstElementChild.outerHTML=icon(steeringActive?'wheel':'hand');
  });
  if(index>=0&&!weather.session.active)$('foldChapters').querySelector('span').textContent=chapterName(index);
  lastState=null;dirty=true;
@@ -366,7 +370,7 @@ function updateGrip(s){
  const name=gripName(s);
  text('gripLabel',name);
  $('gripButton').classList.toggle('released',gripId(s)!=='on');
- const lock=s.systemSteering?'The system is steering. Select Manual or Pedal Support to change wheel contact.':'';
+ const lock=s.systemSteering?'The system steers and both hands follow the wheel. Select Manual or Pedal Support to change wheel contact.':'';
  $('gripButton').title=lock||name+' · '+(grip.mode==='timeline'?'Following timeline':'Manual')+' · Choose wheel contact (H)';
  for(const b of handCards){
   const side=b.dataset.hand,off=handOff(s,side);
@@ -391,6 +395,7 @@ $('spin').onclick=()=>{
 };
 function view(id){
  if(!stage)return;
+ focusPlayer.single();
  handPreview=false;
  direct(false);
  if(!focusPlayer.active)spin(false);
@@ -423,16 +428,20 @@ function syncLegend(){
 for(const button of legendButtons){
  button.onclick=()=>$('toggle-'+button.dataset.track).click();
 }
+function updateBody(){
+ const id=focusPlayer.split?'split':currentView;
+ const [label,key]=id==='split'?['Split view','split']:bodyViews.get(id)??views[id];
+ text('bodyLabel',label);
+ $('bodyButton').setAttribute('aria-label','Body view, '+label);
+ $('bodyButton').querySelector('i').innerHTML=icon(key);
+ for(const b of $('bodyMenu').children)b.setAttribute('aria-pressed',b.dataset.body===id);
+}
 function syncView(id){
  if(id!==currentView&&phoneView.matches&&!showing)doResize=true;
  currentView=id;
  document.body.dataset.view=id;
  syncLegend();
- const [label,key]=bodyViews.get(id)??views[id];
- text('bodyLabel',label);
- $('bodyButton').setAttribute('aria-label','Body view, '+label);
- $('bodyButton').querySelector('i').innerHTML=icon(key);
- for(const b of $('bodyMenu').children)b.setAttribute('aria-pressed',b.dataset.body===id);
+ updateBody();
  focusPlayer.refreshLines();
  for(const el of $('partList').children)el.setAttribute('aria-pressed',el.dataset.part===id);
  $('inspect').querySelector('span').textContent=id==='pedals'?'Whole driver':'Footwell';
@@ -681,9 +690,12 @@ function tick(now){
   }
  }
  last=now;
- if(handPreview&&(time<20||time>=25))view('orbit');
+ // Split is a deliberate camera choice. The end of a temporary hand
+ // inspection must not send both panes back to the full-body camera.
+ if(focusPlayer.split)handPreview=false;
+ else if(handPreview&&(time<20||time>=25))view('orbit');
  if(grip.moving)dirty=true;
- const moved=stage.update(now);
+ const moved=focusPlayer.split?focusPlayer.updatePair(now):stage.update(now);
  if(moved||dirty){
   if(!lastState||lastState.t!==time||grip.moving){
    const {physical,signals}=support.at(time,now,weather.session.active?weather.session.sample(time):null);
@@ -695,6 +707,13 @@ function tick(now){
   if(automatic&&shot!==currentView)syncView(shot);
   if(dirty)ui(lastState);
   stage.belt.visible=layers.belt;stage.seat.visible=layers.seat;
+  if(focusPlayer.split){
+   stage.camModel.setVisibility(0);
+   weather.render(lastPose,null,null,lastState.t,settings=>focusPlayer.drawPair(stage,lastPose,lastState,settings));
+   dirty=false;
+   requestAnimationFrame(tick);
+   return;
+  }
   // Hide the physical housing when it would obscure the driver's face.
   const cameraPos=stage.camera.position,boom=stage.camModel.position;
   const face=lastPose.center.clone();face.y-=.045;

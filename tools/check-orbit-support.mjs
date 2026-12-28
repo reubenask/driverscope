@@ -54,7 +54,10 @@ async function progress(seconds){
 }
 async function pose(i,braking=false){
  const hands=await el('#gripLabel').textContent(),foot=await el('#rightFoot').textContent();
- assert.equal(hands==='Both off',i===1||i===3,modes[i]+' hands: '+hands);
+ if(i===1||i===3){
+  assert.equal(hands,'Both on',modes[i]+' hands: '+hands);
+  for(const id of ['#handLeft','#handRight'])assert.equal(await el(id).getAttribute('aria-pressed'),'true');
+ }
  assert.equal(foot==='Resting',i===2||i===3,modes[i]+' right foot: '+foot);
  if(braking){
   if(i===0||i===2)assert.equal(hands,'Both on');
@@ -118,7 +121,18 @@ try{
   await choose(i);await pose(i,true);frames.push(await pixels());
   await shot(modes[i].toLowerCase().replaceAll(' ','-'));
  }
- const changes=[[0,1],[2,3],[0,2],[1,3]].map(([i,j])=>delta(frames[i],frames[j]));
+ // At the braking event all four modes now have both hands on the wheel.
+ // Compare steering authority at the script's right-hand release instead.
+ const release=[];
+ await el('#time').fill('21.75');await paint();
+ for(const i of [0,1,2,3]){
+  await choose(i);await pose(i);
+  assert.equal(await el('#gripLabel').textContent(),i===1||i===3?'Both on':'Right off');
+  release.push(await pixels());
+ }
+ await el('#time').fill('33.2');await paint();
+ const changes=[delta(release[0],release[1]),delta(release[2],release[3]),
+  delta(frames[0],frames[2]),delta(frames[1],frames[3])];
  console.log('Matched-time WebGL deltas for hands, then foot',changes);
  assert.ok(changes.every(d=>d>.02),'Switching one axis left the driver unchanged');
  assert.ok(delta(original,frames[3])<.2,'Paused round trip changed the original pose');
@@ -157,6 +171,14 @@ try{
  assert.equal(await el('[data-mode="Pedal Support"]').getAttribute('aria-pressed'),'true');
  await click(el('[data-mode="Combined Support"]'));await click(el('#labClose'));
  await selected(3);await pose(3);assert.equal(await time(),26.84);
+ // A shared manual grip preset is suspended even when loaded directly.
+ await page.goto(new URL('?hands=both&mode=Combined%20Support&time=21.75',root).href,{timeout:90000});
+ await el('body[data-ready=yes] #supportButton').waitFor({timeout:90000});await paint();
+ await pose(3);
+ assert.ok(await el('#gripMenu').isHidden());
+ assert.ok(await el('#gripButton').isDisabled());
+ await menu();await click(mode(0));
+ assert.equal(await el('#gripLabel').textContent(),'Both off');
  // Long drives have their own pose and clock. Do not fall back to the
  // 38-second clip, even when changing assistance during the rain event.
  await page.goto(new URL('?view=orbit&event=Rain&after=120&elapsed=150&mode=Steering%20Support',root).href,{timeout:90000});

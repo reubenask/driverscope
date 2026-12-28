@@ -21,8 +21,13 @@ for(const mode of modes){
   const t=i/30,drive=authority(mode,t),s=motion.pose(drive);
   assert.equal(s.footRest,Number(foot));
   assert.equal(s.steeringRest,Number(hands));
-  assert.equal(s.leftRelease,Number(hands));
-  assert.equal(s.rightRelease,hands?1:drive.state.rightRelease);
+  assert.equal(s.leftRelease,0);
+  assert.equal(s.rightRelease,hands?0:drive.state.rightRelease);
+  if(hands){
+   assert.equal(drive.human.steeringActive,false);
+   assert.equal(drive.human.steer,0);
+   assert.equal(drive.machine.steer,drive.output.steer);
+  }
   assert.equal(s.vehicleBrake,drive.state.brake);
   near(s.throttle,drive.human.throttle/100);
   near(s.brake,drive.human.brake/100);
@@ -35,7 +40,7 @@ for(const mode of modes){
  }
  assert.ok(blinks>0);
  for(const [t,zone] of expectedZones)assert.equal(at(mode,t).zone,zone);
- assert.equal(gripId(at(mode,21.75)),hands?'both':'right');
+ assert.equal(gripId(at(mode,21.75)),hands?'on':'right');
 }
 assert.equal(sample(26.84).eyeState,'Closed','The original script keeps its drowsiness exercise');
 assert.equal(at(combined,33.2).brake,0);
@@ -59,7 +64,25 @@ near(at(manual,3).steeringRest,.5);
 const reaching=at(manual,3);
 set(combined,3);
 assert.deepEqual(at(combined,3),reaching,'Sudden hand movement on reversal');
-assert.equal(gripId(at(combined,3.8)),'both');
+assert.equal(gripId(at(combined,3.8)),'on');
+// Support never starts a fresh hand release, even at the hand-off cue.
+for(const mode of [steering,combined]){
+ set(manual,20,true);
+ set(mode,20);
+ for(let i=0;i<=30;i++)assert.equal(at(mode,20+i/30).rightRelease,0);
+ set(manual,21.5,true);
+ const off=at(manual,21.5);
+ set(mode,21.5);
+ assert.deepEqual(at(mode,21.5),off);
+ const returning=at(mode,21.9);
+ near(returning.rightRelease,.5);
+ assert.deepEqual(at(mode,21.9),returning);
+ set(manual,21.9);
+ assert.deepEqual(at(manual,21.9),returning);
+ near(at(manual,22.3).rightRelease,.75);
+ set(mode,22.3);
+ assert.equal(at(mode,23.1).rightRelease,0);
+}
 // Pause selection, direct seek and replay must discard unfinished transitions.
 set(manual,3.2,true);
 assert.equal(gripId(at(manual,3.2)),'on');

@@ -1,6 +1,8 @@
+import {phoneSplit} from './phone-split.js';
+
 // Use the original controls and player. Only the presentation changes, so
 // a mode transition, orbit or long drive can continue through entry and exit.
-export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
+export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,updateBody,invalidate}){
  const get=id=>document.getElementById(id);
  const full=get('full'),viewer=get('viewer'),controls=get('focusControls');
  const label=viewer.getAttribute('aria-label');
@@ -8,6 +10,31 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
  const root=document.documentElement;
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
  let active=false,enteredNative=false;
+ const host=get('phoneSplit'),toggle=get('splitToggle');
+ let pair,split=false;
+ function toggleControls(target=viewer){
+  if(!active)return;
+  controls.hidden=!controls.hidden;
+  invalidate();
+  target.focus({preventScroll:true});
+ }
+ function setSplit(on){
+  if(split===on)return;
+  closeMenus();
+  split=on;
+  if(on)pair??=phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus});
+  else pair.stop();
+  document.body.classList.toggle('phone-pair',on);
+  host.hidden=!on;
+  toggle.setAttribute('aria-pressed',String(on));
+  toggle.querySelector('span').textContent=on?'Single':'Split';
+  toggle.title=on?'Return to previous single view':'Show upper body and pedals side by side';
+  toggle.setAttribute('aria-label',on?'Return to single view':'Split view, upper body and pedals');
+  updateBody();
+  refreshLines();
+  invalidate();
+ }
+ toggle.onclick=()=>setSplit(!split);
  // Keep a separate full-screen selection. Until the first edit, the
  // switch recalls the ordinary Layers checks, even if its master is off.
  const tracking=get('focusTracking'),graphics=get('graphics');
@@ -51,7 +78,7 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
  get('linesClear').onclick=()=>choose([]);
  function refreshLines(){
   if(!active)return;
-  const view=lineOptions();
+  const view=lineOptions(split);
   available=keys.filter(key=>key==='face'?view.gaze:key==='hands'?view.arms||view.hands:view[key]);
   setTracking(enabled());
  }
@@ -74,6 +101,7 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
    delete viewer.dataset.hit;
    viewer.setAttribute('aria-label','Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.');
   }else{
+   setSplit(false);
    graphics.hidden=false;
    for(const {node,slot} of moved)slot.replaceWith(node);
    moved.length=0;
@@ -121,14 +149,13 @@ export function phoneFocus({eligible,closeMenus,resize,lineOptions,invalidate}){
  return {
   get active(){return active},
   get layers(){return layers},
+  get split(){return split},
+  single(){setSplit(false)},
+  updatePair(now){return pair.update(now)},
+  drawPair(stage,pose,state,settings){pair.draw(stage,pose,state,settings,layers,enabled())},
   refreshLines,
   exit,
-  toggleControls(){
-   if(!active)return;
-   controls.hidden=!controls.hidden;
-   invalidate();
-   viewer.focus({preventScroll:true});
-  },
+  toggleControls,
   reveal(){if(active&&controls.hidden){controls.hidden=false;invalidate()}}
  };
 }

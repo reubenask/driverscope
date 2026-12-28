@@ -3,7 +3,7 @@ import {authority,authorityCSV,modes} from './interaction-study.js';
 import {interactionMotion} from './interaction-pose.js';
 import {chapters,duration} from './motion.js';
 import {aimLens} from './coverage.js';
-import {gripName} from './grip.js';
+import {gripId,gripName} from './grip.js';
 import {icon} from './icons.js';
 import {renderFeeds} from './lab-feeds.js';
 
@@ -14,13 +14,12 @@ const channels=[
 const format=(k,v,u)=>v.toFixed(k==='acceleration'?2:1)+u;
 const instructions={
  'Manual':'The driver steers and operates the pedals.',
- 'Steering Support':'The system steers. The driver monitors the road and operates the pedals.',
+ 'Steering Support':'The system steers. The driver keeps both hands on the wheel and operates the pedals.',
  'Pedal Support':'The system controls speed and braking. The driver steers and monitors the road.',
- 'Combined Support':'The system steers and controls speed. The driver watches the road and checks mirrors.'
+ 'Combined Support':'The system steers and controls speed. The driver monitors the road with both hands on the wheel.'
 };
 function handLabel(s,assisted){
- if(s.steeringRest===1)return 'Hands resting';
- if(s.steeringRest>0)return assisted?'Releasing wheel':'Reaching for wheel';
+ if(assisted)return gripId(s)==='on'?'Hands on wheel':'Reaching for wheel';
  return 'Wheel · '+gripName(s);
 }
 function footLabel(s,assisted){
@@ -108,7 +107,7 @@ export function mountInteraction(host,{memory,stage,download,params}){
   const note=$('#axInstruction');
   if(note.textContent!==instructions[mode]){
    note.textContent=instructions[mode];
-   chapter.querySelector('[data-chapter=hand]').textContent=frame.machine.steeringActive?'Hands resting':'Hand off';
+   chapter.querySelector('[data-chapter=hand]').textContent=frame.machine.steeringActive?'Hands on wheel':'Hand off';
   }
   for(const b of host.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(mode===b.dataset.mode));
   const progress=t/duration*100+'%';scrub.value=t;scrub.style.setProperty('--fill',progress);

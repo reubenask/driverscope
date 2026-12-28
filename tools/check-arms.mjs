@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {dress,wheelOrigin,tilt,radius} from '../rig.js';
-import {duration,sample} from '../motion.js';
+import {authority} from '../interaction-study.js';
+import {interactionMotion} from '../interaction-pose.js';
 import fs from 'node:fs';
 const b=fs.readFileSync('assets/driver.glb');let j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));const bin=28+b.readUInt32LE(12);
 j.buffers[0].uri='data:application/octet-stream;base64,'+b.subarray(bin).toString('base64');
@@ -21,9 +22,16 @@ function gap(p,steer){
  const radial=.0177+swell,axial=.0184+swell*.56;
  return (Math.hypot((r-radius)/radial,v.z/axial)-1)*Math.min(radial,axial);
 }
-for(const time of [0,1.62,6.37,11.24,15.92,21.75,29.89])for(const side of ['Left','Right']){
- const state=sample(time);
- if(side==='Left'&&time===21.75)state.leftRelease=1;
+const motion=interactionMotion();
+const probes=[0,1.62,6.37,11.24,15.92,21.75,29.89].map(time=>[time,'Manual']);
+for(const mode of ['Steering Support','Combined Support']){
+ for(const t of [1.62,6.37,21.75])probes.push([t,mode]);
+}
+for(const [time,mode] of probes)for(const side of ['Left','Right']){
+ const frame=authority(mode,time);
+ motion.set(frame,true);
+ const state=mode==='Manual'?frame.state:motion.pose(frame);
+ if(mode==='Manual'&&side==='Left'&&time===21.75)state.leftRelease=1;
  pose(state);mesh.skeleton.update();
  const point=suffix=>bones[side+suffix].getWorldPosition(new T.Vector3());
  const upper=point('Arm').distanceTo(point('ForeArm'));
@@ -43,11 +51,11 @@ for(const time of [0,1.62,6.37,11.24,15.92,21.75,29.89])for(const side of ['Left
  }
  let digits=Infinity;
  for(const a of thumb)for(const b of index)digits=Math.min(digits,a.distanceTo(b));
- if(state[side.toLowerCase()+'Release']>.9){
+ if(mode==='Manual'&&state[side.toLowerCase()+'Release']>.9){
    assert.ok(contact===0&&min>.04);
  }else{
    assert.ok(contact>100&&min>-.0025);
  }
  assert.ok(digits>.001&&Number.isFinite(digits));
- console.log(side,time+' s',contact,'vertices in contact zone, minimum rim gap',Math.round(min*1e4)/10,'mm, distal thumb/index vertex gap',Math.round(digits*1e4)/10,'mm');
+ console.log(mode,side,time+' s',contact,'vertices in contact zone, minimum rim gap',Math.round(min*1e4)/10,'mm, distal thumb/index vertex gap',Math.round(digits*1e4)/10,'mm');
 }

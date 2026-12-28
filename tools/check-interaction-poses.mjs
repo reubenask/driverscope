@@ -88,12 +88,20 @@ try{
   await shot(modes[i].toLowerCase().replaceAll(' ','-'));
  }
  const [manual,steering,pedals,combined]=frames;
- independentAxis('Arms',arms,manual,steering,pedals,combined);
  independentAxis('Shoe',shoe,manual,pedals,steering,combined);
  for(const [i,s] of frames.entries()){
-  assert.equal(s.grip.includes('Hands resting'),i===1||i===3);
+  assert.equal(s.grip,i===1||i===3?'Hands on wheel':'Wheel · Both on');
   assert.equal(s.foot.includes('Right foot resting'),i===2||i===3);
  }
+ // Only human steering modes play the scripted right-hand release.
+ await seek(21.75);
+ const release=[];
+ for(const i of [0,1,2,3]){
+  await choose(i);release.push(await frame());
+  assert.equal(release[i].grip,i===1||i===3?'Hands on wheel':'Wheel · Right off');
+  assert.deepEqual(release[i].output,release[0].output);
+ }
+ independentAxis('Arms',arms,...release);
  await seek(1.62);const forward=await frame();
  assert.equal(forward.foot,combined.foot,'Resting foot label followed applied brake');
  await seek(13.6);const mirror=await frame();
@@ -136,7 +144,9 @@ try{
    buttons.map(b=>getComputedStyle(b).backgroundColor));
   assert.equal(new Set(fills.slice(0,3)).size,1,'An inactive mode still appears highlighted');
   assert.notEqual(fills[3],fills[0]);
-  assert.ok(arms(before,after)>1&&shoe(before,after)>1,'Touch mode change did not reach both cameras');
+  assert.equal(before.grip,'Wheel · Both on');
+  assert.equal(after.grip,'Hands on wheel');
+  assert.ok(shoe(before,after)>1,'Touch mode change did not reach footwell camera');
   assert.deepEqual(before.output,after.output);
   const view=await page.locator('#authorityLab .axViews').boundingBox();
   const body=await page.locator('#labBody').boundingBox();

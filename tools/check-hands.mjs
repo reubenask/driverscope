@@ -80,8 +80,8 @@ for(let i=0;i<=45;i++){
 console.log('Maximum compression during opening (mm)',Math.max(0,-worst*1000).toFixed(2));
 assert.ok(worst>-.0025,'Finger went through the rim while opening');
 
-// Holding the hands on the lap while the right foot retracts or reaches
-// forward is the tightest clearance case for the raised right thigh.
+// Even at the hand-off cue, passive hands should follow the rim exactly
+// while the right foot retracts or reaches forward during a mode change.
 let handGap=Infinity;
 for(const t of [1.62,8.5,9.5,10.55,21.75,31,31.25,31.5,31.75,33.2]){
  for(const blend of [0,.15,.25,.35,.45,.55,.65,.75,.85,1]){
@@ -90,6 +90,9 @@ for(const t of [1.62,8.5,9.5,10.55,21.75,31,31.25,31.5,31.75,33.2]){
   motion.set(authority('Combined Support',at),false);
   const s=motion.pose(authority('Combined Support',t));
   pose(s);skin.skeleton.update();pants.skeleton.update();
+  for(const [i,side] of sides.entries()){
+   assert.ok(wrist(i,s.steer).distanceTo(rest[i])<1e-5,side+' wrist left the rim at '+t);
+  }
   const p=legs.attributes.position;
   for(let i=0;i<p.count;i++){
    pants.getVertexPosition(i,v).applyMatrix4(pants.matrixWorld);p.setXYZ(i,v.x,v.y,v.z);

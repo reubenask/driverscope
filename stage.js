@@ -249,6 +249,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  function renderObservers(pose,views,settings,distance,expanded){
   updateSeat(pose.fit);wheel.setSteer(pose.steer);
   updateGroom?.();updateHandShadows();
+  const direct=views[0]?.direct;
   const visible=cabin.group.visible,ratio=renderer.getPixelRatio();
   shadowPose=null;
   renderer.shadowMap.autoUpdate=false;
@@ -256,7 +257,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   renderer.setScissorTest(false);renderer.clear();
   renderer.setScissorTest(true);
   try{
-   for(const {camera:eye,controls:{target},surface,whole} of views){
+   for(const {camera:eye,controls:{target},surface,pane,whole} of views){
     const d=eye.position.distanceTo(target);
     backrest(T.MathUtils.smoothstep((target.z-eye.position.z)/d,.40,.94));
     cabin.group.visible=visible&&whole;
@@ -267,6 +268,14 @@ export async function buildStage(canvas,viewer,report=()=>{}){
     // Fit into the shared drawing buffer at the display's pixel ratio.
     const w=surface.clientWidth,h=surface.clientHeight;
     if(!w||!h)continue;
+    // Keep both full-screen halves on the GPU. Copying and immediately
+    // clearing a shared WebGL buffer can leave a blank second frame in WebKit.
+    if(direct){
+     const x=pane.offsetLeft,y=surfaceHeight-pane.offsetTop-h;
+     renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);
+     renderer.render(scene,eye);
+     continue;
+    }
     const maxWidth=expanded?3840/views.length:1600;
     const scale=Math.min(1,surfaceWidth/w,surfaceHeight/h,maxWidth/(w*ratio));
     const rw=Math.max(1,Math.floor(w*scale)),rh=Math.max(1,Math.floor(h*scale));
@@ -281,7 +290,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   }finally{
    cabin.group.visible=visible;
    renderer.setScissorTest(false);
-   renderer.clear();
+   if(!direct)renderer.clear();
   }
  }
  function render(pose,eyeBox,coverage=null,weather=null){

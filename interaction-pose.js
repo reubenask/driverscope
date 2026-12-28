@@ -4,37 +4,51 @@ import {supervisedSample} from './motion.js';
 // freezes a handover, and a reversal starts at the current limb position.
 function limb(){
  let from=0,to=0,start=0;
+ function progress(time){
+  const u=Math.min(1,Math.max(0,(time-start)/.8));
+  return u>=1-1e-10?1:u*u*(3-2*u);
+ }
  function at(time){
   if(from===to)return to;
-  const u=Math.min(1,Math.max(0,(time-start)/.8));
-  if(u>=1-1e-10)return to;
-  return from+(to-from)*u*u*(3-2*u);
+  return from+(to-from)*progress(time);
  }
  function set(active,time,immediate){
   const next=Number(active);
-  if(!immediate&&next===to)return;
+  if(!immediate&&next===to)return false;
   from=immediate?next:at(time);
   to=next;start=time;
+  return true;
  }
- return {set,at};
+ return {set,at,progress};
 }
 
 export function interactionMotion(){
  const hands=limb(),foot=limb();
+ let assisted=false,fromGrip,lastPose;
  function set({state,machine},immediate){
-  hands.set(machine.steeringActive,state.t,immediate);
+  assisted=machine.steeringActive;
+  if(hands.set(assisted,state.t,immediate)){
+   // Start at the grip on screen. In particular, a hand-off cue starting
+   // during the transition must never pull a hand away from the wheel.
+   fromGrip=immediate?null:lastPose?.t===state.t?lastPose:state;
+  }
   foot.set(machine.pedalsActive,state.t,immediate);
  }
  function pose({state},s=supervisedSample(state.t)){
-  const t=state.t,release=hands.at(t),footRest=foot.at(t);
+  const t=state.t,footRest=foot.at(t);
+  // Contact follows the rim passively while the system owns steering.
+  // The rig uses steeringRest to remove the driver's active torso turn.
+  const blend=fromGrip?hands.progress(t):1;
+  const release=key=>blend*(assisted?0:s[key])+(1-blend)*(fromGrip?.[key]??0);
   // The wheel follows the applied command. The physical pedals in this
   // mock-up are passive inputs and return to neutral under system control.
   const right=footRest===1?'Resting':footRest>0?'In transit':s.feet.right.state;
-  return {...s,footRest,feet:{...s.feet,right:{...s.feet.right,state:right}},
-   leftRelease:release+(1-release)*s.leftRelease,rightRelease:release+(1-release)*s.rightRelease,
+  lastPose={...s,footRest,feet:{...s.feet,right:{...s.feet.right,state:right}},
+   leftRelease:release('leftRelease'),rightRelease:release('rightRelease'),
    throttle:state.throttle*(1-footRest),brake:state.brake*(1-footRest),
-   steeringRest:release,vehicleBrake:state.brake
+   steeringRest:hands.at(t),vehicleBrake:state.brake
   };
+  return lastPose;
  }
  return {set,pose};
 }

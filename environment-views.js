@@ -16,15 +16,23 @@ const keySteps={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown
 export function fullBodyObserver(container,invalidate){
  return observer(presets[0],container,invalidate);
 }
-function observer(preset,container,invalidate){
+export function observer(preset,container,invalidate){
  const {id,title,view,dir,center,span,fit,fov}=preset;
  const whole=id==='Whole';
  const pane=document.createElement('div');
  pane.className='enPane';
- pane.innerHTML=`<canvas id="env${id}" tabindex="0" aria-label="${title} · drag or use arrow keys to rotate, scroll or pinch to zoom"></canvas>
-  <canvas class="enOverlay" aria-hidden="true"></canvas>${whole?'':`<span>${title}</span>`}`;
+ // Direct views draw into the main WebGL surface. Only a touch target
+ // and its tracking overlay need to sit over each viewport.
+ const direct=!!preset.surfaceId;
+ const surface=document.createElement(direct?'div':'canvas');
+ surface.id=preset.surfaceId??'env'+id;
+ surface.tabIndex=0;
+ if(direct)surface.setAttribute('role','region');
+ surface.setAttribute('aria-label',title+' · drag or use arrow keys to rotate, scroll or pinch to zoom');
+ pane.innerHTML=`<canvas class="enOverlay" aria-hidden="true"></canvas>${whole||direct?'':`<span>${title}</span>`}`;
+ pane.prepend(surface);
  container.append(pane);
- const surface=pane.firstChild,graphics=pane.querySelector('.enOverlay');
+ const graphics=pane.querySelector('.enOverlay');
  const camera=new PerspectiveCamera(fov,1,.009,25);
  const controls=new OrbitControls(camera,surface);
  controls.enablePan=false;controls.rotateSpeed=.58;controls.zoomSpeed=.8;
@@ -56,14 +64,15 @@ function observer(preset,container,invalidate){
   camera.zoom=Math.min(1,aspect/fit);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
  }
- function track(pose,state,enabled,expanded){
+ function track(pose,state,enabled,expanded,selection){
   graphics.hidden=!enabled;
   if(!enabled)return;
   const width=surface.clientWidth,height=surface.clientHeight;
-  const layers={gaze:true,head:true,arms:true,legs:true,hands:true,labels:false};
+  const layers=selection?{...selection,labels:false,pedalLabels:false}:
+   {gaze:true,head:true,arms:true,legs:true,hands:true,labels:false};
   draw({camera,controls},pose,state,layers,view,{observer:true,expanded,graphics,width,height,scale:Math.min(devicePixelRatio,3)});
  }
- return {camera,controls,pane,surface,whole,fitView,track,reset};
+ return {camera,controls,pane,surface,whole,direct,fitView,track,reset};
 }
 
 // Keep the same canvases, controls and playhead while changing the layout.
