@@ -49,6 +49,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  }
  active.onclick=()=>{
   if(playing()&&!warnings&&(enabled||laneMode))sound.unlock();
+  if(!warnings)prepareLapse();
   journal.command(clock(),'warnings',!warnings);
   if(warnings)sound.silence();
   refresh();
@@ -126,11 +127,16 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   if((active||lane)&&warnings&&playing())sound.unlock();
   controls();
  }
+ // Keep the original deadlines while replaying an old link. Once idle,
+ // any new lapse must use the editable schedule, whichever control starts it.
+ function prepareLapse(){
+  if(!timing&&!stop&&taking==null&&(!warnings||!enabled||(!hands&&!gaze&&!warning)))
+   journal.command(clock(),'timing',defaults);
+ }
  function simulate(id,initial=false,inspectStop=false){
   if(!enabled||stop||stopped||!actions.includes(id)||taking!=null)return;
   if(playing()&&warnings)sound.unlock();
-  // Old shared exercises keep their original clock until a fresh example.
-  if(!initial&&!timing&&!hands&&!gaze&&!warning)journal.command(clock(),'timing',defaults);
+  if(!initial)prepareLapse();
   journal.command(clock(),id,!(id==='hands'?hands:gaze),inspectStop||!initial&&!playing());
   if(!initial)dismiss();
   refresh();
@@ -270,7 +276,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.silence()});
  window.addEventListener('pagehide',sound.silence);
  lighting();
- return {mode,reset,simulate,syncPlay,update,hazards,paint,restoreSettings,silence:sound.silence,
+ return {mode,reset,simulate,prepareLapse,syncPlay,update,hazards,paint,restoreSettings,silence:sound.silence,
   settings(legacy){return {warnings,timing:legacy?null:timing??defaults}},
   get stop(){return stop},
   get label(){

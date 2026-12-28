@@ -136,7 +136,9 @@ try{
  await resize(390,844);await sample(pedal,11);await shot('portrait');
  await view('top');await view('aerial');await sample(pedal,11);
  await resize(568,320);await sample(pedal,11);await shot('landscape');
+ assert.equal(await el('#viewButton span').evaluate(s=>getComputedStyle(s).textAlign),'center');
  await tap('#full');await el('body.phone-focus').waitFor();
+ assert.match(await el('#viewer').getAttribute('aria-label'),/Fixed aerial/);
  await view('cockpit',true);await view('aerial',true);await sample(pedal,11);await shot('fullscreen');
  await tap('#alertButton');await shot('timer-fullscreen');
  for(const [i,t] of [3,5,10].entries()){
@@ -151,6 +153,7 @@ try{
  await mode(manual);assert.ok(await running());await advance(resumed.clock+.1);
  await tap('#play');await sample(manual);await tap('#focusExit');
  await el('body.phone-focus').waitFor({state:'detached'});
+ assert.match(await el('#viewer').getAttribute('aria-label'),/Fixed aerial/);
  assert.deepEqual(errors,[]);
  console.log(engine,'Aerial drift on both sides, automatic correction, silent Manual, handover, seek, camera changes, phone and split passed');
 }catch(error){await shot('error');console.log(errors);throw error}finally{await browser.close()}

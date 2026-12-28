@@ -101,6 +101,7 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
 }
 @media(max-width:735px) and (orientation:landscape){
  #toolbar #viewButton{min-width:78px}
+ #toolbar #viewButton>span{text-align:center}
  #toolbar #layerButton i,#toolbar #viewButton i:last-child{display:none}
  #toolbar .pill{padding-inline:4px;font-size:11px;min-width:29px}
 }

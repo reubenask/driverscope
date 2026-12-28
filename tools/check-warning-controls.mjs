@@ -130,6 +130,17 @@ async function check(width,height,touch){
      assert.equal(await el(id).inputValue(),values[i]);
     }
     await shot('legacy-'+trigger);
+    if(trigger==='hands'){
+     // End the old replay and start another lapse from the wheel picker.
+     // Its actual deadlines must follow the now-editable controls.
+     await activate('#alertClose');await seek(7,'request');
+     await activate('#alertRespond');await menu();await timings(defaults);
+     await activate('#alertClose');await activate('#gripButton');await activate('[data-grip=both]');
+     if(await el('#gripMenu').isVisible())await activate('#closeGrip');
+     await seek(9.99,'monitor');await seek(10,'request');await seek(12,'escalated');await seek(17,'direct');
+     await seek(6,'request');await menu();
+     assert.deepEqual(await Promise.all(times.map(id=>el(id).inputValue())),values);
+    }
    }
   }
   assert.deepEqual(errors,[]);

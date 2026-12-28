@@ -444,7 +444,10 @@ for(const b of $('supportMenu').querySelectorAll('[data-support]'))b.onclick=()=
 function selectGrip(id,instant=false,record=true){
  if(!$('gripMenu').hidden&&matchMedia('(max-width:1120px),(max-height:580px)').matches)closeMenus();
  const smooth=!instant&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(record)journal.command(time,'grip',id,!playing||!smooth);
+ if(record){
+  if(id==='both')alerts.prepareLapse();
+  journal.command(time,'grip',id,!playing||!smooth);
+ }
  grip.select(id,lastState||driverAt(time),performance.now(),!playing&&smooth?720:0);
  lastState=null;
  for(const b of document.querySelectorAll('[data-grip]'))b.setAttribute('aria-pressed',String(b.dataset.grip===id));
@@ -553,8 +556,13 @@ function syncLegend(){
 for(const button of legendButtons){
  button.onclick=()=>$('toggle-'+button.dataset.track).click();
 }
+const viewerLabel=$('viewer').getAttribute('aria-label');
 function updateBody(){
  const id=focusPlayer.split?'split':currentView;
+ const hint=id==='aerial'?'Fixed aerial view. Both measurements use the outer tyres and lane marking centers.':
+  id==='split'?'Split view. Drag each driver view to rotate it independently.':
+  focusPlayer.active?'Full-screen driver. Drag to rotate, pinch to zoom.':viewerLabel;
+ $('viewer').setAttribute('aria-label',hint+(focusPlayer.active?' Tap to hide or show controls.':''));
  $('aerial').hidden=id!=='aerial'||!!coverage;
  const [label,key]=id==='split'?['Split view','split']:bodyViews.get(id)??views[id];
  text('bodyLabel',label);
@@ -566,9 +574,6 @@ function syncView(id){
  if(id!==currentView&&phoneView.matches&&!showing)doResize=true;
  currentView=id;
  document.body.dataset.view=id;
- $('viewer').setAttribute('aria-label',id==='aerial'?'Fixed aerial view. Both measurements use the outer tyres and lane marking centers.':
-  focusPlayer.active?'Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.':
-  '3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.');
  syncLegend();
  updateBody();
  focusPlayer.refreshLines();

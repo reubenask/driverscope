@@ -5,7 +5,6 @@ import {phoneSplit} from './phone-split.js';
 export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,updateBody,invalidate}){
  const get=id=>document.getElementById(id);
  const full=get('full'),viewer=get('viewer'),controls=get('focusControls');
- const label=viewer.getAttribute('aria-label');
  const landscape=matchMedia('(orientation:landscape)');
  const root=document.documentElement;
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
@@ -102,15 +101,14 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
    get('supportBox').append(get('alertBox'),get('gripBox'));
    viewer.removeAttribute('title');
    delete viewer.dataset.hit;
-   viewer.setAttribute('aria-label','Full-screen driver. Drag to rotate, pinch to zoom, tap to hide or show controls.');
   }else{
    setSplit(false);
    graphics.hidden=false;
    for(const {node,slot} of moved)slot.replaceWith(node);
    get('supportBox').after(get('alertBox'));
    moved.length=0;
-   viewer.setAttribute('aria-label',label);
   }
+  updateBody();
   resize();
   (on?viewer:full).focus({preventScroll:true});
  }
