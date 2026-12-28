@@ -1,0 +1,136 @@
+/* One source owns the inputs at a time. Viewing, layers, split and 4K
+   presentation still use the same camera and playback controls. */
+.twinDrive :is(#supportButton,#alertBox,#gripBox,#weatherBox,#runMarks,#activeControl,#driveBar),
+.twinDrive #toolsBox #toolsMenu :is(#experimental,#openLabs,#coverageToggle,#toolsReview),
+.covering #toolsBox #toolsMenu #openTwin{display:none!important}
+.twinDrive #runHistory.hasEvents:after{display:none}
+.twinDrive #runHistory{min-width:108px;justify-content:center}
+.twinDrive #toolbar #supportBox{margin-left:auto}
+.twinDrive #toolbar #expandDriver{margin-left:0}
+#twinBadge{
+ display:flex;align-items:center;border:1px solid #a8d9d4;background:#e8f7f5;color:#056b61;
+ box-shadow:0 2px 6px #153d480d;border-radius:11px;overflow:hidden;pointer-events:auto
+}
+#twinBadge button{height:34px;border-radius:0;background:transparent;gap:7px;padding:0 10px;font-size:12px;font-weight:600;white-space:nowrap}
+#twinBadge button:hover{background:#ceefea}
+#twinBadge button:focus-visible{outline-offset:-3px}
+#twinBadge button svg{width:16px;height:16px}
+#twinBadge #twinExit{padding-inline:9px;border-left:1px solid #b5dfd9}
+#twinBadge #twinSource svg:last-child{width:13px}
+#focusControls #twinBadge{border-radius:24px}
+#focusControls #twinBadge button{height:41px}
+#focusControls #twinBadge #twinExit{width:40px}
+#twinBar{
+ display:grid;grid-column:1/-1;grid-template-columns:1.28fr .79fr .94fr 1.28fr 1.22fr .76fr;
+ gap:8px;margin-top:8px;font-variant-numeric:tabular-nums
+}
+#twinBar button{
+ --signal:#1874a9;display:grid;height:auto;grid-template-columns:auto 1fr;grid-template-rows:auto auto;
+ align-items:center;justify-items:start;gap:2px 12px;text-align:left;min-width:0;
+ background:#f4f7f9;border:1px solid transparent;border-radius:10px;padding:7px 12px
+}
+#twinBar #twinGas{--signal:#007e73}
+#twinBar #twinBrake{--signal:#d26932}
+#twinBar button:hover,#twinBar button:focus-visible{border-color:#b2d8d6;background:#eef8f7}
+#twinBar button>span{display:flex;align-items:center;gap:5px;font-size:11.5px;line-height:15px;color:#516779;font-weight:480}
+#twinBar button>span svg{width:14px;height:14px}
+#twinBar b{grid-column:1;grid-row:2;font-size:14px;font-weight:620;line-height:18px;white-space:nowrap;color:#19354b}
+.twinTrace{grid-column:2;grid-row:1/3;min-width:0;width:100%;height:28px;align-self:center;overflow:visible}
+#twinBar button .twinTrace{width:100%;height:28px}
+.twinTrace polyline{vector-effect:non-scaling-stroke;stroke-width:1.55;stroke:var(--signal);stroke-linejoin:round}
+.twinTrace line{vector-effect:non-scaling-stroke;stroke:#1f3a4f;stroke-width:1.3;transform:translateX(var(--at))}
+#twinDialog{
+ position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 26px);width:min(476px,calc(100vw - 24px));
+ color:var(--ink);border:1px solid #d5e0e6;border-radius:19px;padding:0;
+ background:#fff;box-shadow:0 20px 70px #112c4224;overflow:auto;overscroll-behavior:contain
+}
+#twinDialog::backdrop{background:#162b404d;backdrop-filter:blur(3px)}
+.twinTitle,.twinTitle div,#twinDialog section>div:first-child,.twinActions,#twinJump{
+ display:flex;gap:10px;align-items:center
+}
+.twinTitle{
+ position:sticky;top:0;z-index:1;justify-content:space-between;padding:12px 16px 12px 22px;
+ background:#fff;border-bottom:1px solid #e1eaef
+}
+.twinTitle svg{width:21px;height:21px;color:#007e73}
+.twinTitle h2{margin:0;font-size:19px;letter-spacing:-.4px;font-weight:620}
+#twinClose{width:34px;height:34px;border-radius:9px}
+#twinClose svg{color:#425d70;width:18px;height:18px}
+.twinBody{display:grid;gap:15px;padding:18px 22px 20px;color:#435d71;font-size:13px;line-height:1.5}
+.twinBody section{border:1px solid #dce7ed;border-radius:13px;padding:14px;background:#f6f9fb}
+.twinBody section>div:first-child{justify-content:space-between}
+.twinBody strong{font-size:14px;color:#1c394b;font-weight:610;overflow-wrap:anywhere}
+.twinBody small{font-size:11.5px;color:#496477;white-space:nowrap;font-variant-numeric:tabular-nums}
+.twinBody section p{margin:5px 0 12px;font-size:12px}
+.twinBody button,.twinBody input{
+ min-height:38px;gap:7px;border-radius:9px;padding:6px 12px;border:1px solid #d6e1e9;
+ background:#fff;color:#254658;font-size:12.5px;font-weight:560
+}
+.twinBody button:hover{background:#e5efef}
+.twinBody button svg{width:16px;height:16px}
+.twinActions button{flex:1}
+.twinBody #tryTwin{background:#006f66;border-color:#006f66;color:white}
+.twinBody #tryTwin:hover{background:#005e56}
+#twinJump{flex-wrap:wrap;gap:7px;font-size:12px}
+#twinSeek{width:93px;cursor:text}
+#twinDone{margin-left:auto}
+#twinCurrent{background:#eff9f7;border-color:#b9dfd8}
+#twinDialog #importTwin{border:1px dashed #7fa8aa;min-height:51px;color:#006e65;font-size:13px}
+#importTwin span{font-weight:400;color:#516c7d}
+#twinDialog #importTwin.accept{background:#daf5f0}
+#twinError{color:#96331d;background:#fff2eb;border-radius:10px;padding:10px;font-weight:530}
+.twinBody summary{cursor:pointer;color:#274d62;font-weight:550}
+.twinBody details code{display:block;overflow-wrap:anywhere;padding:10px;background:#f1f5f7;font-size:12px;border-radius:7px}
+.twinBody details>*+*{margin-top:9px}
+.twinFine{font-size:12px;color:#576f81}
+@media(max-width:980px){
+ #twinBar{gap:4px;grid-template-columns:repeat(6,1fr)}
+ #twinBar button{padding:5px 8px;grid-template-columns:1fr}
+ #twinBar b{font-size:12px}
+ #twinBar .twinTrace{display:none}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #twinBar{grid-template-columns:repeat(3,1fr);margin-top:5px}
+ #twinBar button{padding:4px 7px;gap:0}
+ #twinBar button>span{font-size:11px}
+ #twinBar button>span svg{display:none}
+ .twinDrive #toolbar #supportBox{margin:0}
+ .twinDrive #runHistory{min-width:0}
+}
+@media(max-width:750px) and (orientation:landscape){
+ #twinBar button{padding:4px;gap:0}
+ #twinBar button>span svg{display:none}
+ #twinBar button>span{font-size:11px}
+ #twinBar b{font-size:11.5px}
+ .twinDrive #runHistory{min-width:0}
+ .twinDrive #driveLength{display:none}
+}
+@media(max-width:440px),(pointer:coarse){
+ #importTwin span{display:none}
+ #twinBadge #twinSource svg:first-child{display:none}
+ .twinBody button{padding-inline:8px}
+}
+@media(max-width:400px){
+ .twinBody{padding:14px;gap:12px}
+ .twinTitle{padding:8px 10px 8px 14px}
+ .twinBody section{padding:10px}
+ #twinDialog section>div:first-child{flex-wrap:wrap;gap:3px}
+ .twinActions{gap:6px}
+ .twinBody button{font-size:12px}
+ .twinActions button svg{display:none}
+ #twinJump{display:grid;grid-template-columns:auto 1fr 1fr}
+ #twinSeek{width:100%;min-width:0}
+ #twinDone{display:none}
+}
+
+.twinDrive #signals .hands button:disabled{cursor:default}
+.twinDrive #twinBar button>span>span{display:inline}
+@media(min-width:981px){
+ #twinBar #twinWheel{grid-template-columns:65px 1fr}
+ #twinBar #twinBrake{grid-template-columns:52px 1fr}
+ #twinBar #twinGas{grid-template-columns:82px 1fr}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #twinBar button{padding-block:3px}
+ #twinBar{margin-top:4px}
+}

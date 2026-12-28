@@ -233,7 +233,7 @@
    <div class="signals-title"><h1>Driver signals</h1><button id="foldSignals" data-icon="panel" title="Collapse driver signals" aria-label="Collapse driver signals" aria-controls="signals"></button></div>
    <button class="eye-frame" id="eyeFrame" data-focus="eyes" title="Inspect eyes" aria-label="Inspect eyes"><canvas id="irises"></canvas></button>
    <div class="readouts">
-    <div class="row emphasis"><i data-icon="focus"></i>Gaze target<span id="gaze">Road ahead</span></div>
+    <div class="row emphasis"><i data-icon="focus"></i><div id="gazeLabel">Gaze target</div><span id="gaze">Road ahead</span></div>
     <div class="row"><i data-icon="eye"></i>Eyes<span id="eyes">Open</span></div>
     <div class="row"><i data-icon="yaw"></i><div class="axis"><b>Head </b>yaw</div><span id="yaw">0°</span></div>
     <div class="row"><i data-icon="pitch"></i><div class="axis"><b>Head </b>pitch</div><span id="pitch">0°</span></div>
@@ -356,6 +356,10 @@
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>
   <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>
+ </details>
+ <details><summary>Replay a drive from CSV</summary>
+  <p>Open <b>Tools → Drive replay</b> and try the synthetic example. Download its CSV to edit the controls, then choose <b>Import drive CSV</b>. Playback starts with the first sample. Choose a reading below the timeline to inspect hands, pedals or the whole driver.</p>
+  <p>Use Previous and Next to step one sample. Select the clock to jump to a time. The replay uses the file for steering, release of each hand, pedal travel, foot transfer and speed. Joint positions, gaze and head motion are simulated. Exit replay to return to the previous drive.</p>
  </details>
  <details><summary>Weather and continuous driving</summary>
   <p>Open the weather menu and choose <b>Continuous drive</b> for 1–30 minutes. Use <b>Steady</b> to keep the current conditions, choose a timed change or try <b>Surprise</b>. Previous and Next jump between glances.</p>

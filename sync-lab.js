@@ -1,3 +1,4 @@
+import {parseTwinCSV,TWIN_LIMITS} from './twin-data.js';
 import {header,limits,syntheticCSV,parseSignals} from './sync-data.js';
 import {sync,syncCSV,windowFor} from './sync-study.js';
 import {events,eventCSV} from './sync-events.js';
@@ -51,7 +52,7 @@ function inputGuide(){
  <p><b>Event timing</b> · compare the first observed full foot transfer (100%) with brake travel rising above zero. Times come from native samples. A positive difference places the foot event later. A transition already underway or obscured by a gap may be unavailable. This is a timing demonstration, independent of real foot contact.</p>
  </details>`;
 }
-export function mountSync(host,{memory,download,params}){
+export function mountSync(host,{memory,download,params,openReplay}){
  let model=memory.sync??=base();
  const fromTwin=params.get('fromTwin')==='1';
  if(fromTwin){
@@ -99,7 +100,7 @@ export function mountSync(host,{memory,download,params}){
   </details>
  </div>
  ${inputGuide()}
- <p class="labNote">Alignment depends on the declared clock offset. Local CSV files do not drive the 3D avatar. Missing values remain blank in the comparison export.</p>
+ <p class="labNote">Alignment depends on the declared clock offset. Missing readings stay blank in the comparison export. To animate the driver, use a synchronized drive CSV with steering, hands, right foot, pedals and speed. <button id="syncDrive">360° drive replay</button></p>
  </div>`;
  function intro(){
   return `<div class="labIntro"><div><h1>Signal synchronization</h1><p>Compare arrival times with the same samples on the scenario clock.</p></div>
@@ -319,15 +320,20 @@ export function mountSync(host,{memory,download,params}){
  $('#sampleCSV').onclick=()=>model.example==='file'?download('original-signals.csv',model.original):
   download('synthetic-'+model.example+'.csv',model.example==='events'?eventCSV():syntheticCSV(model.example));
  $('#syncExport').onclick=()=>download('DriverScope-sync.csv',syncCSV(data));
+ $('#syncDrive').onclick=()=>openReplay();
  $('#importSignal').onclick=()=>file.click();
  file.onchange=async()=>{
   const blob=file.files[0],id=++request;
   if(!blob)return;
   file.value='';
   try{
-   if(blob.size>limits.bytes)throw Error('The file exceeds 2 MiB.');
+   if(blob.size>TWIN_LIMITS.bytes)throw Error('Use up to 2 MiB for signals or 4 MiB for a drive CSV.');
    const csv=await blob.text();
    if(id!==request)return;
+   if(/^\s*"?time_s"?\s*,/.test(csv)){
+    openReplay(parseTwinCSV(csv),blob.name);return;
+   }
+   if(blob.size>limits.bytes)throw Error('The file exceeds 2 MiB.');
    setupImport(csv,true);
   }catch(e){
    if(id===request){error.hidden=false;error.textContent='Import failed. '+e.message+' The current dataset is unchanged.'}

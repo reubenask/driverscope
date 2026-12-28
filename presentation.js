@@ -50,20 +50,20 @@ export function presenter(screen,source){
    c.fillStyle=teal;c.fill(outline,'evenodd');
    c.restore();
    const mode=s.mode&&s.mode!=='Manual'?'   ·   '+s.mode.toUpperCase():'';
-   const note=s.emergency?'   ·   '+(s.warningTrigger==='hands'?'HANDS OFF':'GAZE AWAY')+
+   const note=s.replay?'   ·   CSV REPLAY   ·   SIMULATED GAZE':s.emergency?'   ·   '+(s.warningTrigger==='hands'?'HANDS OFF':'GAZE AWAY')+
     '   ·   '+(s.systemSteering?'SYSTEM STEERS':'DRIVER STEERS')+'   ·   SYSTEM BRAKE':
     s.driveDuration?'   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):'';
    label(' /   SIMULATION'+mode+note,167,26,14,muted,630);
    const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):
      mode&&chapters[s.chapter][2]==='closed'?'Mirror recheck':view==='hands'?'Steering correction':chapters[s.chapter][0];
    const cue={request:'Reminder',escalated:'Urgent warning',direct:'Take steering control'}[s.warningPhase];
-   label(s.emergency?(s.speed?'Emergency stop':'Vehicle stopped'):cue?cue:s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
+   label(s.replay?s.action:s.emergency?(s.speed?'Emergency stop':'Vehicle stopped'):cue?cue:s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
    if(s.emergency){
      box(397,44,246,38,10,'#fff0d6','#edcd97');
      lamp(415,63,5,'#dc7715');
      label('Hazards active  ·  '+s.travel.toFixed(1)+' m',430,63,18,'#874200',650);
    }
-   if(s.emergency||s.driveDuration||s.t>=30){
+   if(s.replay||s.emergency||s.driveDuration||s.t>=30){
      label(speedLabel(s)+' km/h',849,55,35,ink,640,'right');
    }else if(s.closedTravel){
      label('Travel with eyes closed',849,29,17,muted,540,'right');

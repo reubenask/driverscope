@@ -9,7 +9,7 @@ mkdirSync(dir,{recursive:true});
 const browser=await studioBrowser();
 const main=['#brandHome','#toolsButton','#full','#viewButton','#weatherButton','#supportButton','#alertButton',
  '#gripButton','#expandDriver','#foldParts','#showSignals','.legend #layerButton','#play','#foldChapters'];
-const tools=['openLabs','experimental','coverageToggle','toolsReview','present','vehicle','help'];
+const tools=['openLabs','experimental','coverageToggle','openTwin','toolsReview','present','vehicle','help'];
 
 async function check(width,height,mobile){
  const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,

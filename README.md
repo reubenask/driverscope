@@ -12,7 +12,21 @@ For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html*
 
 Use **Inspect** on the left to frame a body part. Open **Driver signals** on the right for the live readings. The panel starts folded unless the URL includes `?signals=on`. **View** opens with a 360° auto-rotate switch and two folded groups. Choose **Camera views** for camera angles and split view. Open **Body close-ups** to switch between details without reopening the panel. **Whole driver** returns to the full figure. Play, pause, scrub or drag while the panel stays open. Tap the group again to fold it, or use **View**, × or Escape to close. On phones the panel temporarily folds Driver signals and restores them on close. The mode button shows the current choice, initially **Manual**. Open it for all four driver modes and a check beside the selection. **Warnings** sits next to it in all four modes. The **Layers** gear sits beside the tracking legend.
 
-Open **Tools** in the top right for Labs, Experimental, Camera coverage, Review run & export, 4K presentation, Vehicle and Help. The clock beside Play also opens run history.
+Open **Tools** in the top right for Drive replay, Labs, Experimental, Camera coverage, Review run & export, 4K presentation, Vehicle and Help. The clock beside Play also opens run history.
+
+## Replay a drive from CSV
+
+[Open the synthetic 360° replay](https://reubenask.github.io/driverscope/?replay=synthetic&time=2) or choose **Tools → Drive replay → Play example**. To try the import, choose **Download CSV** or save the [example file](examples/synthetic-drive.csv), then choose **Import drive CSV** or drop it in that window. Files stay in this tab. The offline edition includes the same example.
+
+The example has 481 samples at 20 Hz over 24 seconds. Look at the right hand at 7 s, the pedal transfer at 9 s, the first brake press at 10.5 s, the left hand at 14.5 s and the second brake press at 21 s. Tap a reading to frame that body part, drag to orbit or switch to split view. Previous and Next step to adjacent samples. Select the replay name to jump to a time, change files or end replay. The prior drive returns paused.
+
+```csv
+time_s,steering_deg,left_release_pct,right_release_pct,accelerator_pct,brake_pct,foot_to_brake_pct,speed_kmh
+```
+
+Use the columns in this order on one elapsed-time clock. Start at 0 s, increase strictly and leave no gaps longer than 0.25 s. Use 2–50,000 rows, at most 30 minutes and 4 MiB. Wheel rotation is −10° to +10°, positive right. Speed is 0–300 km/h. Each hand moves from 0% on the rim to 100% in the lap. This manual example requires a centered wheel while both hands are off. Each pedal travels 0–100%. The right foot moves from 0% at the accelerator to 100% at the brake. Both pedals must be released at both ends of each transfer step.
+
+The player interpolates the supplied values linearly. One clock drives every camera, the controls and the readings. The model calculates joint positions and foot lift, keeps the left foot on its rest and simulates head motion, gaze and blinks. Mode and warning controls are suspended during replay. **Signal sync** retains its separate format for independent streams and can also open a complete drive CSV in this player. No live hardware, measured joint tracking or warning validation is involved.
 
 ## Review a drive
 

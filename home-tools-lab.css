@@ -58,9 +58,9 @@ body.show header .header-right .sim{display:none}
  #toolsMenu h2{padding-block:7px 4px}
 }
 @media(max-height:440px){
- /* Fit all seven choices above the bottom edge in phone landscape. */
+ /* Fit all eight choices above the bottom edge in phone landscape. */
  #toolsMenu h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
- #toolsBox #toolsMenu button{height:clamp(34px,calc((var(--tools-height) - var(--tools-top) - 48px) / 7),42px)}
+ #toolsBox #toolsMenu button{height:clamp(32px,calc((var(--tools-height) - var(--tools-top) - 48px) / 8),42px)}
 }
 @media(max-width:540px){
  header .header-right{gap:6px}

@@ -39,6 +39,6 @@ export function emergencyStop(start,vehicle){
 // Never display zero before the car actually reaches the end of the curve.
 export function speedLabel(s){
  if(s.emergency)return s.speed>0?Math.max(.1,s.speed).toFixed(1):'0';
- if(s.driveDuration)return s.speed.toFixed(1);
+ if(s.replay||s.driveDuration)return s.speed.toFixed(1);
  return s.speed>0?String(Math.max(1,Math.round(s.speed))):'0';
 }

@@ -69,7 +69,13 @@ export function createLabs(context){
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.lab===id));
   if(!dialog.open)dialog.showModal();
   const mount=labs[id][1];
-  current=mount(host,{...context,edit,params,memory,download,open,showOrbit});
+  current=mount(host,{...context,edit,params,memory,download,open,showOrbit,
+   openReplay(data,name){
+    fromDrive=false;
+    dialog.addEventListener('close',()=>context.openReplay(data,name),{once:true});
+    dialog.close();
+   }
+  });
   host.scrollTop=0;
  }
  for(const tab of tabs)tab.onclick=()=>{if(tab.dataset.lab!==selected)open(tab.dataset.lab)};

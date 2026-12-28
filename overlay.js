@@ -192,7 +192,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  const detail=footViews.has(view);
  const miniature=output?.observer?(!output.expanded||w<550||h<350):!output&&(w<550||h<280)&&['orbit','top','side'].includes(view);
  const pad=name=>P(scene.pedals.group.getObjectByName(name+'Pad').getWorldPosition(v()));
- const padStrength=detail?1:sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
+ const padStrength=detail?1:sample.replay||sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
  // These annotations describe physical pedal travel. System commands stay
  // in the readouts, without drawing a false connection to a resting shoe.
  const pads=view!=='cockpit'&&(layers.pedalLabels??layers.labels)&&padStrength>0&&!sample.systemPedals&&!sample.footRest
