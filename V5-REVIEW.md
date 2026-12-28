@@ -1,4 +1,37 @@
-# DriverScope v5 · Local review
+# DriverScope v5 · Simulation review
+
+## Replay and warning benchmark
+
+Starting revision [791ec46](https://github.com/reubenask/driverscope/commit/791ec46). These checks concern the behavior of the simulator. The older local preview reports below describe earlier iterations.
+
+**Latest result per check after corrections — 80 of 80 passed.** The 35 model checks and 45 browser checks include the existing studies, continuous weather drive, camera placement, motion, touch controls and 4K output. Two older tests now open the folded scenario row on small screens before using it. A four-pixel overflow in the portrait signals panel was corrected and checked in Manual and Combined Support. The additional WebKit emergency-stop run verified on/off/on counts of 397/0/397 amber pixels on the front lamp and 2357/0/2357 on the wheel in the held preview. Counts depend on viewport and rendering settings.
+
+[Review the emergency stop](https://reubenask.github.io/driverscope/?view=cockpit&mode=Combined%20Support&warning=hands&weather=Day&inspect=stop) · [Inspect sightlines](https://reubenask.github.io/driverscope/?experiment=visibility&time=31.6) · [Compare outcomes](https://reubenask.github.io/driverscope/?lab=warnings&study=compare) · [Try cue trials](https://reubenask.github.io/driverscope/?lab=warnings&study=cues)
+
+| Review item | Acceptance check and result | Test |
+|---|---|---|
+| Rewind during an intervention | **Passed.** Scrubbing back from the stop previously discarded the intervention. Now 30 → 29 → 30 s restores 0 → 3.6 → 0 km/h, the hazard state and brake hold. Clock and chapters follow the actual endpoint. | orbit-run, orbit-stop |
+| Replay and export | **Passed.** Select the clock for event inspection, replay, a new drive or CSV. Repeated replay and simulated update rates from 2 to 144 Hz yield identical CSV for the same inputs. A new driving input after rewind replaces later events. Camera changes preserve them. | orbit-run, run-review, history-labs |
+| Control ownership | **Passed.** Driver and system commands remain distinct. The Interaction lab can export a fixed mode or a run with switches between samples. A response exactly at brake onset retains intervention braking. | interaction-study, interaction-lab, run-review, history-labs |
+| Driver view and rim visibility | **Passed.** The driver’s-eye camera is available in full screen. Two eye origins each sample 12 points. All 24 paths are clear in the default fixture. Turning the wheel can introduce a hand blocker. Lowering eye height can introduce a rim blocker. Appearance changes preserve geometry. | driver-visibility, eye-sightlines, phone-views |
+| Warning studies | **Passed.** Twelve matched scenarios with four response choices, including no response, produce 48 outcomes. Seven cue combinations distinguish button input, early response, timeout, interruption and audio failure. Separate files preserve the origin of each result. | warning-research, warning-research-lab |
+| Physical detail | **Passed.** Reviewed hand contact, hand return, finger posture, breathing, lids, restraint and braking. The test pose moves the head forward 6.76 mm. The six previously blocked palm frames stay unchanged after the motion adjustment. | body-response, visibility, interaction-poses |
+| Presentation and small screens | **Passed.** Stop review keeps the driver in the 4K frame. Saved PNG dimensions are 3840 × 2160. Checked run history and controls at 320, 390, 568 and 844 CSS pixels wide. Both Interaction cameras fit in landscape. | run-review, interaction-poses |
+| Lamp synchronization | **Passed.** Entering full screen during a flash could clear a frame. Resizing now occurs on a render frame. Checked bright, dim and bright again on the vehicle and steering wheel, including brake hold and steady motion preference. | orbit-stop |
+
+### Second pass
+
+An independent review identified five cases to repeat. The tests now cover overlapping lapses with different deadlines, a takeover exactly at braking, a fractional stop time, returning from camera edits and Environment, and replacing the scheduled stop with the actual intervention chapters. Additional checks caught a change in palm occlusion, a narrow-screen camera crop and a transient blank frame. Both exports also have a regression fixture for a control change at 0.1 + 0.2 seconds. It must appear exactly once at 0.3 seconds even if that is the endpoint. The affected tests were repeated after each correction.
+
+### Reproduction
+
+After installing dependencies and the project's browser, run `npm run build` and `npm run build:pages`. From the project root run `node tools/check-benchmark.mjs --model` and `node tools/check-benchmark.mjs --browser`. The runner continues after failures and exits unsuccessfully if any check fails. For a focused repeat, use the test names above, for example `node tools/check-benchmark.mjs orbit-run orbit-stop run-review`. Run `node tools/check-benchmark.mjs --summary` to check the latest local result for every test. Logs in `tools/.checks/benchmark` are local and span reruns. Rerun both suites after a change to establish a fresh baseline.
+
+### Limits
+
+The rig, warning policy, vehicle, command signals and stopping distances are simulated. The sightline study samples geometry and cannot establish perception. The vibration cue is visual. Button times include browser and device latency. Browser viewport checks do not replace physical phone tests. Validation with a measured cabin, instrumented controls and participants remains separate. These checks do not establish compliance or real-world performance.
+
+## Earlier local preview review
 
 The branch `preview/v5-camera-placement` is a separate worktree based on v4 at `3c1b252`. The preview uses bundled assets and runs on this Mac. No production publish or GitHub push is part of this review.
 

@@ -24,7 +24,7 @@ const selected=()=>el('#linesMenu [aria-pressed=true]').evaluateAll(list=>list.m
 const lines={
  orbit:['gaze','head','arms','legs','face','hands'],torso:['gaze','head','arms','face','hands'],
  face:['gaze','head','face'],eyes:['gaze','head','face'],arms:['arms','hands'],
- hands:['arms','hands'],legs:['legs'],pedals:['legs']
+ hands:['arms','hands'],legs:['legs'],pedals:['legs'],cockpit:['hands']
 };
 async function checkMenu(){
  assert.equal(await el('#bodyButton').getAttribute('aria-expanded'),'true');
@@ -46,7 +46,7 @@ async function choose(id){
  assert.equal(await el('#bodyButton').getAttribute('aria-expanded'),'false');
  assert.ok(await el('#bodyMenu').isHidden());
  assert.equal(await el('#bodyMenu [aria-pressed=true]').getAttribute('data-body'),id);
- assert.equal(await el('#partList [aria-pressed=true]').getAttribute('data-part'),id);
+ if(id!=='cockpit')assert.equal(await el('#partList [aria-pressed=true]').getAttribute('data-part'),id);
  assert.equal(await el('body').getAttribute('data-view'),id);
  const keys=await el('#linesMenu [data-line]').evaluateAll(list=>list.filter(b=>!b.hidden).map(b=>b.dataset.line));
  assert.deepEqual(keys.sort(),[...lines[id]].sort(),id+' tracking options');
@@ -94,7 +94,7 @@ async function check(width,height,support){
  assert.equal(await time(),1);
  await tap('#play');
  let before=await scene();
- for(const id of ['torso','face','eyes','arms','hands','legs','pedals','orbit']){
+ for(const id of ['torso','face','eyes','arms','hands','legs','pedals','cockpit','orbit']){
   const t=await time();
   await choose(id);
   assert.ok(await time()>t,id+' interrupted playback');
@@ -137,7 +137,7 @@ async function check(width,height,support){
  assert.equal(await mode(),support);
  assert.equal(await el('#partList [aria-pressed=true]').getAttribute('data-part'),'pedals');
  await shot('restored');
- console.log(engine,width+'×'+height,support,'all eight views passed, exit at',paused);
+ console.log(engine,width+'×'+height,support,'all nine views passed, exit at',paused);
 }
 try{
  await check(844,390,'Manual');

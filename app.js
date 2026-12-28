@@ -4,11 +4,12 @@ import {createCoverage} from './coverage.js';
 import {createExperiments} from './experiments.js';
 import {createLabs} from './lab-suite.js';
 import {createOrbitEnvironment} from './orbit-environment.js';
-import {orbitSupport} from './orbit-support.js';
+import {driveJournal} from './orbit-run.js';
+import {runReview} from './run-review.js';
 import {orbitAlerts} from './orbit-alerts.js';
 import {speedLabel} from './orbit-stop.js';
 import {phoneFocus} from './phone-focus.js';
-import {modes} from './interaction-study.js';
+import {modes,systemControls} from './interaction-study.js';
 import {initialEnvironment} from './environment-clock.js';
 import {stamp} from './weather-session.js';
 import {FPS} from './environment-study.js';
@@ -25,7 +26,7 @@ homeUrl.search=homeUrl.hash='';
 $('brandHome').href=homeUrl.href;
 const layers={gaze:true,head:true,face:true,arms:true,legs:true,hands:true,labels:true,belt:true,camera:true,seat:true};
 const layerNames=['Gaze ray','Head direction','Eye markers','Arm tracking','Leg tracking','Wheel contact','Target label','Seat belt','Dashboard camera','Driver seat'];
-const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','down'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs']};
+const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','down'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye']};
 const parts=[
  ['orbit','Whole driver','body'],['face','Head','head'],['eyes','Eyes','eye'],['torso','Upper body','torso'],
  ['arms','Arms','arms'],['hands','Hands','hand'],['legs','Lower body','legs'],['pedals','Feet & pedals','pedal']
@@ -61,18 +62,18 @@ $('help').onclick=()=>{playing=false;syncPlay();guide.showModal()};
 guide.onclick=e=>{if(e.target===guide&&e.offsetX<0)guide.close()};
 let time=0,playing=false,rate=1,loop=false,last,dirty=true,stage,eyeBox,lastPose,lastState,index=0,doResize=false,currentView="orbit",singleStop=false;
 const grip=gripControl();
-const support=orbitSupport(grip),interaction={mode:support.mode,t:0};
+const journal=driveJournal(),support={mode:modes[0],machine:systemControls(modes[0])},interaction={mode:support.mode,t:0};
 const warningPrefs={};
 const alerts=orbitAlerts({
- clock:()=>time,playing:()=>playing,closeMenus,prefs:warningPrefs,
+ clock:()=>time,playing:()=>playing,closeMenus,prefs:warningPrefs,journal,
  refresh(){lastState=null;dirty=true},
- restart(){closeMenus();singleStop=false;setTime(0);playing=true;syncPlay()},
- takeWheel(){
-  // Steering can return during a stop. The system keeps brake authority.
-  selectGrip('on',true);
-  setSupport(alerts.stop||support.machine.pedalsActive?modes[2]:modes[0],!playing);
-  closeMenus();
- }
+ restart(){freshDrive(true)}
+});
+const review=runReview(journal,{
+ pause(){playing=false;syncPlay();closeMenus()},
+ clock:()=>time,seek,
+ replay(){singleStop=false;setTime(0);playing=true;syncPlay()},
+ fresh:()=>freshDrive(false)
 });
 let experiments,suite,weather;
 const environment=initialEnvironment({demo:new URLSearchParams(location.search).get('example')==='transition'});
@@ -109,7 +110,7 @@ function direct(on){
  $('autoCamera').setAttribute('aria-pressed',String(on));
  dirty=true;
 }
-$('autoCamera').onclick=()=>direct(!automatic);
+$('autoCamera').onclick=()=>{if(currentView==='cockpit')view('orbit');direct(!automatic)};
 const output=presenter($('projector'),$('webgl'));
 function presentation(enabled){
  if(!stage||enabled===showing)return;
@@ -145,19 +146,22 @@ $('snapshot').onclick=()=>{
    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  },'image/png');
 };
-function span(){return Math.max(weather?.session.duration??duration,alerts.stop?.end??0)}
+function span(){return journal.plan?.end??weather?.session.duration??duration}
 function vehicleModel(){return weather?.session.active?weather.session.vehicle:pedalsAt}
 function driverAt(t){return weather?.session.active?weather.session.sample(Math.min(t,weather.session.duration)):sample(t)}
+function resetJournal(){
+ const session=weather?.session,config=session?.snapshot()?.config;
+ journal.reset({vehicle:vehicleModel(),limit:session?.duration??duration,mode:support.mode,
+  grip:grip.mode,delay:+$('alertDelay').value,drive:config?driverAt:null,
+  scenario:config?['continuous',config.duration,config.target,config.start,config.seed,config.response].join('-'):'script-38'});
+ alerts.reset();lastState=null;refreshTimeline();
+}
+function freshDrive(run){
+ closeMenus();singleStop=false;resetJournal();setTime(0);playing=run;syncPlay();
+}
 function setTime(t,advancing=false){
- if(!advancing){
-  alerts.reset();refreshTimeline();
- }
- time=Math.max(0,Math.min(alerts.stop?.end??span(),t));
- // A scrub, replay or new weather run has no in-flight handover history.
- if(!advancing||time===span()){
-  support.select(support.mode,time,true);
-  lastState=null;
- }
+ time=Math.max(0,Math.min(span(),t));
+ if(!advancing)lastState=null;
  dirty=true;
 }
 function syncPlay(){
@@ -174,6 +178,7 @@ function toggle(){
 }
 function braking(){
  if(weather?.session.active)return;
+ if(journal.plan)resetJournal();
  singleStop=true;if(!automatic&&!coverage)view('pedals');setTime(30);playing=true;syncPlay();
 }
 $('replay').onclick=braking;
@@ -185,6 +190,7 @@ function seek(t){
 function choose(i){
  if(weather?.session.active)return;
  const dest=(i+chapters.length)%chapters.length;
+ if(journal.plan)resetJournal();
  closeMenus();
  if(dest===chapters.length-1){braking();return}
  if(singleStop&&currentView==='pedals'&&!automatic)view('orbit');
@@ -198,27 +204,33 @@ function choose(i){
  syncPlay();
 }
 $('play').onclick=toggle;
-$('time').oninput=e=>seek(+e.target.value);
+function scrub(e){
+ const t=e.target.valueAsNumber;
+ // The last detector tick may fall between two 10 ms slider steps.
+ seek(journal.plan&&span()-t<.01?span():t);
+}
+$('time').oninput=scrub;
 // Both seek controls sample the same clock as the exported frames. Plot the
 // entire exercise once and move just the two cursor elements during playback.
 const trace=$('traceTime');
 const pedalColors={throttle:'#008c7c',brake:'#d96032'};
 let plotModel;
 function refreshTimeline(){
- const drive=!!weather?.session.active,model=alerts.stop?.sample??vehicleModel();
+ const drive=!!weather?.session.active,model=journal.plan?.sample??vehicleModel();
  if(plotModel===model)return;
  plotModel=model;
  const limit=span();
  $('time').max=trace.max=limit;
  text('driveLength','/ '+stamp(limit));
- $('ticks').hidden=drive;
+ $('ticks').hidden=drive||!!journal.plan;
+ $('weatherSpans').hidden=!!journal.plan;
  $('foldChapters').setAttribute('aria-controls',drive?'driveBar':'chapters');
  for(const key of ['prev','next']){
-  const title=(key==='prev'?'Previous':'Next')+(drive?' glance':' scenario');
+  const title=(key==='prev'?'Previous':'Next')+(drive?' glance':journal.plan?' run event':' scenario');
   $(key).title=title;$(key).setAttribute('aria-label',title);
  }
  index=-1;
- document.querySelectorAll('.pedal-plot span').forEach((node,i)=>node.textContent=drive?stamp(limit*i/2):limit*i/2+'s');
+ document.querySelectorAll('.pedal-plot span').forEach((node,i)=>node.textContent=drive?stamp(limit*i/2):Number((limit*i/2).toFixed(2))+'s');
  const count=drive?900:380;
  const samples=Array.from({length:count+1},(_,i)=>model(i*limit/count));
  $('traces').replaceChildren();
@@ -234,14 +246,14 @@ function refreshTimeline(){
  }
 }
 refreshTimeline();
-trace.oninput=e=>seek(+e.target.value);
+trace.oninput=scrub;
 const tip=$('seekTip');
 function hint(e){
  const input=e.currentTarget,rect=input.getBoundingClientRect(),inset=input===trace?0:7;
  const portion=Math.max(0,Math.min(1,(e.clientX-rect.left-inset)/(rect.width-2*inset)));
  const t=portion*span(),at=stamp(Math.round(t*10)/10)+'.'+Math.round(t*10)%10;
  const p=plotModel(t);
- const detail=alerts.stop?'Seek to reset warning':input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':support.machine.pedalsActive?'Coasting':p.feet.right.state):weather.session.active?Math.round(p.speed)+' km/h · '+p.phase:chapterName(chapters.findLastIndex(c=>c[1]<=t));
+ const detail=journal.plan&&t>=journal.plan.start?speedLabel({...p,emergency:true})+' km/h · Emergency stop':input===trace?(p.brake?'Brake '+Math.round(100*p.brake)+'%':p.throttle?'Accelerator '+Math.round(100*p.throttle)+'%':support.machine.pedalsActive?'Coasting':p.feet.right.state):weather.session.active?Math.round(p.speed)+' km/h · '+p.phase:chapterName(chapters.findLastIndex(c=>c[1]<=t));
  tip.textContent=at+'  ·  '+detail;
  tip.hidden=false;
  const zoom=document.body.getBoundingClientRect().width/document.body.clientWidth;
@@ -255,6 +267,7 @@ for(const el of [trace,$('time')]){
 }
 // Consecutive key presses can arrive before the next scene repaint.
 function stepScenario(step){
+ if(review.step(step))return;
  if(weather?.session.active){setTime(weather.session.glance(step));syncPlay();return}
  choose(chapters.findLastIndex(c=>time>=c[1])+step)
 }
@@ -271,7 +284,9 @@ function foldChapters(hidden){
 const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
 const focusPlayer=phoneFocus({
  eligible:()=>stage&&phoneView.matches&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
- closeMenus,resize,updateBody,menuOpen:()=>openFocusMenu(),
+ // Resizing clears WebGL pixels. Apply the new bounds on the draw frame,
+ // so entering phone full screen keeps the lit wheel visible throughout.
+ closeMenus,resize:()=>{doResize=true},updateBody,menuOpen:()=>openFocusMenu(),
  lineOptions:split=>trackingForView(split?'orbit':currentView),
  invalidate:()=>{dirty=true}
 });
@@ -320,8 +335,9 @@ function chapterName(i){
  if(id==='hand'&&support.machine.steeringActive)return 'Hands on wheel';
  return name;
 }
-function setSupport(mode,immediate){
- support.select(mode,time,immediate);
+function setSupport(mode,immediate,record=true){
+ if(record)journal.command(time,'mode',mode,immediate);
+ support.mode=mode;support.machine=systemControls(mode);
  interaction.mode=mode;
  const {steeringActive}=support.machine;
  const button=$('supportButton');
@@ -356,9 +372,12 @@ for(const b of $('supportMenu').querySelectorAll('[data-support]'))b.onclick=()=
 };
 // The contact indicator describes the pose on screen. Buttons in the
 // menu show the requested target, which may still be in transition.
-function selectGrip(id,instant=false){
+function selectGrip(id,instant=false,record=true){
  if(matchMedia('(max-width:1120px),(max-height:580px)').matches)closeMenus();
- grip.select(id,lastState||driverAt(time),performance.now(),instant||matchMedia('(prefers-reduced-motion: reduce)').matches?0:720);
+ const smooth=!instant&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(record)journal.command(time,'grip',id,!playing||!smooth);
+ grip.select(id,lastState||driverAt(time),performance.now(),!playing&&smooth?720:0);
+ lastState=null;
  for(const b of document.querySelectorAll('[data-grip]'))b.setAttribute('aria-pressed',String(b.dataset.grip===id));
  $('gripButton').classList.toggle('manual',id!=='timeline');
  dirty=true;
@@ -407,6 +426,7 @@ function spin(on){
 $('spin').onclick=()=>{
  if(!stage)return;
  closeMenus();
+ if(currentView==='cockpit')view('orbit');
  if(stage.controls.autoRotate){spin(false);return}
  direct(false);handPreview=false;manualAngle=true;
  spin(true);
@@ -416,7 +436,7 @@ function view(id){
  focusPlayer.single();
  handPreview=false;
  direct(false);
- if(!focusPlayer.active)spin(false);
+ if(!focusPlayer.active||id==='cockpit')spin(false);
  manualAngle=id!=='orbit';
  stage.setup(id,matchMedia('(prefers-reduced-motion: reduce)').matches);
  syncView(id);closeMenus();dirty=true;
@@ -480,8 +500,8 @@ for(const [id,name,key] of parts){
 // Use the Inspect cameras so a switch changes only the framing, never the clock.
 const shortParts={orbit:'Full body',legs:'Legs',pedals:'Pedals'};
 const bodyViews=new Map();
-for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals']){
- const [,name,key]=parts.find(part=>part[0]===id);
+for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals','cockpit']){
+ const [,name,key]=parts.find(part=>part[0]===id)??[id,...views[id]];
  const label=shortParts[id]??name;
  bodyViews.set(id,[label,key]);
  const b=document.createElement('button');
@@ -551,7 +571,7 @@ $('zoomIn').onclick=()=>zoom(.83);
 $('zoomOut').onclick=()=>zoom(1.2);
 window.addEventListener('keydown',e=>{
  if(suite?.active||document.body.dataset.ready==='fallback')return;
- if(guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(review.open||guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
  if(focusPlayer.active){
   if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();$('focusTracking').click();return}
@@ -639,6 +659,7 @@ function ui(s){
  }
  document.querySelectorAll('.stages i').forEach((el,i)=>el.classList.toggle('on',s.t>=[30.6,31,32,35.6][i]));
  text('clock',stamp(time));
+ review.paint(span(),s);
  $('time').value=String(time);$('time').style.setProperty('--fill',(100*time/span())+'%');
  trace.value=$('time').value;
  const x=Math.max(1,Math.min(227,228*time/span()));
@@ -661,9 +682,9 @@ function ui(s){
   overrideLabel=liveLabel;
   index=s.chapter;
   $('foldChapters').querySelector('span').textContent=liveLabel||chapterName(index);
-  Array.from($('chapters').children).forEach((b,i)=>b.setAttribute('aria-current',!liveLabel&&i===index));
+  chapters.forEach((c,i)=>$('chapters').children[i].setAttribute('aria-current',!liveLabel&&i===index));
   const el=$('chapters').children[index];
-  if(el)$('chapters').scrollLeft=el.offsetLeft-$('chapters').offsetLeft-($('chapters').clientWidth-el.offsetWidth)/2;
+  if(el&&!journal.plan)$('chapters').scrollLeft=el.offsetLeft-$('chapters').offsetLeft-($('chapters').clientWidth-el.offsetWidth)/2;
  }
  const fmt=(angle,a,b)=>{const value=Math.round(angle*180/Math.PI);return Math.abs(value)+'°'+(value>0?' '+a:value<0?' '+b:'')};
  text('gaze',s.zone);text('eyes',s.eyeState);
@@ -723,17 +744,23 @@ function tick(now){
  const moved=focusPlayer.split?focusPlayer.updatePair(now):stage.update(now);
  if(moved||dirty){
   if(!lastState||lastState.t!==time||grip.moving){
-   const vehicle=vehicleModel();
-   alerts.beforePose(time,vehicle);
-   const drive=weather.session.active?driverAt(time):null;
-   // A stop already underway can finish just beyond a timed run. Hold the
-   // final authored pose and run only the intervention through its endpoint.
-   if(drive)drive.t=time;
-   const frame=support.at(time,now,drive,alerts.apply);
-   alerts.update(frame,vehicle);
-   const {physical,signals}=frame;
-   if(alerts.stop&&plotModel!==alerts.stop.sample)refreshTimeline();
-   if(drive)signals.driveDuration=span();
+   const sampleFrame=journal.read(time);
+   const {physical,signals}=sampleFrame;
+   time=signals.t;
+   if(support.mode!==signals.mode)setSupport(signals.mode,true,false);
+   if(grip.mode!==sampleFrame.grip)selectGrip(sampleFrame.grip,true,false);
+   if(grip.moving){
+    // Ease paused manual adjustments in wall time. The saved pose at
+    // this simulation instant is the final selected contact.
+    const manual=grip.apply({...driverAt(time)},now);
+    if(!playing&&!signals.systemSteering){
+     for(const key of ['leftRelease','rightRelease','steer']){
+      physical[key]=signals[key]=manual[key];
+     }
+    }
+   }
+   alerts.update(sampleFrame);
+   if(plotModel!==(journal.plan?.sample??vehicleModel()))refreshTimeline();
    lastState=signals;
    lastPose=stage.driver.pose(physical);
    stage.pedals.setPose(physical);
@@ -752,7 +779,7 @@ function tick(now){
  const relight=hazardsOn!==lastState.hazardsOn;
  lastState.hazardsOn=hazardsOn;
  if(moved||dirty||relight){
-  const shot=automatic?follow(stage,time,!!lastState.driveDuration):currentView;
+  const shot=automatic?follow(stage,time,!!lastState.driveDuration,lastState.warningPhase):currentView;
   if(automatic&&shot!==currentView)syncView(shot);
   if(dirty)ui(lastState);
   stage.belt.visible=layers.belt;stage.seat.visible=layers.seat;
@@ -805,7 +832,9 @@ async function run(){
   clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
   jump(t,run){
    singleStop=handPreview=false;lastState=null;
-   layoutTimeline();setTime(t);playing=run;syncPlay();doResize=true;
+   layoutTimeline();
+   if(vehicleModel()!==journal.vehicle)resetJournal();
+   setTime(t);playing=run;syncPlay();doResize=true;
   },
   compare(frame){suite.open('environment',new URLSearchParams({frame,play:playing?'1':'0'}))}
  });
@@ -836,12 +865,13 @@ async function run(){
  // Labs and experiments own their own clocks. Continuous drives use elapsed.
  const start=params.get('time')?.trim();
  if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
- setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true);
+ setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true,false);
+ resetJournal();
  if(!params.has('lab')&&!params.has('experiment')){
   const inspect=params.get('inspect')==='stop'&&!weather.session.active&&time===0;
-  alerts.simulate(params.get('warning'),true,inspect);
-  if(alerts.stop){
-   setTime(alerts.stop.end,true);
+  const inspectEnd=alerts.simulate(params.get('warning'),true,inspect);
+  if(inspectEnd){
+   setTime(inspectEnd,true);
    if(currentView==='orbit')stage.setup('corner',true);
   }
  }
@@ -855,7 +885,15 @@ async function run(){
  suite=createLabs({
   stage,environment,interaction,warningPrefs,getSensors:()=>coverage?.sensors,
   getDrive:()=>weather.session.active?{...weather.session.snapshot(),playing,rate}:null,
-  resumeDrive:(config,t,play)=>weather.session.load(config,t,play),
+  resumeDrive(config,t,play){
+   // A lab inspection must not replace the drive behind its dialog. A
+   // change to the actual scenario deliberately starts a new history.
+   const before=weather.session.snapshot();
+   if(before&&JSON.stringify(before.config)===JSON.stringify(config)){
+    setTime(before.elapsed===t?time:t);
+    playing=play&&time<span();syncPlay();
+   }else weather.session.load(config,t,play);
+  },
   showOrbit(frame,running,drive){
    direct(false);handPreview=false;singleStop=false;
    coverage?.expand(false);
@@ -865,7 +903,7 @@ async function run(){
     selectGrip('timeline',true);
     return weather.session.load(drive.config,drive.elapsed,running);
    }
-   setTime(frame/FPS);playing=running;syncPlay();
+   resetJournal();setTime(frame/FPS);playing=running;syncPlay();
   },
   resume(){
    if(interaction.mode!==support.mode)setSupport(interaction.mode,true);
@@ -873,7 +911,9 @@ async function run(){
    last=performance.now();lastState=null;dirty=true;resize();
   },
   edit(config,t){
-   const mode=grip.mode,prior={seat:layers.seat,belt:layers.belt,support:interaction.mode};
+   const mode=grip.mode,prior={seat:layers.seat,belt:layers.belt,support:interaction.mode,time,playing};
+   const restoreHistory=journal.suspend();
+   resetJournal();
    const setEquipment=values=>{
     for(const [key,show] of Object.entries(values)){
      layers[key]=show;$('toggle-'+key).checked=show;
@@ -883,7 +923,12 @@ async function run(){
    coverageMode(true);coverage.loadLens(config);seek(t);
    selectGrip('timeline',true);setSupport(modes[0],true);setEquipment({seat:true,belt:true});
    if(!$('coverage').classList.contains('tuning'))$('tuneSensor').click();
-   return ()=>{selectGrip(mode,true);setSupport(prior.support,true);setEquipment({seat:prior.seat,belt:prior.belt})};
+   return ()=>{
+    restoreHistory();setTime(prior.time);
+    selectGrip(mode,true,false);setSupport(prior.support,true,false);
+    setEquipment({seat:prior.seat,belt:prior.belt});
+    playing=prior.playing;syncPlay();refreshTimeline();
+   };
   }
  });
  $('openWarnings').onclick=()=>{

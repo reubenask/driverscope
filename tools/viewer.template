@@ -123,7 +123,7 @@
      <button id="alertSound" aria-label="Warning chime"></button>
      <button id="alertPulse" aria-label="Pulsing warning light" title="Blink warnings and hazard lights, or keep them steady"><i data-icon="pulse"></i>Pulse</button>
     </div>
-    <p id="alertInfo">Gaze alerts start at 5 s. Ignore the warnings to see the system brake and turn on the hazard lights. Seeking resets the exercise.</p>
+    <p id="alertInfo">Gaze alerts start at 5 s. Ignore the warnings to see the system brake and turn on the hazard lights. Tap the clock to review events.</p>
     <button id="alertLab" aria-haspopup="dialog">Explore timing in the warning lab<i data-icon="right"></i></button>
    </section>
   </div>
@@ -265,8 +265,8 @@
   <button data-icon="prev" id="prev" title="Previous scenario" aria-label="Previous scenario"></button>
   <button data-icon="play" id="play" aria-label="Play" title="Play or pause (Space)"></button>
   <button data-icon="next" id="next" title="Next scenario" aria-label="Next scenario"></button>
-  <div class="clock"><output id="clock">00:00</output> <span id="driveLength">/ 00:38</span></div>
-  <div class="track"><div id="ticks"></div><div id="weatherSpans" aria-hidden="true"></div><input type="range" aria-label="Simulation time" min="0" max="38" step=".01" value="0" id="time"></div>
+  <button class="clock" id="runHistory" aria-label="Review this run and export CSV" title="Review events, replay this drive or export CSV" aria-haspopup="dialog"><i data-icon="time"></i><output id="clock">00:00</output> <span id="driveLength">/ 00:38</span></button>
+  <div class="track"><div id="ticks"></div><div id="runMarks" aria-hidden="true"></div><div id="weatherSpans" aria-hidden="true"></div><input type="range" aria-label="Simulation time" min="0" max="38" step=".01" value="0" id="time"></div>
   <div id="seekTip" aria-hidden="true" hidden></div>
   <button class="speed" id="speed" title="Change playback speed" aria-label="Playback speed">1×</button>
   <button data-icon="repeat" id="loop" title="Repeat simulation" aria-label="Repeat simulation" aria-pressed="false"></button>
@@ -298,9 +298,12 @@
  </ol>
  <details><summary>Playback and keyboard shortcuts</summary>
   <p>Click the 3D view, then press <kbd>Space</kbd> to play or pause. With a button in focus, <kbd>Space</kbd> activates that button.</p>
+  <p>Select the time beside Play for <b>Run history</b>. Click an event to inspect it. Play from standstill replays the same run. Restart begins a fresh drive. The CSV reconstructs this run up to the furthest time visited, including skipped intervals.</p>
   <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select a scenario or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes. The arrow beside Repeat folds the scenario row.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
+  <p>Choose <b>Orbit view → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
+  <p>Open <b>Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
   <p>Tap <b>Split</b> to see the road ahead above the upper body and pedals. The road follows the drive’s weather, distance and speed. For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
   <p>Drag, pinch or use <b>360°</b> in either lower view to move just that camera. Double-tap a view to reset its angle. Tap <b>Single</b> to return to the previous view.</p>
@@ -313,10 +316,11 @@
  <details><summary>Driving modes, eyes, hands and pedals</summary>
   <p>Open <b>Manual</b> in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
-  <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking clears the exercise. Sound and Pulse can be switched off independently.</p>
+  <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking restores earlier events. Editing a control in the past replaces later events. Sound and Pulse can be switched off independently.</p>
   <p>Without a response, the system brakes after 25 seconds with both hands off (30 seconds with the longer reminder) or 18 seconds looking away. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
-  <p>Amber hazard lights start with emergency braking and continue at standstill. Choose <b>Hands</b> to see the two light strips on the steering wheel. They blink with the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Seeking or restarting clears them.</p>
+  <p>Amber hazard lights start with emergency braking and continue at standstill. Choose <b>Hands</b> to see the two light strips on the steering wheel. They blink with the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Restart clears the exercise.</p>
   <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. The <b>Warning lab</b> offers separate timing examples. All warning and braking behaviour is simulated.</p>
+  <p>Small posture changes, breathing, contact, braking motion and light reflections are illustrative animation. They do not measure physical forces, perception or fatigue.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>When the driver steers, press <kbd>H</kbd> or click a hand in Driver signals to change wheel contact. Choose <b>Follow timeline</b> to restore scripted contact. Hand controls are inactive while the system steers.</p>
   <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>

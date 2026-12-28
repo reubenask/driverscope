@@ -19,7 +19,7 @@
 .wrHead,.wrConfig,.wrPlayback,.wrSignals,.wrSignals span,.wrHead>span,.wrTabs,.wrConfig label,.wrTelemetry,.wrResponse,.wrProgress>div,.wrAlert,#wrEvents,#wrHazard{display:flex;align-items:center}
 .wrHead{background:white;margin:0 -20px;padding:12px 20px;gap:8px;border-bottom:1px solid #d5e0e6}
 .wrHead>span{font-size:11px;font-weight:600;letter-spacing:.03em;padding:3px 8px;background:#e9f4f3;color:#046b63;border-radius:6px}
-#labStudio #wrSound{margin-left:auto}
+#labStudio #wrStudy{margin-left:auto}
 #labStudio :is(#wrClose,#wrBack,#wrHelp,#wrRestart,#wrCamera){width:32px;padding:0;flex:none}
 #labStudio :is(#wrBack,#wrHelp,#wrClose,#wrRestart){border-color:transparent}
 #labStudio #wrClose svg{width:21px;height:21px}
@@ -203,4 +203,104 @@
  .wrAlert{padding-block:6px}
  .wrResponse{margin-top:5px}
  #labStudio .wrResponse button{height:31px}
+}
+/* One entry to the optional studies keeps the simulation controls intact. */
+#labStudio #wrStudy{color:#036c63;background:#ebf8f6;border-color:#b9ddd7}
+#labStudio #wrStudy[aria-expanded=true]{background:#126960;color:#fff}
+#warningLab[data-hazards=on] #wrHazard{color:#ffcb78}
+#warningLab[data-hazards=off] #wrHazard{color:#d5dde3}
+#wrResearch{display:grid;gap:14px}
+.wrStudyTabs,.wrSheetHead,#wrChannels,#wrCueDisplay>div:last-child{display:flex;align-items:center;gap:8px}
+.wrSheetHead{justify-content:space-between}
+#labStudio .wrSheet h2{font-size:17px}
+.wrSheet{padding:clamp(14px,2vw,24px);display:grid;gap:12px;align-content:start}
+#wrRows{display:grid}
+.wrOutcome{display:grid;align-items:center;grid-template-columns:1.3fr 1fr 1.15fr 2fr auto;gap:14px;padding:20px 4px;border-top:1px solid #e0eaef}
+.wrOutcome:last-child{border-bottom:1px solid #e0eaef}
+.wrOutcome h3{margin:0;font-size:15px;letter-spacing:-.02em;color:#103048}
+.wrOutcome b,.wrOutcome span{display:block}
+.wrOutcome span{font-size:12px;color:#516c80}
+.wrTravel>div:first-child{display:flex;justify-content:space-between;align-items:center;padding-bottom:7px;gap:5px}
+.wrTravel>div:last-child{display:flex;background:#e5edf2;border-radius:4px;height:8px;overflow:hidden}
+.wrTravel i{display:block;height:100%;background:#128f82}
+.wrOutcome[data-stop=true] .wrTravel i:last-child{background:#d97534}
+.wrTravel i:first-child{background:#4b6f9d;border-right:2px solid #fff}
+#labStudio .wrOutcome button span{color:inherit}
+#wrCues{display:grid;grid-template-columns:1.23fr 1fr;gap:12px;align-items:start}
+#wrChannels{gap:5px;flex-wrap:wrap}
+#labStudio #wrChannels [aria-pressed=true]{color:white;background:#126960;border-color:#126960}
+#wrCueDisplay{background:radial-gradient(ellipse at 50% 20%,#1d3b51,#0d2132 76%);color:white;display:grid;justify-items:center;align-content:center;gap:15px;padding:22px;border-radius:12px}
+#wrIllustration{color:#98aebd;position:relative}
+#wrIllustration svg{width:74px;height:74px;display:block;stroke-width:1.3}
+#wrIllustration.light{color:#ffca66;filter:drop-shadow(0 0 8px #f6a22d)}
+#wrIllustration i{display:none}
+#wrIllustration.haptic i{display:block;position:absolute;top:24%;left:-24px;height:52%;width:18px;border:6px double #d4f4ff;border-width:0 0 0 7px;border-radius:50%}
+#wrIllustration.haptic i+i{left:auto;right:-24px;border-width:0 7px 0 0}
+@media(prefers-reduced-motion:no-preference){
+ #wrIllustration.haptic i{animation:wrHapticEcho .55s ease-in-out infinite alternate}
+ @keyframes wrHapticEcho{from{transform:scaleX(.82);opacity:.58}to{transform:scaleX(1.34);opacity:1}}
+}
+#wrCueDisplay>div:last-child{width:100%}
+#labStudio #wrCueDisplay button{height:42px;flex:1}
+#labStudio #wrTap{color:white;background:#008379;border:1px solid #58beb5}
+#wrCount{display:inline-block;font-size:13px;font-weight:550;min-width:24px;padding:3px 6px;text-align:center;border-radius:6px;background:#edf3f7}
+#wrLog>div{display:grid;grid-template-columns:auto 1fr auto;gap:10px;padding:11px 1px;border-top:1px solid #e1eaef;font-size:12px}
+#wrLog strong{color:#08685f}
+#wrLog span{color:#526a7c}
+@media(max-width:850px){
+ .wrOutcome{gap:7px}
+ #labStudio .wrOutcome button span{display:none}
+ #labStudio .wrOutcome button{width:36px;padding:0}
+ #wrCues{grid-template-columns:1fr 1fr}
+ #labStudio #wrChannels button{font-size:11px;padding:0 6px}
+ #wrChannels svg{display:none}
+}
+@media(max-width:690px){
+ .wrOutcome{grid-template-columns:1.2fr 1fr 1.2fr 36px;padding:13px 0;gap:4px}
+ .wrOutcome h3{font-size:13px}
+ .wrOutcome span{font-size:11px;line-height:1.25}
+ .wrTravel{grid-column:1/-1}
+ .wrTravel>div:first-child{padding-bottom:4px}
+ .wrTravel>div:last-child{height:5px}
+ .wrOutcome button{grid-row:1;grid-column:4}
+ #wrResearch{font-size:12px;gap:9px}
+ .wrSheet{gap:10px;padding:12px}
+ #wrCues{grid-template-columns:1fr}
+ #wrCueDisplay{padding:16px;gap:10px}
+ #labStudio .wrStudyTabs button{flex:1;padding-inline:5px}
+ #wrLog>div{gap:5px}
+}
+@media(max-width:759px){
+ #labStudio #wrStudy{width:auto;padding-inline:7px;font-size:11px}
+ #labStudio #wrStudy svg{display:none}
+}
+@media(max-width:390px){
+ #labStudio #warningLab h1{font-size:15px}
+ #labStudio .wrHead button{width:26px}
+ .wrHead{gap:3px}
+ #labStudio #wrStudy{padding-inline:5px}
+ #wrChannels{gap:3px}
+}
+@media(max-width:350px){
+ #labStudio #warningLab h1{font-size:14px}
+ #labStudio .wrHead button{width:24px}
+ #labStudio #wrStudy{padding-inline:3px}
+ #labStudio .wrStudyTabs button{font-size:11px}
+ #labStudio .wrStudyTabs svg{display:none}
+ #labStudio #wrChannels button{padding-inline:4px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #wrResearch{font-size:11px;gap:6px}
+ #labStudio .wrSheet h2{font-size:14px}
+ .wrSheet{gap:6px;padding:8px 10px}
+ .wrStudyTabs button,#labStudio #wrChannels button{height:28px}
+ #wrCueDisplay{grid-template-columns:104px 1fr;gap:8px;padding:10px}
+ #wrIllustration{grid-row:1/3}
+ #wrIllustration svg{width:50px;height:50px}
+ #labStudio #wrCueDisplay button{height:36px;padding:0 6px}
+ #wrLog>div{padding-block:6px}
+ .wrOutcome{padding-block:5px}
+ .wrOutcome span{font-size:11px}
+ .wrOutcome h3{font-size:12px}
+ .wrTravel>div:first-child{padding-bottom:3px}
 }

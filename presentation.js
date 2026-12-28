@@ -50,10 +50,19 @@ export function presenter(screen,source){
    c.fillStyle=teal;c.fill(outline,'evenodd');
    c.restore();
    const mode=s.mode&&s.mode!=='Manual'?'   ·   '+s.mode.toUpperCase():'';
-   label(' /   SIMULATION'+mode+(s.driveDuration?'   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):''),167,26,14,muted,630);
+   const note=s.emergency?'   ·   '+(s.warningTrigger==='hands'?'HANDS OFF':'GAZE AWAY')+
+    '   ·   '+(s.systemSteering?'SYSTEM STEERS':'DRIVER STEERS')+'   ·   SYSTEM BRAKE':
+    s.driveDuration?'   ·   '+(s.modeled?'MODELED RESPONSE':'WEATHER ONLY'):'';
+   label(' /   SIMULATION'+mode+note,167,26,14,muted,630);
    const title=chapters[s.chapter][2]==='hand'?'Wheel contact · '+gripName(s):
      mode&&chapters[s.chapter][2]==='closed'?'Mirror recheck':view==='hands'?'Steering correction':chapters[s.chapter][0];
-   label(s.emergency?(s.speed?'Emergency stop':'Vehicle stopped'):s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
+   const cue={request:'Reminder',escalated:'Urgent warning',direct:'Take steering control'}[s.warningPhase];
+   label(s.emergency?(s.speed?'Emergency stop':'Vehicle stopped'):cue?cue:s.driveDuration?s.driveWeather+' · '+s.phase:s.t>=30?s.action:title,40,63,38,ink,680);
+   if(s.emergency){
+     box(397,44,246,38,10,'#fff0d6','#edcd97');
+     lamp(415,63,5,'#dc7715');
+     label('Hazards active  ·  '+s.travel.toFixed(1)+' m',430,63,18,'#874200',650);
+   }
    if(s.emergency||s.driveDuration||s.t>=30){
      label(speedLabel(s)+' km/h',849,55,35,ink,640,'right');
    }else if(s.closedTravel){
@@ -120,7 +129,7 @@ export function presenter(screen,source){
     }
    }
    }
-   const length=s.driveDuration||duration;
+   const length=s.runDuration||s.driveDuration||duration;
    label(stamp(s.t)+'   /   '+stamp(length),849,683,18,muted,600,'right');
    box(0,H-6,W,6,0,'#cbdde5');if(s.t>0)box(0,H-6,W*s.t/length,6,0,teal);
  }
@@ -147,10 +156,12 @@ export function presenter(screen,source){
   return [t,...a.map((x,i)=>(x+(b[i]-x)*u)*(i<2?Math.PI/180:1)),id];
  }
 
-export function follow(stage,t,continuous=false){
+export function follow(stage,t,continuous=false,phase=''){
  // Keep the complete driver in frame during a long run. The demonstration's
  // chapter cuts are specific to its short, scripted maneuvers.
- const [,a,b,span,y,z,id]=continuous?
+ // Hold a three-quarter view across the warning, braking and standstill.
+ const [,a,b,span,y,z,id]=phase&&phase!=='monitor'?
+  [t,-1.23,.22,1.31,.84,.215,'torso']:continuous?
   [t,-1.06+.29*Math.sin(t*.082)+.09*Math.sin(t*.037),.15+.064*Math.cos(t*.12),2+.12*Math.cos(t*.06),.59,.71,'orbit']:pose(t);
  stage.camera.fov=id==='orbit'?23:id==='face'?24:28;stage.camera.updateProjectionMatrix();
  const c=stage.controls;

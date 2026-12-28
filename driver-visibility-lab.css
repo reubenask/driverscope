@@ -1,0 +1,57 @@
+/* One wide option at the bottom of the full-screen body picker. */
+#focusControls #bodyMenu [data-body=cockpit]{grid-column:1/-1;justify-content:center}
+#focusControls #bodyMenu button{height:clamp(34px,calc(20dvh - 34px),44px)}
+#exBlockers{font-size:12px;margin:9px auto 0;color:#435e70;font-weight:520;text-align:center}
+[data-page=visibility] #exReadings{margin-top:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.eyePaths{display:flex;gap:2px;width:100%;max-width:148px;margin-top:3px}
+.eyePaths i{height:6px;flex:1;background:#bacad5;border-radius:2px}
+.eyePaths i:nth-child(6){margin-right:4px}
+.eyePaths i[data-hit=clear]{background:#008276}
+.eyePaths i[data-hit=Wheel]{background:#516783}
+.eyePaths i[data-hit="Hand / arm"]{background:#d4731c}
+#exEyeControls{padding-bottom:14px;border-bottom:1px solid #e2ebef}
+#exEyeControls .exField{margin:12px 0 6px}
+#exEyeControls .exSlider{margin-top:12px}
+#exEyeControls .exGroup button{font-size:12px}
+@media(min-width:821px) and (max-width:1120px){
+ #experiments .exTabs{gap:4px}
+ #experiments .exTabs button{padding-inline:7px}
+}
+@media(max-width:820px) and (min-height:551px){
+ #experiments .exTabs{grid-template-columns:repeat(12,minmax(0,1fr))}
+ #experiments .exTabs button{grid-column:span 3}
+ #experiments .exTabs button:nth-child(-n+3){grid-column:span 4}
+ #experiments .exTabs button[data-expage=visibility]{grid-column:span 4}
+ #experiments .exTabs button[data-expage=cameras]{grid-column:span 2}
+}
+@media(max-width:540px) and (min-height:551px){
+ #experiments .exTabs button:nth-child(n+4) svg{display:none}
+}
+@media(max-width:480px){
+ #exBlockers{font-size:11px}
+ [data-page=visibility] #exReadings>div{padding-inline:6px}
+ [data-page=visibility] #exReadings span{white-space:nowrap;font-size:11px}
+}
+@media(max-width:880px) and (max-height:550px){
+ #experiments .exTabs button{padding-inline:5px}
+ #experiments .exTabs button svg{display:none}
+}
+@media(max-height:345px){
+ #focusControls #bodyMenu{row-gap:2px;padding-block:4px}
+ #focusControls #bodyMenu button{height:32px}
+}
+/* Leave the wheel visible while scrolling through the setup controls. */
+@media(min-width:552px) and (max-height:550px){
+ #experiments[data-page=visibility] .exBody{height:100%;min-height:0;padding:6px;gap:6px}
+ #experiments[data-page=visibility] .exRail{overflow:auto}
+ #experiments[data-page=visibility] .exMain{height:100%;padding:8px;overflow:auto}
+ #experiments[data-page=visibility] .exHeadline{display:none}
+ #experiments[data-page=visibility] #exScene{height:auto;min-height:106px;flex:1}
+ #experiments[data-page=visibility] .exCues{display:none}
+ #experiments[data-page=visibility] #exReadings{padding-block:5px;margin-top:3px}
+ #experiments[data-page=visibility] .exTransport{margin-block:4px 0}
+ #experiments[data-page=visibility] #exBlockers{font-size:11px;margin-top:4px}
+ #experiments[data-page=visibility] .exMetrics strong{font-size:12px}
+ #experiments[data-page=visibility] .exMetrics>div{padding-inline:7px;gap:1px}
+ #experiments[data-page=visibility] #exSide{font-size:11px;height:29px}
+}

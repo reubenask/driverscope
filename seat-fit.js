@@ -59,17 +59,19 @@ function seatPart(data,fit){
 
 function strap(data,fit,lap){
  const {p,g,xyz}=data;
+ const {back=0,tilt=0,slide=0,restraint=0}=fit;
  for(let i=0,j=0;i<p.count;i++,j+=3){
    const y=xyz[j+1],z=xyz[j+2];
    // Guide stays on the seat, centre follows the chest, buckle stays
    // on the carriage. Leave room over the thighs during knee lift.
    const anchor=1-smooth(z,-.298,-.145);
-   const bend=lap?0:(fit.tilt+(fit.back-fit.tilt)*anchor)*smooth(y,.45,.59);
+   const bend=lap?0:(tilt+(back-tilt)*anchor)*smooth(y,.45,.59);
    const c=Math.cos(bend),s=Math.sin(bend);
-   const lift=Math.max(0,fit.slide)*.58*smooth(y,.36,.48)*(1-smooth(y,.499,.56));
-   const ease=Math.abs(fit.tilt)*.05*smooth(y,.4,.56)*(1-smooth(y,.62,.754));
+   const lift=Math.max(0,slide)*.58*smooth(y,.36,.48)*(1-smooth(y,.499,.56));
+   const ease=Math.abs(tilt)*.05*smooth(y,.4,.56)*(1-smooth(y,.62,.754));
+   const tension=lap?0:restraint*smooth(y,.54,.88)*(1-anchor);
    p.setY(i,y0+(y-y0)*c-(z-z0)*s+lift);
-   p.setZ(i,z0+(y-y0)*s+(z-z0)*c+ease);
+   p.setZ(i,z0+(y-y0)*s+(z-z0)*c+ease+tension);
  }
  g.computeVertexNormals();mark(data);
 }
@@ -85,16 +87,19 @@ export function createSeatFit(seat,belt){
      anchor.position.set(v.x,y0+(v.y-y0)*c-(v.z-z0)*s,z0+(v.y-y0)*s+(v.z-z0)*c);
      anchor.rotation.x=rotation+back;
    }
-   if(!fit){
-     cushions.forEach(restore);straps.forEach(restore);prior=null;return;
+   const changed=keys=>keys.some(key=>fit?.[key]!==prior?.[key]);
+   if(changed(['back','height','forward','lumbar'])){
+     cushions??=seat.children.map(bind);
+     cushions.forEach(d=>fit?.back===undefined?restore(d):seatPart(d,fit));
    }
-   cushions??=seat.children.map(bind);
-   straps??=['Shoulder webbing','Lap webbing'].map(id=>bind(belt.getObjectByName(id)));
-   if(!prior||['back','height','forward','lumbar'].some(key=>fit[key]!==prior[key])){
-     cushions.forEach(d=>seatPart(d,fit));
-   }
-   if(!prior||['back','slide','tilt'].some(key=>fit[key]!==prior[key])){
-     straps.forEach((d,i)=>strap(d,fit,i===1));
+   // A changing brake load only deforms the narrow shoulder webbing.
+   const refit=changed(['back','slide','tilt']);
+   if(refit||changed(['restraint'])){
+     straps??=['Shoulder webbing','Lap webbing'].map(id=>bind(belt.getObjectByName(id)));
+     if(fit)strap(straps[0],fit,false);else restore(straps[0]);
+     if(refit){
+       if(fit?.back!==undefined)strap(straps[1],fit,true);else restore(straps[1]);
+     }
    }
    prior=fit;
  };

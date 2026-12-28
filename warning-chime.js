@@ -51,7 +51,7 @@ export function warningChime(update){
   if(context?.state!=='running')return;
   const id=phase+'-'+Math.floor(elapsed/intervals[phase]);
   if(id===previous)return;
-  silence();previous=id;sound();
+  silence();previous=id;sound();return true;
  }
  status();
  return {unlock,play,silence,toggle(){

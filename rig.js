@@ -34,6 +34,7 @@ export function dress(model){
   // Work in the vehicle frame: lateral +X to driver's left, +Y up, +Z forward.
   const b=bones;
   model.position.set(0,-.579,-.014);model.updateMatrixWorld(true);
+  const seatOrigin=model.position.z;
   const headRest=orient(b.Head);
   const legPose=createLegPose(b);
   const hands={};
@@ -57,7 +58,7 @@ export function dress(model){
   const shoulderLocals={Left:b.LeftShoulder.position.clone(),Right:b.RightShoulder.position.clone()};
   const movable=Object.values(b).filter(o=>o.isBone&&(/Hand|ForeArm|Arm$|Eye$|Head$|Neck$|Shoulder$/.test(o.name)));
   for(const o of [...movable,b.Spine1])rests.set(o,o.quaternion.clone());
-  function arm(s,k,release,handTurn=0,footLift=0,transfer=0,brake=0,throttle=0,footRest=0){
+  function arm(s,k,release,handTurn=0,compliance=0,footLift=0,transfer=0,footRest=0){
     const upper=b[s+'Arm'],lower=b[s+'ForeArm'],palm=b[s+'Hand'];
     const A=pos(upper),B=pos(lower),C=pos(palm);
     const L=A.distanceTo(B),M=B.distanceTo(C);
@@ -76,9 +77,18 @@ export function dress(model){
     wrist.addScaledVector(cross,.063*open*open);
     // The right knee rises and moves inwards during pedal transfer.
     // Follow that motion with the relaxed wrist while preserving the grip.
-    const heelArc=Math.sin(Math.PI*footRest);
-    const lapHeight=k>0?.502:.481-.011*throttle+.029*transfer+.030*footLift-.015*brake+.042*footRest+.042*heelArc;
-    wrist.lerp(V(k*(.173-.044*transfer+.007*footRest),lapHeight,k>0?.157:.164-.019*footLift-.014*footRest),lowerHand);
+    // Fit to the thigh surface of this clothed rig. The heel sweeps an
+    // arc during handover. The little finger needs clearance near its crest.
+    const rise=pos(b[s+'Leg']).y-.401,slide=model.position.z-seatOrigin;
+    const crest=Math.sin(Math.PI*footRest)**2;
+    const lapHeight=k>0?.4895+.85*(rise-.032):
+      .470+.56*rise+.009*transfer+.005*crest-.0015*footLift+
+      .0017*footRest*(1-footRest**8)+.10*Math.max(0,-slide);
+    const lapZ=(k>0?.157:.164-.019*footLift-.014*footRest)+slide*.7;
+    // Keep the familiar approach arc clear of the lower rim before
+    // flattening the hand and settling the heel of the palm on the lap.
+    const hover=1-T.MathUtils.smoothstep(release,.76,1);
+    wrist.lerp(V(k*(.173-.044*transfer+.007*footRest),lapHeight+.009*hover,lapZ),lowerHand);
     wrist.z-=.048*lift;wrist.x+=k*.07*lift;wrist.y+=.05*lift;
     // Analytic two-link inverse kinematics. Both wrists stay pegged to the rim on grip.
     const D=wrist.clone().sub(A),dist=Math.min(D.length(),L+M-.0001);D.normalize();
@@ -90,7 +100,8 @@ export function dress(model){
     aim(upper,lower,elbow.clone().sub(A));
     aim(lower,palm,wrist.clone().sub(pos(lower)));
     const outgoing=normal.clone().addScaledVector(tangent,.651).addScaledVector(cross,-.122);
-    const relaxed=frame(V(-k*(.054+.12*transfer),.206+.22*footLift+.18*footRest,1),V(-k,.176,0));
+    const rake=k>0?.208:.19+2.25*rise-.064*transfer;
+    const relaxed=frame(V(-k*(.054+.12*transfer),rake,1),V(-k,.16,0));
     const knuckleAxis=Y.clone().applyQuaternion(relaxed);
     const wanted=frame(outgoing,tangent).slerp(relaxed,roll);
     const desired=wanted.multiply(hands[s].basis.clone().invert()).multiply(hands[s].local);
@@ -98,7 +109,9 @@ export function dress(model){
     const axis=pos(palm).sub(pos(lower)).normalize();
     const q=desired.clone().multiply(orient(palm).invert());if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);
     const twist=2*Math.atan2(V(q.x,q.y,q.z).dot(axis),q.w);
-    turn(lower,rot(axis,twist*.63));
+    // Let the forearm yield slightly to the moving rim. The wrist counters
+    // this small pronation, keeping all five fingers fixed in cabin space.
+    turn(lower,rot(axis,twist*.63+compliance*(1-open)));
     turn(palm,desired.multiply(orient(palm).invert()));
     const grip=1-open;
     function bend(j1,j2,direction){
@@ -114,9 +127,12 @@ export function dress(model){
       bend(j[1],j[2],normal.clone().multiplyScalar(-1).addScaledVector(cross,-[1.65,.75,.91,1.395][i]).addScaledVector(tangent,[-.068,0,.031,.109][i]));
       turn(j[2],rot(tangent,-k*.97*grip));
       if(roll>0){
-        // When unloaded the ring and little fingers curl slightly more.
+        // As the palm settles on a thigh, flatten the unloaded fingers
+        // at the large knuckle and preserve a soft curl at each tip.
         turn(j[0],rot(Y,roll*k*[.118,.047,-.048,-.117][i]));
-        turn(j[1],rot(knuckleAxis,-k*roll*(.126+i*.04)));
+        const relax=k>0?[.123,.164,.18,.19]:[.091,.102,.107,.173];
+        turn(j[0],rot(knuckleAxis,k*roll*relax[i]));
+        turn(j[1],rot(knuckleAxis,-k*roll*[.37,.17,.205,.226][i]));
         turn(j[2],rot(knuckleAxis,-k*roll*(.092+i*.023)));
       }
     }
@@ -124,6 +140,7 @@ export function dress(model){
     bend(thumb[0],thumb[1],tangent.clone().multiplyScalar(1.34).addScaledVector(cross,-.98).addScaledVector(normal,.18));
     bend(thumb[1],thumb[2],normal.clone().addScaledVector(cross,-1.08).addScaledVector(tangent,1.17));
     turn(thumb[2],rot(tangent,k*.48*grip));
+    if(roll>0)turn(thumb[0],rot(knuckleAxis,k*roll*(k>0?.183:.144)));
     if(open>0&&open<1){
       const away=pos(thumb[2]).sub(pos(thumb[0])).normalize().cross(normal).normalize();
       turn(thumb[0],rot(away,-.215*Math.sin(Math.PI*open)));
@@ -135,7 +152,7 @@ export function dress(model){
   arm('Left',1,0);arm('Right',-1,0);
   const shapeGrip=cupPalms(model,wheelOrigin,tilt,radius);
   const base=pos(b.LeftEye).lerp(pos(b.RightEye),.5);
-  const seatOrigin=model.position.z, thorax=b.Spine1.position.clone();
+  const thorax=b.Spine1.position.clone();
   function pose(scenario){
     const {yaw,pitch,target,blink,leftRelease,rightRelease,jaw,brow,throttle,transfer,brake,lift,steer=0}=scenario;
     const fit=scenario.posture?postureFit(scenario.posture):null;
@@ -150,8 +167,20 @@ export function dress(model){
     // Let the upper back follow a glance and settle during deceleration.
     // Compute this before solving the arms, so contact points never drift.
     const t=scenario.t??0;
-    const breath=.0048*Math.sin(1.43*t)+.0014*Math.sin(2.86*t);
-    const load=.015*(scenario.vehicleBrake??brake)*(scenario.emergency?1:1-T.MathUtils.smoothstep(t,34.8,36.25));
+    // Sample all secondary motion on the simulation clock. Inhale a
+    // little faster than exhale. Slowly redistribute weight across the
+    // backrest on longer trips, without looping the 38-second exercise.
+    const phase=1.43*t+.41*Math.sin(.31*t);
+    const expansion=Math.sin(phase)+.27*Math.sin(2*phase);
+    const breath=.0046*expansion;
+    const steady=T.MathUtils.smootherstep(t,38,95);
+    const shift=steady*(.007*Math.sin(.073*t)+.004*Math.sin(.167*t));
+    const settle=steady*.004*(1-Math.cos(.09*t));
+    // A held pedal at rest exerts no deceleration. Use the applied
+    // vehicle command even when neither shoe is on the brake.
+    const command=scenario.vehicleBrake??brake;
+    const loading=Math.max(command,Math.min(.2,-.25*(scenario.acceleration??0)));
+    const load=loading*T.MathUtils.smoothstep(scenario.speed??36,0,4);
     // Pivot the thorax about the lumbar joint. The leg roots are children of
     // Spine on this rig, so rotate its upper branch alone.
     if(fit?.tilt){
@@ -163,20 +192,23 @@ export function dress(model){
     // own steering turns the wrists, fingers and contact markers. At full
     // support the rim slides beneath two fixed points in the cabin.
     const humanTurn=steer*(1-(scenario.steeringRest??0));
-    const chest=Q().setFromEuler(new T.Euler(breath+load+(fit?.tilt||0),.024*yaw+.045*humanTurn,.067*humanTurn,'YXZ'));
+    const chest=Q().setFromEuler(new T.Euler(breath+settle+.017*load+(fit?.tilt||0),.024*yaw+.045*humanTurn,.067*humanTurn+shift,'YXZ'));
     turn(b.Spine1,chest);
     const shoulders={Left:pos(b.LeftShoulder),Right:pos(b.RightShoulder)};
     for(const [side,k,fraction] of [['Left',1,leftRelease],['Right',-1,rightRelease]]){
      const relax=T.MathUtils.smoothstep(fraction,.25,1);
      turn(b[side+'Shoulder'],rot(Y,k*.09*relax));
-     turn(b[side+'Shoulder'],rot(Z,-k*.052*relax));
+     turn(b[side+'Shoulder'],rot(Z,k*(.009*expansion-.052*relax-.009*load-.4*settle)));
     }
     const onPedals=1-(scenario.footRest??0);
-    const left=arm('Left',1,leftRelease,humanTurn),right=arm('Right',-1,rightRelease,humanTurn,lift*onPedals,transfer*onPedals,brake,throttle,scenario.footRest);
+    const compliance=.16*(steer-humanTurn);
+    const left=arm('Left',1,leftRelease,humanTurn,compliance);
+    const right=arm('Right',-1,rightRelease,humanTurn,compliance,lift*onPedals,transfer*onPedals,scenario.footRest);
     const q=Q().setFromEuler(new T.Euler(-pitch,yaw,0,'YXZ'));
     const n=Q().slerp(q,.29);
     // The head translates with the neck but retains the scripted gaze.
     if(fit?.neck)n.premultiply(rot(X,fit.neck));
+    if(load)n.premultiply(rot(X,.047*load));
     const neckTurn=n.clone().multiply(chest.clone().invert());
     turn(b.Neck,neckTurn);turn(b.Head,q.clone().multiply(n.clone().invert()));
     // This skeleton parents both clavicles to the neck. Counter-rotate
@@ -195,10 +227,14 @@ export function dress(model){
       const g=target.clone().sub(eyes[i]).normalize();
       turn(o,delta(faceDir,g));
     });
+    // Lids follow vertical eye rotation within the head. Converge to
+    // the same closed shape at every look angle so lashes keep contact.
+    const eyePitch=direction.clone().applyQuaternion(q.clone().invert()).y;
+    const lidRest=.104+T.MathUtils.clamp(-.32*eyePitch,-.038,.106);
     for(const o of face){
       const shape=(key,t)=>{const i=o.morphTargetDictionary[key];if(i!=null)o.morphTargetInfluences[i]=t};
       for(const s of ['Left','Right']){
-        shape('eyeBlink'+s,.104+.896*blink);
+        shape('eyeBlink'+s,T.MathUtils.lerp(lidRest,1,blink));
         shape('browInnerUp',brow);shape('browOuterUp'+s,brow*.6);
         shape('eyeSquint'+s,(1-blink)*(.165+Math.max(0,-direction.y-.1)*.34));
         shape('mouthSmile'+s,s==='Left'?.075:.05);
@@ -219,7 +255,11 @@ export function dress(model){
       return [thigh,knee,ankle,toe];
     };
     const legs={left:chain('Left'),right:chain('Right')};
-    return {steer,throttle,transfer,brake,lift,left,right,legs,center,eyes,faceDir,direction,q,target,blink,leftRelease,rightRelease,fit};
+    // Move only the shoulder strap out with the loaded chest. The
+    // anchors and lap belt remain fixed relative to the seat.
+    const restraint=.0045*load+.22*settle;
+    const seatFit=restraint?{...fit,restraint}:fit;
+    return {steer,throttle,transfer,brake,lift,left,right,legs,center,eyes,faceDir,direction,q,target,blink,leftRelease,rightRelease,fit:seatFit};
   }
   return {model,pose,bones,base,pivot};
 }

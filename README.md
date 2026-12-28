@@ -1,6 +1,6 @@
 # DriverScope 360° · E-Class sedan study
 
-See the [feedback audit and methods](V5-AUDIT.md) and [earlier v5 lab guide](V5-REVIEW.md). Select **Labs → Synthetic drivers** and choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
+See the [feedback audit and methods](V5-AUDIT.md) and [replay benchmark and v5 lab guide](V5-REVIEW.md). Select **Labs → Synthetic drivers** and choose **Original** to export the fixed script or choose a profile and seed to replay a generated example.
 
 [Open DriverScope](https://reubenask.github.io/driverscope/) on a phone, tablet or computer with a WebGL 2 browser. Press **Play** to begin. The viewer is a scripted demonstration and uses no webcam or live driver data.
 
@@ -8,10 +8,23 @@ The public web edition loads the models from this repository. Its **Vehicle** pa
 
 For offline use, run `npm ci` and `npm run build`, then open **DriverScope.html**. If you have the studio ZIP, extract it first. To update the Pages site, run `npm run build:pages` and commit the regenerated **index.html** alongside your source changes. Pages serves the root of the main branch.
 
+## Review a drive
+
+[Inspect a stopped vehicle from the driver’s seat](https://reubenask.github.io/driverscope/?view=cockpit&mode=Combined%20Support&warning=hands&weather=Day&inspect=stop). Choose **Emergency stop** on the event row or drag the timeline to 29 seconds. Speed should read 3.6 km/h. At 30 seconds the vehicle is stationary. Switch between **Driver’s eye** and **Upper body** without moving the clock.
+
+Select the **clock** next to Play to open **Run history**. Choose a timestamp, replay the sequence or export **This run CSV**. The emergency event row replaces the standard chapters for the short drive. A continuous drive keeps the weather controls. The Previous and Next buttons step through recorded emergency stages on the short drive.
+
+- Scrubbing restores the mode, hand contact, gaze, intervention and held brake. A driving input made in the past replaces later events. Camera changes only reframe the view.
+- **Play** at the end replays the run. **Restart** starts a fresh drive in the selected mode. **New drive** clears the run and returns to zero paused. Reloading or replacing the driving scenario clears the in-memory history. Save your CSV first.
+- The 360° CSV reconstructs the timeline from zero through the furthest reviewed point at 10 Hz with exact event times and one endpoint. A jump includes the intervening simulated samples. Speed is in km/h, travel from brake onset in metres, angles in degrees, pedal commands and physical travel in percent. The hazard flag describes activation throughout the flash cycle. Actual display phase follows wall time, so lamps can continue flashing while paused.
+- Warning checks use a 60 Hz simulation clock plus exact input instants. A response made on a braking frame can return steering. The existing intervention retains brake authority. With overlapping lapses, the urgent cue may differ from the earliest deadline that triggers braking.
+- **Labs → Interaction** runs a separate matched exercise. **Fixed mode CSV** applies one mode to all 380 samples. **This run CSV** includes switches after Play, from zero to the latest reviewed instant, plus changes between 10 Hz samples. Before Play, choosing a mode sets the initial condition. Each exercise specifies its own rule for the stop.
+
 ## Experimental
 
 Open the flask in the header or press **E**. The main viewer pauses while the experiments use their own copy of the final eight seconds of the stop. Close with **Esc** or the × to return to the original view and playback position.
 
+- [Driver visibility](https://reubenask.github.io/driverscope/?experiment=visibility&time=31.6) checks 12 target points on the illuminated rim from each eye. Try a 55° turn, lower the eye origin or change the seat position. **Sightlines CSV** exports points, gaze angle, geometry and blockers. The height offset moves the optical origin rather than scaling the driver. Light presets illustrate appearance. Clear paths cannot establish that a driver noticed a cue or that the cue was legible.
 - [Posture](https://reubenask.github.io/driverscope/?experiment=posture&time=32.52) switches between two editable setups at the same instant. Copy the current setup into the other slot to vary a single setting. Adjust the backrest and forward lean independently, hold the lean or use it only during braking, and select no added pad, lumbar or full back support. The backrest and wheel cues illustrate a possible response to a lean of at least 5°. No forces are measured.
 - [Seat fit](https://reubenask.github.io/driverscope/?experiment=fit) scales the torso and limbs of a schematic driver from 155 to 195 cm. Adjust the head restraint vertically and horizontally or move the head back. The pad offset is positive when the center is higher than the modeled head center. The head gap is the estimated horizontal clearance. **Match pedal reach** shifts the seat to keep the same modeled spare leg reach as the 175 cm reference. It does not recommend a driving position. A shortfall means that the diagram cannot reach the nominal brake position, although the pedal animation still runs.
 - [3D driver](https://reubenask.github.io/driverscope/?experiment=driver) lets you orbit the fixed reference mannequin. The rig supports seat travel from 20 mm back to 35 mm forward. Larger diagram offsets are limited to this range in 3D. Arm and leg solvers keep contact with the controls.
@@ -29,7 +42,7 @@ The **DriverScope** icon and name open the default 360° home view and restart t
 
 The **Tracking** switch starts off. It hides and restores your full-screen selection without changing the main viewer. Until you customize the selection, switching on uses your checked **Layers**. Choosing a subset hides target captions so you can isolate the selected marks. **All** brings the captions back wherever they fit, if enabled in Layers. The full-screen selection lasts until the page reloads.
 
-**Landscape full screen on phones.** Turn the phone sideways and tap the four corners at the top right. Tap **Full body** beside the exit button to choose Full body, Upper body, Head, Eyes, Arms, Hands, Legs or Pedals. The button then shows your current view. Switching views keeps the same playback time and driving mode. You can also pause and examine the same moment from several views.
+**Landscape full screen on phones.** Turn the phone sideways and tap the four corners at the top right. Tap **Full body** beside the exit button to choose Full body, Upper body, Head, Eyes, Arms, Hands, Legs, Pedals or Driver’s eye. The button then shows your current view. Switching views keeps the same playback time and driving mode. You can also pause and examine the same moment from several views.
 
 Tap **Split** beside **360°**. The illustrated road ahead spans the top, with the upper body on the left and the feet and pedals on the right. All three views share one clock. Drag, pinch or tap **360°** in either lower view to adjust just that camera. Double-tap a view to reset its angle and zoom. Tap **Single** in the middle to return to your original camera or use the body picker for a different view.
 
@@ -108,9 +121,9 @@ The simulation samples the current speed and distance at intervention, releases 
 
 **[Inspect the stopped vehicle](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&warning=hands&weather=Day&inspect=stop).** This shortcut assumes a confirmed lapse from the start of the short demo. Drag to see the amber strip around the front corner, the wing mirror repeater and the paired instrument arrows. The model contains only the driver-side front section. [Inspect the steering wheel](https://reubenask.github.io/driverscope/?view=hands&mode=Combined%20Support&warning=hands&weather=Day&inspect=stop) to see two simulated light strips on the rim. They stay visible in the upper pane of phone split view even when the cabin is hidden. The steering wheel lighting is a design concept.
 
-The wheel, exterior lights, dashboard arrows and warning banner blink together from the start of emergency braking, including during pause and brake hold, with 400 ms on and 400 ms off independent of replay speed. **Warnings → Pulse** switches to steady lights. Reduced motion selects steady lights by default. Seeking or restarting clears them. Routine braking leaves them off.
+The wheel, exterior lights, dashboard arrows and warning banner blink together from the start of emergency braking, including during pause and brake hold, with 400 ms on and 400 ms off independent of replay speed. **Warnings → Pulse** switches to steady lights. Reduced motion selects steady lights by default. Seeking restores the corresponding hazard state. Restart clears it. Routine braking leaves them off.
 
-The 38 s demo keeps its scheduled final brake if it starts first at 32 s. A continuous run gives more time to trigger warnings. A stop already underway can finish beyond the selected end time. The last scripted pose then supplies the base pose. Speed follows a smooth cubic curve and travel is its integral, so a car entering at 36 km/h covers 25 m. Brake percentage is an illustrative command scaled to 4 m/s² and capped at 100%. Brake hold has no assigned pedal pressure. These live exercises leave stored drive configurations, research exports and lab trials unchanged. No real sensor or vehicle is involved.
+The 38 s demo keeps its scheduled final brake if it starts first at 32 s. A continuous run gives more time to trigger warnings. A stop already underway can finish beyond the selected end time. The last scripted pose then supplies the base pose. Speed follows a smooth cubic curve and travel is its integral, so a car entering at 36 km/h covers 25 m. Brake percentage is an illustrative command scaled to 4 m/s² and capped at 100%. Brake hold has no assigned pedal pressure. These events appear in the 360° run export. Other labs keep their separate scenario histories. No real sensor or vehicle is involved.
 
 ### Separate stopping trial
 
@@ -135,9 +148,17 @@ The trial assumes a combined-capable system with risk mitigation. **Steering Sup
 
 Run `node tools/check-orbit-monitor.mjs` and `node tools/check-warning-study.mjs`, then build and run `node tools/check-orbit-alerts.mjs`, `node tools/check-orbit-stop.mjs` and `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
 
+### Compare outcomes and test cues
+
+In **Warning lab → Study**, [Compare outcomes](https://reubenask.github.io/driverscope/?lab=warnings&study=compare) starts from the same 36 km/h trial and measures delays from the first reminder. Compare an immediate response, 5 s, 10 s and no response. Each row opens the matching replay. The model separates the simulated response, confirmation and any automatic braking. Blank cells indicate events that did not occur.
+
+[Cue trials](https://reubenask.github.io/driverscope/?lab=warnings&study=cues) record actual button input in the tab. Choose visual, sound and a visual proxy for vibration independently. The simulated vibration uses a screen cue. There is no physical haptic actuator. The browser times responses from the command to present a cue, without device-latency correction. Early, missed, unavailable and interrupted trials remain separate. Use the export before reloading. The matched simulations and participant inputs have separate CSV files and sources.
+
+The 3D figure now includes small time-based breathing and settling movements, changes in finger posture, forearm compliance, braking motion and belt movement. The illuminated wheel produces a subtle local tint. These are authored visual approximations. They do not measure pressure, force, perception or fatigue.
+
 ## Present on a large screen
 
-Select **4K presentation** or press **P** in the live viewer. Playback, camera angles, layers and body controls remain available. Starting from the default Orbit view starts a guided camera sequence. Drag, zoom or choose a body part for manual control. Choose **Auto camera** to rejoin the sequence. The live 3D surface fits the available window within a 3840 × 2160 pixel budget. Playback speed depends on graphics hardware.
+Select **4K presentation** or press **P** in the live viewer. Playback, camera angles, layers and body controls remain available. Starting from the default Orbit view starts a guided camera sequence. Drag, zoom or choose a body part for manual control. Choose **Auto camera** to rejoin the sequence. During a warning the automatic camera holds a driver-and-wheel view through the stop. A saved emergency frame includes hazard status and distance even on the dark half of a flash. The live 3D surface fits the available window within a 3840 × 2160 pixel budget. Playback speed depends on graphics hardware.
 
 **Save 4K PNG** captures your current angle and the signals in a clean 3840 × 2160 layout. The exported framing can differ on a wide or narrow display. The separate **DriverScope 4K.mp4** is a recording with preselected angles for video playback. Only the HTML file supports interaction.
 
@@ -195,6 +216,8 @@ The interactive viewer, 4K movie and Blender scene share the same 38-second driv
 - **DriverScope vehicle concept.png** is the full-car illustration. **assets/driver-reference.png** is the exact supplied image. The 3D head is an approximation reconstructed from the front and profile. The eyes, mouth, hair and surfaces outside those views are modeled.
 
 ## Development
+
+After running both builds, use `node tools/check-benchmark.mjs` to run the regression checklist or pass `--model` or `--browser`. A named subset such as `node tools/check-benchmark.mjs orbit-run run-review history-labs` repeats individual checks. Inspect the results in `tools/.checks/benchmark`. See [the review record](V5-REVIEW.md) for simulation assumptions and release checks.
 
 Run `node tools/check-pages.mjs` to test the web edition locally or append `--live` to check the published site. Run `node tools/check-visibility.mjs` for the geometric visibility tests. After building the offline viewer, run `node tools/check-coverage.mjs` for camera placement, independent orbit, responsive controls, adjacent frames and 4K capture. Run `node tools/check-dual.mjs` to test both feeds during playback, independent movement, enlargement and export. Append `--live` to either browser check to test the published viewer. The animation authoring, source fitting and movie export scripts below are part of the separate studio package.
 

@@ -117,6 +117,12 @@ try{
   await page.setViewportSize({width,height});await wait(220);
   await click('#home');await shot('layout-'+width);
   console.log('screen',width,height);
+  if(height<600){
+   assert.equal(await page.getAttribute('#foldChapters','aria-expanded'),'false');
+   assert.equal(await page.isVisible('#chapters'),false);
+   await page.tap('#foldChapters');
+   assert.equal(await page.getAttribute('#foldChapters','aria-expanded'),'true');
+  }
   await checkControls();
   if(width===390){
    await page.tap('[data-part="hands"]');assert.equal(await selected(),'hands');

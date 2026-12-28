@@ -112,3 +112,14 @@
  #labStudio #authorityLab .axModes button{padding-inline:3px;font-size:11px}
  .axViews canvas{max-height:max(108px,calc(100dvh - 209px))}
 }
+@media(max-width:880px){
+ #authorityLab .labIntro{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+ #authorityLab .labActions{flex-wrap:wrap}
+ #authorityLab .labActions button{height:30px}
+ #authorityLab .labActions button svg{display:none}
+}
+@media(orientation:landscape) and (max-height:640px) and (min-width:621px){
+ #authorityLab .labIntro{flex-direction:row;align-items:center;flex-wrap:nowrap}
+ #authorityLab .labActions{margin-left:auto;flex-wrap:nowrap;flex-shrink:0}
+ #labStudio #authorityLab .labActions button{padding-inline:7px;white-space:nowrap}
+}

@@ -11,9 +11,19 @@ export function createWheel() {
   rotor.name = 'Wheel rotor';
   group.add(rotor);
   const hazard={value:0};
+  // Two soft sources approximate spill near the outer ends of the light
+  // guides. Keep them on the rotor and share the LED's on/off uniform.
+  const guides={value:[new T.Vector3(),new T.Vector3()]};
+  group.lightGuides={hazard,guides};
   group.setSteer = (radians=0,hazardsOn=false) => {
     rotor.rotation.z = radians;
     hazard.value=hazardsOn?1:0;
+    if(hazardsOn){
+      for(const [i,point] of guides.value.entries()){
+        const angle=(i?-.59:.59)-radians;
+        point.set(.196*Math.sin(angle),.196*Math.cos(angle),-.011).applyMatrix4(group.matrixWorld);
+      }
+    }
   };
   const { PI, cos, sin, abs, pow } = Math;
   const mat = (name, color, roughness, metalness = 0) =>

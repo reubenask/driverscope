@@ -59,7 +59,8 @@ function contactShader(material,key,fragment,uniforms={},chunk='color_fragment')
   shader.vertexShader='varying vec3 surfacePoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
     'surfacePoint=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>');
   const token='#include <'+chunk+'>';
-  shader.fragmentShader='varying vec3 surfacePoint;\n'+Object.keys(uniforms).map(k=>'uniform vec3 '+k+'['+uniforms[k].value.length+'];\n').join('')+
+  shader.fragmentShader='varying vec3 surfacePoint;\n'+Object.entries(uniforms).map(([k,u])=>
+    typeof u.value==='number'?'uniform float '+k+';\n':'uniform vec3 '+k+'['+u.value.length+'];\n').join('')+
    shader.fragmentShader.replace(token,chunk==='color_fragment'?token+'\n'+fragment:fragment+'\n'+token);
  };
 }
@@ -67,6 +68,20 @@ export function handContacts(driver,wheel){
  wheel.updateWorldMatrix(true,false);
  const wheelFrame=wheel.matrixWorld.clone().invert();
  const m=driver.model.getObjectByName('Skin_tee').material;
+ // Local amber bounce, evaluated on the skinned mesh and the grip.
+ // No additional shadow pass, halo through the palm, or illumination
+ // of the lowered hands. `normal` in the standard shader is in view space.
+ const spill=`
+   if(hazard>.5){
+    for(int i=0;i<2;i++){
+     vec3 toGuide=guides[i]-surfacePoint;
+     float d=length(toGuide);
+     float facing=max(dot(normal,mat3(viewMatrix)*toGuide/max(d,.0001)),0.);
+     float fade=1.-smoothstep(.015,.165,d);
+     outgoingLight+=vec3(.31,.097,.012)*fade*fade*facing;
+    }
+   }
+ `;
  contactShader(m,'skin-contact',`
    vec3 rimLocal=(mat4(${wheelFrame.elements.map(n=>n.toFixed(8)).join(',')})*vec4(surfacePoint,1.)).xyz;
    float rimGap=length(vec2(length(rimLocal.xy)-.180,rimLocal.z));
@@ -77,19 +92,20 @@ export function handContacts(driver,wheel){
    float confined=1.-smoothstep(.024,.070,rimGap);
    outgoingLight-=confined*(glare-glare/(1.+16.*glare));
    outgoingLight*=1.-vec3(.38,.44,.46)*contact;
- `,{},'opaque_fragment');
- const names=['Hand','HandMiddle1','HandIndex3','HandMiddle3','HandPinky3','HandThumb3'];
+ `+spill,wheel.lightGuides,'opaque_fragment');
+ const names=['Hand','HandMiddle1','HandIndex3','HandMiddle3','HandRing3','HandPinky3','HandThumb3'];
  const joints=['Left','Right'].flatMap(s=>names.map(n=>driver.bones[s+n]));
  const centers=joints.map(()=>new T.Vector3());
  contactShader(driver.model.getObjectByName('Trousers').material,'denim-contact',`
    float occ=0.;
-   for(int i=0;i<12;i++){
-    float r=(i%6<2)?.075:.040;
+   for(int i=0;i<14;i++){
+    float r=(i%7<2)?.073:.036;
     float d=distance(surfacePoint,handCenters[i]);
-    occ=max(occ,1.-smoothstep(.15*r,r,d));
+    occ=max(occ,1.-smoothstep(.24*r,r,d));
    }
-   diffuseColor.rgb*=1.-occ*.52;
- `,{handCenters:{value:centers}});
+   // The fingertips also mask the sky reflected in the denim fibres.
+   outgoingLight*=1.-occ*.74;
+ `,{handCenters:{value:centers}},'opaque_fragment');
  // The leather opposite the fingertips is in shadow even when the rim
  // faces away from the key light. Sample each distal pad and the base of
  // the grasp, including the thumb, in the actual pose on this frame.
@@ -104,9 +120,9 @@ export function handContacts(driver,wheel){
      shade=max(shade,1.-smoothstep(.54*r,1.68*r,d));
    }
    outgoingLight*=1.-vec3(.56,.62,.65)*shade;
- `,{gripPads:{value:pads}},'opaque_fragment');
+ `+spill,{gripPads:{value:pads},...wheel.lightGuides},'opaque_fragment');
  return ()=>{
-  joints.forEach((bone,i)=>centers[i].setFromMatrixPosition(bone.matrixWorld));
+  joints.forEach((bone,i)=>centers[i].set(i%7<2?0:.014,0,0).applyMatrix4(bone.matrixWorld));
   padBones.forEach((bone,i)=>pads[i].set(i%6===0?0:.011,0,0).applyMatrix4(bone.matrixWorld));
  };
 }

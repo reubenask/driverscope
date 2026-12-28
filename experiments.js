@@ -2,6 +2,8 @@ import {icon} from './icons.js';
 import {sample} from './motion.js';
 import {createIllustration,postureFit} from './posture-illustration.js';
 import {configurations,postureAt,periodSummary,studyCSV,phases,phaseAt} from './posture-study.js';
+import {eyeTest,visibilityState} from './driver-visibility.js';
+import {createEyeStudy} from './driver-visibility-view.js';
 import {createSignalExperiment} from './signal-experiment.js';
 
 const $=id=>document.getElementById(id);
@@ -9,6 +11,7 @@ const pages={
  posture:['Posture','torso','One stop, two ways to reach the brake','Switch between A and B at the same instant. Force cues are hypothetical.'],
  fit:['Seat fit','seat','How far is the head from the restraint?','Illustrative geometry. Match the pedal reach of a 175 cm reference driver or slide the seat manually.'],
  driver:['3D driver','cube','Inspect the driving position','Fixed 175 cm reference driver. Drag to orbit, scroll or pinch to zoom.'],
+ visibility:['Driver visibility','eye','Can the driver see the wheel light?','Test the lit rim at different eye positions. Drag to look around. The camera follows head turns.'],
  period:['Over time','time','How long does the driver lean forward?','The selected posture drives these durations. Changing a pad alone has no assumed health benefit.'],
  cameras:['Cameras','video','What could each camera see?','Proposed mounting points on a stationary simulator. Sightlines are schematic.'],
  signals:['Twin signals','pulse','How does the twin see a stop?','Switch off a source or delay the camera. All inputs are simulated locally.']
@@ -19,6 +22,23 @@ const slider=(id,label,min,max,step=1)=>`<div class="exSlider"><label for="ex${i
  <input id="ex${id}" type="range" min="${min}" max="${max}" step="${step}" data-setting="${id}"></div>`;
 const group=(name,entries,key)=>`<div class="exGroup" role="group" aria-label="${name}">${entries.map(([val,label])=>`<button data-${key}="${val}">${label}</button>`).join('')}</div>`;
 const checkbox=(id,label)=>`<label class="exCheck">${label}<input type="checkbox" id="ex${id}" data-setting="${id}"></label>`;
+function eyeControls(){
+ return `<div id="exEyeControls" hidden>
+   <div class="exSlider"><label for="exTurn">Wheel angle<output id="exTurnValue"></output></label>
+    <input id="exTurn" type="range" min="-75" max="75" step="1"></div>
+   ${group('Wheel position',[[-55,'Left 55°'],[0,'Straight'],[55,'Right 55°']],'turn')}
+   <div class="exField">Hands</div>
+   ${group('Hand pose',[['Held','Fixed on rim'],['Resting','On lap']],'grip-pose')}
+   <div class="exSlider"><label for="exEyeHeight">Eye height offset<output id="exEyeHeightValue"></output></label>
+    <input id="exEyeHeight" type="range" min="-90" max="90" step="5"></div>
+   <div class="exField">Gaze target</div>
+   ${group('Gaze target',[['Road','Road'],['Mirror','Rearview'],['Dash','Dash']],'look')}
+   <div class="exField">Lighting preview</div>
+   ${group('Lighting preview',[['Day','Day'],['Dusk','Dusk'],['Night','Night']],'light')}
+  </div>`;
+}
+const eyeMetrics=()=>['Left','Right'].map(side=>`<div><span>${side} eye clear</span><strong id="ex${side}Clear"></strong>
+ <div id="ex${side}Paths" aria-hidden="true" class="eyePaths"></div></div>`).join('')+metric('Nearest to gaze','GazeAngle');
 const clipMetrics=()=>metric('Torso tilt','Tilt')+metric('Right foot','Foot')+metric('Brake travel','Brake');
 function contents(){
  return `<div class="exTop">
@@ -38,6 +58,7 @@ function contents(){
     <div id="exPeriod" hidden></div>
     <div id="exSignals" hidden></div>
    </div>
+   <div id="exBlockers" hidden></div>
    <div class="exMetrics" id="exReadings">${clipMetrics()}</div>
    <div id="exPlayback">
     <div class="exTransport">
@@ -53,6 +74,7 @@ function contents(){
    <section id="exAdjust">
     <div class="exRow"><h2>Compare setups</h2><button id="exCopy" title="Copy this setup to the other slot"></button></div>
     ${group('Active setup',[[0,'<b>A</b><span>Seated back</span>'],[1,'<b>B</b><span>Forward reach</span>']],'slot')}
+    ${eyeControls()}
     <div id="exDuration">
      ${slider('minutes','Session length',1,60)}
      <div class="exField">One stop every</div>
@@ -117,10 +139,13 @@ function sessionHTML(configs,minutes,interval){
 // the main timeline and restore its lens, orbit and layers on return.
 function orbitExperiment(stage){
  const canvas=$('webgl'),viewer=$('viewer'),holder=$('exStage');
- let saved,pose,needsResize=true,changed=true;
+ let saved,pose,needsResize=true,changed=true,eyeStudy,eyeFrame;
  const observer=new ResizeObserver(()=>needsResize=true);
  const onChange=()=>changed=true;
  function side(){
+  if(eyeFrame){
+   stage.setup('cockpit',true);stage.camera.zoom=1;changed=true;return;
+  }
   stage.setup('side',true);
   const offset=stage.controls.target.clone();
   stage.controls.target.set(0,.58,.32);
@@ -133,7 +158,11 @@ function orbitExperiment(stage){
  }
  $('exSide').onclick=side;
  return {
-  enter(view){
+  enter(view,eye){
+   eyeFrame=null;
+   if(eye)eyeStudy??=createEyeStudy(stage);
+   $('exSide').innerHTML=icon('reset')+(eye?' Recenter':' Side view');
+   $('exSide').title=eye?'Reset the driver’s-eye camera':'Reset side view';
    if(saved)return;
    saved={view,camera:stage.camera.clone(),target:stage.controls.target.clone(),spin:stage.controls.autoRotate,
       parent:canvas.parentNode,next:viewer.nextSibling,seat:stage.seat.visible,belt:stage.belt.visible};
@@ -142,7 +171,9 @@ function orbitExperiment(stage){
    stage.camModel.setVisibility(0);
    holder.append(canvas,viewer);viewer.removeAttribute('title');delete viewer.dataset.hit;
    observer.observe(holder);stage.controls.addEventListener('change',onChange);
-   resize();side();
+   resize();
+   if(eye){stage.setup('cockpit',true);stage.camera.zoom=1}
+   else side();
   },
   exit(){
    if(!saved)return;
@@ -152,14 +183,20 @@ function orbitExperiment(stage){
    stage.camera.copy(saved.camera);stage.controls.target.copy(saved.target);
    stage.controls.update();stage.controls.autoRotate=saved.spin;
    stage.seat.visible=saved.seat;stage.belt.visible=saved.belt;
-   saved=null;pose=null;
+   saved=null;pose=null;eyeFrame=null;
   },
-  update(state,now){
+  csv(){return eyeStudy?.export()},
+  update(state,now,test,slot){
    if(needsResize)resize();
    if(state){
+    eyeFrame=test?{state,test,slot}:null;
     pose=stage.driver.pose(state);stage.pedals.setPose(state);changed=true;
    }
-   if((stage.update(now)||changed)&&pose){stage.render(pose,null);changed=false}
+   if((stage.update(now)||changed)&&pose){
+    if(eyeFrame)eyeStudy.render(pose,eyeFrame.state,eyeFrame.test,eyeFrame.slot);
+    else stage.render(pose,null);
+    changed=false;
+   }
   }
  };
 }
@@ -176,6 +213,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  let page='posture',slot=1,configs=configurations(),time=31.6,minutes=15,interval=30,speed=.5;
  let renderDiagram,signals,previous=0,playing=false,dirty=true,savedView;
  const active=()=>configs[slot];
+ let trials=[eyeTest(),eyeTest()];
  const referenceReach=postureFit({height:175}).reach;
  const offsetFor=height=>referenceReach-postureFit({height}).reach;
  // Allow the schematic seat to accommodate different statures. The
@@ -199,12 +237,19 @@ export function createExperiments(stage,onOpen,onClose,onSync){
   pressed('slot',slot);pressed('pad',c.supportType);pressed('interval',interval);
   pressed('preset',modes(c));pressed('height',c.height);
   all('[data-slot] span').forEach((s,i)=>s.textContent=page==='fit'?configs[i].height+' cm':labels[modes(configs[i])]);
-  const driver=page==='driver',height=driver?175:c.height;
+  const visible=page==='visibility',driver=page==='driver',height=driver||visible?175:c.height;
+  if(visible){
+   const test=trials[slot];
+   pressed('turn',test.turn);pressed('look',test.gaze);pressed('light',test.light);pressed('grip-pose',test.grip);
+   for(const [id,n,label] of [['exTurn',test.turn,sign(test.turn)+'°'],['exEyeHeight',test.height,sign(test.height)+' mm']]){
+    range($(id),n,label);set(id+'Value',label)
+   }
+  }
   const slide=clampSeat(c.slide,height);
   [$('exslide').min,$('exslide').max]=rail(height);
   if(driver)set('exHint','Fixed 175 cm driver · '+(c.slide!==slide?'Seat travel limited to '+format.slide(slide)+' here. ':'')+'Drag to orbit, scroll or pinch to zoom.');
   const gap=postureFit(c).reach;
-  const short=!['driver','period','signals'].includes(page)&&gap<0;
+  const short=!['driver','period','signals','visibility'].includes(page)&&gap<0;
   $('exHint').classList.toggle('exWarning',short);
   if(!driver)set('exHint',short?`Brake out of reach by ${Math.abs(gap)} mm in the diagram. The pedal follows the script independently.`:pages[page][3]);
   modal.querySelector('[data-moment="31.98"]').textContent=short?'Target':'Contact';
@@ -231,26 +276,33 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  function rate(s){speed=s;set('exRate',speed+'×')}
  function select(which){
   const wasPeriod=page==='period';
-  if(page==='driver'&&which!=='driver')scene.exit();
+  if(page==='driver'||page==='visibility')scene.exit();
   page=which;modal.dataset.page=page;
-  const period=page==='period',twin=page==='signals',fit=page==='fit',driver=page==='driver';
+  const period=page==='period',twin=page==='signals',fit=page==='fit',visible=page==='visibility',driver=page==='driver'||visible;
+  show('exEyeControls',visible);show('exBlockers',visible);
+  show('exSupport',!visible);
+  $('exExport').disabled=false;
+  $('exExport').title=visible?'Export the active eye position and all 24 rays at this frame':'Export both posture setups and the stop sequence';
+  $('exExport').setAttribute('aria-label',visible?'Export sightlines CSV':'Export posture CSV');
+  $('exExport').querySelector('span').textContent=visible?'Sightlines ':'Posture ';
   if(period)play(false);
   set('exHeading',pages[page][2]);set('exHint',pages[page][3]);
   pressed('expage',page);
   show('exDiagram',!period&&!twin&&!driver);show('exStage',driver);
   show('exSignals',twin);show('exSources',twin);show('exAdjust',!twin);
   show('exPeriod',period);show('exDuration',period);show('exPlayback',!period);show('exReadings',!period&&!twin);
-  show('exPerson',fit);show('exMatch',fit);show('exProfile',!fit);show('exHead',fit||driver);
-  const note=fit?'These are illustrative clearances. A reach gap means the foot falls short of the pedal. The scripted stop still plays.':
+  show('exPerson',fit);show('exMatch',fit);show('exProfile',!fit);show('exHead',fit||page==='driver');
+  const note=visible?'The test light stays on. Teal paths are clear, slate paths meet the wheel, and amber paths meet a hand or arm. Each eye tests 12 points. The angle measures gaze to the nearest point, even when blocked. Eye offset shifts only the test viewpoint of the 175 cm model. Lighting and blinking do not change the geometry. No perception or glare response is predicted.':
+    fit?'These are illustrative clearances. A reach gap means the foot falls short of the pedal. The scripted stop still plays.':
     period?'The pad changes the setup label. Only the chosen posture changes the durations. No health effects are predicted.':
     driver?'Seat travel and support are illustrative. Stature changes apply to Seat fit only.':
     page==='cameras'?'Camera locations are illustrative. Use Coverage on the main screen for movable 3D cameras.':
     'Forward lean is relative to the backrest. Added support changes the seat, while you control the driver’s response.';
   set('exNote',note);
   if(twin)signals??=createSignalExperiment($('exSignals'),scrub);
-  else if(driver)scene.enter(savedView);
+  else if(driver)scene.enter(savedView,visible);
   else if(!period)renderDiagram??=createIllustration($('exDiagram'));
-  $('exReadings').innerHTML=fit?metric('Head gap','Gap')+metric('Pad center','Alignment')+metric('Knee angle','Knee'):clipMetrics();
+  $('exReadings').innerHTML=visible?eyeMetrics():fit?metric('Head gap','Gap')+metric('Pad center','Alignment')+metric('Knee angle','Knee'):clipMetrics();
   modal.querySelector('.exScroll').scrollTop=0;
   modal.querySelector('.exRail').scrollTop=0;
   controls();
@@ -263,7 +315,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
    dirty=true;
   }
   previous=now;
-  if(!dirty||page==='period'){if(page==='driver')scene.update(null,now);return}
+  if(!dirty||page==='period'){if(page==='driver'||page==='visibility')scene.update(null,now);return}
   dirty=false;
   const state=sample(time),posture=postureAt(active(),time);
   const label=time.toFixed(2)+' s',phase=phaseAt(time);
@@ -271,6 +323,11 @@ export function createExperiments(stage,onOpen,onClose,onSync){
   range($('exScrub'),time,label+', '+phases[phase][1]);
   all('[data-moment]').forEach((b,i)=>b.setAttribute('aria-current',String(i===phase)));
   if(page==='signals'){signals.update(state);return}
+  if(page==='visibility'){
+   const test=trials[slot];
+   const input=visibilityState({...state,posture:{...posture,slide:clampSeat(posture.slide,175)}},test);
+   scene.update(input,now,test,slot);return;
+  }
   if(page==='driver')scene.update({...state,posture:{...posture,slide:clampSeat(posture.slide,175)}},now);
   else renderDiagram({...posture,state,mode:page==='posture'?'forces':page});
   if(page==='fit'){
@@ -285,6 +342,11 @@ export function createExperiments(stage,onOpen,onClose,onSync){
    set('exBrake',(state.brake*100).toFixed(1)+'%');
   }
  }
+ for(const [key,prop] of [['look','gaze'],['grip-pose','grip'],['light','light'],['turn','turn']]){
+  bind(key,v=>{trials[slot][prop]=prop==='turn'?+v:v;controls()});
+ }
+ $('exTurn').oninput=e=>{trials[slot].turn=e.target.valueAsNumber;controls()};
+ $('exEyeHeight').oninput=e=>{trials[slot].height=e.target.valueAsNumber;controls()};
  bind('slot',v=>{slot=+v;controls()});
  bind('expage',select);
  bind('moment',v=>scrub(+v));
@@ -306,20 +368,23 @@ export function createExperiments(stage,onOpen,onClose,onSync){
    controls();
   };
  }
- $('exCopy').onclick=()=>{configs[1-slot]={...active()};slot=1-slot;controls()};
+ $('exCopy').onclick=()=>{configs[1-slot]={...active()};trials[1-slot]={...trials[slot]};slot=1-slot;controls()};
  $('exPlay').onclick=toggle;
  $('exScrub').oninput=e=>scrub(+e.target.value);
  $('exRate').onclick=()=>{const rates=[.25,.5,1,2];rate(rates[(rates.indexOf(speed)+1)%rates.length])};
  $('exReset').onclick=()=>{
-  configs=configurations();minutes=15;interval=30;slot=1;
+  configs=configurations();trials=[eyeTest(),eyeTest()];minutes=15;interval=30;slot=1;
   scrub(31.6);rate(.5);signals?.reset();controls();
-  if(page==='driver')$('exSide').click();
+  if(page==='driver'||page==='visibility')$('exSide').click();
  };
  $('exExport').onclick=()=>{
-  const data=studyCSV(configs,minutes,interval);
+  const visible=page==='visibility';
+  if(visible){play(false);draw(performance.now())}
+  const data=visible?scene.csv():studyCSV(configs,minutes,interval);
+  if(!data)return;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
-  a.download='DriverScope-simulated-postures.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  a.download=visible?'DriverScope-simulated-sightlines.csv':'DriverScope-simulated-postures.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  };
  function close(){
   if(!modal.open)return;

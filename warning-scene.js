@@ -19,14 +19,24 @@ export function warningScene(stage,host,invalidate){
  resize.observe(surface);
  const {belt,seat,camModel}=stage;
  const visible=[belt.visible,seat.visible,camModel.visible];
+ let firstCopies=3;
  belt.visible=seat.visible=true;
  camModel.visible=false;
  return {
-  draw({pose:state,distance,eyesAway}){
+  draw({pose:state,distance,eyesAway},lit){
    const pose=stage.driver.pose(state);
    stage.pedals.setPose(state);
    view.fitView();
-   stage.renderObservers(pose,[view],null,distance,true);
+   stage.renderObservers(pose,[view],null,distance,true,lit);
+   // WebKit can leave the initial WebGL-to-2D copy transparent. A paused
+   // reduced-motion trial has no later frames to repair it. Probe the torso
+   // once at startup and retry on the next frame only if the copy is blank.
+   if(firstCopies>0){
+    const ctx=surface.getContext('2d');
+    const pixel=ctx.getImageData(surface.width/2,surface.height/2,1,1);
+    if(pixel.data[3])firstCopies=0;
+    else if(--firstCopies)invalidate();
+   }
    view.track(pose,state,eyesAway,true,{gaze:true});
   },
   reset:view.reset,

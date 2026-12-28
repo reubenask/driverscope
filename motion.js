@@ -139,7 +139,12 @@ function travelFor(window){
 }
 export const closedTravel=travelFor(held);
 const originalBlinks=[2.12,6.97,11.25,15.4,19.45,22.63,25.08,29.28,33.58,36.69]
- .map(x=>[x,x+.093,x+.126,x+.235]);
+ .map((x,i)=>{
+  // Keep the eyelid descent faster than the return. The small variations
+  // are authored, so repeated seeks reproduce exactly the same motion.
+  const span=.221+.022*Math.sin(2.31*i);
+  return [x,x+.369*span,x+.51*span,x+span];
+ });
 
 // The optional lab keeps the same pedal travel curves and wheel geometry.
 // Shorten the foot crossing only after the cue, then shift the stop and
@@ -177,11 +182,16 @@ export function supervisedSample(t){
 }
 function poseAt(t,path,blinks,hold,travel,stopTime){
  const i=Math.max(1,path.findIndex(f=>f[0]>=t)),a=path[i-1],b=path[i],k=ramp(t,a[0],b[0]);
- let progress=a[1]===b[1]?k:ramp(t,a[0],b[0]-.15);
+ const progress=a[1]===b[1]?k:ramp(t,a[0],b[0]-.15);
  const target=a[1].clone().lerp(b[1],progress);
  // A small independent eye movement while keeping the head forward.
  const glance=pulse(t,1.05,1.23,1.86,2.04);
  target.x+=.105*glance;target.y-=.025*glance;
+ // Tiny changes of fixation between glances. Fade out when acquiring an
+ // authored target, preserving exact mirror and instrument sightlines.
+ const road=(a[1]===forward?1-progress:0)+(b[1]===forward?progress:0);
+ target.x+=road*(.005*Math.sin(2.21*t)+.002*Math.sin(4.93*t));
+ target.y+=road*.003*Math.sin(1.47*t);
  // Slight head settling on the approach and a small nod as braking builds.
  const yaw=(MathUtils.lerp(a[2],b[2],k)+.31*Math.sin(2.65*t)+.14*Math.sin(t*4.83))*rad;
  const pitch=(MathUtils.lerp(a[3],b[3],k)+.37*Math.sin(1.84*t)-1.65*pulse(stopTime,32.1,32.66,32.7,33.64)-1.2*pulse(stopTime,35.28,35.72,35.78,36.48))*rad;

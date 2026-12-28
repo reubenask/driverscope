@@ -1,6 +1,7 @@
 import {icon} from './icons.js';
 import {warningTrial} from './warning-study.js';
 import {warningScene} from './warning-scene.js';
+import {warningResearch} from './warning-research-ui.js';
 import {warningChime,pulseIntensity} from './warning-chime.js';
 import {drawRoad} from './environment-road.js';
 import {preset} from './environment-study.js';
@@ -21,6 +22,7 @@ const template=`<section id="warningLab" aria-label="Driver warning simulation">
  <div class="wrHead">
   <button id="wrBack" title="Back to interaction" aria-label="Back to interaction">${icon('left')}</button>
   <h1 tabindex="-1">Driver warnings</h1><span>Simulation</span>
+  <button id="wrStudy" aria-controls="wrResearch" aria-expanded="false">${icon('compareData')}Study</button>
   <button id="wrSound"></button>
   <button id="wrPulse">${icon('pulse')}<span>Pulse</span></button>
   <button id="wrHelp" aria-label="Timing guide" aria-expanded="false" aria-controls="wrGuide">${icon('help')}</button>
@@ -69,7 +71,7 @@ const template=`<section id="warningLab" aria-label="Driver warning simulation">
     <div class="wrMeter"><div></div></div>
    </div>
    <div class="wrResponse">
-    <button id="wrReturn"></button><button id="wrTake">Take the wheel</button>
+    <button id="wrReturn"></button><button id="wrTake">Take control</button>
    </div>
   </div>
  </div>
@@ -86,7 +88,7 @@ const template=`<section id="warningLab" aria-label="Driver warning simulation">
  <p id="wrNote"></p>
 </section>`;
 
-export function mountWarnings(host,{stage,open,memory,params}){
+export function mountWarnings(host,{stage,open,memory,params,download}){
  host.innerHTML=template;
  const $=id=>host.querySelector('#wr'+id);
  const panel=host.querySelector('#warningLab');
@@ -99,7 +101,7 @@ export function mountWarnings(host,{stage,open,memory,params}){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const prefs=memory.warningPrefs??={};
  panel.querySelector('h1').focus({preventScroll:true});
- let trial,playing=false,t=-1,last,dirty=true,rate=1,answers={},events;
+ let trial,playing=false,t=-1,last,dirty=true,rate=1,answers={},events,flashStart=null,branch='',note;
  const invalidate=()=>{dirty=true};
  const scene=warningScene(stage,$('Scene'),invalidate);
  const road=$('Road'),day={...preset('Day'),cloud:14};
@@ -145,21 +147,27 @@ export function mountWarnings(host,{stage,open,memory,params}){
  function seek(value){
   t=Math.min(trial.end,Math.max(-1,value));play(false);
  }
+ const research=warningResearch(panel,{memory,download,getTrial:()=>trial,pause:()=>play(false),
+  replay:choice=>{
+   reset(trial.first-1);answers=choice.answers;branch=choice.label;
+   $('Play').focus({preventScroll:true});play(true);
+  }
+ });
  function reset(start=-1){
   const hands=trigger==='hands';
   for(const button of actions)button.setAttribute('aria-pressed',String(button.dataset.trigger===trigger));
   delay.disabled=!hands;delay.value=String(hands?handsDelay:5);
   delay.title=hands?'10 s requires continued visual engagement':'Looking away always uses 5 s in this example';
   trial=warningTrial({mode:mode.value,profile:profile.value,trigger,delay:+delay.value});
-  answers={};scrub.max=trial.end;
+  answers={};branch='';flashStart=null;scrub.max=trial.end;
   $('Events').innerHTML=trial.events.map(([at,id,title])=>`<button data-event="${id}" aria-label="${title} at ${at} seconds"><i></i><b>${at} s</b><span>${title}</span></button>`).join('');
   events=Array.from($('Events').children);
   events.forEach((b,i)=>b.onclick=()=>seek(trial.events[i][0]));
   const scope=mode.value==='Steering Support'?'Steering-only phase of a combined system. ':'';
   const timing=hands?(handsDelay===10?'10 s assumes eyes stay on the road and mirrors. ':'')+'Urgent warning 10 s after the first reminder.':
    (profile.value==='un'?'Braking starts 10 s after escalation.':'Braking starts 10 s after the direct control alert.');
-  text('Note',scope+timing+' '+(profile.value==='gb'?'GB example based on the consultation text. ':'')+'See the timing guide for assumptions.');
-  seek(start);
+  note=scope+timing+' '+(profile.value==='gb'?'GB example based on the consultation text. ':'')+'See the timing guide for assumptions.';
+  seek(start);research.update();
  }
  const change=()=>{const run=playing;reset();if(run)play(true)};
  mode.onchange=profile.onchange=change;
@@ -176,6 +184,7 @@ export function mountWarnings(host,{stage,open,memory,params}){
  // any future tap, without disturbing the part already observed.
  function respond(take){
   if(t<0||t>=trial.stop)return;
+  branch='';
   if(take)answers={returnAt:answers.returnAt<=t?answers.returnAt:undefined,takeAt:t};
   else answers={returnAt:t};
   play(true);
@@ -187,19 +196,20 @@ export function mountWarnings(host,{stage,open,memory,params}){
  };
  $('Take').onclick=()=>respond(true);
  function onKey(e){
+  if(research.visible)return;
   if(e.code==='Space'&&!e.target.closest('button,input,select,a')){
    e.preventDefault();if(!e.repeat)$('Play').click();
   }
  }
- function onVisibility(){if(document.hidden)play(false)}
+ function onVisibility(){if(document.hidden){play(false);research.interrupt()}}
  host.addEventListener('keydown',onKey);
  document.addEventListener('visibilitychange',onVisibility);
  const time=params.get('time')?.trim();
  reset(time&&Number.isFinite(+time)?+time:-1);
+ if(['compare','cues'].includes(params.get('study')))research.show(true,params.get('study')==='cues');
 
- function paint(){
+ function paint(frame){
   dirty=false;
-  const frame=trial.sample(t,answers);
   const {phase,speed,hazards,systemSteering,systemPedals}=frame;
   const hands=trigger==='hands',direct=phase==='direct',braking=phase==='braking';
   const finished=['stopped','recovered','takeover'].includes(phase);
@@ -212,10 +222,11 @@ export function mountWarnings(host,{stage,open,memory,params}){
    $('Lamp').innerHTML=glyph?icon(glyph):hands?holding:icon('eye');
   }
   text('Status',braking&&!systemSteering?'System braking':label);
+  text('Note',branch?'Simulated replay · '+branch+'. Respond to explore another outcome.':note);
   const cue=hands?'Hold the wheel':'Look at the road';
   const prompts={
    ready:'Driver engaged',monitor:hands?'Both hands off':'Looking away',request:cue,escalated:cue+' now',
-   direct:'Take the wheel now',braking:'Vehicle slowing',stopped:'Vehicle stopped',
+   direct:'Take steering control',braking:'Vehicle slowing',stopped:'Vehicle stopped',
    recovered:hands?'Hands back on wheel':'Eyes back on road',takeover:'Driver steering'
   };
   text('Prompt',prompts[phase]);
@@ -224,9 +235,9 @@ export function mountWarnings(host,{stage,open,memory,params}){
   const intensity=pulseIntensity(phase,age,panel.dataset.pulse==='true');
   $('Lamp').style.setProperty('--intensity',intensity.toFixed(3));
   if(playing)sound.play(phase,age);
-  text('Speed',speed.toFixed(1));
+  text('Speed',(speed>0?Math.max(.1,speed):0).toFixed(1));
   $('Hazard').hidden=!hazards;
-  const authority=hazards?phase==='stopped'?'Brake hold':systemSteering?'System braking':'Driver steering':
+  const authority=hazards?phase==='stopped'?'System brake hold':systemSteering?'System braking':'Driver steers · system brakes':
    !systemSteering?systemPedals?'Driver steers · system speed':'Driver control':
    systemPedals?'System steers & controls speed':'Driver uses pedals';
   text('Authority',authority);
@@ -249,7 +260,7 @@ export function mountWarnings(host,{stage,open,memory,params}){
   if(ready&&playing)respondButton.disabled=true;
   $('Take').hidden=!direct&&!braking;
   $('Take').disabled=frame.taking||!systemSteering;
-  text('Take',!systemSteering?'Driver steering':frame.taking?'Taking control…':'Take the wheel');
+  text('Take',!systemSteering?'Driver steering':frame.taking?'Taking control…':'Take control');
   text('Time',ready?'Ready':(Math.floor(t*10)/10).toFixed(1)+' s');
   scrub.value=t;
   scrub.style.setProperty('--fill',100*(t+1)/(trial.end+1)+'%');
@@ -264,19 +275,31 @@ export function mountWarnings(host,{stage,open,memory,params}){
    if(road.width!==w||road.height!==h){road.width=w;road.height=h}
    drawRoad(road,day,t+1,frame.distance);
   }
-  scene.draw(frame);
+  scene.draw(frame,panel.dataset.hazards==='on');
  }
  return {invalidate,tick(now){
+  if(research.visible){research.tick();return}
   if(playing){
    t=Math.min(trial.end,t+Math.max(0,now-last)*rate/1000);last=now;
    if(t>=trial.end)play(false);
    invalidate();
   }
-  if(dirty)paint();
+  // Match Orbit's 800 ms real-time flasher, including paused and held
+  // standstill frames. Pulse off keeps the indicator steadily illuminated.
+  const frame=dirty?trial.sample(t,answers):null;
+  const hazards=frame?.hazards??flashStart!=null;
+  if(hazards){
+   flashStart??=now;
+   const state=panel.dataset.pulse!=='true'||(now-flashStart)%800<400?'on':'off';
+   if(panel.dataset.hazards!==state){panel.dataset.hazards=state;invalidate()}
+  }else if(panel.dataset.hazards){
+   flashStart=null;delete panel.dataset.hazards;invalidate();
+  }
+  if(dirty)paint(frame??trial.sample(t,answers));
  },close(){
   host.removeEventListener('keydown',onKey);
   document.removeEventListener('visibilitychange',onVisibility);
   reduce.removeEventListener('change',lighting);
-  scene.close();sound.close();
+  research.close();scene.close();sound.close();
  }};
 }

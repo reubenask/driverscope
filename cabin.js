@@ -510,9 +510,12 @@ export function createCabin() {
   finish('Front axle  /  split-spoke alloy',11);
   const wheelParts=group.children.slice(lampStart+1);
   const hub=new T.Vector3(0,cy,axle);
-  function roadAppearance(weather){
+  function roadAppearance(weather,driverView=false){
     headlight.visible=!!weather?.settings?.lamps;
     if(headlight.visible)headlight.material.opacity=Math.min(.93,headlight.material.opacity*2.4);
+    // A cutaway lets exterior lamps project through the dashboard. At
+    // the driver's eyes retain only the pair of internal cluster arrows.
+    indicators.geometry.setDrawRange(driverView?clusterStart:0,Infinity);
     indicators.visible=!!weather?.hazardsOn;
     // The scrolling road and alloy share the same integrated script distance.
     // Rotate around the axle without rebuilding or changing the source mesh.
@@ -565,6 +568,7 @@ export function createCabin() {
   });
   // Sweep from the outboard rim around the curved mirror cap.
   ribbon((u,v)=>housing(.045+1.94*u,.019*(v-.5)*(1-.7*u**5)),30);
+  const clusterStart=faces.length;
   for(const s of [-1,1]){
     const arrow=(x,y)=>cluster.at(s*(.012+x),.036+y,-.003);
     stripe(t=>arrow(.015*t,-.005),t=>arrow(.015*t,.005),'#ffad17',1,1);

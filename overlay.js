@@ -6,6 +6,7 @@ const v=(...p)=>new T.Vector3(...p);
 const footViews=new Set(['legs','pedals']);
 // A view can offer a line even while the user has switched it off.
 export function trackingForView(view){
+ if(view==='cockpit')return {gaze:false,head:false,arms:false,legs:false,hands:true};
  const feet=footViews.has(view),hands=view==='hands',portrait=view==='face'||view==='eyes';
  return {
   gaze:!hands&&!feet&&view!=='arms',head:!hands&&!feet&&view!=='arms',
@@ -194,7 +195,7 @@ export function draw(scene,pose,sample,layers,view,output,liveScale){
  const padStrength=detail?1:sample.driveDuration?0:ease(sample.t,30,30.34)*(1-ease(scene.controls.target.y,.66,.84));
  // These annotations describe physical pedal travel. System commands stay
  // in the readouts, without drawing a false connection to a resting shoe.
- const pads=(layers.pedalLabels??layers.labels)&&padStrength>0&&!sample.systemPedals&&!sample.footRest
+ const pads=view!=='cockpit'&&(layers.pedalLabels??layers.labels)&&padStrength>0&&!sample.systemPedals&&!sample.footRest
      ?{gas:pad('Accelerator'),brake:pad('Brake')}:null;
  if(tracking.legs)legPaths(ctx,pose,sample,P,near,detail,w,camera.position.clone().sub(scene.controls.target).normalize(),pads);
  for(const name of ['left','right']){

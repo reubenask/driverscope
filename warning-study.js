@@ -108,5 +108,5 @@ export function warningTrial({mode,profile,trigger,delay=5}){
    deceleration,hazards:mitigating,resolved:resolved<=t?resolved:null,returning:t>=recover&&t<after(recover,hands?.65:.6),
    taking:t>=take&&systemSteering};
  }
- return {events,first,escalation,direct,intervention,stop,end,sample};
+ return {mode,trigger,profile,events,first,escalation,direct,intervention,stop,end,sample};
 }

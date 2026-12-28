@@ -56,14 +56,26 @@ const header = [
 const values = c => [c.steer, c.throttle, c.brake];
 const ownerValues = c => [c.steeringActive, c.pedalsActive, ...values(c)];
 
-export function authorityCSV(mode) {
-  const rows = [header.join(',')];
-  for (let i = 0; i < duration * hz; i++) {
-    const t = i / hz;
+// The reference covers [0,38). A run additionally preserves off-grid
+// switches and its last reviewed instant, without duplicating grid points.
+export function authorityCSV(mode,run=null) {
+  const rows = [[...header,...run?['event']:[]].join(',')];
+  const stamp=t=>Math.round(t*1e9)/1e9;
+  const stop=run?stamp(run.end):duration;
+  const changes=run?.changes.map(c=>({...c,t:stamp(c.t)}));
+  const times=new Set();
+  for(let i=0;i<stop*hz;i++)times.add(i/hz);
+  if(run){
+    times.add(stop);
+    for(const c of changes)times.add(c.t);
+  }
+  for(const t of [...times].sort((a,b)=>a-b)){
+    if(run)mode=changes.findLast(c=>c.t<=t).mode;
     const {human, machine, output} = authority(mode, t);
     rows.push([
-      t.toFixed(1), mode, 'simulation', ...ownerValues(human), ...ownerValues(machine),
-      ...values(output), output.speed, output.acceleration
+      run?t:t.toFixed(1), mode, 'simulation', ...ownerValues(human), ...ownerValues(machine),
+      ...values(output), output.speed, output.acceleration,
+      ...run?[changes.filter(c=>c.t===t).map(c=>c.mode).join(' | ')]:[]
     ].join(','));
   }
   return rows.join('\r\n') + '\r\n';

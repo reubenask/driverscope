@@ -38,7 +38,7 @@ function meshTree(geometry){
   return intersect;
 }
 
-function solidPart(mesh,name,world=mesh.matrixWorld){
+export function solidPart(mesh,name,world=mesh.matrixWorld){
   const inverse=world.clone().invert();
   const linear=new T.Matrix3().setFromMatrix4(inverse);
   const intersect=meshTree(mesh.geometry),local=new T.Ray();

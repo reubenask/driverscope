@@ -177,6 +177,12 @@ async function inspect(){
  await flashCycle('rim');
  assert.deepEqual(await read(),end);
  await shot('wheel');await tap('#focusExit');
+ // Scrubbing within an intervention now restores the same stop.
+ await el('#time').fill('29');
+ await phase('braking');
+ assert.deepEqual(await read(),[29,3.6]);
+ await el('#time').fill('30');await phase('stopped');
+ await tap('#alertRespond');
  await el('#time').fill('33.4');
  await el('#orbitWarning').waitFor({state:'hidden'});
  assert.equal(await indicator(),null,'Seeking to scheduled braking left hazards active');

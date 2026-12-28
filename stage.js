@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {prepSeat,seatbelt} from './seat.js';
+import {eyeCamera} from './eye-camera.js';
 import {createSeatFit} from './seat-fit.js';
 export {prepSeat,seatbelt};
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -135,12 +136,14 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  controls.minDistance=.17;controls.maxDistance=13.8;controls.minPolarAngle=.007;controls.maxPolarAngle=Math.PI-.02;
  controls.enableDamping=true;controls.dampingFactor=.13;controls.zoomSpeed=.9;controls.rotateSpeed=.7;
  controls.autoRotateSpeed=-2.5;
+ const eyeView=eyeCamera(camera,controls);
  const full=V(0,.57,.745);
  const views={
    orbit:[[-.955,.187,.55],full,2.05],
    // Wider pivot for the shared hazard preview only. A live intervention
    // never moves the user's camera, including on a phone.
    corner:[[-.68,.17,1],V(.074,.59,.902),1.99],
+   cockpit:true,
    front:[[0,.013,1],V(0,.843,.03),1.114],
    side:[[-1,.005,0],V(0,.589,.779),1.90],
    top:[[0,1,.008],V(0,.77,.38),1.85],
@@ -166,7 +169,18 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   return Math.min(1,w/h/(aspect[id]||1.02));
  }
  function setup(id,instant=false){
-  transition=null;view=id;const [dir,pivot,h]=views[id];
+  transition=null;
+  if(view==='cockpit'){
+   eyeView.leave();
+   instant=true;
+  }
+  view=id;
+  if(id==='cockpit'){
+   controls.enableDamping=false;controls.update();controls.enableDamping=true;
+   eyeView.enter();
+   return;
+  }
+  const [dir,pivot,h]=views[id];
   const t=phone&&id==='orbit'?seated:pivot;
   const ratio=fit(id,width,height);
   const fov=id==='sensor'?55:id==='front'?22:id==='orbit'||id==='corner'?23:id==='legs'?10:28;
@@ -199,10 +213,11 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   surfaceHeight=frame?.h||canvas.clientHeight;top=frame?.top||0;
   const ratio=frame?.scale||Math.min(devicePixelRatio,4);
   surfaceWidth=frame?.w||canvas.clientWidth;
-  renderer.setDrawingBufferSize(surfaceWidth,surfaceHeight,ratio);
+  if(canvas.width!==Math.floor(surfaceWidth*ratio)||canvas.height!==Math.floor(surfaceHeight*ratio)||renderer.getPixelRatio()!==ratio)
+   renderer.setDrawingBufferSize(surfaceWidth,surfaceHeight,ratio);
   camera.aspect=width/height;camera.updateProjectionMatrix();
   if(!oldFit)setup(view,true);
-  else if(!frame?.capture&&view!=='sensor'){
+  else if(!frame?.capture&&view!=='sensor'&&view!=='cockpit'){
    const factor=oldFit/fit(view,width,height);
    const repivot=phone!==wasPhone&&view==='orbit';
    if(repivot||Math.abs(factor-1)>.0001){
@@ -298,10 +313,11 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  }
  function render(pose,eyeBox,coverage=null,weather=null){
   updateSeat(pose.fit);
+  if(view==='cockpit')eyeView.align(pose,weather?.eyeHeight);
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
   cabin.focus(span,controls.target.y);
-  cabin.roadAppearance(weather);
-  wheel.setSteer(pose.steer,weather?.hazardsOn);
+  cabin.roadAppearance(weather,view==='cockpit');
+  wheel.setSteer(pose.steer,weather?.wheelTest||weather?.hazardsOn);
   updateGroom?.();updateHandShadows();
   renderer.setScissorTest(false);renderer.setViewport(0,surfaceHeight-top-height,width,height);renderer.clear();
   renderer.setScissor(0,surfaceHeight-top-height,width,height);renderer.setScissorTest(true);

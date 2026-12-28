@@ -47,12 +47,17 @@ export function mountInteraction(host,{memory,stage,download,params,open}){
  const model=memory.interaction??={mode:modes[0],t:0};
  if(modes.includes(params.get('mode')))model.mode=params.get('mode');
  if(params.has('time')&&Number.isFinite(+params.get('time')))model.t=Math.min(duration,Math.max(0,+params.get('time')));
+ const run=model.run??={changes:[{t:0,mode:model.mode}],end:model.t};
+ if(run.changes.findLast(c=>c.t<=model.t).mode!==model.mode){
+  run.changes=[{t:0,mode:model.mode}];run.end=model.t;
+ }
  let playing=false,dirty=true,start;
  host.innerHTML=`<div id="authorityLab">
  <div class="labIntro"><div><h1>Driver–system interaction</h1>
  <p id="axInstruction" aria-live="polite"></p></div>
  <div class="labActions"><button id="axWarnings" aria-label="Driver warnings">${icon('alert')} Warnings</button>
- <button class="primary" id="exportAuthority">${icon('save')} CSV</button></div></div>
+ <button id="exportAuthority" title="All 38 seconds in the selected mode">Fixed mode CSV</button>
+ <button class="primary" id="exportInteraction" title="Reconstruct this Interaction run through the furthest time visited">${icon('save')} This run CSV</button></div></div>
  <div class="axModes">${modes.map(m=>`<button data-mode="${m}">${m}</button>`).join('')}</div>
  <div class="labCard axControls"><button id="authorityPlay" class="primary" aria-label="Play drive">${icon('play')}</button>
  <output></output><input id="authorityScrub" type="range" min="0" max="38" step="0.01" aria-label="Drive time">
@@ -71,12 +76,20 @@ export function mountInteraction(host,{memory,stage,download,params,open}){
  <div class="axKey"><span>Human</span><span>Machine</span><span>Vehicle</span></div>
  <div class="axTraces">${traces()}</div><div class="axScale"><span>0 s</span><span>19 s</span><span>38 s</span></div>
  </div></div></div>
- <p class="labNote">This simulation keeps the same drive and mirror checks in each mode. The system can turn the wheel and brake with the pedals at rest. The chart and CSV show the selected mode for the full drive. These illustrative poses do not measure effort or attention.</p>
+ <p class="labNote">This simulation keeps the same drive and mirror checks in each mode. The system can turn the wheel and brake with the pedals at rest. Fixed mode CSV applies the selection to all 38 seconds. This run CSV reconstructs this Interaction exercise through the furthest time visited, including mode changes. Play starts recording switches. Editing after a rewind replaces later switches. The clock in 360° exports the separate warning history. These illustrative poses do not measure effort or attention.</p>
  </div>`;
  const $=s=>host.querySelector(s),play=$('#authorityPlay'),scrub=$('#authorityScrub'),chapter=$('#authorityChapter');
  const motion=interactionMotion();
  $('#axWarnings').onclick=()=>open('warnings');
  const settle=()=>motion.set(authority(model.mode,model.t),true);
+ function restore(){
+  const change=run.changes.findLast(c=>c.t<=model.t);
+  if(change.mode!==model.mode){
+   model.mode=change.mode;
+   motion.set(authority(change.mode,change.t),true);
+  }
+  run.end=Math.max(run.end,model.t);
+ }
  settle();
  // Keep the lap, resting shoe, and controls in frame in every mode.
  const cameras=[new PerspectiveCamera(38,16/9,.015,8),new PerspectiveCamera(66,16/9,.015,8)];
@@ -87,18 +100,25 @@ export function mountInteraction(host,{memory,stage,download,params,open}){
  function pause(){playing=false;play.innerHTML=icon('play');play.setAttribute('aria-label','Play drive')}
  play.onclick=()=>{
   if(playing)return pause();
-  if(model.t>=duration){model.t=0;settle()}
-  start=performance.now()-model.t*1000;playing=true;
+  if(model.t>=duration){model.t=0;restore();settle()}
+  run.started=true;start=performance.now()-model.t*1000;playing=true;
   play.innerHTML=icon('pause');play.setAttribute('aria-label','Pause drive');
  };
- function seek(t){pause();model.t=Math.max(0,Math.min(duration,t));settle();dirty=true}
+ function seek(t){pause();model.t=Math.max(0,Math.min(duration,t));restore();settle();dirty=true}
  scrub.oninput=()=>seek(+scrub.value);
  chapter.onchange=()=>seek(+chapter.value);
  for(const b of host.querySelectorAll('[data-mode]'))b.onclick=()=>{
   model.mode=b.dataset.mode;
+  if(!run.started)run.changes=[{t:0,mode:model.mode}];
+  else{
+   run.end=model.t;
+   run.changes=run.changes.filter(c=>c.t<=model.t);
+   run.changes.push({t:model.t,mode:model.mode});
+  }
   motion.set(authority(model.mode,model.t),!playing);
   dirty=true;
  };
+ $('#exportInteraction').onclick=()=>download('DriverScope-Interaction-run.csv',authorityCSV(model.mode,run));
  $('#exportAuthority').onclick=()=>download('DriverScope-'+model.mode.replaceAll(' ','-')+'.csv',authorityCSV(model.mode));
  for(const row of host.querySelectorAll('.axTrace'))row.querySelector('svg').onclick=e=>{
   const r=e.currentTarget.getBoundingClientRect();seek((e.clientX-r.left)*duration/r.width);
@@ -107,8 +127,9 @@ export function mountInteraction(host,{memory,stage,download,params,open}){
   dirty=false;
   const {mode,t}=model,frame=authority(mode,t),s=motion.pose(frame);
   const note=$('#axInstruction');
-  if(note.textContent!==instructions[mode]){
-   note.textContent=instructions[mode];
+  const copy=t>=35.6?(frame.machine.pedalsActive?'Standstill · The system holds the brake in this exercise.':'Standstill · The driver holds the brake in this exercise.'):instructions[mode];
+  if(note.textContent!==copy){
+   note.textContent=copy;
    chapter.querySelector('[data-chapter=hand]').textContent=frame.machine.steeringActive?'Hands on wheel':'Hand off';
   }
   for(const b of host.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(mode===b.dataset.mode));
@@ -141,6 +162,7 @@ export function mountInteraction(host,{memory,stage,download,params,open}){
  return {invalidate(){dirty=true},tick(now){
   if(playing){
    model.t=Math.max(0,Math.min(duration,(now-start)/1000));
+   restore();
    if(model.t>=duration){pause();settle()}
    dirty=true;
   }

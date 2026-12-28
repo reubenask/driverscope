@@ -125,7 +125,7 @@ export function faceFinish(driver){
  const toHead={value:new T.Matrix4()},closed={value:0};
  m.onBeforeRender=()=>{
   toHead.value.copy(head.matrixWorld).invert().premultiply(bindHead);
-  closed.value=(face.morphTargetInfluences[face.morphTargetDictionary.eyeBlinkLeft]-.104)/.896;
+  closed.value=Math.max(0,(face.morphTargetInfluences[face.morphTargetDictionary.eyeBlinkLeft]-.104)/.896);
  };
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{toHead,closed});

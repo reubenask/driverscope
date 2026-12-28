@@ -76,6 +76,13 @@ try{
  await click('#chapters button:first-child');
  for(const [width,height] of [[1280,720],[1024,768],[768,1024],[390,844],[360,780],[320,720],[844,390]]){
   await page.setViewportSize({width,height});await page.waitForTimeout(240);
+  // The short layout folds chapters on first entry. The next short
+  // viewport inherits the selection made at 320 × 720.
+  if(width===320){
+   assert.equal(await page.getAttribute('#foldChapters','aria-expanded'),'false');
+   await page.tap('#foldChapters');
+  }
+  assert.ok(await page.isVisible('#chapters'));
   await page.tap('#chapters button:nth-child(6)');
   await page.tap('[data-grip=both]');await hands(false,false);
   await shot('phone-'+width);

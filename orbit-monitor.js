@@ -78,7 +78,8 @@ export function engagementMonitor(){
   if(!hands||!gaze)return hands||gaze;
   // The most urgent prompt need not own the earliest braking deadline.
   const cue=gaze.rank>hands.rank||gaze.rank===hands.rank&&gaze.age>=hands.age?gaze:hands;
-  return {...cue,brakeAt:Math.min(hands.brakeAt,gaze.brakeAt)};
+  const earliest=hands.brakeAt<gaze.brakeAt?hands:gaze;
+  return {...cue,brakeAt:earliest.brakeAt,brakeTrigger:earliest.trigger};
  }
  return {read,reset};
 }
