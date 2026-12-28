@@ -370,7 +370,7 @@ function updateGrip(s){
  const name=gripName(s);
  text('gripLabel',name);
  $('gripButton').classList.toggle('released',gripId(s)!=='on');
- const lock=s.systemSteering?'The system steers and both hands follow the wheel. Select Manual or Pedal Support to change wheel contact.':'';
+ const lock=s.systemSteering?'The wheel turns beneath both steady hands. Select Manual or Pedal Support to change wheel contact.':'';
  $('gripButton').title=lock||name+' · '+(grip.mode==='timeline'?'Following timeline':'Manual')+' · Choose wheel contact (H)';
  for(const b of handCards){
   const side=b.dataset.hand,off=handOff(s,side);

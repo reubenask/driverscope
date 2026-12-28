@@ -131,11 +131,13 @@ In the main 38-second view, Manual retains the original Eyes closed exercise. Su
 | Mode | Hands | Right foot |
 |---|---|---|
 | Manual | Steer, with one scripted right-hand release | Operates the pedals |
-| Steering Support | Follow the rim while the system steers | Operates the pedals |
+| Steering Support | Steady contact as the wheel turns beneath the hands | Operates the pedals |
 | Pedal Support | Steer, with one scripted right-hand release | Rests on the floor |
-| Combined Support | Follow the rim while the system steers | Rests on the floor |
+| Combined Support | Steady contact as the wheel turns beneath the hands | Rests on the floor |
 
 [Check the grip at 21.75 s](http://127.0.0.1:5196/?view=orbit&mode=Steering%20Support&time=21.75&signals=off). Compare Manual with Steering Support. The right hand releases only when the driver steers. In landscape phone full screen tap **Split** and change to Combined Support to see the foot move to rest with the grip maintained. Each camera has independent rotation, zoom and reset. The browser test is `tools/check-phone-split.mjs`.
+
+[Watch the spokes in Combined Support](http://127.0.0.1:5196/?view=hands&mode=Combined%20Support&time=1.62&signals=off&tracking=off). Compare the right turn at 1.62 s with the left turn at 6.37 s. The hands stay fixed relative to the cabin during supported steering. In Manual and Pedal Support they move with the wheel. The checks in `tools/check-hands.mjs` compare the wrist, palm, contact and finger positions in each coordinate system for the short script and a 10-minute rain drive. This is a geometric illustration of sliding contact. The simulation does not measure grip force or steering torque.
 
 Selecting a mode before Play or seeking shows its settled pose immediately. During playback the command source switches immediately and each affected limb eases into position over 0.8 seconds of script time. The wheel follows the applied steering command. In this illustrative arrangement the system can accelerate and brake while the physical pedals remain at rest. All modes preserve the same vehicle response, breathing, blinking, instrument checks and mirror scans. In the Interaction lab all four modes include the rearview check at 26.84 s. These poses illustrate supervision and do not measure attention or effort.
 

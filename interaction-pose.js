@@ -36,8 +36,8 @@ export function interactionMotion(){
  }
  function pose({state},s=supervisedSample(state.t)){
   const t=state.t,footRest=foot.at(t);
-  // Contact follows the rim passively while the system owns steering.
-  // The rig uses steeringRest to remove the driver's active torso turn.
+  // The rig uses steeringRest to settle the hands and torso independently
+  // of the wheel angle. A released hand still needs to return to the rim.
   const blend=fromGrip?hands.progress(t):1;
   const release=key=>blend*(assisted?0:s[key])+(1-blend)*(fromGrip?.[key]??0);
   // The wheel follows the applied command. The physical pedals in this

@@ -57,13 +57,13 @@ export function dress(model){
   const shoulderLocals={Left:b.LeftShoulder.position.clone(),Right:b.RightShoulder.position.clone()};
   const movable=Object.values(b).filter(o=>o.isBone&&(/Hand|ForeArm|Arm$|Eye$|Head$|Neck$|Shoulder$/.test(o.name)));
   for(const o of [...movable,b.Spine1])rests.set(o,o.quaternion.clone());
-  function arm(s,k,release,steer=0,footLift=0,transfer=0,brake=0,throttle=0,footRest=0){
+  function arm(s,k,release,handTurn=0,footLift=0,transfer=0,brake=0,throttle=0,footRest=0){
     const upper=b[s+'Arm'],lower=b[s+'ForeArm'],palm=b[s+'Hand'];
     const A=pos(upper),B=pos(lower),C=pos(palm);
     const L=A.distanceTo(B),M=B.distanceTo(C);
     // Angles are measured from opposite ends of the wheel diameter.
     // Rotate the entire grasp frame, including the finger curl axes.
-    const angle=gripAngle(k)+k*steer,contact=rimAt(k,angle),tangent=V(-k*Math.sin(angle),Math.cos(angle),0).applyAxisAngle(X,tilt);
+    const angle=gripAngle(k)+k*handTurn,contact=rimAt(k,angle),tangent=V(-k*Math.sin(angle),Math.cos(angle),0).applyAxisAngle(X,tilt);
     const cross=V(k*Math.cos(angle),Math.sin(angle),0).applyAxisAngle(X,tilt);
     const normal=Z.clone().applyAxisAngle(X,tilt);
     const wrist=contact.clone().addScaledVector(cross,.032).addScaledVector(normal,-.052).addScaledVector(tangent,-.044);
@@ -159,6 +159,9 @@ export function dress(model){
       const upper=pos(b.Spine1).sub(lumbar).applyAxisAngle(X,fit.tilt).add(lumbar);
       b.Spine1.position.copy(b.Spine.worldToLocal(upper));
     }
+    // The wheel always receives the full steering angle. Only a driver's
+    // own steering turns the wrists, fingers and contact markers. At full
+    // support the rim slides beneath two fixed points in the cabin.
     const humanTurn=steer*(1-(scenario.steeringRest??0));
     const chest=Q().setFromEuler(new T.Euler(breath+load+(fit?.tilt||0),.024*yaw+.045*humanTurn,.067*humanTurn,'YXZ'));
     turn(b.Spine1,chest);
@@ -169,7 +172,7 @@ export function dress(model){
      turn(b[side+'Shoulder'],rot(Z,-k*.052*relax));
     }
     const onPedals=1-(scenario.footRest??0);
-    const left=arm('Left',1,leftRelease,steer),right=arm('Right',-1,rightRelease,steer,lift*onPedals,transfer*onPedals,brake,throttle,scenario.footRest);
+    const left=arm('Left',1,leftRelease,humanTurn),right=arm('Right',-1,rightRelease,humanTurn,lift*onPedals,transfer*onPedals,brake,throttle,scenario.footRest);
     const q=Q().setFromEuler(new T.Euler(-pitch,yaw,0,'YXZ'));
     const n=Q().slerp(q,.29);
     // The head translates with the neck but retains the scripted gaze.

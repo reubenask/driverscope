@@ -56,7 +56,7 @@ On larger screens the graph under **Pedal travel** shows the full 38 seconds of 
 
 Press **Play** from **Road ahead**. The driver makes small steering corrections in both directions while checking the mirrors and instruments. The angle beside **Wheel contact** is the rotation of the steering wheel from the driver's perspective. The right mirror target sits outside the driver-side cutaway.
 
-- Select **Hands** to see how the fingers follow the rim and the elbows adjust. With one hand off, the other stays on the turning wheel. When both hands are off, the simulated wheel eases to centre.
+- Select **Hands** to compare grip positions. When the driver steers, the fingers follow the rim and the elbows adjust. Releasing both hands in this exercise lets the wheel ease to centre. During system steering, watch the spokes turn beneath steady hands.
 - Choose **Feet & pedals** to watch the right foot move to the brake and back during two gentle slowdowns. The accelerator and brake bars follow pedal position. The modeled speed varies with both inputs.
 - In **4K presentation**, **Auto camera** gives an over-the-shoulder view of the steering correction around 15 seconds. The final eight seconds still show the full stop.
 
@@ -86,7 +86,7 @@ These are estimates of geometric visibility. The test checks the camera projecti
 
 ## Change wheel contact
 
-In **Steering Support** and **Combined Support**, both hands follow the rim while the system steers. The simulation assigns no steering command to the driver in these modes. A released hand returns to the wheel when support starts. This is a demonstration policy. An animation cannot establish compliance with [UN Regulation No. 171](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22).
+In **Steering Support** and **Combined Support**, the wheel turns beneath both hands. The wrists and fingers stay in place relative to the cabin as the driver looks around. The simulation assigns no steering command to the driver in these modes. A released hand returns to the wheel when support starts. This illustrates sliding contact without modeling grip force or friction. An animation cannot establish compliance with [UN Regulation No. 171](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22).
 
 In **Manual** or **Pedal Support**, select **Hand off** for the demonstration. From the default view the camera moves above the driver so you can see both hands and the rim. To keep your own angle, rotate or choose a view first.
 
