@@ -104,7 +104,7 @@ async function check(width,height,touch){
   // Disable monitoring partway through a separate gaze lapse. Rewinding
   // restores both the previous alert and the previous switch position.
   await mode('Steering Support');await menu();await timings(custom);await reachable(...times);
-  await activate('#alertGaze');await seek(16,'request');
+  await activate('#alertGaze');await seek(16,'monitor');await seek(17,'request');
   assert.match(await el('#gaze').textContent(),/away/i);await hands(false);
   await menu();await activate('#alertActive');await on(false);
   if(await el('#alertMenu').isVisible())await activate('#alertButton');
@@ -125,7 +125,8 @@ async function check(width,height,touch){
     await page.goto(new URL('?mode=Combined%20Support&warning='+trigger,root).href,{timeout:90000});
     await el('body[data-ready=yes]').waitFor({state:'attached',timeout:90000});
     await paint();await menu();await reachable(...times);
-    for(const [i,id] of times.entries()){
+    const replayTimes=trigger==='hands'?times:['#alertGazeFirst','#alertGazeSecond','#alertGazeThird'];
+    for(const [i,id] of replayTimes.entries()){
      assert.ok(await el(id).isDisabled());
      assert.equal(await el(id).inputValue(),values[i]);
     }

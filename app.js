@@ -68,9 +68,15 @@ let nextDriveMode=null,twin=null,priorDrive;
 const grip=gripControl();
 const journal=driveJournal(),support={mode:modes[0],machine:systemControls(modes[0])},interaction={mode:support.mode,t:0};
 const warningPrefs={};
+const warningProfile=new URLSearchParams(location.search).get('warningProfile');
+const explicitProfile=['un','gb','custom'].includes(warningProfile);
 const alerts=orbitAlerts({
+ profile:explicitProfile?warningProfile:'custom',
  clock:()=>time,playing:()=>playing,closeMenus,prefs:warningPrefs,journal,
- refresh(){lastState=null;dirty=true},
+ refresh(setup=false){
+  if(setup&&(time>=span()||journal.current?.signals.speed===0))nextDriveMode=support.mode;
+  lastState=null;dirty=true;
+ },
  restart(){freshDrive(true)}
 });
 const review=runReview(journal,{
@@ -181,7 +187,7 @@ function syncPlay(){
  $('play').setAttribute('aria-label',playing?'Pause':'Play');last=performance.now();
 }
 function toggle(){
- // A mode chosen at rest is a setup for the next drive. A plain replay
+ // Mode and warning edits at rest set up the next drive. A plain replay
  // or an explicit history seek still follows the original command log.
  if(!playing&&nextDriveMode===support.mode){freshDrive(true);return}
  if(time===span()||time===alerts.stop?.end){
@@ -374,6 +380,7 @@ const replayUI=installTwinPlayer({
 });
 function closeMenus(){
  if(openFocusMenu())dirty=true;
+ if(!$('alertMenu').hidden)$('lanePanel').before($('orbitWarning'));
  const restoreSignals=!$('viewMenu').hidden&&signalsOpen;
  for(const t of menuIds){$(t+'Menu').hidden=true;$(t+'Button').setAttribute('aria-expanded',false)}
  if(restoreSignals)layoutPanels();
@@ -382,7 +389,12 @@ for(const t of menuIds)$(t+'Button').onclick=()=>{
  let open=$(t+'Menu').hidden;closeMenus();if(open){$(t+'Menu').hidden=false;$(t+'Button').setAttribute('aria-expanded',true)}
  if(focusMenus.includes(t))dirty=true;
  if(open&&t==='view'){showViewGroup(null);layoutPanels()}
- if(open&&t==='alert')$('alertMenu').scrollTop=0;
+ // Keep the live countdown and the same response control reachable
+ // even on narrow screens while the timing table is being inspected.
+ if(open&&t==='alert'){
+  $('alertSettings').before($('orbitWarning'));
+  $('alertMenu').scrollTop=0;
+ }
  if(open&&t==='weather')weather?.refresh();
  if(open&&t==='layer')placeLayers();
 };
@@ -1033,7 +1045,7 @@ async function run(){
  if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
  setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true,false);
  // Keep prior demonstration links at their original event times.
- resetJournal(['hands','gaze'].includes(params.get('warning'))&&!params.has('lab')&&!params.has('experiment'));
+ resetJournal(!explicitProfile&&['hands','gaze'].includes(params.get('warning'))&&!params.has('lab')&&!params.has('experiment'));
  if(!params.has('lab')&&!params.has('experiment')){
   const inspect=params.get('inspect')==='stop'&&!weather.session.active&&time===0;
   const inspectEnd=alerts.simulate(params.get('warning'),true,inspect);
@@ -1119,6 +1131,7 @@ async function run(){
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'));
+ else if(params.get('warnings')==='open'&&!params.has('replay')&&!coverage)$('alertButton').click();
 }
 run().catch(err=>{
  console.error(err);

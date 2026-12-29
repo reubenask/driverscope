@@ -166,7 +166,18 @@ The illustration assumes a 3.60 m lane between marking centres, 1.80 m outer tyr
 
 ### During a 360° drive
 
-Open **Warnings → Hand and gaze timing** in any of the four driving modes, even with alerts off. The default Reminder, Urgent and Take over stages start 3, 5 and 10 seconds after a lapse begins. The times carry into Steering Support and Combined Support. During an active warning you can review the deadlines and change them after resolving the event. Older replay links retain their original deadlines.
+Open **Warnings → Timing profile** in any driving mode, even with alerts off. Each row gives elapsed seconds from a confirmed lapse. **Brake** is the start of simulated slowing. A dash means there is no separate takeover request. If both lapses occur, their clocks run independently.
+
+| Profile | Lapse | Reminder | Urgent | Take over | Brake |
+|---|---|---:|---:|---:|---:|
+| Custom defaults | Either | 3 | 5 | 10 | 15 |
+| UN R171 or GB 47955 | Both hands off | 5 | 15 | — | 25 |
+| UN R171 | Eyes off | 5 | 8 | 13 | 18 |
+| GB 47955 | Eyes off | 5 | 8 | 13 | 23 |
+
+The fixed examples use the assumptions and sources in [Separate stopping trial](#separate-stopping-trial). Both model a combined-capable system with risk mitigation, even while only steering is assisted. New lapses start above 10 km/h and use the unextended hands reminder. The model starts slowing immediately at its chosen intervention time. These examples illustrate timing choices and do not establish compliance.
+
+To open the controls directly, append `?mode=Combined%20Support&warningProfile=un&warnings=open` to the viewer URL. The profile values are `un`, `gb` and `custom`. The usual default is Custom. The viewer preserves both custom rows while switching profiles and restores the selected profile on rewind. The run CSV records the active profile in `warning_timing` and the deadlines for each row. During an active warning you can review the deadlines and change them after resolving the event.
 
 Open the current mode beside **Warnings** and select **Steering Support** or **Combined Support**. Open **Warnings** beside it to switch monitoring on or off. With Manual or Pedal Support, hand and gaze monitoring stays on standby. Pedal Support has its own edge warning as described above. The switch and timing preferences follow the simulation clock. The review CSV includes the setting and each warning deadline. Switching off ends monitoring without moving the driver's hands or eyes. Switching it back on starts a new timer for any continuing lapse. A stop already underway always finishes.
 
@@ -174,7 +185,7 @@ Choose **Left off** or **Right off** in Warnings to simulate one-handed contact,
 
 This zero-contact rule is a simulation choice. [UN R171, 01 series, §§5.5.4.2.3–6](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501899#page=22) describes driver disengagement and example warning symbols. The symbols do not establish mandatory grip positions. The demonstration cannot establish regulatory compliance.
 
-Choose three increasing times between 1 and 30 seconds before a lapse. All three are measured from confirmed hands-off or gaze loss. The simulation defaults to a reminder at 3 s, an urgent warning at 5 s and a request to take steering at 10 s. **Respond** restores attention and contact. After the third warning, use **Take over** to resume steering. With no response, simulated braking starts five seconds after the third warning. These are adjustable demonstration settings. They do not establish a regulatory requirement.
+In **Custom**, set three increasing times from 1 to 30 seconds for each row. **Brake** follows **Take over** by five seconds by default. Choose a different absolute time up to 60 seconds to override it. Choosing a time exactly five seconds after **Take over** restores the automatic gap. Use a continuous drive for longer settings. **Respond** restores attention and contact. After the third warning, use **Take over** to resume steering.
 
 **Earlier example links.** The [hands-off replay](https://reubenask.github.io/driverscope/?view=orbit&mode=Combined%20Support&weather=Day&warning=hands) and [distraction in rain](https://reubenask.github.io/driverscope/?view=orbit&mode=Steering%20Support&warning=gaze&event=Rain&after=120&elapsed=120) keep their original schedules. These links begin with an example lapse, with braking after 25 s for hands or 18 s for gaze. For the new editable defaults, start on the main screen without a warning parameter.
 
@@ -207,7 +218,7 @@ The [UN R171 01 series, §§5.5.4.2.3–6](https://eur-lex.europa.eu/legal-conte
 
 The trial assumes a combined-capable system with risk mitigation. **Steering Support** is an illustrative steering-only phase. Independent steering products may have different monitoring and deactivation rules, including [UN R79 §5.6.2.2.5](https://eur-lex.europa.eu/eli/reg/2025/3/oj/eng/pdf#page=25). The example activates a hazard indicator at the start of braking. A smooth five-second speed curve travels 25 m with peak deceleration of 3 m/s². The standstill time, motion, colors and audio design are illustrative. No driver monitoring hardware, physical vibration, simultaneous lapses, repeat-event lockouts or approval tests are simulated. No claim of regulatory compliance.
 
-Run `node tools/check-orbit-monitor.mjs` and `node tools/check-warning-study.mjs`, then build and run `node tools/check-orbit-alerts.mjs`, `node tools/check-orbit-stop.mjs` and `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
+Run `node tools/check-benchmark.mjs orbit-monitor warning-study warning-profiles`, then build and run `node tools/check-profile-player.mjs`, `node tools/check-orbit-alerts.mjs`, `node tools/check-orbit-stop.mjs` and `node tools/check-warning-lab.mjs` with Chromium or add `--webkit` for WebKit.
 
 ### Compare outcomes and test cues
 

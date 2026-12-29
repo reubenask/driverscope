@@ -1,6 +1,7 @@
 import {gripControl,gripId,grips,handOff} from './grip.js';
 import {orbitSupport} from './orbit-support.js';
 import {engagementMonitor,inDriveThresholds,lapseMotion} from './orbit-monitor.js';
+import {checkedTiming} from './warning-profiles.js';
 import {emergencyStop} from './orbit-stop.js';
 import {duration,pedalsAt} from './motion.js';
 import {modes} from './interaction-study.js';
@@ -20,14 +21,16 @@ function checkedWarnings(value){
  if(typeof value!=='boolean')throw new TypeError('Warnings must be on or off');
  return value;
 }
-function checkedTiming(value){
- if(value===null)return null;
- if(!Array.isArray(value)||value.length!==3||![...value].every(Number.isInteger)||
-    value[0]<1||value[2]>30||value[0]>=value[1]||value[1]>=value[2]){
-  throw new RangeError('Choose three increasing whole seconds between 1 and 30');
- }
- // Keep the command history stable if the editor reuses its array.
- return Object.freeze([...value]);
+function timingLabel(timing){
+ if(!timing)return 'Default warning times';
+ if(Array.isArray(timing))return 'Warnings · '+timing.join(' / ')+' s';
+ if(timing.profile==='un')return 'Warnings · UN R171';
+ if(timing.profile==='gb')return 'Warnings · GB 47955';
+ const times=key=>{
+  const {first,escalation,direct,intervention}=inDriveThresholds(key,5,timing);
+  return [first,escalation,direct,intervention].join('/')+' s';
+ };
+ return 'Custom · Hands '+times('hands')+' · Eyes '+times('gaze');
 }
 
 function cursor(config,commands,emit){
@@ -85,9 +88,9 @@ function cursor(config,commands,emit){
    monitor.reset();warning=phase=null;
    emit(t,type,value?'Warnings on':'Warnings off');
   }else if(type==='timing'){
-   if(warning||stop)return;
+   if(warning||stop||taking!=null)return;
    timing=value;
-   emit(t,type,timing?'Warnings · '+timing.join(' / ')+' s':'Default warning times');
+   emit(t,type,timingLabel(timing));
   }else if(type==='respond'){
    emit(t,type,value?'Takeover requested':'Response pressed');
    if(grip.mode==='both'||value)contact('on',t,instant);
@@ -189,7 +192,7 @@ export function driveJournal(){
  function reset({vehicle=pedalsAt,limit=duration,mode=modes[0],grip='timeline',delay=5,drive=null,scenario='script-38',warnings=true,timing=null}={}){
   config={vehicle,limit,mode,grip,delay,drive,scenario,warnings:checkedWarnings(warnings),timing:checkedTiming(timing)};
   commands=[];events=[];current=null;end=0;plan=null;
-  log(0,'start',mode+' · Start');
+  log(0,'start',mode+' · Start'+(config.timing?.profile?' · '+timingLabel(config.timing):''));
   reader=cursor(config,commands,log);
  }
  reset();
@@ -209,6 +212,11 @@ export function driveJournal(){
   if(type==='timing')value=checkedTiming(value);
   if(type==='warnings')value=checkedWarnings(value);
   if(t>end+eps)t=read(t).signals.t;
+  // A locked profile edit after rewinding must not erase later events.
+  if(type==='timing'){
+   const frame=read(t);
+   if(frame.warning||frame.stop||frame.taking!=null)return frame;
+  }
   if(t<end-eps){
    commands=commands.filter(c=>c.t<=t+eps);
    events=events.filter(e=>e.t<=t+eps);
@@ -254,7 +262,7 @@ export function driveJournal(){
     !!s.emergency&&!s.speed,num(s.speed),num(s.travel),num(s.steer*180/Math.PI),
     num(s.throttle*100),num(s.brake*100),num(p.throttle*100),num(p.brake*100),gripId(s),
     s.feet.right.state,s.zone,s.eyeState,num(s.yaw*180/Math.PI),num(s.pitch*180/Math.PI),hands.first,s.driveWeather??'',
-    warnings,timing?'custom':'default',hands.escalation,num(hands.direct),hands.intervention,
+    warnings,timing?.profile??(timing?'custom':'default'),hands.escalation,num(hands.direct),hands.intervention,
     gaze.first,gaze.escalation,gaze.direct,gaze.intervention,
     !handOff(s,'left'),!handOff(s,'right'),num(s.leftRelease*100),num(s.rightRelease*100),
     ...(s.lane.modeled?[num(s.lane.offset),num(s.lane.heading*180/Math.PI),num(s.lane.clearance),s.lane.crossed]:['','','','']),s.lane.assisted,

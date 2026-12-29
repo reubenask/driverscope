@@ -1,21 +1,22 @@
 import {icon} from './icons.js';
 import {speedLabel} from './orbit-stop.js';
 import {inDriveThresholds} from './orbit-monitor.js';
+import {defaultTiming} from './warning-profiles.js';
+import {warningSchedule} from './warning-schedule.js';
 import {warningChime,pulseIntensity} from './warning-chime.js';
 
 const $=id=>document.getElementById(id);
 const write=(node,value)=>{if(node.textContent!==value)node.textContent=value};
 const actions=['hands','gaze'];
-const defaults=[3,5,10];
+const defaults=defaultTiming();
 const colors={monitor:'blue',request:'amber',escalated:'red',direct:'red'};
-export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,journal}){
+export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,journal,profile='custom'}){
  const box=$('alertBox'),banner=$('orbitWarning'),lamp=$('alertLamp');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let hands=false,gaze=false,grip='timeline';
  const respond=$('alertRespond'),active=$('alertActive'),info=$('alertInfo');
- const fields=['alertFirst','alertSecond','alertThird'].map($);
  const tests=box.querySelector('.alertChoices');
- let warnings=true,timing=defaults,lastControls;
+ let warnings=true,timing=defaultTiming(profile),lastControls;
  let enabled=false,laneMode=false,warning,taking,previous,stopped=false,stop=null,flashStart=null;
  const lanePanel=$('lanePanel');
  const sound=warningChime((on,available)=>{
@@ -39,32 +40,32 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   if(!$('alertSound').disabled&&muted!==!!prefs.muted)sound.toggle();
   lighting();
  }
- // Only expose increasing deadlines. The user can set any whole-second
- // sequence up to 30 seconds, without typing numbers or submitting a form.
- for(const field of fields){
-  field.onchange=()=>{
-   const next=fields.map(f=>+f.value);
-   journal.command(clock(),'timing',next);refresh();
-  };
- }
+ const displaySchedule=warningSchedule(next=>{
+  timing=journal.command(clock(),'timing',next).timing;
+  controls();refresh(true);
+ });
  active.onclick=()=>{
   if(playing()&&!warnings&&(enabled||laneMode))sound.unlock();
   if(!warnings)prepareLapse();
   journal.command(clock(),'warnings',!warnings);
   if(warnings)sound.silence();
-  refresh();
+  refresh(true);
  };
  $('alertClose').onclick=dismiss;
  function dismiss(){
   closeMenus();$('alertButton').focus({preventScroll:true});
  }
  function controls(){
-  const key=[enabled,laneMode,warnings,timing,grip,hands,gaze,warning?.trigger,warning?.phase,!!stop,stopped,taking].join('|');
+  const signals=journal.current?.signals;
+  const lowSpeed=!!(timing?.profile&&timing.profile!=='custom'&&signals?.speed<=10&&!warning);
+  const scripted=!signals?.driveDuration;
+  const key=[enabled,laneMode,warnings,timing?.profile,timing?.hands,timing?.gaze,Array.isArray(timing)?timing:null,
+   grip,hands,gaze,warning?.trigger,warning?.brakeTrigger,warning?.phase,!!stop,stopped,taking,lowSpeed,scripted,warning?.brakeAt].join('|');
   if(key===lastControls)return;
   lastControls=key;
   const held=enabled&&(hands||gaze||!!warning);
   const busy=!!stop||taking!=null;
-  const locked=busy||(held&&warnings);
+  const locked=busy||(held&&warnings&&!lowSpeed);
   active.disabled=busy;
   active.setAttribute('aria-pressed',String(warnings));
   const status=!warnings?'Off':(!enabled&&!laneMode)||stopped?'Standby':'Active';
@@ -72,29 +73,8 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   box.dataset.status=status;
   $('alertButton').title='Warnings · '+status;
   $('alertButton').setAttribute('aria-label','Warnings, '+status);
-  // Keep the schedule available before choosing a support mode or turning
-  // warnings on. Old shared exercises keep their own read-only deadlines.
-  const legacy=!timing&&locked;
-  const trigger=warning?.trigger||journal.current?.signals.warningTrigger||(gaze?'gaze':'hands');
-  const limits=inDriveThresholds(trigger,warning?.first??journal.current?.delay??5,timing??(legacy?null:defaults));
-  const values=timing??defaults;
-  fields.forEach((f,i)=>{
-   f.disabled=locked;
-   if(legacy){
-    const seconds=[limits.first,limits.escalation,limits.direct][i];
-    const label=Number.isFinite(seconds)?seconds+' s':'None';
-    f.replaceChildren(new Option(label,Number.isFinite(seconds)?String(seconds):''));
-    return;
-   }
-   const low=i?values[i-1]+1:1,high=i===2?30:values[i+1]-1;
-   if(f.options.length!==high-low+1||+f.options[0]?.value!==low){
-    f.replaceChildren(...Array.from({length:high-low+1},(_,n)=>new Option((low+n)+' s',String(low+n))));
-   }
-   f.value=values[i];
-  });
-  write($('alertTiming'),legacy?'Replay · '+(trigger==='hands'?'Hands off':'Looking away')+' · Braking at '+limits.intervention+' s.':
-   !enabled?'These times apply in Steering Support and Combined Support.':
-   'From both hands off or looking away. Without a response, braking starts at '+limits.intervention+' s.');
+  displaySchedule(timing,{locked,enabled,scripted,trigger:signals?.warningTrigger||warning?.trigger,
+   delay:journal.current?.delay,brakeAt:warning?.brakeAt});
   $('alertHands').setAttribute('aria-pressed',String(hands));
   for(const button of tests.querySelectorAll('[data-release]')){
    const selected=grip===button.dataset.release;
@@ -110,7 +90,11 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
   write(info,stopped?'Restart the drive to try a warning.':stop?'Emergency braking is in progress.':
    laneMode?(warnings?'Pedal Support alerts when a tyre is within 0.50 m of the line.':'The 0.50 m edge alert is off. Steering corrections continue.'):
    !warnings?'Warnings are off. You can still set the times.':!enabled?'Manual records drift silently.':
-   taking!=null?'Returning control to the driver.':warning?.phase==='direct'?'Take over on the main screen to resume steering.':
+   lowSpeed?'New warnings start above 10 km/h.':
+   taking!=null?'Returning control to the driver.':
+   warning?.brakeTrigger&&warning.brakeTrigger!==warning.trigger?
+    (warning.brakeTrigger==='hands'?'Hands off':'Eyes off')+' sets the earlier braking time.':
+   warning?.phase==='direct'?'Choose Take over to resume steering.':
    held?'Respond before changing the times.':
    grip==='left'||grip==='right'?'One hand on · Tap the selection to return both.':'The hand timer starts when both hands are off.');
  }
@@ -239,7 +223,8 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
    sound.silence();previous=null;banner.hidden=true;box.dataset.color='idle';return;
   }
   if(box.dataset.color==='idle')box.dataset.color='green';
-  const queued=hands?'hands':gaze?'gaze':null;
+  const belowThreshold=timing?.profile&&timing.profile!=='custom'&&s.speed<=10;
+  const queued=belowThreshold?null:hands?'hands':gaze?'gaze':null;
   // Suppress a transient release while a normal mode handover is settling.
   const visible=queued||warning&&(warning.elapsed>=.8||previous);
   if(!visible){
@@ -247,7 +232,7 @@ export function orbitAlerts({clock,playing,refresh,closeMenus,restart,prefs,jour
    previous=null;sound.silence();return;
   }
   const {trigger,phase,age,first,elapsed}=warning??{
-   trigger:queued,phase:'monitor',age:0,first:timing?.[0]??5,elapsed:0
+   trigger:queued,phase:'monitor',age:0,first:inDriveThresholds(queued,5,timing).first,elapsed:0
   };
   const manualCue=trigger==='hands',direct=phase==='direct';
   const id=trigger+phase;

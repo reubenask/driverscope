@@ -28,12 +28,14 @@ export function lapseMotion(){
  return {gaze,apply,clear};
 }
 
-// Custom stages are elapsed seconds from confirmed loss, not delays
-// between stages. The extra five seconds are a simulation choice.
+// Times are elapsed seconds from confirmed loss. The named demonstrations
+// share the lab's schedules, with a five-second initial hands reminder.
 export function inDriveThresholds(trigger,delay=5,timing=null){
  if(!timing)return warningThresholds(trigger,delay);
- const [first,escalation,direct]=timing;
- return {first,escalation,direct,intervention:direct+5};
+ if(timing.profile==='un'||timing.profile==='gb')return warningThresholds(trigger,5,timing.profile);
+ // Only Custom defaults to five seconds after the takeover request.
+ const [first,escalation,direct,intervention=direct+5]=timing[trigger]??timing;
+ return {first,escalation,direct,intervention};
 }
 
 // Use simulated seconds, with a separate uninterrupted interval per signal.
@@ -47,8 +49,11 @@ export function engagementMonitor(){
  function read(s,firstHands=5,timing=null){
   const t=s.t;
   if(!s.systemSteering||!(s.speed>0)){reset();return null}
+  // Named examples start monitoring above 10 km/h. A slowdown does not
+  // erase a previously confirmed lapse or an outstanding takeover request.
+  const canStart=s.speed>10||!timing?.profile||timing.profile==='custom';
   const away=s.zone==='Away from road'||s.eyeState==='Closed';
-  if(away){
+  if(away&&(canStart||gazeAt!==undefined)){
    gazeAt??=t;
    returnAt=undefined;
   }else if(gazeAt!==undefined){
@@ -57,7 +62,7 @@ export function engagementMonitor(){
    if(t-returnAt>=.2-1e-9)gazeAt=returnAt=undefined;
   }
   // The extended hands interval requires continued visual engagement.
-  if(gripId(s)==='both'){
+  if(gripId(s)==='both'&&(canStart||handsAt!==undefined)){
    handsAt??=t;delay??=firstHands;
    if(!timing&&gazeAt!==undefined&&delay>5){
     // Removing an extension can make braking due now, never several
@@ -73,9 +78,10 @@ export function engagementMonitor(){
    const [rank,phase,at]=elapsed>=take?[3,'direct',take]:
     elapsed>=escalation?[2,'escalated',escalation]:elapsed>=first?[1,'request',first]:[0,'monitor',0];
    const brakeAt=trigger==='hands'?Math.max(start+intervention,shortenedAt??0):start+intervention;
-   // A paused lapse or reactivation can occur between monitor samples.
-   // Check its custom deadlines exactly, even when seeking across them.
-   const nextAt=timing&&elapsed<intervention?start+(timing[rank]??intervention):Infinity;
+   // A lapse may begin between monitor samples. Visit each deadline
+   // exactly, including mitigation when a hands-only example has no DCA.
+   const next=rank===0?first:rank===1?escalation:rank===2?Math.min(take,intervention):intervention;
+   const nextAt=timing&&elapsed<intervention?start+next:Infinity;
    return {trigger,rank,phase,elapsed,age:elapsed-at,first,brakeAt,nextAt};
   }
   const hands=channel('hands',directHands??handsAt),gaze=channel('gaze',directGaze??gazeAt);

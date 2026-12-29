@@ -49,7 +49,10 @@ try{
     const need=ctx.measureText(text).width;
     if(!e.disabled&&(s.appearance!=='none'||s.backgroundImage==='none'||s.backgroundPositionY!=='50%'||pad<20))
      issues.push([name,'arrow',s.appearance,s.backgroundPosition,pad]);
-    if(need>available+1)issues.push([name,text,Math.ceil(need),available]);
+    // Native select text has extra inset on small touch screens. Keep
+    // two digits fully visible even in the final column of the time grid.
+    const required=e.closest('#alertTimes')?Math.ceil(need)+2:need-1;
+    if(required>available)issues.push([name,text,Math.ceil(need),available]);
     if(e.getBoundingClientRect().right>innerWidth+1)issues.push([name,'overflow']);
    }
    for(const svg of live('button svg')){
@@ -84,6 +87,9 @@ try{
   await inspect('body',width);
   if(width===844||width===1440)await page.screenshot({path:dir+'viewer-'+width+'.png',scale:'css'});
   if(width===1440||width===390)await page.screenshot({path:dir+'header-'+width+'.png',clip:{x:0,y:0,width,height:130}});
+  await click('#alertButton');
+  await inspect('#alertMenu',width);
+  await click('#alertClose');
   await click('#weatherButton');
   if(!await el('#changingWeather').evaluate(e=>e.open))await click('#changingWeather summary');
   await el('#wxResponse').selectOption('fixed');
@@ -145,7 +151,10 @@ try{
  console.log('Checked controls',seen.size,[...seen]);
  if(errors.length)console.table(errors);
  assert.ok(seen.has('syProfile'));
- assert.equal(seen.size,30);
+ const timing=['alertProfile','alertFirst','alertSecond','alertThird','alertBrake',
+  'alertGazeFirst','alertGazeSecond','alertGazeThird','alertGazeBrake'];
+ for(const name of timing)assert.ok(seen.has(name),'Missing warning control '+name);
+ assert.equal(seen.size,30+timing.length);
  assert.deepEqual(errors,[]);
  console.log('Control alignment passed in main viewer, weather and six labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

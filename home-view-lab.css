@@ -230,7 +230,8 @@ body:is([data-view=pedals],[data-view=legs]) #pedalSignals{outline-offset:3px}
 }
 @media(max-width:420px) and (orientation:portrait){
  .play-row #runHistory{flex-direction:column;gap:0;line-height:14px;margin-inline:0}
- #toolbar #alertMenu{max-width:calc(100vw - 60px)}
+ /* Keep the Inspect tab visible when there is room for both digits. */
+ #toolbar #alertMenu{max-width:max(296px,calc(100vw - 60px))}
 }
 @media(max-width:435px) and (orientation:portrait){
  body:not(.phone-focus) main .orbit-tools{bottom:235px;right:var(--margin)}

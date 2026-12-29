@@ -119,12 +119,29 @@
      <button id="alertClose" data-icon="close" aria-label="Close warning controls"></button>
     </div>
     <div id="alertSettings">
-     <h2>Hand and gaze timing</h2>
-     <div id="alertTimes">
-      <label>Reminder<select id="alertFirst" aria-label="First warning, reminder in seconds"></select></label>
-      <label>Urgent<select id="alertSecond" aria-label="Second warning, urgent in seconds"></select></label>
-      <label>Take over<select id="alertThird" aria-label="Third warning, take over in seconds"></select></label>
-     </div>
+     <label for="alertProfile"><span>Timing profile</span>
+      <select id="alertProfile" aria-label="Warning timing profile" aria-describedby="alertTiming">
+       <option value="un">UN R171</option><option value="gb">GB 47955</option>
+       <option value="custom" selected>Custom</option><option value="legacy" hidden disabled>Replay</option>
+      </select>
+     </label>
+     <table id="alertTimes" aria-label="Hand and gaze timing in seconds from each confirmed lapse">
+      <thead><tr><th scope="col">Time (s)</th><th scope="col">Reminder</th><th scope="col">Urgent</th><th scope="col">Take over</th><th scope="col">Brake</th></tr></thead>
+      <tbody>
+       <tr id="alertHandsRow"><th scope="row">Hands off</th>
+        <td><select id="alertFirst" aria-label="Hands off, reminder in seconds"></select></td>
+        <td><select id="alertSecond" aria-label="Hands off, urgent in seconds"></select></td>
+        <td><select id="alertThird" aria-label="Hands off, take over in seconds"></select></td>
+        <td><select id="alertBrake" aria-label="Hands off, braking starts in seconds"></select></td>
+       </tr>
+       <tr id="alertGazeRow"><th scope="row">Eyes off</th>
+        <td><select id="alertGazeFirst" aria-label="Eyes off road, reminder in seconds"></select></td>
+        <td><select id="alertGazeSecond" aria-label="Eyes off road, urgent in seconds"></select></td>
+        <td><select id="alertGazeThird" aria-label="Eyes off road, take over in seconds"></select></td>
+        <td><select id="alertGazeBrake" aria-label="Eyes off road, braking starts in seconds"></select></td>
+       </tr>
+      </tbody>
+     </table>
      <p id="alertTiming"></p>
     </div>
     <p id="alertInfo" role="status"></p>
@@ -364,9 +381,9 @@
   <p>Open the mode button (initially <b>Manual</b>) in the toolbar to switch modes before or during playback. You can keep rotating the view as the driver checks the road and mirrors.</p>
   <p><b>Pedal Support</b> includes automatic steering corrections in this 360° demo. The driver steers while the system gently guides the car and responds more strongly near the line. The small car shows lateral position and the distance from the nearest tyre to the line. Warnings controls the alert at 0.50 m or less, independently of the correction. <b>Manual</b> simulates the same drift silently. Review the clock at 11 seconds to compare runs started at zero. Choose Day and Driver’s eye to see the road. These are illustrative settings.</p>
   <p>In <b>Steering Support</b> and <b>Combined Support</b>, the wheel turns beneath the driver’s steady hands. The driver monitors the road. Steering Support leaves the pedals to the driver. In <b>Pedal Support</b> and <b>Combined Support</b>, the right foot rests on the floor while the system controls speed and braking. These poses illustrate a simulated hands-on policy.</p>
-  <p>Open <b>Warnings → Hand and gaze timing</b> in any driving mode to check or change Reminder, Urgent and Take over. Each time counts from the beginning of a lapse. Timing locks during an active warning.</p>
+  <p>Open <b>Warnings → Timing profile</b>. <b>UN R171</b> and <b>GB 47955</b> are fixed simulation examples. <b>Custom</b> lets you edit hands and eyes separately. Seconds count from each confirmed lapse. A dash means there is no separate takeover request. The times lock during a warning.</p>
   <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking restores earlier events. Editing a control in the past replaces later events. Sound and Pulse can be switched off independently.</p>
-  <p>Set the reminder, urgent warning and takeover request in <b>Warnings</b>. All three timers start when the driver loses contact with the wheel or looks away. The defaults are 3, 5 and 10 seconds. With no response, simulated braking starts 5 seconds after the takeover request. Older warning replay links keep their original timing. The five-second stop starts from the current speed. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
+  <p>In <b>Custom</b>, the default stages are 3, 5 and 10 seconds. <b>Brake</b> shows when automatic slowing starts if the driver does not respond. It follows Take over by 5 seconds unless you choose another time. The simulated stop takes a further 5 seconds. Older replay links keep their original timing. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
   <p>Amber hazard lights start with emergency braking and continue at standstill. Choose <b>Hands</b> to see the two light strips on the steering wheel. They blink with the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Restart clears the exercise.</p>
   <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. Open <b>Tools → Labs → Warnings</b> for separate timing examples and trials. All warning and braking behaviour is simulated.</p>
   <p>Small posture changes, breathing, contact, braking motion and light reflections are illustrative animation. They do not measure physical forces, perception or fatigue.</p>

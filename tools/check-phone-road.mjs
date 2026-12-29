@@ -23,10 +23,15 @@ const shot=name=>page.screenshot({path:dir+engine+'-'+name+'.png',scale:'css'});
 // must not disturb a paused road, even during a rain shower.
 async function road(){
  const pixels=await el('#phoneRoad').evaluate(source=>{
-  const c=document.createElement('canvas');c.width=160;c.height=40;
-  const ctx=c.getContext('2d');
-  ctx.drawImage(source,0,0,c.width,c.height);
-  return btoa(String.fromCharCode(...ctx.getImageData(0,0,c.width,c.height).data));
+  // Compare every pixel at native resolution. Resampling the road to
+  // a thumbnail adds a second, backend-dependent interpolation step.
+  const c=document.createElement('canvas');c.width=source.width;c.height=source.height;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(source,0,0);
+  const rgba=ctx.getImageData(0,0,c.width,c.height).data;
+  let bytes='';
+  for(let i=0;i<rgba.length;i+=16384)bytes+=String.fromCharCode(...rgba.subarray(i,i+16384));
+  return btoa(bytes);
  });
  const data=Buffer.from(pixels,'base64');
  assert.ok(new Set(data).size>30,'Blank road');
@@ -113,7 +118,18 @@ try{
  const delta=sky.reduce((sum,n,i)=>sum+Math.abs(n-rain[i]),0)/sky.length;
  assert.ok(delta>5,'Rain did not change the sky');
  await exit();await seek(298);
- assert.ok(clear.equals(await split(298,/Clear/i,'49.9')),'Reverse seek changed clear road pixels');
+ const rewind=await split(298,/Clear/i,'49.9');
+ assert.equal(rewind.length,clear.length,'Road size changed on reverse seek');
+ if(!clear.equals(rewind)){
+  const width=await el('#phoneRoad').evaluate(e=>e.width);
+  const changed=[];
+  for(let i=0;i<clear.length;i+=4){
+   const delta=Math.max(...clear.subarray(i,i+4).map((v,n)=>Math.abs(v-rewind[i+n])));
+   if(delta)changed.push([delta,i/4%width,Math.floor(i/4/width)]);
+  }
+  console.log('Different pixels',changed.length,'Largest changes [delta, x, y]',changed.sort((a,b)=>b[0]-a[0]).slice(0,8));
+ }
+ assert.ok(clear.equals(rewind),'Reverse seek changed clear road pixels');
  await exit();await seek(312);
  if(!await el('#driveCompare').isVisible())await tap('#foldChapters');
  await tap('#driveCompare');

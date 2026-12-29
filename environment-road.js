@@ -38,7 +38,10 @@ function line(c,color,width,x,y,a,b) {
 function layer(canvas) {
   const buffer = document.createElement('canvas');
   buffer.width=canvas.width; buffer.height=canvas.height;
-  const c = buffer.getContext('2d');
+  // Keep the cached landscape rasterization stable on reverse seek.
+  // GPU path antialiasing can round cloud and ridge edges differently
+  // after a weather change. The moving road keeps its normal renderer.
+  const c = buffer.getContext('2d',{willReadFrequently:true});
   c.scale(canvas.height/100,canvas.height/100);
   return c;
 }
