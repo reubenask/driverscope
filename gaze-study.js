@@ -54,22 +54,46 @@ export function createGazeStudy(){
   // Hold the final bin at the end of playback. Never export an extra bin.
   return frames[Math.min(bin(t),frames.length-1)];
  }
- // Prefix sums are in whole capture bins, so rewind and skipped frames
- // cost the same as a normal playback tick. Each area retains its row.
- const areas=Array.from(new Set(visits.map(v=>v.area)),area=>{
-  const starts=new Uint32Array(frames.length+1),fixed=new Uint32Array(frames.length+1);
-  for(const [i,f] of frames.entries()){
-   const here=f.area===area;
-   starts[i+1]=starts[i]+Number(here&&f.visit!==frames[i-1]?.visit);
-   fixed[i+1]=fixed[i]+Number(here&&!!f.fixation);
+ // An area or visit counts each fixation ID on its first overlapping
+ // sample. Only elapsed bins inside the interval contribute seconds.
+ function fixationStats(area,first=0,end=frames.length){
+  const count=new Uint32Array(end-first+1),fixed=new Uint32Array(end-first+1);
+  const seen=new Set();
+  for(let i=first;i<end;i++){
+   const f=frames[i],here=f.area===area&&!!f.fixation;
+   if(here)seen.add(f.fixation.id);
+   count[i-first+1]=seen.size;
+   fixed[i-first+1]=fixed[i-first]+Number(here);
   }
-  return {area,starts,fixed};
+  return i=>({
+   fixations:count[Math.min(i+1,end)-first],
+   fixationSeconds:fixed[Math.min(i,end)-first]/hz
+  });
+ }
+ // Prefix sums in whole capture bins keep rewind and skipped frames
+ // equivalent to a normal playback tick.
+ const areas=Array.from(new Set(visits.map(v=>v.area)),area=>{
+  const starts=new Uint32Array(frames.length+1);
+  for(const [i,f] of frames.entries()){
+   starts[i+1]=starts[i]+Number(f.area===area&&f.visit!==frames[i-1]?.visit);
+  }
+  return {area,starts,stats:fixationStats(area)};
  });
  function areaTotals(t){
-  // Count a visit the instant it starts. Only completed samples can
-  // contribute elapsed fixation time, including the final bin at 38 s.
   const i=bin(t),through=Math.min(i+1,frames.length);
-  return areas.map(({area,starts,fixed})=>({area,visits:starts[through],fixationSeconds:fixed[i]/hz}));
+  return areas.map(({area,starts,stats})=>({area,visits:starts[through],...stats(i)}));
+ }
+ const history=visits.map(({id,area,start,end})=>{
+  const first=bin(start),stop=bin(end);
+  return {id,area,start,first,stop,stats:fixationStats(area,first,stop)};
+ });
+ function visitHistory(t){
+  const i=bin(t),rows=[];
+  for(const {id,area,start,first,stop,stats} of history){
+   if(i<first)break;
+   rows.push({id,area,start,durationSeconds:(Math.min(i,stop)-first)/hz,...stats(i),active:i<stop});
+  }
+  return rows;
  }
  function csv(mapped=false){
   const header=['source','scenario','sample_hz','start_s','end_s','gaze_valid','eye_state',
@@ -82,5 +106,5 @@ export function createGazeStudy(){
    mapped?'scripted':'none',mapped?f.area:'',mapped?f.visit?.id:''].join(','));
   return [header.join(','),...lines].join('\r\n')+'\r\n';
  }
- return {at,areaTotals,csv,events,fixations,visits,blinks,closures};
+ return {at,areaTotals,visitHistory,csv,events,fixations,visits,blinks,closures};
 }

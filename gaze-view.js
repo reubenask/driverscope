@@ -14,15 +14,39 @@ const areaLabel=label=>label==='Instruments'?'Dashboard':label;
 const elapsed=(event,t)=>event?fmt(Math.max(0,t-event.start)):'—';
 
 function areaTable(study){
- const rows=study.areaTotals(0).map(({area})=>`
+ const areas=study.areaTotals(0);
+ const rows=areas.map(({area})=>`
   <tr data-area="${area}">
    <th scope="row"><i aria-hidden="true"></i>${areaLabel(area)}</th>
-   <td></td><td><span aria-hidden="true"></span><b></b></td>
+   <td></td><td></td><td><span aria-hidden="true"></span><b></b></td>
   </tr>`);
- return `<table id="gzTotals" aria-label="Simulated gaze totals by area up to the playhead">
-  <thead><tr><th scope="col">Area</th><th scope="col">Visits</th><th scope="col">Total fixation</th></tr></thead>
-  <tbody>${rows.join('')}</tbody>
- </table>`;
+ const history=study.visits.slice().reverse().map(({id,area,start})=>`
+  <tr hidden data-visit="${id}">
+   <th scope="row"><span class="gzNumber">#${id}</span>${areaLabel(area)}<small>Start ${fmt(start)}</small></th>
+   <td class="gzStart">${fmt(start)}</td><td></td><td></td><td></td>
+  </tr>`);
+ const fixationHead='<th scope="col">Fixations</th><th scope="col" aria-label="Total fixation time"><span class="gzLong">Total fixation</span><span class="gzShort">Fix. time</span></th>';
+ return `<section id="gzBreakdown" aria-label="Simulated gaze through the current time">
+  <div id="gzSwitch" role="group" aria-label="Gaze breakdown">
+   <button id="gzByArea" aria-pressed="true" aria-controls="gzTotals">Area totals</button>
+   <button id="gzByVisit" aria-pressed="false" aria-controls="gzLog">Visit history <span id="gzCount"></span></button>
+   <button id="gzEarlier" hidden aria-controls="gzLog"><span></span>${icon('down')}</button>
+  </div>
+  <table id="gzTotals" aria-label="Simulated gaze totals by area up to the playhead">
+   <thead><tr><th scope="col">Area</th><th scope="col">Visits</th>${fixationHead}</tr></thead>
+   <tbody>${rows.join('')}</tbody>
+  </table>
+  <div id="gzLog" hidden tabindex="0" role="region" aria-label="Visit history, newest first">
+   <table id="gzHistory" aria-label="Duration and fixations per visit">
+    <thead><tr><th scope="col"><select id="gzAreaFilter" aria-label="Filter visits by area">
+     <option value="">All areas</option>
+     ${areas.map(({area})=>'<option value="'+area+'">'+(area==='Rearview mirror'?'Rearview':areaLabel(area))+'</option>').join('')}
+    </select></th><th scope="col" class="gzStart">Start</th><th scope="col">Duration</th>${fixationHead}</tr></thead>
+    <tbody>${history.join('')}</tbody>
+   </table>
+   <p id="gzEmpty" hidden>No visits here yet.</p>
+  </div>
+ </section>`;
 }
 
 function markup(study){
@@ -71,7 +95,8 @@ function markup(study){
     <p>The trace samples direction at 100 Hz from a fixed reference eye. Up means left and down means right. Gaps mark blinks and the longer eye closure. The fading path covers the last 0.62 seconds.</p>
     <p>For this illustration, the amber ring marks a fixation when the target moves at 10°/s or less for at least 100 ms. Its arc shows progress through the fixation.</p>
     <p>Scripted areas are on by default. Select <b>Areas on</b> to switch to free gaze. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
-    <p><b>Visits</b> counts entries up to the playhead, including the current one. <b>Total fixation</b> adds only the seconds spent fixating within each area. A fixation can begin before the gaze settles in an area. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
+    <p><b>Area totals</b> shows visits and distinct fixations in each area up to the playhead. A fixation can begin before a visit starts. Only the time inside the area contributes to its total. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
+    <p><b>Visit history</b> lists the latest visit first. Choose an area to filter the list. Duration includes time moving between fixations within the same visit. The highlighted visit is still in progress.</p>
     <p>All values are simulated. No eye tracker is connected. Pupil diameter is unavailable. Gaze alone cannot tell us whether a driver understood a warning.</p>
    </div>
   </div>`;
@@ -110,27 +135,80 @@ export function createGazeView(stage){
  const root=$('experiments'),menu=$('gzMenu'),info=$('gzMethod'),scrub=$('gzScrub');
  const jumps=[...$('gzEvents').querySelectorAll('button')];
  const rows=[...menu.querySelectorAll('input[type=checkbox]')];
- const totals=$('gzTotals');
+ const breakdown=$('gzBreakdown'),totals=$('gzTotals'),log=$('gzLog'),filter=$('gzAreaFilter');
  const areaRows=Array.from(totals.tBodies[0].rows,row=>({
-  row,visits:row.cells[1],time:row.cells[2].querySelector('b'),bar:row.cells[2].querySelector('span')
+  row,visits:row.cells[1],fixations:row.cells[2],time:row.cells[3].querySelector('b'),bar:row.cells[3].querySelector('span')
  }));
+ const visitRows=Array.from($('gzHistory').tBodies[0].rows).reverse();
+ const earlier=$('gzEarlier');
+ function scrollCue(){
+  const max=log.scrollHeight-log.clientHeight;
+  earlier.hidden=log.hidden||max<=1;
+  const atEnd=log.scrollTop>=max-1;
+  earlier.classList.toggle('gzLatest',atEnd);
+  earlier.querySelector('span').textContent=atEnd?'Latest':'Earlier';
+  earlier.setAttribute('aria-label',atEnd?'Show latest visits':'Show earlier visits');
+ }
+ const historyLayout=new ResizeObserver(scrollCue);
+ log.onscroll=scrollCue;
+ earlier.onclick=()=>{
+  const step=log.clientHeight-$('gzHistory').tHead.offsetHeight;
+  log.scrollTop=earlier.classList.contains('gzLatest')?0:log.scrollTop+step;
+ };
+ function currentRow(row,on){
+  if(on!==row.hasAttribute('aria-current')){
+   if(on)row.setAttribute('aria-current','true');
+   else row.removeAttribute('aria-current');
+  }
+ }
+ function value(cell,v){
+  if(cell.textContent!==String(v))cell.textContent=v;
+ }
+ function updateVisits(history){
+  const area=filter.value;
+  let matches=0;
+  for(const [i,row] of visitRows.entries()){
+   const visit=history[i];
+   const hide=!visit||(area!==''&&visit.area!==area);
+   if(row.hidden!==hide)row.hidden=hide;
+   currentRow(row,!hide&&visit.active);
+   if(hide)continue;
+   matches++;
+   value(row.cells[2],fmt(visit.durationSeconds));
+   value(row.cells[3],visit.fixations);
+   value(row.cells[4],fmt(visit.fixationSeconds));
+  }
+  const empty=$('gzEmpty');
+  if(empty.hidden!==Boolean(matches))empty.hidden=Boolean(matches);
+  set('gzCount',area?matches+' / '+history.length:String(history.length));
+ }
  function updateTotals(instant,current){
-  if(totals.hidden)return;
   const areas=study.areaTotals(instant);
   const total=areas.reduce((sum,a)=>sum+a.fixationSeconds,0);
-  areas.forEach(({area,visits,fixationSeconds},i)=>{
-   const cells=areaRows[i],count=String(visits),time=fmt(fixationSeconds);
-   if(cells.row.hasAttribute('aria-current')!==(area===current)){
-    if(area===current)cells.row.setAttribute('aria-current','true');
-    else cells.row.removeAttribute('aria-current');
-   }
-   if(cells.visits.textContent!==count)cells.visits.textContent=count;
-   if(cells.time.textContent!==time)cells.time.textContent=time;
+  areas.forEach(({area,visits,fixations,fixationSeconds},i)=>{
+   const cells=areaRows[i];
+   currentRow(cells.row,area===current);
+   value(cells.visits,visits);
+   value(cells.fixations,fixations);
+   value(cells.time,fmt(fixationSeconds));
    cells.bar.style.setProperty('--share',total?fixationSeconds/total:0);
   });
  }
  let t=0,previous=0,playing=false,rate=1,dirty=true;
  const invalidate=()=>dirty=true;
+ function showHistory(on){
+  totals.hidden=on;
+  log.hidden=!on;
+  $('gzByArea').setAttribute('aria-pressed',!on);
+  $('gzByVisit').setAttribute('aria-pressed',on);
+  log.scrollTop=0;
+  if(on)scrollCue();
+  else earlier.hidden=true;
+  invalidate();
+ }
+ $('gzByArea').onclick=()=>showHistory(false);
+ $('gzByVisit').onclick=()=>showHistory(true);
+ filter.onchange=()=>{log.scrollTop=0;invalidate()};
  const scene=createGazeScene(stage,study,invalidate);
  const layout=new ResizeObserver(invalidate);
  function play(on){
@@ -140,7 +218,7 @@ export function createGazeView(stage){
   $('gzPlay').innerHTML=icon(on?'pause':'play');
  }
  function seek(time){
-  play(false);t=Math.max(0,Math.min(duration,time));invalidate();
+  play(false);t=Math.max(0,Math.min(duration,time));log.scrollTop=0;invalidate();
  }
  function toggle(){
   if(t>=duration)t=0;
@@ -160,7 +238,7 @@ export function createGazeView(stage){
   }
  }
  function updateOptions(){
-  totals.hidden=!options.mapped;
+  breakdown.hidden=!options.mapped;
   $('gzMap').setAttribute('aria-pressed',options.mapped);
   $('gzMap').querySelector('span').textContent=options.mapped?'Areas on':'Show areas';
   for(const row of rows)row.checked=options[row.dataset.gz];
@@ -189,7 +267,7 @@ export function createGazeView(stage){
    if(!menu.hidden||!info.hidden){$(menu.hidden?'gzInfo':'gzOptions').focus();pop()}
    else if(root.classList.contains('gzExpanded'))expand(false);
    else return false;
-  }else if(e.target.tagName==='INPUT')return false;
+  }else if(e.target.matches('input,select'))return false;
   else if(e.code==='Space'&&!e.target.closest('button'))toggle();
   else if(e.key==='ArrowLeft'||e.key==='ArrowRight')seek(t+(e.key==='ArrowLeft'?-.05:.05));
   else return false;
@@ -220,13 +298,17 @@ export function createGazeView(stage){
   set('gzFix',elapsed(fixation,instant));
   set('gzFixNote',frame.fixationCount+' in replay');
   set('gzVisit',options.mapped?elapsed(visit,instant):'Free gaze');
-  set('gzVisitNote',options.mapped?frame.visitCount+' in replay':'Enable scripted areas');
-  updateTotals(instant,frame.area);
+  if(options.mapped){
+   const history=study.visitHistory(instant),latest=history.at(-1);
+   set('gzVisitNote',latest?.active?latest.fixations+' fixation'+(latest.fixations===1?'':'s'):history.length+' in replay');
+   if(log.hidden){set('gzCount',String(history.length));updateTotals(instant,frame.area)}
+   else updateVisits(history);
+  }else set('gzVisitNote','Enable scripted areas');
   set('gzBlink',String(frame.blinkCount));
   set('gzBlinkNote',closure?'Long closure · '+elapsed(closure,instant):blink?'Blink · '+elapsed(blink,instant):'Eyes open');
   set('gzTime',fmt(instant));
   scrub.value=instant;
-  scrub.setAttribute('aria-valuetext',fmt(instant)+' · '+gaze);
+  scrub.setAttribute('aria-valuetext',fmt(instant)+' · '+areaLabel(gaze));
   $('gzTrack').style.setProperty('--at',instant/duration*100+'%');
   trace(study);
   const active=state.chapter===7?7:closure?6:blink?1:
@@ -237,15 +319,18 @@ export function createGazeView(stage){
  }
  function reset(){
   seek(0);setRate(1);scene.reset();
+  filter.value='';showHistory(false);
   Object.assign(options,defaults);updateOptions();pop();
  }
  return {tick,key,reset,csv:()=>study.csv(options.mapped),
   enter(at){
    options.mapped=defaults.mapped;
+   filter.value='';showHistory(false);
    if(at!=null&&at!==''&&Number.isFinite(+at))seek(+at);
    else play(false);
-   updateOptions();layout.observe($('gzTrace'));scene.enter();
+   updateOptions();layout.observe($('gzTrace'));
+   historyLayout.observe(log);historyLayout.observe($('gzHistory'));scene.enter();
   },
-  exit(){play(false);pop();expand(false);layout.disconnect();scene.exit()}
+  exit(){play(false);pop();expand(false);layout.disconnect();historyLayout.disconnect();scene.exit()}
  };
 }

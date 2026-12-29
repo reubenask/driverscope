@@ -61,16 +61,52 @@
  color:white;text-shadow:0 1px 5px #142b3a;font-weight:560;opacity:var(--lid)
 }
 #gzStage .gzRecenter:hover{background:white;color:var(--teal)}
-#gzTotals{
+#gzBreakdown{
+ container-type:inline-size;min-width:0;align-self:center;--line-h:22px;--switch-h:29px;
+ height:calc(var(--line-h) * 6 + var(--switch-h))
+}
+#gzSwitch{display:flex;align-items:flex-start;height:var(--switch-h);gap:4px}
+#gzSwitch button{
+ height:calc(var(--switch-h) - 3px);padding:0 10px;border-radius:6px;
+ font-size:11.5px;line-height:1;font-weight:570;color:#516b7c
+}
+#gzSwitch [aria-pressed=true]{color:#056c61;background:#e4f4f1}
+#gzCount{
+ font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;
+ padding:2px 5px;border-radius:9px;background:#dce7eb92
+}
+#gzSwitch [aria-pressed=true] #gzCount{background:#c9e8e3}
+#gzSwitch #gzEarlier{margin-left:auto;padding-inline:5px;gap:3px;color:#116e66}
+#gzEarlier.gzLatest svg{transform:rotate(180deg)}
+#gzBreakdown table{
  width:100%;table-layout:fixed;border-spacing:0;font-size:12px;line-height:1.25;
  font-variant-numeric:tabular-nums;color:#355063
 }
-#gzTotals :is(th,td){height:23px;padding:2px 9px;text-align:right;font-weight:510}
-#gzTotals th:first-child{text-align:left;width:33%}
-#gzTotals th:nth-child(2){width:15%}
-#gzTotals thead th{color:#536b7d;font-size:11.5px;font-weight:530}
-#gzTotals tbody th{border-radius:6px 0 0 6px}
-#gzTotals tbody td:last-child{border-radius:0 6px 6px 0}
+#gzBreakdown :is(th,td){
+ height:var(--line-h);padding:0 8px;text-align:right;font-weight:510;white-space:nowrap
+}
+#gzBreakdown th:first-child{text-align:left;width:32%}
+#gzTotals th:nth-child(2){width:13%}
+#gzTotals th:nth-child(3){width:17%}
+#gzBreakdown thead th{color:#536b7d;font-size:11.5px;font-weight:530}
+#gzBreakdown tbody th{border-radius:6px 0 0 6px}
+#gzBreakdown tbody td:last-child{border-radius:0 6px 6px 0}
+#gzBreakdown .gzShort,#gzHistory small{display:none}
+#gzLog{
+ height:calc(6 * var(--line-h));overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:#bdcdd5 transparent;outline-offset:1px
+}
+#gzHistory thead{position:sticky;top:0;background:white;z-index:1}
+#gzHistory thead th:last-child{width:20%}
+#gzHistory .gzNumber{display:inline-block;min-width:33px;color:#577181;font-size:11px}
+#gzHistory th:has(select){padding:0}
+#gzAreaFilter{
+ --arrow-inset:3px;display:block;width:100%;max-width:145px;height:var(--line-h);
+ background-color:transparent;border:0;border-radius:5px;color:#116e66;
+ font:inherit;font-weight:620;padding:0 19px 0 6px;cursor:pointer;outline-offset:-2px
+}
+#gzAreaFilter:hover{background-color:#edf6f5}
+#gzLog #gzEmpty{text-align:center;padding-top:1.5em}
 #gzTotals tbody i{
  display:inline-block;vertical-align:middle;border-radius:50%;width:6px;height:6px;
  margin:0 8px 2px 0;background:#c9d7de
@@ -84,9 +120,40 @@
  content:"";display:block;width:100%;height:100%;background:#79a6a4;
  transform-origin:left;transform:scaleX(var(--share,0))
 }
-#gzTotals [aria-current]{background:#edf8f6;color:#086c62}
-#gzTotals [aria-current] th{font-weight:650}
+#gzBreakdown [aria-current]{background:#edf8f6;color:#086c62}
+#gzBreakdown [aria-current] th{font-weight:650}
 #gzTotals [aria-current] i,#gzTotals [aria-current] span:before{background:#18877d}
+/* Keep the same space for the five area rows and the scrolling visit list. */
+@container (max-width:530px){
+ #gzBreakdown :is(th,td){padding-inline:5px;font-size:11.5px}
+ #gzBreakdown th:first-child{width:35%}
+ #gzHistory .gzNumber{min-width:25px}
+ #gzHistory th:last-child{width:19%}
+ #gzTotals td b{width:46px}
+ #gzTotals td span{width:calc(100% - 51px);margin-right:5px}
+}
+@container (max-width:460px){
+ #gzBreakdown .gzLong,#gzHistory .gzStart{display:none}
+ #gzBreakdown .gzShort{display:inline}
+ #gzHistory small{display:block;color:#546d7e;font-size:11px;font-weight:450}
+ #gzHistory tbody th{height:calc(var(--line-h) * 5 / 3)}
+ #gzHistory th:first-child{width:42%}
+ #gzHistory th:last-child{width:20%}
+ #gzTotals th:first-child{width:37%}
+ #gzTotals th:nth-child(3){width:20%}
+}
+@container (max-width:350px){
+ #gzBreakdown :is(th,td){padding-inline:3px;font-size:11px}
+ #gzSwitch button{font-size:11px;padding-inline:6px;gap:4px}
+ #gzEarlier span{display:none}
+ #gzTotals tbody i{margin-right:4px;width:5px;height:5px}
+ #gzTotals td span,#gzHistory .gzNumber{display:none}
+ #gzTotals th:first-child{width:40%}
+ #gzTotals th:nth-child(3){width:23%}
+ #gzHistory th:first-child{width:36%}
+ #gzHistory th:last-child{width:21%}
+ #gzHistory th:nth-child(4){width:22%}
+}
 #gzMetrics{
  display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-items:stretch;
  border-bottom:1px solid #e6edf0;padding:5px 0 15px
@@ -124,7 +191,7 @@
 .gzExpanded #gzLab{padding:7px}
 .gzExpanded #gzWorkspace{min-height:180px;padding:7px;gap:6px}
 .gzExpanded #gzStage{min-height:100px}
-.gzExpanded #gzTotals{display:none}
+.gzExpanded #gzBreakdown{display:none}
 @media(min-height:551px) and (max-width:980px){
  #gzEvents{display:grid;grid-template-columns:repeat(4,1fr)}
  #gzMetrics>div{padding-inline:7px;gap:6px}
@@ -223,79 +290,70 @@
 
 /* Preserve both camera surfaces. On short screens the area table sits
    beside them so the scrubber stays within reach during playback. */
-#experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
+#experiments:not(.gzExpanded) #gzWorkspace:has(#gzBreakdown:not([hidden])){
  display:grid;grid-template-columns: minmax(0,43fr) minmax(0,57fr);
- grid-template-rows:minmax(126px,1fr) auto auto auto auto;
+ grid-template-rows:minmax(106px,1fr) auto auto auto auto;
  grid-template-areas:"views views" "current totals" "transport transport" "events events" "notes notes"
 }
 #gzStage{grid-area:views}
-#gzWorkspace:has(#gzTotals:not([hidden])) #gzStage{min-height:0}
+#gzWorkspace:has(#gzBreakdown:not([hidden])) #gzStage{min-height:0}
 #gzMetrics{grid-area:current}
-#gzTotals{grid-area:totals}
+#gzBreakdown{grid-area:totals}
 #gzTransport{grid-area:transport}
 #gzEvents{grid-area:events}
 #gzNotes{grid-area:notes}
 @media(min-height:651px) and (min-width:701px){
- #gzWorkspace:has(#gzTotals:not([hidden])) #gzMetrics{
+ #gzWorkspace:has(#gzBreakdown:not([hidden])) #gzMetrics{
   grid-template-columns:1fr 1fr;gap:12px 0;align-items:center;
   padding:0;border-bottom:0;border-right:1px solid var(--line)
  }
- #gzWorkspace:has(#gzTotals:not([hidden])) #gzMetrics>div:nth-child(3){border:0}
- #gzWorkspace:has(#gzTotals:not([hidden])) #gzTransport{
+ #gzWorkspace:has(#gzBreakdown:not([hidden])) #gzMetrics>div:nth-child(3){border:0}
+ #gzWorkspace:has(#gzBreakdown:not([hidden])) #gzTransport{
   border-top:1px solid var(--line);padding-top:8px
  }
 }
-@media(max-width:980px){
- #gzTotals :is(th,td){padding-inline:6px;font-size:11.5px}
- #gzTotals th:first-child{width:37%}
- #gzTotals th:nth-child(2){width:16%}
-}
 @media(max-height:700px),(max-width:980px){
- #gzTotals :is(th,td){height:20px;padding-block:1px}
+ #gzBreakdown{--line-h:20px}
 }
-@media(max-width:700px) and (min-height:551px),(max-width:510px) and (max-height:550px){
- #experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
-  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(115px,1fr) auto auto auto auto auto;
+@media(max-width:700px) and (min-height:551px),(max-width:499px) and (max-height:550px){
+ #experiments:not(.gzExpanded) #gzWorkspace:has(#gzBreakdown:not([hidden])){
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(101px,1fr) auto auto auto auto auto;
   grid-template-areas:"views" "current" "totals" "transport" "events" "notes"
  }
  #gzMetrics{padding-block:0 6px}
- #gzTotals th:first-child{width:40%}
- #gzTotals td b{width:49px}
- #gzTotals td span{width:calc(100% - 56px);margin-right:7px}
 }
-@media(min-width:511px) and (max-height:550px),(min-width:701px) and (max-height:650px){
- #experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
-  grid-template-columns:minmax(0,1fr) clamp(215px,32vw,315px);
-  grid-template-rows:minmax(114px,1fr) auto auto auto auto;
+@media(min-width:500px) and (max-height:550px),(min-width:701px) and (max-height:650px){
+ #experiments:not(.gzExpanded) #gzWorkspace:has(#gzBreakdown:not([hidden])){
+  grid-template-columns:minmax(0,1fr) clamp(250px,33vw,340px);
+  grid-template-rows:minmax(145px,1fr) auto auto auto auto;
   grid-template-areas:"views totals" "transport transport" "current current" "events events" "notes notes"
  }
- #gzTotals{align-self:center}
- #gzTotals :is(th,td){height:clamp(18px,5.5vh,24px);font-size:11px;padding:1px 3px}
- #gzTotals th:first-child{width:46%}
- #gzTotals th:nth-child(2){width:17%}
- #gzTotals tbody i{margin-right:4px;width:5px;height:5px}
- #gzTotals td span{display:none}
+ #gzBreakdown{--line-h:clamp(18px,5vh,23px);--switch-h:25px}
  #gzMetrics{grid-template-columns:repeat(4,1fr)}
 }
 @media(min-height:551px) and (min-width:701px) and (max-height:650px){
- #gzLab #gzWorkspace:has(#gzTotals:not([hidden])){min-height:368px;gap:6px;padding:8px}
- #gzWorkspace:has(#gzTotals:not([hidden])) #gzMetrics{padding-block:0 6px}
- #gzTotals :is(th,td){height:21px;font-size:11.5px}
+ #gzLab #gzWorkspace:has(#gzBreakdown:not([hidden])){min-height:368px;gap:6px;padding:8px}
+ #gzWorkspace:has(#gzBreakdown:not([hidden])) #gzMetrics{padding-block:0 6px}
+ #gzBreakdown{--line-h:20px}
 }
 @media(max-width:700px) and (min-height:551px) and (max-height:745px){
- #gzLab #gzWorkspace:has(#gzTotals:not([hidden])){gap:4px}
+ #gzLab #gzWorkspace:has(#gzBreakdown:not([hidden])){gap:4px}
  #gzMetrics small{display:none}
  #gzMetrics{gap:4px}
- #gzTotals :is(th,td){height:18px;font-size:11px}
+ #gzBreakdown{--line-h:18px;--switch-h:25px}
 }
 @media(max-width:700px) and (max-height:660px){
- #experiments:not(.gzExpanded) #gzLab #gzWorkspace:has(#gzTotals:not([hidden])){
+ #experiments:not(.gzExpanded) #gzLab #gzWorkspace:has(#gzBreakdown:not([hidden])){
   height:auto;min-height:100%
  }
 }
-@media(min-width:511px) and (max-height:550px){
- #experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
-  grid-template-rows:minmax(114px,1fr) auto auto;
+@media(max-width:540px) and (max-height:730px){
+ #gzStage .enPane:has(#gzObserver) .gzBadge{left:auto;right:5px;top:4px;height:21px}
+ #gzStage .gzBadge{height:21px;top:4px}
+}
+@media(min-width:500px) and (max-height:550px){
+ #experiments:not(.gzExpanded) #gzWorkspace:has(#gzBreakdown:not([hidden])){
+  grid-template-rows:minmax(135px,1fr) auto auto;
   grid-template-areas:"views totals" "transport transport" "current current"
  }
 }

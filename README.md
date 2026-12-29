@@ -65,7 +65,9 @@ The trace and **Gaze CSV** use 3,800 half-open 10 ms intervals. Horizontal and v
 
 The illustrative filter groups open-eye samples with a change in direction of at most 10°/s for at least 100 ms. Its ring shows elapsed time within the precomputed fixation. **Show areas** adds approximate outlines and labels from the script. A visit is one uninterrupted run in a named area while the eyes are open and settled. Transitions, blinks and sustained closure interrupt visits. Free gaze omits area and visit assignments. Closed-eye intervals have no target or fixation. The study uses no recordings, pupil measurements or live tracker. It cannot establish that a participant noticed or understood an object.
 
-With areas on, the table counts each visit from its first sample and sums elapsed fixation time separately for the road, each mirror and the dashboard (Instruments in the CSV). A sample contributes time only if both a fixation and an area are assigned. The bars show each area's share of mapped fixation time. Seeking or replaying restores the totals at the playhead.
+With areas on, **Area totals** counts visits and distinct fixation IDs separately for the road, each mirror and the dashboard (Instruments in the CSV). Counts start at the first overlapping sample. Only elapsed samples with both a fixation and an area contribute fixation time. The bars show each area's share of mapped fixation time.
+
+**Visit history** lists visits up to the playhead, newest first. Filter by area to review individual visits. Each row shows the visit start, elapsed duration, number of overlapping fixations and their summed time inside the visit. For example, the first road visit lasts 2.15 s and includes three fixations totaling 1.87 s. The remaining 0.28 s is movement within the same area. Seeking and replaying restore the counts and durations at the selected time.
 
 Run `node tools/check-gaze-study.mjs` for the event and CSV checks. After building, `node tools/check-gaze-view.mjs` checks synchronized playback and independent camera control on desktop and emulated phones.
 
