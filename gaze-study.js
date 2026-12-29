@@ -49,9 +49,27 @@ export function createGazeStudy(){
   [0,'Road ahead'],[2.22,'Blink'],[5.45,'Rearview'],[9.5,'Left mirror'],
   [13.6,'Right mirror'],[17.55,'Instruments'],[26.84,'Eyes closed'],[33.4,'Braking']
  ].map(([time,label])=>({time,label}));
+ const bin=t=>MathUtils.clamp(Math.floor(t*hz+1e-9),0,frames.length);
  function at(t){
   // Hold the final bin at the end of playback. Never export an extra bin.
-  return frames[MathUtils.clamp(Math.floor(t*hz+1e-9),0,frames.length-1)];
+  return frames[Math.min(bin(t),frames.length-1)];
+ }
+ // Prefix sums are in whole capture bins, so rewind and skipped frames
+ // cost the same as a normal playback tick. Each area retains its row.
+ const areas=Array.from(new Set(visits.map(v=>v.area)),area=>{
+  const starts=new Uint32Array(frames.length+1),fixed=new Uint32Array(frames.length+1);
+  for(const [i,f] of frames.entries()){
+   const here=f.area===area;
+   starts[i+1]=starts[i]+Number(here&&f.visit!==frames[i-1]?.visit);
+   fixed[i+1]=fixed[i]+Number(here&&!!f.fixation);
+  }
+  return {area,starts,fixed};
+ });
+ function areaTotals(t){
+  // Count a visit the instant it starts. Only completed samples can
+  // contribute elapsed fixation time, including the final bin at 38 s.
+  const i=bin(t),through=Math.min(i+1,frames.length);
+  return areas.map(({area,starts,fixed})=>({area,visits:starts[through],fixationSeconds:fixed[i]/hz}));
  }
  function csv(mapped=false){
   const header=['source','scenario','sample_hz','start_s','end_s','gaze_valid','eye_state',
@@ -64,5 +82,5 @@ export function createGazeStudy(){
    mapped?'scripted':'none',mapped?f.area:'',mapped?f.visit?.id:''].join(','));
   return [header.join(','),...lines].join('\r\n')+'\r\n';
  }
- return {at,csv,events,fixations,visits,blinks,closures};
+ return {at,areaTotals,csv,events,fixations,visits,blinks,closures};
 }

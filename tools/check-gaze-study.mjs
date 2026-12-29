@@ -46,6 +46,17 @@ const freeLines=free.trim().split('\r\n').slice(1);
 assert.equal(lines.length,3800);
 assert.equal(freeLines.length,3800);
 assert.doesNotMatch(header,/pupil/i);
+// Reconstruct each running total from the mapped export. Count unique
+// visit IDs separately from the time covered by fixation samples.
+const final=[
+ {area:'Road ahead',visits:16,fixationSeconds:26.94},
+ {area:'Rearview mirror',visits:1,fixationSeconds:1.22},
+ {area:'Left mirror',visits:1,fixationSeconds:.90},
+ {area:'Right mirror',visits:1,fixationSeconds:1.01},
+ {area:'Instruments',visits:1,fixationSeconds:.91}
+];
+const totals=new Map(final.map(({area})=>[area,{ids:new Set(),fixed:0}]));
+let outside=0;
 for(const [i,line] of lines.entries()){
  const values=line.split(','),cell=name=>values[names.indexOf(name)];
  const f=at(i/100),s=sample(i/100);
@@ -57,6 +68,17 @@ for(const [i,line] of lines.entries()){
  assert.equal(cell('mapping'),'scripted');
  assert.equal(cell('area'),f.area??'');
  assert.equal(cell('visit_id'),String(f.visit?.id??''));
+ const bucket=totals.get(cell('area'));
+ if(bucket)bucket.ids.add(cell('visit_id'));
+ const live=study.areaTotals(i/100);
+ assert.deepEqual(live,Array.from(totals,([area,row])=>({
+  area,visits:row.ids.size,fixationSeconds:row.fixed/100
+ })));
+ assert.equal(live.reduce((n,row)=>n+row.visits,0),f.visitCount);
+ if(cell('fixation_id')){
+  if(bucket)bucket.fixed++;
+  else outside++;
+ }
  assert.equal(freeLines[i],[...values.slice(0,-3),'none','',''].join(','));
  assert.equal(f.valid,s.eyeState==='Open');
  if(!f.valid){
@@ -79,4 +101,18 @@ for(const [i,line] of lines.entries()){
   assert.equal(f[key+'Count'],study[key+'s'].filter(e=>e.start<=i/100).length);
  }
 }
-console.log('Simulated gaze passed · 3,800 bins, 22 fixations, 20 visits, 10 blinks and one held closure. Verified free and mapped CSV, gaps, boundaries and reverse seeks.');
+assert.equal(outside,9,'Fixation bins without an area must stay unassigned');
+assert.deepEqual(study.areaTotals(38),final);
+assert.deepEqual(study.areaTotals(39),final);
+assert.equal(study.areaTotals(37.999)[0].fixationSeconds,26.93);
+assert.deepEqual(study.areaTotals(26.15),study.areaTotals(27.93));
+assert.deepEqual(study.areaTotals(5.45)[1],{area:'Rearview mirror',visits:1,fixationSeconds:.97});
+assert.equal(study.areaTotals(4.48)[1].fixationSeconds,0);
+assert.equal(study.areaTotals(4.48)[1].visits,1);
+assert.equal(study.areaTotals(4.4799)[1].visits,0);
+assert.deepEqual(study.areaTotals(2.15),study.areaTotals(2.3099));
+assert.equal(study.areaTotals(2.31)[0].visits,2);
+assert.equal(study.areaTotals(0)[0].visits,1);
+assert.ok(study.areaTotals(0).every(row=>row.fixationSeconds===0));
+assert.deepEqual(study.areaTotals(38),final);
+console.log('Simulated gaze passed · 3,800 bins, 22 fixations, 20 visits, 10 blinks and one held closure. Verified five area totals against CSV, gaps, boundaries and reverse seeks.');

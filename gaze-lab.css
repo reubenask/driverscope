@@ -61,6 +61,32 @@
  color:white;text-shadow:0 1px 5px #142b3a;font-weight:560;opacity:var(--lid)
 }
 #gzStage .gzRecenter:hover{background:white;color:var(--teal)}
+#gzTotals{
+ width:100%;table-layout:fixed;border-spacing:0;font-size:12px;line-height:1.25;
+ font-variant-numeric:tabular-nums;color:#355063
+}
+#gzTotals :is(th,td){height:23px;padding:2px 9px;text-align:right;font-weight:510}
+#gzTotals th:first-child{text-align:left;width:33%}
+#gzTotals th:nth-child(2){width:15%}
+#gzTotals thead th{color:#536b7d;font-size:11.5px;font-weight:530}
+#gzTotals tbody th{border-radius:6px 0 0 6px}
+#gzTotals tbody td:last-child{border-radius:0 6px 6px 0}
+#gzTotals tbody i{
+ display:inline-block;vertical-align:middle;border-radius:50%;width:6px;height:6px;
+ margin:0 8px 2px 0;background:#c9d7de
+}
+#gzTotals td b{display:inline-block;width:56px;font-weight:540}
+#gzTotals td span{
+ display:inline-block;width:calc(100% - 65px);margin:0 9px 3px 0;
+ height:4px;background:#e6edf1;border-radius:4px;overflow:hidden
+}
+#gzTotals td span:before{
+ content:"";display:block;width:100%;height:100%;background:#79a6a4;
+ transform-origin:left;transform:scaleX(var(--share,0))
+}
+#gzTotals [aria-current]{background:#edf8f6;color:#086c62}
+#gzTotals [aria-current] th{font-weight:650}
+#gzTotals [aria-current] i,#gzTotals [aria-current] span:before{background:#18877d}
 #gzMetrics{
  display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-items:stretch;
  border-bottom:1px solid #e6edf0;padding:5px 0 15px
@@ -98,6 +124,7 @@
 .gzExpanded #gzLab{padding:7px}
 .gzExpanded #gzWorkspace{min-height:180px;padding:7px;gap:6px}
 .gzExpanded #gzStage{min-height:100px}
+.gzExpanded #gzTotals{display:none}
 @media(min-height:551px) and (max-width:980px){
  #gzEvents{display:grid;grid-template-columns:repeat(4,1fr)}
  #gzMetrics>div{padding-inline:7px;gap:6px}
@@ -192,4 +219,83 @@
  #experiments.analysing .exSim{display:block}
  .gzExpanded #gzTools:before{content:'Simulated gaze';color:#536b7d;font-size:11px;margin-right:6px}
  #gzStage .gzBadge{height:23px}
+}
+
+/* Preserve both camera surfaces. On short screens the area table sits
+   beside them so the scrubber stays within reach during playback. */
+#experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
+ display:grid;grid-template-columns: minmax(0,43fr) minmax(0,57fr);
+ grid-template-rows:minmax(126px,1fr) auto auto auto auto;
+ grid-template-areas:"views views" "current totals" "transport transport" "events events" "notes notes"
+}
+#gzStage{grid-area:views}
+#gzWorkspace:has(#gzTotals:not([hidden])) #gzStage{min-height:0}
+#gzMetrics{grid-area:current}
+#gzTotals{grid-area:totals}
+#gzTransport{grid-area:transport}
+#gzEvents{grid-area:events}
+#gzNotes{grid-area:notes}
+@media(min-height:651px) and (min-width:701px){
+ #gzWorkspace:has(#gzTotals:not([hidden])) #gzMetrics{
+  grid-template-columns:1fr 1fr;gap:12px 0;align-items:center;
+  padding:0;border-bottom:0;border-right:1px solid var(--line)
+ }
+ #gzWorkspace:has(#gzTotals:not([hidden])) #gzMetrics>div:nth-child(3){border:0}
+ #gzWorkspace:has(#gzTotals:not([hidden])) #gzTransport{
+  border-top:1px solid var(--line);padding-top:8px
+ }
+}
+@media(max-width:980px){
+ #gzTotals :is(th,td){padding-inline:6px;font-size:11.5px}
+ #gzTotals th:first-child{width:37%}
+ #gzTotals th:nth-child(2){width:16%}
+}
+@media(max-height:700px),(max-width:980px){
+ #gzTotals :is(th,td){height:20px;padding-block:1px}
+}
+@media(max-width:700px) and (min-height:551px),(max-width:510px) and (max-height:550px){
+ #experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(115px,1fr) auto auto auto auto auto;
+  grid-template-areas:"views" "current" "totals" "transport" "events" "notes"
+ }
+ #gzMetrics{padding-block:0 6px}
+ #gzTotals th:first-child{width:40%}
+ #gzTotals td b{width:49px}
+ #gzTotals td span{width:calc(100% - 56px);margin-right:7px}
+}
+@media(min-width:511px) and (max-height:550px),(min-width:701px) and (max-height:650px){
+ #experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
+  grid-template-columns:minmax(0,1fr) clamp(215px,32vw,315px);
+  grid-template-rows:minmax(114px,1fr) auto auto auto auto;
+  grid-template-areas:"views totals" "transport transport" "current current" "events events" "notes notes"
+ }
+ #gzTotals{align-self:center}
+ #gzTotals :is(th,td){height:clamp(18px,5.5vh,24px);font-size:11px;padding:1px 3px}
+ #gzTotals th:first-child{width:46%}
+ #gzTotals th:nth-child(2){width:17%}
+ #gzTotals tbody i{margin-right:4px;width:5px;height:5px}
+ #gzTotals td span{display:none}
+ #gzMetrics{grid-template-columns:repeat(4,1fr)}
+}
+@media(min-height:551px) and (min-width:701px) and (max-height:650px){
+ #gzLab #gzWorkspace:has(#gzTotals:not([hidden])){min-height:368px;gap:6px;padding:8px}
+ #gzWorkspace:has(#gzTotals:not([hidden])) #gzMetrics{padding-block:0 6px}
+ #gzTotals :is(th,td){height:21px;font-size:11.5px}
+}
+@media(max-width:700px) and (min-height:551px) and (max-height:745px){
+ #gzLab #gzWorkspace:has(#gzTotals:not([hidden])){gap:4px}
+ #gzMetrics small{display:none}
+ #gzMetrics{gap:4px}
+ #gzTotals :is(th,td){height:18px;font-size:11px}
+}
+@media(max-width:700px) and (max-height:660px){
+ #experiments:not(.gzExpanded) #gzLab #gzWorkspace:has(#gzTotals:not([hidden])){
+  height:auto;min-height:100%
+ }
+}
+@media(min-width:511px) and (max-height:550px){
+ #experiments:not(.gzExpanded) #gzWorkspace:has(#gzTotals:not([hidden])){
+  grid-template-rows:minmax(114px,1fr) auto auto;
+  grid-template-areas:"views totals" "transport transport" "current current"
+ }
 }

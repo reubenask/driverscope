@@ -10,7 +10,20 @@ const defaults={point:true,ray:true,ring:true,trail:true,mapped:true,strength:50
 const lines={point:'Gaze point',ray:'Observer ray',ring:'Fixation ring',trail:'Recent path'};
 const chips=['road','closed','mirror','left','right','tune','eye','brake'];
 const fmt=t=>t.toFixed(2)+' s';
+const areaLabel=label=>label==='Instruments'?'Dashboard':label;
 const elapsed=(event,t)=>event?fmt(Math.max(0,t-event.start)):'—';
+
+function areaTable(study){
+ const rows=study.areaTotals(0).map(({area})=>`
+  <tr data-area="${area}">
+   <th scope="row"><i aria-hidden="true"></i>${areaLabel(area)}</th>
+   <td></td><td><span aria-hidden="true"></span><b></b></td>
+  </tr>`);
+ return `<table id="gzTotals" aria-label="Simulated gaze totals by area up to the playhead">
+  <thead><tr><th scope="col">Area</th><th scope="col">Visits</th><th scope="col">Total fixation</th></tr></thead>
+  <tbody>${rows.join('')}</tbody>
+ </table>`;
+}
 
 function markup(study){
  const metric=(symbol,label,id)=>'<div>'+icon(symbol)+'<div><span>'+label+'</span><strong id="gz'+id+'"></strong><small id="gz'+id+'Note"></small></div></div>';
@@ -35,6 +48,7 @@ function markup(study){
     ${metric('time','Current visit','Visit')}
     ${metric('closed','Blinks','Blink')}
    </div>
+   ${areaTable(study)}
    <div id="gzTransport">
     ${button('gzPlay','play','Play gaze replay')}
     <output id="gzTime" for="gzScrub"></output>
@@ -47,7 +61,7 @@ function markup(study){
     <button id="gzRate" title="Change playback speed" aria-label="Change gaze playback speed">1×</button>
    </div>
    <div id="gzEvents" role="group" aria-label="Jump to a scripted moment">
-    ${study.events.map(({label,time},i)=>'<button data-gz-time="'+time+'" title="'+label+' · '+fmt(time)+'">'+icon(chips[i])+label+'</button>').join('')}
+    ${study.events.map(({label,time},i)=>'<button data-gz-time="'+time+'" title="'+areaLabel(label)+' · '+fmt(time)+'">'+icon(chips[i])+areaLabel(label)+'</button>').join('')}
    </div>
    <div id="gzNotes"><b>Simulated gaze</b><span>Drag either view to rotate. The trace shows horizontal gaze direction.</span>
     <button id="gzInfo" aria-controls="gzMethod" aria-expanded="false">${icon('help')}How it works</button></div>
@@ -57,6 +71,7 @@ function markup(study){
     <p>The trace samples direction at 100 Hz from a fixed reference eye. Up means left and down means right. Gaps mark blinks and the longer eye closure. The fading path covers the last 0.62 seconds.</p>
     <p>For this illustration, the amber ring marks a fixation when the target moves at 10°/s or less for at least 100 ms. Its arc shows progress through the fixation.</p>
     <p>Scripted areas are on by default. Select <b>Areas on</b> to switch to free gaze. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
+    <p><b>Visits</b> counts entries up to the playhead, including the current one. <b>Total fixation</b> adds only the seconds spent fixating within each area. A fixation can begin before the gaze settles in an area. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
     <p>All values are simulated. No eye tracker is connected. Pupil diameter is unavailable. Gaze alone cannot tell us whether a driver understood a warning.</p>
    </div>
   </div>`;
@@ -95,6 +110,25 @@ export function createGazeView(stage){
  const root=$('experiments'),menu=$('gzMenu'),info=$('gzMethod'),scrub=$('gzScrub');
  const jumps=[...$('gzEvents').querySelectorAll('button')];
  const rows=[...menu.querySelectorAll('input[type=checkbox]')];
+ const totals=$('gzTotals');
+ const areaRows=Array.from(totals.tBodies[0].rows,row=>({
+  row,visits:row.cells[1],time:row.cells[2].querySelector('b'),bar:row.cells[2].querySelector('span')
+ }));
+ function updateTotals(instant,current){
+  if(totals.hidden)return;
+  const areas=study.areaTotals(instant);
+  const total=areas.reduce((sum,a)=>sum+a.fixationSeconds,0);
+  areas.forEach(({area,visits,fixationSeconds},i)=>{
+   const cells=areaRows[i],count=String(visits),time=fmt(fixationSeconds);
+   if(cells.row.hasAttribute('aria-current')!==(area===current)){
+    if(area===current)cells.row.setAttribute('aria-current','true');
+    else cells.row.removeAttribute('aria-current');
+   }
+   if(cells.visits.textContent!==count)cells.visits.textContent=count;
+   if(cells.time.textContent!==time)cells.time.textContent=time;
+   cells.bar.style.setProperty('--share',total?fixationSeconds/total:0);
+  });
+ }
  let t=0,previous=0,playing=false,rate=1,dirty=true;
  const invalidate=()=>dirty=true;
  const scene=createGazeScene(stage,study,invalidate);
@@ -126,6 +160,7 @@ export function createGazeView(stage){
   }
  }
  function updateOptions(){
+  totals.hidden=!options.mapped;
   $('gzMap').setAttribute('aria-pressed',options.mapped);
   $('gzMap').querySelector('span').textContent=options.mapped?'Areas on':'Show areas';
   for(const row of rows)row.checked=options[row.dataset.gz];
@@ -180,12 +215,13 @@ export function createGazeView(stage){
   const vertical=pitch?Math.abs(pitch)+'° '+(pitch>0?'up':'down'):'0° vertical';
   const pitchFirst=Math.abs(pitch)>Math.abs(angle);
   const gaze=closure?'Eyes closed':blink?'Blinking':options.mapped?frame.area||'Between areas':pitchFirst?vertical:horizontal;
-  set('gzGaze',gaze);
+  set('gzGaze',areaLabel(gaze));
   set('gzGazeNote',!frame.valid?'Gaze unavailable':options.mapped?'Scripted target':pitchFirst?horizontal:vertical);
   set('gzFix',elapsed(fixation,instant));
-  set('gzFixNote',frame.fixationCount+' so far');
+  set('gzFixNote',frame.fixationCount+' in replay');
   set('gzVisit',options.mapped?elapsed(visit,instant):'Free gaze');
-  set('gzVisitNote',options.mapped?frame.visitCount+' so far':'Enable scripted areas');
+  set('gzVisitNote',options.mapped?frame.visitCount+' in replay':'Enable scripted areas');
+  updateTotals(instant,frame.area);
   set('gzBlink',String(frame.blinkCount));
   set('gzBlinkNote',closure?'Long closure · '+elapsed(closure,instant):blink?'Blink · '+elapsed(blink,instant):'Eyes open');
   set('gzTime',fmt(instant));

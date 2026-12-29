@@ -22,6 +22,11 @@ async function check(phone){
  const activate=async s=>{if(phone)await el(s).tap();else await el(s).click();await paint()};
  const shot=name=>page.screenshot({path:dir+page.viewportSize().width+'-'+name+'.png',scale:'css'});
  const clock=()=>el('#gzStage').evaluate(e=>Number(e.dataset.time));
+ const totals=()=>el('#gzTotals tbody tr').evaluateAll(rows=>rows.map(row=>[
+  row.cells[0].textContent,+row.cells[1].textContent,row.cells[2].innerText.trim()
+ ]));
+ const zero=[['Road ahead',1,'0.00 s'],['Rearview mirror',0,'0.00 s'],['Left mirror',0,'0.00 s'],
+  ['Right mirror',0,'0.00 s'],['Dashboard',0,'0.00 s']];
  const advancing=t=>page.waitForFunction(t=>Number(document.getElementById('gzStage').dataset.time)>t+.05,t);
  async function seek(t){
   await el('#gzScrub').fill(String(t));await paint();
@@ -40,6 +45,12 @@ async function check(phone){
     !e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
   }),[...panes,'gzScrub','gzPlay','exClose']);
   assert.deepEqual(blocked,[],'Clipped or covered controls at '+width+'×'+height+': '+blocked.join(', '));
+  const overlaps=await page.evaluate(()=>{
+   const boxes=['gzStage','gzTotals','gzMetrics','gzTransport'].map(id=>document.getElementById(id).getBoundingClientRect());
+   return boxes.some((r,i)=>r.width<=0||r.height<=0||r.right>innerWidth+1||r.bottom>innerHeight+1||
+    boxes.slice(i+1).some(b=>Math.min(r.right,b.right)>Math.max(r.left,b.left)+1&&Math.min(r.bottom,b.bottom)>Math.max(r.top,b.top)+1));
+  });
+  assert.ok(!overlaps,'Overlapping or clipped gaze data at '+width+'×'+height);
   assert.ok(await el('#experiments').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Modal has horizontal overflow');
  }
  // Sample the two WebGL viewports directly. Moving an HTML gaze marker
@@ -93,12 +104,14 @@ async function check(phone){
   assert.deepEqual(await el('#gzScrub').evaluate(e=>[+e.min,+e.max,+e.step]),[0,38,.01]);
   if(phone)assert.equal(await clock(),5.45,'Deep link did not preserve the glance time');
   const areasOn=async()=>{
+   assert.ok(await el('#gzTotals').isVisible());
    assert.equal(await el('#gzMap').getAttribute('aria-pressed'),'true');
    assert.equal(await el('#gzMap span').textContent(),'Areas on');
    for(const id of ['#gzVisit','#gzFix'])assert.match(await el(id).innerText(),/^\d+\.\d{2} s$/);
   };
   await areasOn();
   assert.equal(await el('#gzGaze').innerText(),phone?'Rearview mirror':'Road ahead');
+  if(!phone)assert.deepEqual(await totals(),zero);
   await layout();await shot('entry');
   await seek(3.9);
   const road=await frames();await shot('road');
@@ -121,14 +134,19 @@ async function check(phone){
   assert.equal(await clock(),3.9);
   assert.deepEqual(await marks(),[true,true]);
   await seek(17.55);
-  assert.equal(await el('#gzGaze').innerText(),'Instruments');
+  assert.equal(await el('#gzGaze').innerText(),'Dashboard');
   const fixation=await el('#gzFix').innerText();
   await activate('#gzMap');
   assert.equal(await el('#gzVisit').innerText(),'Free gaze');
+  assert.ok(await el('#gzTotals').isHidden());
   assert.equal(await el('#gzFix').innerText(),fixation);
   assert.match(await el('#gzGaze').innerText(),/down/);
+  await activate('#gzMap');
+  assert.equal(await clock(),17.55);
+  assert.deepEqual((await totals())[4],['Dashboard',1,'0.66 s']);
   await seek(4.21);
   assert.equal(await el('#gzFix').innerText(),'—');
+  assert.equal(await el('#gzTotals [aria-current]').count(),0);
   await shot('transition');
   await seek(5.45);
   const mirror=await frames();
@@ -142,8 +160,11 @@ async function check(phone){
   const change=delta(head(road[1]),head(mirror[1]));
   console.log('Observer head change',change.toFixed(2));
   assert.ok(change>3,'Observer head failed to follow the scripted mirror check');
-  await activate('#gzMap');
-  assert.equal(await clock(),5.45,'Changing the mapping moved the playhead');
+  const mirrorTotals=await totals();
+  assert.deepEqual(mirrorTotals[1],['Rearview mirror',1,'0.97 s']);
+  assert.equal(mirrorTotals[0][1],2);
+  assert.deepEqual(mirrorTotals.slice(2),zero.slice(2));
+  assert.equal(await el('#gzTotals [aria-current=true] th').innerText(),'Rearview mirror');
   await areasOn();
   await shot('rearview');
   if(!phone){
@@ -163,7 +184,12 @@ async function check(phone){
   await seek(26.84);await shot('closed');
   assert.deepEqual(await marks(),[false,false]);
   assert.match(await el('#experiments').innerText(),/closed|closure|unavailable/i);
-  await seek(38);await seek(0);
+  await seek(38);
+  assert.deepEqual(await totals(),[['Road ahead',16,'26.94 s'],['Rearview mirror',1,'1.22 s'],
+   ['Left mirror',1,'0.90 s'],['Right mirror',1,'1.01 s'],['Dashboard',1,'0.91 s']]);
+  await shot('totals');
+  await seek(5.45);assert.deepEqual(await totals(),mirrorTotals);
+  await seek(0);assert.deepEqual(await totals(),zero);
   if(phone){
    await activate('#gzPlay');await advancing(0);
    await page.setViewportSize({width:844,height:390});await paint();await layout();
@@ -177,6 +203,7 @@ async function check(phone){
    assert.equal(await clock(),0,'Drag changed paused time');
   }
   await activate('#gzPlay');await advancing(0);
+  assert.notDeepEqual(await totals(),zero);
   await activate('#gzExpand');
   const enlarged=await clock();await advancing(enlarged);
   await activate('#gzExpand');
@@ -188,8 +215,17 @@ async function check(phone){
   await activate('#gzMap');
   await activate('#exReset');
   assert.equal(await clock(),0);
+  assert.deepEqual(await totals(),zero);
   await areasOn();
   assert.equal(await el('#gzRate').textContent(),'1×');
+  if(phone){
+   await seek(18.9);
+   const saved=await totals();
+   for(const [width,height] of [[320,568],[375,667],[568,320],[720,560],[1024,600],[844,390]]){
+    await page.setViewportSize({width,height});await paint();await layout();
+    assert.deepEqual(await totals(),saved,'Layout changed area totals');
+   }
+  }
   await activate('#gzMap');
   await activate('#exSightMode');
   await el('#exStage #webgl').waitFor();
