@@ -15,8 +15,9 @@ export function createDrafts(ctx,{hasStudy,restore}){
     !checked?'Checking this browser…':stamp?(linked?'Auto-save off · Draft kept':'Auto-save off · Draft available'):'Auto-save off'
   const badge=document.querySelector('#draftStatus')
   if(badge){
-   badge.hidden=!enabled&&!error
-   badge.textContent=status
+   badge.hidden=!enabled&&!error&&!hasStudy()
+   badge.textContent=!checked&&!error?'Auto-save off':status
+   badge.classList.toggle('draft-off',!enabled&&!error)
    badge.classList.toggle('draft-error',!!error)
   }
   if(!panel?.isConnected)return
@@ -57,7 +58,7 @@ export function createDrafts(ctx,{hasStudy,restore}){
     if(origin?.isConnected&&restore(study)){
      linked=true
      q('summary').focus({preventScroll:true})
-     ctx.notice('Draft restored. Auto-save is off. Reattach any videos in Import.')
+     ctx.notice('Draft restored. Resume auto-save to keep changes. Reattach any videos in Import.')
     }
    }else if(action==='write')linked=true
    else if(action==='remove'){
@@ -83,7 +84,7 @@ export function createDrafts(ctx,{hasStudy,restore}){
   panel=document.createElement('details')
   panel.className='panel draft-panel'
   panel.id='recovery'
-  panel.innerHTML='<summary>Browser recovery <span id="draftLabel" role="status"></span></summary>'+
+  panel.innerHTML='<summary>Auto-save &amp; recovery <span id="draftLabel" role="status"></span></summary>'+
     '<p role="alert" id="draftError" hidden></p><p id="draftSaved" hidden></p>'+
     '<p class="hint" id="draftPrivacy">This browser keeps one draft, including sensitive raw measurements, notes and filenames. People using this profile and other pages on the same origin (protocol, host and port) can read it. Avoid shared devices.</p>'+
     '<p class="hint">Only confirmed changes are saved. No uploads, videos or camera permissions. Reattach videos in Import. Auto-save starts off for each new, opened or restored study. Keep a Study JSON copy in case browser data is cleared.</p>'+
@@ -109,7 +110,7 @@ export function createDrafts(ctx,{hasStudy,restore}){
   const button=document.createElement('button')
   button.id='draftStatus'
   button.setAttribute('aria-live','polite')
-  button.title='Manage browser recovery on the Study page'
+  button.title='Manage auto-save and recovery on the Study page'
   button.onclick=()=>{
    ctx.go('study')
    if(panel?.isConnected){panel.open=true;q('summary').focus()}

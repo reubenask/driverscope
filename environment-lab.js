@@ -170,7 +170,7 @@ function layout(rigs){
  </section>
  </div>
  </div>
- <div class="labNote">RGB illustration only. Clear points count geometric sightlines. Only the visor adds an obstruction. Other labs keep their original lighting. No detection rates or infrared performance are estimated.</div>
+ <div class="labNote">RGB illustration only. Clear points count geometric sightlines. Only the visor adds an obstruction. Other tools keep their original lighting. No detection rates or infrared performance are estimated.</div>
  <details class="enDriveGuide labCard" hidden><summary>Continuous drive method</summary>
  <p>Scheduled weather lasts 45 seconds with a four-second fade at each end. Surprise uses a repeatable sequence. Steady holds your selected weather throughout. Lighting and cabin settings apply to the whole drive.</p>
  <p>The modeled driver responds to rain, snow, fog or wind using a preset speed reduction. In rain, the driver eases off the accelerator after 1.1 seconds and reaches a 10 km/h reduction over the next 10.4 seconds. Speed recovers gradually after the rain ends. Steering corrections and glance durations also change. The brake stays released. Weather only keeps the dry driving pattern.</p>

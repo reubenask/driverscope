@@ -42,7 +42,7 @@ Select the **clock** next to Play to open **Run history**. Choose a timestamp, r
 - Warning checks use a 60 Hz simulation clock plus exact input instants. A response made on a braking frame can return steering. The existing intervention retains brake authority. With overlapping lapses, the urgent cue may differ from the earliest deadline that triggers braking.
 - **Interaction & HMI → Who is in control** runs a separate matched exercise. **Fixed mode CSV** applies one mode to all 380 samples. **This run CSV** includes switches after Play, from zero to the latest reviewed instant, plus changes between 10 Hz samples. Before Play, choosing a mode sets the initial condition. Each exercise specifies its own rule for the stop.
 
-## Experimental
+## Seating, visibility and signal tools
 
 Open **Tools → Seating & posture** or press **E**. Driver visibility and Gaze analysis also have direct entries in **Cameras & visibility**. The main viewer pauses while the experiments use their own copy of the final eight seconds of the stop. Close with **Esc** or the × to return to the original view and playback position.
 

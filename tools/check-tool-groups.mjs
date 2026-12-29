@@ -27,17 +27,23 @@ try{
   await el('body[data-ready=yes]').waitFor({timeout:90000});
  }
  await go('?time=5.45');
+ assert.equal(await el('#openLabs:visible,#experimental:visible').count(),0);
  assert.equal(await el('#toolsResearch .toolGroup').count(),5);
  assert.equal(await el('#toolsResearch [role=group] button').count(),15);
  assert.equal(await el('#toolsMenu #experimental').isVisible(),false);
  for(const [group,tools] of Object.entries(routes)){
   for(const [name,target] of Object.entries(tools)){
    await click('#toolsButton');
+   assert.doesNotMatch(await el('#toolsMenu').innerText(),/\b(Labs|Experimental|Twin signals|Placement sketch)\b/i);
    assert.equal(await el('#toolsMenu .toolGroup[aria-expanded=true]').count(),0);
    await click('#group-'+group);
+   assert.doesNotMatch(await el('#toolsMenu').innerText(),/\b(Labs|Experimental|Twin signals|Placement sketch)\b/i);
    assert.equal(await el('#toolsMenu .toolGroup[aria-expanded=true]').count(),1);
    await click(selector(name));await el(target).waitFor();
    assert.ok(await el('#toolsMenu').isHidden());
+   for(const header of await el('#experiments[open] .exTop:visible,#labStudio[open] .labBar:visible').all()){
+    assert.doesNotMatch(await header.innerText(),/\b(Labs|Experimental)\b/i);
+   }
    if(name==='gaze')assert.equal(await el('#gzMap').getAttribute('aria-pressed'),'true');
    if(['posture','fit','driver','period','visibility'].includes(name)){
     assert.equal(await el('#experiments .exTabs button:visible').count(),5);
@@ -92,6 +98,7 @@ try{
   assert.equal(await el(clock).inputValue(),expected);
   await click('#simple-'+study);
   await el('#experiments[open][data-page='+legacy+']').waitFor();
+  assert.equal(await el('[data-expage='+legacy+']').innerText(),legacy==='cameras'?'Placement sketch':'Twin signals');
   assert.equal(await el('#exScrub').inputValue(),'32.5');
   await click('#exClose');
   console.log('PASS old route, clock and original diagram',legacy);

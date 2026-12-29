@@ -52,11 +52,17 @@ try{
  assert.equal(await el('gzTime').innerText(),'5.45 s');
  await check('0.98 s','0.97 s','0.97 s',true);
  assert.equal(await el('gzWithinNote').innerText(),'0.01 s outside visit');
+ const timingNote='A fixation can begin just before the visit is counted.';
+ assert.equal(await el('gzTip').innerText(),timingNote);
+ await el('gzInfo').click();
+ assert.ok((await el('gzMethod').innerText()).includes(timingNote));
+ await el('gzInfo').click();
  await el('gzByArea').click();await paint();
  await layout('rearview');
  await el('gzMap').click();await paint();
  await check('0.98 s','—','Free gaze',true);
  assert.equal(await el('gzWithinNote').innerText(),'Areas off');
+ assert.notEqual(await el('gzTip').innerText(),timingNote);
  await layout('free');
  await el('gzMap').click();await paint();
  // Half-open bins. An existing event can have zero elapsed time at onset.

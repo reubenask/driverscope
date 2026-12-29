@@ -2,6 +2,8 @@
 
 Workbench reads user-selected files in memory. Use synthetic data for demonstrations. Before opening an authorized study, remove direct identifiers from filenames, labels, cell values and annotations. Treat exported workbooks and JSON as sensitive. Both can include the complete raw tables, including unchecked fields.
 
+On a private device, **Study → Auto-save & recovery → Enable auto-save** keeps one draft of confirmed study changes in IndexedDB. This can include raw data, filenames and annotations. Other users of the same browser profile and other pages on the same origin can access it. Linked videos and unfinished form entries are excluded. After a reload, choose **Restore draft** or **Delete draft**. Use **Resume auto-save** to keep saving after restoration. Turning off auto-save keeps the previous draft. Export a file for a portable backup. The draft has no version history.
+
 ## Import and restore
 
 1. Keep the original file offline. Use one rectangular table per clock, sample rate and source type. Give the clock its own column and label every field. Choose the sheet and header row. The importer keeps mapped and unmapped fields in source order below that row.
@@ -80,7 +82,7 @@ Map capture time in milliseconds and the frame channel as a frame index. Map yaw
 
 Run `node --test tools/check-wet-io.mjs` for pure file checks. Run `node tools/check-wet-io.mjs --browser` for the additional offline Chromium round trip. The browser test checks raw study equality and literal formula-like strings without network requests. Workbook ZIP timestamps can differ between exports. Compare the restored study, not binary ZIP bytes. This check covers generated files only.
 
-The local bundle uses ExcelJS 4.4.0 and Papa Parse 5.5.3. The build includes their license texts. No data service is required.
+The local bundle uses ExcelJS 4.4.0 and Papa Parse 5.7.2. The build includes their license texts. No data service is required.
 
 ### Run identity and validity
 

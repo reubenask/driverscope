@@ -4,6 +4,7 @@
 .draft-panel[open]{padding-bottom:18px}
 #draftSaved{color:var(--ink);font-weight:550}
 #draftStatus{color:var(--teal);font-size:12px;background:#eef8f7;border-color:#cfe4e5;line-height:1.35}
+#draftStatus.draft-off{color:var(--muted);background:transparent;border-color:var(--line)}
 #draftStatus:hover{background:#e2f4f1}
 #draftDelete,#draftError,.draft-error #draftLabel,#draftStatus.draft-error{color:#924331}
 #draftStatus.draft-error{background:#fff2e3;border-color:#ecd2bd}

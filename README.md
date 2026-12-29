@@ -2,9 +2,11 @@
 
 [Open Illustration](https://reubenask.github.io/driverscope/) · [Open Analytical Workbench](https://reubenask.github.io/driverscope/workbench.html)
 
-**Illustration** shows a simulated drive. Press Play, drag to orbit and choose a body part under Inspect. Open Driver signals for the live readouts. The vehicle, driver and warning examples demonstrate how the system works. They do not measure a person or establish regulatory compliance.
+**Illustration** replays a simulated drive. Press Play, drag to orbit and choose a body part under Inspect. Open Driver signals for live readouts. The examples cannot establish real driver behaviour or regulatory compliance.
 
-**Analytical Workbench** lets you import authorized data, map channels, synchronize clocks, review evidence and export a study. Choose **Explore sample** to try it with fictional data. To keep one recovery draft on a private device, enable auto-save under **Study → Browser recovery**. It starts off. A draft can contain raw measurements, filenames and notes. Other pages on the same origin can access it. Save a study file for a portable backup and reattach videos separately.
+**Analytical Workbench** aligns authorized data for review, comparison and export. Choose **Explore sample** to try a fictional study.
+
+On a private device, **Study → Auto-save & recovery** can keep one local draft. Saving starts off. Drafts may include raw data, filenames and notes. [Review storage and privacy](workbench/IO.md) before enabling it. Export a file for a portable backup and reattach videos separately.
 
 ## Tools
 
@@ -18,9 +20,9 @@ Open **Tools** in Illustration and expand one topic at a time.
 | Signals & replay | Compare signal timing or replay synchronized controls from a drive CSV. |
 | Scenarios | Change weather and lighting or generate a reproducible synthetic drive. |
 
-Run review and export, 4K presentation, Vehicle and Help are available directly in Tools. Press **E** for Posture, **C** for Camera coverage and **P** for presentation. Use the arrow keys to navigate Tools and **Esc** to return.
+Find **Review run & export**, **4K presentation**, **Vehicle** and **Help** below the five topics. Press **E** for Posture, **C** for Camera coverage and **P** for presentation. Use the arrow keys to navigate Tools and **Esc** to return.
 
-Older camera and signal links open **Compare cameras** and **Signal timing**. Choose **Placement sketch** or **Twin signals** inside those tools for the original demonstrations.
+The original **Placement sketch** is inside **Compare cameras**. Find **Twin signals** inside **Signal timing**. Old links still work.
 
 ## Run locally
 

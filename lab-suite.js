@@ -13,7 +13,7 @@ const labs={
  warnings:['Warnings',mountWarnings],
  sync:['Signal timing',mountSync],
  comprehension:['Comprehension',mountComprehension],
- environment:['Environment & scenario',mountEnvironment],
+ environment:['Environment & weather',mountEnvironment],
  synthetic:['Synthetic drivers',mountSynthetic],
 };
 export function download(name,text){
@@ -24,17 +24,17 @@ export function download(name,text){
 }
 export function createLabs(context){
  const entry=document.createElement('button');
- entry.id='openLabs';entry.title='Open labs';entry.setAttribute('aria-label',entry.title);
+ entry.id='openLabs';entry.title='Open simulation tools';entry.setAttribute('aria-label',entry.title);
  entry.setAttribute('aria-haspopup','dialog');
  const brand='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>';
- const label=brand+'<span>Labs</span>';
+ const label=brand+'<span>Tools</span>';
  entry.innerHTML=label;
  document.getElementById('experimental').before(entry);
  const dialog=document.createElement('dialog');
- dialog.id='labStudio';dialog.setAttribute('aria-label','DriverScope labs');
- dialog.innerHTML=`<div class="labBar"><strong>${brand}Labs <small>v5</small></strong>
+ dialog.id='labStudio';dialog.setAttribute('aria-label','Simulation tools');
+ dialog.innerHTML=`<div class="labBar"><strong>${brand}Tools</strong>
  <div class="labTabs">${Object.entries(labs).map(([id,[title]])=>`<button data-lab="${id}">${title}</button>`).join('')}</div>
- <button id="labClose" aria-label="Close labs" autofocus>${icon('close')}</button></div><div id="labBody"></div>`;
+ <button id="labClose" aria-label="Close simulation tools" autofocus>${icon('close')}</button></div><div id="labBody"></div>`;
  document.body.append(dialog);
  const host=dialog.querySelector('#labBody'),tabs=dialog.querySelectorAll('[data-lab]');
  let current=null,selected='cameras',pending=null,fromDrive=false;
@@ -49,9 +49,9 @@ export function createLabs(context){
   dialog.close();
   const restore=context.edit(config,time);
   pending=sensors=>{accept(sensors);restore()};
-  entry.title='Apply camera changes and return to labs';
+  entry.title='Apply camera changes and return to Compare cameras';
   entry.setAttribute('aria-label',entry.title);
-  entry.innerHTML=brand+'<span>Apply to lab</span>';entry.classList.add('applying');
+  entry.innerHTML=brand+'<span>Apply changes</span>';entry.classList.add('applying');
  }
  function open(id=selected,params=new URLSearchParams()){
   if(!Object.hasOwn(labs,id))id='cameras';
@@ -61,7 +61,7 @@ export function createLabs(context){
   }
   if(pending){
    pending(context.getSensors());pending=null;
-   entry.title='Open labs';entry.setAttribute('aria-label',entry.title);
+   entry.title='Open simulation tools';entry.setAttribute('aria-label',entry.title);
    entry.innerHTML=label;entry.classList.remove('applying');
   }
   current?.close?.();current=null;

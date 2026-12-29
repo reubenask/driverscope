@@ -1,12 +1,14 @@
 # DriverScope · Analytical Workbench
 
-**Local review only** · branch `review/quality-screening` · tested code `4e0e30523e1e10c9d6fb25253a230539de0e1370` · public Illustration baseline `b37ec40de4c4542bd9b11a0209ff255358796929`. The candidate has no Git remote. Later evidence-only commits can be checked against the tested code with `git diff 4e0e3052 HEAD`. The local preview binds to this computer.
+[Open Workbench](https://reubenask.github.io/driverscope/workbench.html) · [File formats and browser recovery](workbench/IO.md) · [Tools guide](workbench/AUDIT.md)
+
+Start with **Study → Explore sample**. **Auto-save & recovery** is off by default. Keep a portable study file when changing browsers or devices. The local examples below use the [review server](README.md#run-locally).
 
 [Illustration](http://127.0.0.1:5199/) · [New study](http://127.0.0.1:5199/workbench.html) · [Experimental Design Planner](http://127.0.0.1:5199/workbench.html?step=plan&explore=1) · [Replay](http://127.0.0.1:5199/workbench.html?example=1) · [Analyze](http://127.0.0.1:5199/workbench.html?example=1&step=analyze) · [Tool audit](workbench/AUDIT.md) · [Named results](workbench/ASSERTIONS.md)
 
 ## Numeric quality review
 
-This private candidate starts at `97b1161e06813681cf10b3df465f5fb5ab17d300`. Open the [synthetic Web preview](http://127.0.0.1:5199/workbench.html?example=quality&step=analyze). See [Quality screening](workbench/QUALITY.md) for the exact rule, fixture, original units, event timings and independent test scope.
+The numeric quality review started at `97b1161e06813681cf10b3df465f5fb5ab17d300`. Open the [synthetic Web preview](http://127.0.0.1:5199/workbench.html?example=quality&step=analyze). See [Quality screening](workbench/QUALITY.md) for the exact rule, fixture, original units, event timings and independent test scope.
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
@@ -21,7 +23,7 @@ This private candidate starts at `97b1161e06813681cf10b3df465f5fb5ab17d300`. Ope
 
 ## Previous review features
 
-The preceding evidence review began at `d3070573f125603f9ccbc2137429a4c348287ae4`. Illustration and the published site remain untouched. Each link opens a separate fictional example. Save the working study before reloading.
+The preceding evidence review began at `d3070573f125603f9ccbc2137429a4c348287ae4`. Each link opens a separate fictional example. Save the working study before reloading.
 
 | Task | What to verify |
 | --- | --- |
@@ -40,7 +42,7 @@ The independent review found four issues. The corrected logic excludes both-arm 
 3. On Study, use **Explore sample**. Play the 24-second fictional recording. Select the eye data gap at 7.5 s. The gaze direction disappears until 8 s. Rotate the available body points. Compare with [vehicle only](http://127.0.0.1:5199/workbench.html?example=vehicle) and [body and gaze](http://127.0.0.1:5199/workbench.html?example=body). Select the image source for the latter. An absent modality stays unavailable.
 4. To import the [fictional workbook](examples/workbench/fictional.xlsx), start a new study. Add Controls as vehicle telemetry in seconds at 60 Hz. Add Eyes from the same workbook as eye tracking in milliseconds at 30 Hz. Map validity flags and choose SIMULATED. Set the first controls sample to study time zero. In Synchronize use 0.25 source seconds at study zero for Eyes. The missing half second is intentional. Check the original times and try undoing alignment. Use separate studies for separate timed participants and runs.
 5. Inspect a point or interval in Review and open **Explore episodes** to define a request, a mode change or another eligible observation. Review candidate times and primary rows before marking any event verified. Compare the planned and logged axes independently. In Analyze inspect coverage and the chart, select a group or event, and try **Sensor agreement** or **Analysis sensitivity**.
-6. In Protocols, freeze a local planned or exploratory analysis and record deviations separately. The optional paired dry run requires an explicit effect, spread, correlation, missingness and seed. It generates simulated outcomes outside the recorded streams. It does not estimate power. Export a **Study pack**. Reopen its study JSON or an exported workbook and reattach authorized media separately. By default a reload clears the session. On a private device you can enable browser recovery on Study. The browser retains one local draft, including raw cells and notes. Video files stay separate. Restore or delete the draft there. Export a file for a portable backup. The saved files can include all raw cells and notes.
+6. In Protocols, freeze a local planned or exploratory analysis and record deviations separately. The optional paired dry run requires an explicit effect, spread, correlation, missingness and seed. It generates simulated outcomes outside the recorded streams. It does not estimate power. Export a **Study pack**. Reopen its study JSON or an exported workbook and reattach authorized media separately. By default a reload clears the session. On a private device you can enable **Study → Auto-save & recovery**. The browser retains one local draft, including raw cells and notes. Video files stay separate. Restore or delete the draft there. Export a file for a portable backup. The saved files can include all raw cells and notes.
 
 ## Acceptance record
 

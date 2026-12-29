@@ -31,7 +31,7 @@ function layout(){
  ${ranges.slice(7).map(slider).join('')}
  <label>Exterior lamps<input type="checkbox" id="weatherLamps"></label>
  </details>
- <button id="weatherLab">${icon('split')}<span>Open Environment lab</span></button>`;
+ <button id="weatherLab">${icon('split')}<span>Open Environment & weather</span></button>`;
 }
 
 // Studio leaves the original rig untouched.
@@ -89,7 +89,7 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
     input.nextElementSibling.textContent=Math.round(s[key])+(['azimuth','altitude'].includes(key)?'°':'%');
    }
    get('weatherLamps').checked=s.lamps;
-   get('weatherLab').querySelector('span').textContent=mode==='Fixed'?(side?'Apply to '+side+' & compare':'Apply to scenario'):'Open Environment lab';
+   get('weatherLab').querySelector('span').textContent=mode==='Fixed'?(side?'Apply to '+side+' & compare':'Apply to scenario'):'Open Environment & weather';
   }
   if(!menu.hidden&&frame!==displayedFrame){
    const original=mode==='Trace'?originalAt(data.trace,frame):null;

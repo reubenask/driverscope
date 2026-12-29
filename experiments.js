@@ -14,7 +14,7 @@ const pages={
  driver:['3D driver','cube','Inspect the driving position','Fixed 175 cm reference driver. Drag to orbit, scroll or pinch to zoom.'],
  visibility:['Driver visibility','eye','Can the driver see the wheel light?','Test the lit rim at different eye positions. Drag to look around. The camera follows head turns.'],
  period:['Over time','time','How long does the driver lean forward?','The selected posture drives these durations. Changing a pad alone has no assumed health benefit.'],
- cameras:['Cameras','video','What could each camera see?','Proposed mounting points on a stationary simulator. Sightlines are schematic.'],
+ cameras:['Placement sketch','video','What could each camera see?','Proposed mounting points on a stationary simulator. Sightlines are schematic.'],
  signals:['Twin signals','pulse','How does the twin see a stop?','Switch off a source or delay the camera. All inputs are simulated locally.']
 };
 const sign=n=>n>0?'+'+n:String(n);
@@ -43,12 +43,12 @@ const eyeMetrics=()=>['Left','Right'].map(side=>`<div><span>${side} eye clear</s
 const clipMetrics=()=>metric('Torso tilt','Tilt')+metric('Right foot','Foot')+metric('Brake travel','Brake');
 function contents(){
  return `<div class="exTop">
-  <h1 id="exTitle">${icon('flask')}Experimental</h1><span class="exSim">Simulation</span>
+  <h1 id="exTitle">${icon('flask')}Tools</h1><span class="exSim">Simulation</span>
   <button id="exReset" title="Reset both setups" aria-label="Reset both setups">${icon('reset')}<span>Reset</span></button>
   <button id="exExport" title="Export both posture setups and the stop sequence" aria-label="Export posture CSV">${icon('save')}<span>Posture </span>CSV</button>
-  <button id="exClose" aria-label="Close Experimental" title="Return to simulation (Esc)">${icon('close')}</button>
+  <button id="exClose" aria-label="Close simulation tools" title="Return to simulation (Esc)">${icon('close')}</button>
  </div>
- <div class="exTabs" role="group" aria-label="Experiments">${Object.entries(pages).map(([id,[label,symbol]])=>`<button data-expage="${id}">${icon(symbol)}${label}</button>`).join('')}</div>
+ <div class="exTabs" role="group" aria-label="Simulation tools">${Object.entries(pages).map(([id,[label,symbol]])=>`<button data-expage="${id}">${icon(symbol)}${label}</button>`).join('')}</div>
  <div id="exVisibilityBar" hidden>
   <div class="exGroup" role="group" aria-label="Driver visibility study">
    <button id="exSightMode" aria-pressed="true">${icon('cone')}Sightlines</button>
@@ -119,7 +119,7 @@ function contents(){
     <p>In a physical rig each reading would come from a different source.</p>
     ${[['camera','Footwell camera','Shoe movement and pedal contact estimates'],['pedal','Pedal sensor','Travel from a position sensor. Force needs a load cell.'],['road','Vehicle telemetry','Speed and response from the simulator'],['pulse','Motion sensor','Longitudinal acceleration in a moving car']].map(([key,name,desc])=>`<div>${icon(key)}<span><b>${name}</b>${desc}</span></div>`).join('')}
     <p>A local receiver would pair samples by capture time. No devices are connected or recorded here.</p>
-    <button class="pill" id="openSync">Open signal sync lab</button>
+    <button class="pill" id="openSync">Open Signal timing</button>
    </section>
   </div>
  </div>
@@ -326,7 +326,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
     fit?'These are illustrative clearances. A reach gap means the foot falls short of the pedal. The scripted stop still plays.':
     period?'The pad changes the setup label. Only the chosen posture changes the durations. No health effects are predicted.':
     driver?'Seat travel and support are illustrative. Stature changes apply to Seat fit only.':
-    page==='cameras'?'Camera locations are illustrative. Use Coverage on the main screen for movable 3D cameras.':
+    page==='cameras'?'Camera locations are illustrative. Choose Camera coverage in Tools to move 3D cameras.':
     'Forward lean is relative to the backrest. Added support changes the seat, while you control the driver’s response.';
   set('exNote',note);
   if(twin)signals??=createSignalExperiment($('exSignals'),scrub);

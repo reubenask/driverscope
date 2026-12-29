@@ -6,6 +6,8 @@ import {createGazeScene} from './gaze-scene.js';
 const $=id=>document.getElementById(id);
 const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
 const button=(id,symbol,label)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(symbol)+'</button>';
+const timingNote='A fixation can begin just before the visit is counted.';
+const viewTip='Drag either view to rotate. The trace shows horizontal gaze direction.';
 const defaults={point:true,ray:true,ring:true,trail:true,mapped:true,strength:50};
 const lines={point:'Gaze point',ray:'Observer ray',ring:'Fixation ring',trail:'Recent path'};
 const chips=['road','closed','mirror','left','right','tune','eye','brake'];
@@ -112,7 +114,7 @@ function markup(study){
    <div id="gzEvents" role="group" aria-label="Jump to a scripted moment">
     ${study.events.map(({label,time},i)=>'<button data-gz-time="'+time+'" title="'+areaLabel(label)+' · '+fmt(time)+'">'+icon(chips[i])+areaLabel(label)+'</button>').join('')}
    </div>
-   <div id="gzNotes"><b>Simulated gaze</b><span>Drag either view to rotate. The trace shows horizontal gaze direction.</span>
+   <div id="gzNotes"><b>Simulated gaze</b><span id="gzTip">${viewTip}</span>
     <button id="gzInfo" aria-controls="gzMethod" aria-expanded="false">${icon('help')}How it works</button></div>
    <div id="gzMethod" hidden>
     <b>Scripted 38-second drive</b>
@@ -120,8 +122,8 @@ function markup(study){
     <p>The trace samples direction at 100 Hz from a fixed reference eye. Up means left and down means right. Gaps mark blinks and the longer eye closure. The fading path covers the last 0.62 seconds.</p>
     <p>For this illustration, the amber ring marks a fixation when the target moves at 10°/s or less for at least 100 ms. Its arc shows progress through the fixation.</p>
     <p>Scripted areas are on by default. Select <b>Areas on</b> to switch to free gaze. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
-    <p><b>Total fixation duration</b> starts when the current or selected fixation begins. “So far” counts only time elapsed to the playhead. <b>Fixation within visit</b> counts just the part of that fixation inside this visit. At 5.45 s, the fixation began at 4.47 s and the rearview visit at 4.48 s. The first 0.01 s falls outside the visit.</p>
-    <p><b>Area totals</b> shows visits and distinct fixations in each area up to the playhead. A fixation can begin before a visit starts. Only the time inside the area contributes to its total. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
+    <p>${timingNote} At 5.45 s, the mirror fixation has lasted 0.98 s. The visit began 0.01 s later, so <b>Fixation within visit</b> shows 0.97 s. “So far” counts time up to the playhead.</p>
+    <p><b>Area totals</b> shows visits and distinct fixations in each area up to the playhead. Only the time inside the area contributes to its total. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
     <p><b>Visit history</b> lists the latest visit first. Choose an area to filter the list. Duration includes time moving between fixations within the same visit. The highlighted visit is still in progress.</p>
     <p>Select a visit to pause and inspect its fixations. Durations stay frozen at the inspection time as the views move to each midpoint. Table rows show only time inside this visit. Each row shows the direction at its middle sample, measured from straight ahead at the fixed reference eye. Select a row to see that sample in both views. The number matches the fixation ID in the CSV.</p>
     <p><b>Visits</b> returns to your previous time. Play continues from the selected sample. The targets are simulated points in the cabin coordinate system. They do not identify an object in the outside world.</p>
@@ -415,6 +417,7 @@ export function createGazeView(stage){
   const within=selected?.durationSeconds??(options.mapped&&fixation&&visit?
    Math.max(0,stop-Math.max(fixation.start,visit.start)):null);
   const outside=within==null?0:Math.round((stop-fixation.start-within)*100)/100;
+  set('gzTip',outside>0&&visit&&fixation.start<visit.start?timingNote:viewTip);
   set('gzFix',elapsed(fixation,stop));
   $('gzElapsed').hidden=!fixation||asOf>=fixation.end;
   set('gzFixNote',selected?(inspection.fixes.indexOf(selected)+1)+' of '+inspection.fixes.length+' in visit':frame.fixationCount+' in replay');

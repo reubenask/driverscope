@@ -1,13 +1,13 @@
 # DriverScope · Feedback audit and synthetic driver methods
 
-This review covers the v5 preview based on `d99b8ad`. The production branch remains separate. The most useful change is a reproducible connection between what the viewer shows and what an analyst can calculate. Synthetic runs can exercise the software. They cannot establish how real drivers behave, how often a physical sensor fails or whether a system is safe.
+The original review used `d99b8ad`. The navigation and asset notes below reflect the subsequent Tools update. Synthetic runs can exercise the software. They cannot establish how real drivers behave, how often a physical sensor fails or whether a system is safe.
 
 ## Try it
 
-1. Select **Labs → Synthetic drivers**. **Original** replays the fixed 38-second script, independent of manual overrides or continuous weather runs. **Full CSV** works without playing through it first.
+1. Select **Tools → Scenarios → Synthetic drivers**. **Original** replays the fixed 38-second script, independent of manual overrides or continuous weather runs. **Full CSV** works without playing through it first.
 2. Select **Distracted**, enter seed **42** and select **Phone target**. Drag to rotate. The gaze target is illustrative and the driver never operates a device.
 3. Jump to **Lead car brakes** and press **Play**. Look for the red cue on the road and the subsequent brake command. Jump to **Brake onset** to inspect the first positive sample. Use the arrow keys on the slider to step one frame at a time.
-4. Switch to **Attentive** with the same seed. Compare the files by frame. Select **Drowsy** to inspect the held closure. Change the seed to generate another example. The main player returns to its prior time when you close Labs.
+4. Switch to **Attentive** with the same seed. Compare the files by frame. Select **Drowsy** to inspect the held closure. Change the seed to generate another example. Closing the tool restores the main player's time.
 
 The local [brake cue](http://127.0.0.1:5196/?lab=synthetic&profile=Distracted&seed=42&frame=900) and [original script](http://127.0.0.1:5196/?lab=synthetic&profile=Original&frame=0) use the review server. To reproduce it after installing the locked dependencies, run `npm run build` and `PORT=5196 node tools/serve.mjs`.
 
@@ -22,9 +22,11 @@ The local [brake cue](http://127.0.0.1:5196/?lab=synthetic&profile=Distracted&se
 | 5. Error message | Implemented | The existing 2D fallback keeps working. Recovery text distinguishes downloading the web models from opening a self-contained file. |
 | 6. Help | Implemented | Three first steps, keyboard-accessible disclosures, advanced topics near the end and retained credits. |
 | 7. Small phones | Implemented in the main viewer | Increased small text in app.css, kept Help reachable and folded secondary controls at startup under 600 px high. The six lab tabs wrap on narrow screens. |
-| 8. Loading and textures | Progress implemented, texture reduction deferred | The web build reports model bytes or percentage when both totals are known. The offline build reports preparation stages. The 4096² head colour map is important for close-ups. The 2048² opacity map belongs to the hidden Hair mesh in hair.js. Test a separate build omitting that unused payload before reducing facial detail. |
-| 9. Likeness and wheel marks | Release review open | The supplied likeness is fitted into the model. Project notices do not establish permission to publish that likeness. The vehicle concept still shows two branded wheel centres. Verify provenance and intended use before a public update. For a neutral edition use a cleared replacement illustration. |
-| Simplification | Partial | Reduced the emphasis of 4K. Kept Posture, Seat fit and 3D driver separate because their geometry and adjustable ranges differ. Experimental Cameras is a concept diagram. Coverage tests sampled lines of sight. A merged screen could hide those differences. |
+| 8. Loading and textures | Implemented | Removing the hidden Hair mesh's unused opacity image reduced `assets/driver.glb` from 6,560,440 to 5,599,012 bytes. The visible hair and face textures are unchanged. Five paired browser renders matched in `tools/check-hair-loading.mjs`. These sizes cover the driver model alone. |
+| 9. Likeness and wheel marks | Wheel logos removed · portrait provenance unverified | [4452973](https://github.com/reubenask/driverscope/commit/4452973ddbd7244ed6531844b12caed147d8e5d3) removed both wheel logos from the sedan drawing and its 4K image. The vehicle and driver remain the same. The model notices do not establish permission for the supplied likeness. |
+| Simplification | Stages 1 and 2 implemented | Illustration and the Workbench guide share [five topics](README.md#tools). **Compare cameras** contains the placement sketch. **Signal timing** contains Twin signals. Older links open the corresponding tool and retain the selected time. |
+| Gaze timing | Clarified | A fixation can begin just before the visit is counted. At 5.45 s the mirror fixation totals 0.98 s and overlaps its visit for 0.97 s. The calculation is unchanged. |
+| Workbench recovery | Opt-in | **Study → Auto-save & recovery** stores one local draft of confirmed edits. It can contain raw data. Reattach videos separately. See [file handling](workbench/IO.md). |
 | Full CSV | Implemented | Every field returned by the motion sample, including nested foot contacts, target vector and optional closed-eye travel, plus metadata and derived signals. Other labs keep their own exports and import formats. |
 | Research measures | Implemented with definitions | Separate mirror, downward, unclassified and closed-lid states. Explicit cue required for a brake interval. No inferred attention score. |
 | Synthetic drivers | Implemented as fixtures | Three reproducible variations and the original script. Keep the optional local Signal sync import for testing authorized data and independent validation. No real data is required. |
@@ -32,7 +34,7 @@ The local [brake cue](http://127.0.0.1:5196/?lab=synthetic&profile=Distracted&se
 | Sensor problems | Defer new error rates | Signal sync already exercises missing channels, rate changes and delay. Environment simulates appearance and geometric occlusion. Inferring a camera miss from darker RGB pixels would require a sensor model. A useful next test would inject labelled faults into a copy of the signal, retaining the clean source and the exact missing-frame mask. |
 | Methods | Implemented | The lab includes a collapsible methods section with source links. Detailed assumptions and reproduction checks follow. |
 | Visual overhaul | Defer | Preserve the existing face, groom, driver, cabin and presentation. Compare matched close-up frames before further changes to skin or hair. |
-| Publication | Separate step | Build from tools/viewer.template and sources. Verify the generated index.html locally. This review includes no push to main or Pages deployment. |
+| Publication | Separate step | Build from source and templates. Verify the generated `index.html`, `workbench.html` and model files before updating Pages. |
 
 ## What the numbers mean
 
