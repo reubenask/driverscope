@@ -6,7 +6,7 @@ import {createGazeScene} from './gaze-scene.js';
 const $=id=>document.getElementById(id);
 const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
 const button=(id,symbol,label)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(symbol)+'</button>';
-const defaults={point:true,ray:true,ring:true,trail:true,mapped:false,strength:50};
+const defaults={point:true,ray:true,ring:true,trail:true,mapped:true,strength:50};
 const lines={point:'Gaze point',ray:'Observer ray',ring:'Fixation ring',trail:'Recent path'};
 const chips=['road','closed','mirror','left','right','tune','eye','brake'];
 const fmt=t=>t.toFixed(2)+' s';
@@ -15,7 +15,7 @@ const elapsed=(event,t)=>event?fmt(Math.max(0,t-event.start)):'—';
 function markup(study){
  const metric=(symbol,label,id)=>'<div>'+icon(symbol)+'<div><span>'+label+'</span><strong id="gz'+id+'"></strong><small id="gz'+id+'Note"></small></div></div>';
  $('gzTools').innerHTML=`
-  <button id="gzMap" aria-pressed="false" title="Toggle scripted areas of interest" aria-label="Show scripted areas of interest">${icon('focus')}<span>Show areas</span></button>
+  <button id="gzMap" aria-pressed="true" title="Toggle scripted areas of interest" aria-label="Show scripted areas of interest">${icon('focus')}<span>Areas on</span></button>
   <div id="gzLayers">
    <button id="gzOptions" aria-controls="gzMenu" aria-expanded="false" aria-label="Gaze overlays" title="Gaze overlays">${icon('layers')}<span>Overlays</span>${icon('down')}</button>
    <div id="gzMenu" hidden>
@@ -56,7 +56,7 @@ function markup(study){
     <p>The cameras share one pose and clock. Drag either view independently, pinch or scroll to zoom, and double-click to reset. Rotating a camera never changes the gaze data.</p>
     <p>The trace samples direction at 100 Hz from a fixed reference eye. Up means left and down means right. Gaps mark blinks and the longer eye closure. The fading path covers the last 0.62 seconds.</p>
     <p>For this illustration, the amber ring marks a fixation when the target moves at 10°/s or less for at least 100 ms. Its arc shows progress through the fixation.</p>
-    <p><b>Show areas</b> uses scripted targets. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
+    <p>Scripted areas are on by default. Select <b>Areas on</b> to switch to free gaze. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
     <p>All values are simulated. No eye tracker is connected. Pupil diameter is unavailable. Gaze alone cannot tell us whether a driver understood a warning.</p>
    </div>
   </div>`;
@@ -205,6 +205,7 @@ export function createGazeView(stage){
  }
  return {tick,key,reset,csv:()=>study.csv(options.mapped),
   enter(at){
+   options.mapped=defaults.mapped;
    if(at!=null&&at!==''&&Number.isFinite(+at))seek(+at);
    else play(false);
    updateOptions();layout.observe($('gzTrace'));scene.enter();

@@ -92,6 +92,13 @@ async function check(phone){
   assert.ok(await el('#exScrub').isHidden());
   assert.deepEqual(await el('#gzScrub').evaluate(e=>[+e.min,+e.max,+e.step]),[0,38,.01]);
   if(phone)assert.equal(await clock(),5.45,'Deep link did not preserve the glance time');
+  const areasOn=async()=>{
+   assert.equal(await el('#gzMap').getAttribute('aria-pressed'),'true');
+   assert.equal(await el('#gzMap span').textContent(),'Areas on');
+   for(const id of ['#gzVisit','#gzFix'])assert.match(await el(id).innerText(),/^\d+\.\d{2} s$/);
+  };
+  await areasOn();
+  assert.equal(await el('#gzGaze').innerText(),phone?'Rearview mirror':'Road ahead');
   await layout();await shot('entry');
   await seek(3.9);
   const road=await frames();await shot('road');
@@ -114,6 +121,11 @@ async function check(phone){
   assert.equal(await clock(),3.9);
   assert.deepEqual(await marks(),[true,true]);
   await seek(17.55);
+  assert.equal(await el('#gzGaze').innerText(),'Instruments');
+  const fixation=await el('#gzFix').innerText();
+  await activate('#gzMap');
+  assert.equal(await el('#gzVisit').innerText(),'Free gaze');
+  assert.equal(await el('#gzFix').innerText(),fixation);
   assert.match(await el('#gzGaze').innerText(),/down/);
   await seek(4.21);
   assert.equal(await el('#gzFix').innerText(),'—');
@@ -132,6 +144,7 @@ async function check(phone){
   assert.ok(change>3,'Observer head failed to follow the scripted mirror check');
   await activate('#gzMap');
   assert.equal(await clock(),5.45,'Changing the mapping moved the playhead');
+  await areasOn();
   await shot('rearview');
   if(!phone){
    const request=page.waitForEvent('download');await activate('#exExport');
@@ -172,15 +185,17 @@ async function check(phone){
   }
   await shot('playing');await activate('#gzPlay');
   const stopped=await clock();await paint();assert.equal(await clock(),stopped);
+  await activate('#gzMap');
   await activate('#exReset');
   assert.equal(await clock(),0);
-  assert.equal(await el('#gzMap').getAttribute('aria-pressed'),'false');
+  await areasOn();
   assert.equal(await el('#gzRate').textContent(),'1×');
+  await activate('#gzMap');
   await activate('#exSightMode');
   await el('#exStage #webgl').waitFor();
   assert.match(await el('#exBlockers').textContent(),/clear/);
   if(!phone)assert.equal(await el('#exScrub').inputValue(),'32.52','Gaze altered the sightline clock');
-  await activate('#exGazeMode');await activate('#exClose');
+  await activate('#exGazeMode');await areasOn();await activate('#exClose');
   await el('main #webgl').waitFor();assert.ok(await el('#experiments').isHidden());
   if(!phone){
    assert.equal(await el('#time').inputValue(),'12.34');
