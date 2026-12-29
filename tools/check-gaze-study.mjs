@@ -61,6 +61,29 @@ const expectedHistory=currentId=>Array.from(history,([id,row])=>({
  id,area:row.area,start:row.start,durationSeconds:row.samples/100,
  fixations:row.fixes.size,fixationSeconds:row.fixed/100,active:id===currentId
 }));
+// Build the overlap of each visit/fixation pair from the CSV as it
+// arrives. Angle tolerance accommodates the exported six-decimal targets.
+const samples=[],overlaps=new Map();
+function checkDetails(i){
+ for(const [visitId,parts] of overlaps){
+  const rows=study.visitFixations(visitId,i/100);
+  assert.equal(rows.length,parts.size);
+  let j=0;
+  for(const [id,part] of parts){
+   const row=rows[j++],active=part.at(-1)===i;
+   const elapsed=part.length-Number(active);
+   const mid=part[Math.floor(elapsed/2)],{x,y,z}=samples[mid];
+   assert.equal(row.id,id);
+   assert.equal(row.start,part[0]/100);
+   assert.equal(row.end,(part[0]+elapsed)/100);
+   assert.equal(row.durationSeconds,elapsed/100);
+   assert.equal(row.active,active);
+   assert.equal(row.sampleTime,mid/100);
+   assert.ok(Math.abs(row.horizontalDeg-Math.atan2(x,z)*180/Math.PI)<.0001);
+   assert.ok(Math.abs(row.verticalDeg-Math.atan2(y,Math.hypot(x,z))*180/Math.PI)<.0001);
+  }
+ }
+}
 let outside=0;
 for(const [i,line] of lines.entries()){
  const values=line.split(','),cell=name=>values[names.indexOf(name)];
@@ -81,8 +104,15 @@ for(const [i,line] of lines.entries()){
   if(fix){
    bucket.fixes.add(fix);
    history.get(id).fixes.add(fix);
+   if(!overlaps.has(id))overlaps.set(id,new Map());
+   const parts=overlaps.get(id);
+   if(!parts.has(+fix))parts.set(+fix,[]);
+   parts.get(+fix).push(i);
+   const delta=axis=>cell('target_'+axis+'_m')-cell('reference_eye_'+axis+'_m');
+   samples[i]={x:delta('x'),y:delta('y'),z:delta('z')};
   }
  }
+ checkDetails(i);
  const live=study.areaTotals(i/100);
  assert.deepEqual(live,Array.from(totals,([area,row])=>({
   area,visits:row.ids.size,fixations:row.fixes.size,fixationSeconds:row.fixed/100
@@ -116,6 +146,7 @@ for(const [i,line] of lines.entries()){
   assert.equal(f[key+'Count'],study[key+'s'].filter(e=>e.start<=i/100).length);
  }
 }
+checkDetails(3800);
 assert.equal(outside,9,'Fixation bins without an area must stay unassigned');
 assert.deepEqual(study.areaTotals(38),final);
 assert.deepEqual(study.areaTotals(39),final);
@@ -146,4 +177,19 @@ assert.deepEqual(study.visitHistory(0),[
 assert.deepEqual(study.visitHistory(4.48).at(-1),
  {id:3,area:'Rearview mirror',start:4.48,durationSeconds:0,fixations:1,fixationSeconds:0,active:true});
 assert.deepEqual(study.visitHistory(38),expectedHistory(null));
-console.log('Simulated gaze passed · 3,800 bins, 22 fixations, 20 visits, 10 blinks and one held closure. Verified area totals and visit history against CSV, gaps, boundaries and reverse seeks.');
+const parts=(id,t)=>study.visitFixations(id,t).map(f=>[f.id,f.start,f.end,f.durationSeconds,f.sampleTime,f.active]);
+assert.deepEqual(parts(0,38),[]);
+assert.deepEqual(parts(21,38),[]);
+assert.deepEqual(parts(3,4.4799),[]);
+assert.deepEqual(parts(20,38),[[22,36.9,38,1.10,37.45,false]]);
+assert.deepEqual(parts(1,2.15),[
+ [1,0,1.07,1.07,.53,false],[2,1.21,1.88,.67,1.54,false],[3,2.02,2.15,.13,2.08,false]
+]);
+assert.deepEqual(parts(1,1.21).at(-1),[2,1.21,1.21,0,1.21,true]);
+assert.deepEqual(parts(1,1.2099),[[1,0,1.07,1.07,.53,false]]);
+assert.deepEqual(parts(1,0),[[1,0,0,0,0,true]]);
+// Fixation 5 begins at 4.47 s, one sample before the rearview visit.
+assert.deepEqual(parts(3,5.45),[[5,4.48,5.45,.97,4.96,true]]);
+assert.deepEqual(parts(3,5.71),[[5,4.48,5.70,1.22,5.09,false]]);
+assert.deepEqual(parts(1,38),parts(1,2.15));
+console.log('Simulated gaze passed · 3,800 bins, 22 fixations, 20 visits, 10 blinks and one held closure. Verified area totals, visit history, fixation times and angles against CSV, gaps, boundaries and reverse seeks.');

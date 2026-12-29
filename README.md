@@ -69,6 +69,10 @@ With areas on, **Area totals** counts visits and distinct fixation IDs separatel
 
 **Visit history** lists visits up to the playhead, newest first. Filter by area to review individual visits. Each row shows the visit start, elapsed duration, number of overlapping fixations and their summed time inside the visit. For example, the first road visit lasts 2.15 s and includes three fixations totaling 1.87 s. The remaining 0.28 s is movement within the same area. Seeking and replaying restore the counts and durations at the selected time.
 
+Select any visit to pause and inspect the fixations observed up to that instant. Each row uses the fixation ID from the CSV and the duration inside this visit. Selecting a fixation moves both cameras to the middle 100 Hz sample of that interval. Angles describe the simulated target from the fixed reference eye, relative to straight ahead. A marker indicates a point on the scripted target plane, without identifying a real object. **Visits** restores the previous time, playback state and filter. **Play** continues from the displayed sample.
+
+An example link with `?experiment=visibility&study=gaze&time=5.45&visit=1&fixation=2` opens the second fixation of the first road visit, with 5.45 s as the history cutoff and return time.
+
 Run `node tools/check-gaze-study.mjs` for the event and CSV checks. After building, `node tools/check-gaze-view.mjs` checks synchronized playback and independent camera control on desktop and emulated phones.
 
 ## Inspect the driver

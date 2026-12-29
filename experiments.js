@@ -284,7 +284,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  }
  function scrub(t){play(false);time=Math.min(38,Math.max(30,t));dirty=true}
  function rate(s){speed=s;set('exRate',speed+'×')}
- function select(which,study,at){
+ function select(which,study,at,params){
   const wasPeriod=page==='period';
   if(analysing)gaze.exit();
   else if(page==='driver'||page==='visibility')scene.exit();
@@ -306,7 +306,7 @@ export function createExperiments(stage,onOpen,onClose,onSync){
    $('exExport').setAttribute('aria-label','Export simulated gaze CSV');
    $('exExport').querySelector('span').textContent='Gaze ';
    gaze??=createGazeView(stage);
-   gaze.enter(at);return;
+   gaze.enter(at,params);return;
   }
   show('exEyeControls',visible);show('exBlockers',visible);
   show('exSupport',!visible);
@@ -434,10 +434,10 @@ export function createExperiments(stage,onOpen,onClose,onSync){
  modal.onclick=e=>{if(e.target===modal){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()}};
  return {
   get active(){return modal.open},
-  open(which,at,study){
+  open(which,at,study,params){
    savedView=onOpen();modal.showModal();
    if(!(which==='visibility'&&study==='gaze')&&at!=null&&Number.isFinite(+at)&&+at>=30&&+at<=38)time=+at;
-   play(false);select(Object.hasOwn(pages,which)?which:'posture',study,at);
+   play(false);select(Object.hasOwn(pages,which)?which:'posture',study,at,params);
    modal.querySelector('[data-expage][aria-pressed=true]').focus({preventScroll:true});
    draw(performance.now());
   },

@@ -20,7 +20,7 @@ const regions={
  'Right mirror':[.197,.12,-.36], 'Rearview mirror':[.247,.085,-.205],
  'Instruments':[.30,.12,0]
 };
-function drawOverlay(pane,pose,frame,study,t,options,isDriver){
+function drawOverlay(pane,pose,frame,study,t,options,isDriver,selected){
  const {surface,camera}=pane;
  const w=surface.clientWidth,h=surface.clientHeight;
  const canvas=pane.pane.querySelector('canvas'),s=Math.min(devicePixelRatio,3);
@@ -30,6 +30,9 @@ function drawOverlay(pane,pose,frame,study,t,options,isDriver){
  const ctx=canvas.getContext('2d');
  ctx.setTransform(s,0,0,s,0,0);
  ctx.clearRect(0,0,w,h);
+ const tag=pane.fixTag;
+ tag.hidden=true;
+ if(!selected||!options.point||!options.strength)delete pane.recenter.dataset.offscreen;
  if(!frame.valid||!options.strength)return;
  // Half strength gives a 37% ray and a 7% amber fill.
  const opacity=options.strength/100*1.6;
@@ -111,7 +114,11 @@ function drawOverlay(pane,pose,frame,study,t,options,isDriver){
    if(sight.dot(pose.faceDir)>-.06)ring(a,4*scale,teal,.5);
   }
  }
- if(!inView(target,2))return;
+ if(!inView(target,2)){
+  if(selected&&options.point)pane.recenter.dataset.offscreen='Show #'+selected.id;
+  return;
+ }
+ delete pane.recenter.dataset.offscreen;
  if(options.ring&&frame.fixation){
   const elapsed=t-frame.fixation.start;
   const r=(10+7*(1-Math.exp(-elapsed*1.65)))*scale;
@@ -122,6 +129,28 @@ function drawOverlay(pane,pose,frame,study,t,options,isDriver){
  if(options.point){
   ring(target,6.1*scale,teal,.67,.085);
   ring(target,1.55*scale,teal,.78,.8);
+  if(selected){
+   // Anchor a single number to the actual projected sample in this
+   // camera. Keep the centre clear and the leader inside the viewport.
+   const left=target.x>w*.58;
+   const dx=(left?-1:1)*Math.max(26,32*scale),dy=(target.y<h*.47?1:-1)*Math.max(22,30*scale);
+   const x=clamp(target.x+dx,18,w-18);
+   let y=clamp(target.y+dy,13,h-13);
+   if(!isDriver){
+    const face=project(pose.center);
+    if(Math.abs(x-face.x)<42&&Math.abs(y-face.y)<30)y=clamp(target.y-dy,13,h-13);
+   }
+   const length=Math.hypot(x-target.x,y-target.y);
+   const a=10*scale/length;
+   ctx.beginPath();
+   ctx.moveTo(target.x+(x-target.x)*a,target.y+(y-target.y)*a);
+   ctx.lineTo(x,y);stroke(teal,1.2,.88);
+   ring(target,3.8*scale,teal,1,.4);
+   tag.textContent='#'+selected.id;
+   tag.style.left=x+'px';tag.style.top=y+'px';
+   tag.style.opacity=Math.min(1,opacity*1.2);
+   tag.hidden=false;
+  }
  }
 }
 
@@ -184,7 +213,12 @@ export function createGazeScene(stage,study,redraw){
   reset.title=p===driver?'Recenter driver’s eye':'Reset observer view';
   reset.setAttribute('aria-label',reset.title);
   reset.onclick=p.reset;
-  p.pane.append(badge,reset);
+  p.recenter=reset;
+  p.fixTag=document.createElement('span');
+  p.fixTag.className='gzFixTag';
+  p.fixTag.hidden=true;
+  p.fixTag.setAttribute('aria-hidden','true');
+  p.pane.append(badge,reset,p.fixTag);
  }
  const sky=createOrbitSky(),road=createOrbitRoad(),world=new Group();
  const settings={...preset('Day'),cloud:14};
@@ -228,7 +262,7 @@ export function createGazeScene(stage,study,redraw){
   stage.resize({capture:true});
   saved=null;
  }
- function draw(state,frame,options){
+ function draw(state,frame,options,selected){
   const w=host.clientWidth,h=host.clientHeight;
   if(!w||!h)return;
   // Share one GPU surface and one pose. Only the buffer changes size, so
@@ -241,7 +275,7 @@ export function createGazeScene(stage,study,redraw){
   sky.update(settings,state.t,0);
   road.update(settings,state.t,distance,driver.camera,state.speed,0);
   stage.renderObservers(pose,views,settings,distance,true);
-  for(const p of views)drawOverlay(p,pose,frame,study,state.t,options,p===driver);
+  for(const p of views)drawOverlay(p,pose,frame,study,state.t,options,p===driver,selected);
   host.classList.toggle('gzClosed',!!frame.closure);
   if(frame.closure)host.style.setProperty('--lid',MathUtils.smoothstep(state.closure,.2,.9));
   host.dataset.time=String(state.t);

@@ -12,6 +12,10 @@ const chips=['road','closed','mirror','left','right','tune','eye','brake'];
 const fmt=t=>t.toFixed(2)+' s';
 const areaLabel=label=>label==='Instruments'?'Dashboard':label;
 const elapsed=(event,t)=>event?fmt(Math.max(0,t-event.start)):'—';
+function bearing(angle,positive,negative){
+ const degrees=Math.abs(angle).toFixed(2);
+ return degrees==='0.00'?'0.00°':degrees+'° '+(angle>0?positive:negative);
+}
 
 function areaTable(study){
  const areas=study.areaTotals(0);
@@ -22,7 +26,9 @@ function areaTable(study){
   </tr>`);
  const history=study.visits.slice().reverse().map(({id,area,start})=>`
   <tr hidden data-visit="${id}">
-   <th scope="row"><span class="gzNumber">#${id}</span>${areaLabel(area)}<small>Start ${fmt(start)}</small></th>
+   <th scope="row"><button aria-label="Inspect visit ${id}, ${areaLabel(area)}, start ${fmt(start)}" aria-controls="gzInspect">
+    <span class="gzNumber">#${id}</span><span>${areaLabel(area)}<small>Start ${fmt(start)}</small></span>${icon('fold')}
+   </button></th>
    <td class="gzStart">${fmt(start)}</td><td></td><td></td><td></td>
   </tr>`);
  const fixationHead='<th scope="col">Fixations</th><th scope="col" aria-label="Total fixation time"><span class="gzLong">Total fixation</span><span class="gzShort">Fix. time</span></th>';
@@ -45,6 +51,22 @@ function areaTable(study){
     <tbody>${history.join('')}</tbody>
    </table>
    <p id="gzEmpty" hidden>No visits here yet.</p>
+  </div>
+  <div id="gzInspect" role="region" aria-label="Fixations in the selected visit" hidden>
+   <div id="gzInspectHead">
+    <button id="gzBack" aria-label="Back to visit history">${icon('fold')}Visits</button>
+    <strong id="gzVisitName"></strong><span id="gzLength"></span>
+   </div>
+   <div id="gzFixList">
+    <table id="gzFixations" aria-label="Select a fixation to show its midpoint in both views">
+     <thead><tr><th scope="col">Fixation</th><th scope="col">Start</th><th scope="col">Duration</th><th scope="col">Horizontal</th><th scope="col">Vertical</th></tr></thead>
+     <tbody></tbody>
+    </table>
+    <p id="gzNoFix" hidden>No fixation in this visit yet.</p>
+   </div>
+   <div id="gzSampleNote"><span id="gzMidpoint"></span>
+    <button id="gzShowMarkers" hidden>Gaze markers hidden · Show</button>
+   </div>
   </div>
  </section>`;
 }
@@ -97,6 +119,8 @@ function markup(study){
     <p>Scripted areas are on by default. Select <b>Areas on</b> to switch to free gaze. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
     <p><b>Area totals</b> shows visits and distinct fixations in each area up to the playhead. A fixation can begin before a visit starts. Only the time inside the area contributes to its total. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
     <p><b>Visit history</b> lists the latest visit first. Choose an area to filter the list. Duration includes time moving between fixations within the same visit. The highlighted visit is still in progress.</p>
+    <p>Select a visit to pause and inspect its fixations up to that moment. Times are clipped to the visit. Each row shows the direction at its middle sample, measured from straight ahead at the fixed reference eye. Select a row to see that sample in both views. The number matches the fixation ID in the CSV.</p>
+    <p><b>Visits</b> returns to your previous time. Play continues from the selected sample. The targets are simulated points in the cabin coordinate system. They do not identify an object in the outside world.</p>
     <p>All values are simulated. No eye tracker is connected. Pupil diameter is unavailable. Gaze alone cannot tell us whether a driver understood a warning.</p>
    </div>
   </div>`;
@@ -194,8 +218,91 @@ export function createGazeView(stage){
    cells.bar.style.setProperty('--share',total?fixationSeconds/total:0);
   });
  }
- let t=0,previous=0,playing=false,rate=1,dirty=true;
+ let t=0,previous=0,playing=false,rate=1,dirty=true,inspection=null;
  const invalidate=()=>dirty=true;
+ const detail=$('gzInspect'),fixList=$('gzFixations').tBodies[0];
+ const fixLabel=$('gzFix').previousElementSibling,visitLabel=$('gzVisit').previousElementSibling;
+ function markerNote(){
+  const hidden=!!inspection?.selected&&(!options.point||!options.strength);
+  $('gzMidpoint').hidden=hidden;
+  $('gzShowMarkers').hidden=!hidden;
+ }
+ $('gzShowMarkers').onclick=()=>{
+  options.point=true;
+  if(!options.strength)options.strength=defaults.strength;
+  updateOptions();
+  fixList.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ };
+ function selectFixation(index){
+  const f=inspection.fixes[index];
+  inspection.selected=f;
+  for(const [i,row] of Array.from(fixList.rows).entries()){
+   currentRow(row,i===index);
+   row.querySelector('button').setAttribute('aria-pressed',i===index);
+  }
+  t=f.sampleTime;
+  set('gzMidpoint','Midpoint at '+fmt(t)+' · Angles from straight ahead');
+  markerNote();
+  invalidate();
+ }
+ function inspectVisit(id,fixationId){
+  // Freeze the breakdown at entry. Looking back at a sample must neither
+  // shrink a completed visit nor expose later samples of an ongoing visit.
+  const visit=study.visitHistory(t).find(v=>v.id===id);
+  if(!visit)return;
+  const fixes=study.visitFixations(id,t);
+  const index=fixationId==null?0:fixes.findIndex(f=>f.id===fixationId);
+  if(index<0)return;
+  inspection={visit,fixes,time:t,playing,scroll:log.scrollTop,labScroll:$('gzLab').scrollTop};
+  play(false);
+  $('gzLab').scrollTop=0;
+  log.hidden=$('gzSwitch').hidden=true;
+  detail.hidden=false;
+  set('gzVisitName','#'+id+' · '+areaLabel(visit.area));
+  set('gzLength',fmt(visit.durationSeconds)+(visit.active?' so far':''));
+  fixLabel.textContent='Selected fixation';
+  visitLabel.textContent='Visit duration';
+  fixList.innerHTML=fixes.map(f=>{
+   const x=bearing(f.horizontalDeg,'left','right'),y=bearing(f.verticalDeg,'up','down');
+   const label='Fixation '+f.id+', '+fmt(f.durationSeconds)+', '+x+', '+y;
+   return `<tr data-fixation="${f.id}">
+    <th scope="row"><button aria-label="${label}">${icon('focus')}#${f.id}</button></th>
+    <td>${fmt(f.start)}</td><td>${fmt(f.durationSeconds)}</td><td>${x}</td><td>${y}</td>
+   </tr>`;
+  }).join('');
+  $('gzNoFix').hidden=fixes.length>0;
+  $('gzFixations').hidden=!fixes.length;
+  $('gzFixList').scrollTop=0;
+  if(fixes.length)selectFixation(index);
+  else{t=visit.start;set('gzMidpoint','');markerNote();invalidate()}
+  $('gzBack').focus({preventScroll:true});
+ }
+ function closeInspection(restore=false){
+  if(!inspection)return;
+  const saved=inspection;
+  inspection=null;
+  detail.hidden=true;
+  $('gzSwitch').hidden=log.hidden=false;
+  fixLabel.textContent='Current fixation';
+  visitLabel.textContent='Current visit';
+  if(restore){
+   t=saved.time;
+   $('gzLab').scrollTop=saved.labScroll;
+   log.scrollTop=saved.scroll;
+   visitRows[saved.visit.id-1].querySelector('button').focus({preventScroll:true});
+   play(saved.playing);
+  }else log.scrollTop=0;
+  scrollCue();invalidate();
+ }
+ $('gzHistory').tBodies[0].onclick=e=>{
+  const row=e.target.closest('tr[data-visit]');
+  if(row)inspectVisit(Number(row.dataset.visit));
+ };
+ fixList.onclick=e=>{
+  const row=e.target.closest('tr[data-fixation]');
+  if(row)selectFixation(row.sectionRowIndex);
+ };
+ $('gzBack').onclick=()=>closeInspection(true);
  function showHistory(on){
   totals.hidden=on;
   log.hidden=!on;
@@ -218,9 +325,10 @@ export function createGazeView(stage){
   $('gzPlay').innerHTML=icon(on?'pause':'play');
  }
  function seek(time){
-  play(false);t=Math.max(0,Math.min(duration,time));log.scrollTop=0;invalidate();
+  closeInspection();play(false);t=Math.max(0,Math.min(duration,time));log.scrollTop=0;invalidate();
  }
  function toggle(){
+  closeInspection();
   if(t>=duration)t=0;
   play(!playing);invalidate();
  }
@@ -239,6 +347,7 @@ export function createGazeView(stage){
  }
  function updateOptions(){
   breakdown.hidden=!options.mapped;
+  markerNote();
   $('gzMap').setAttribute('aria-pressed',options.mapped);
   $('gzMap').querySelector('span').textContent=options.mapped?'Areas on':'Show areas';
   for(const row of rows)row.checked=options[row.dataset.gz];
@@ -249,8 +358,8 @@ export function createGazeView(stage){
   invalidate();
  }
  function setRate(n){rate=n;set('gzRate',n+'×')}
- $('gzMap').onclick=()=>{options.mapped=!options.mapped;updateOptions()};
- for(const row of rows)row.onchange=()=>{options[row.dataset.gz]=row.checked;invalidate()};
+ $('gzMap').onclick=()=>{closeInspection();options.mapped=!options.mapped;updateOptions()};
+ for(const row of rows)row.onchange=()=>{options[row.dataset.gz]=row.checked;markerNote();invalidate()};
  $('gzStrength').oninput=e=>{options.strength=e.target.valueAsNumber;updateOptions()};
  $('gzOptions').onclick=()=>pop(menu,menu.hidden);
  $('gzInfo').onclick=()=>pop(info,info.hidden);
@@ -266,6 +375,7 @@ export function createGazeView(stage){
   if(e.key==='Escape'){
    if(!menu.hidden||!info.hidden){$(menu.hidden?'gzInfo':'gzOptions').focus();pop()}
    else if(root.classList.contains('gzExpanded'))expand(false);
+   else if(inspection)closeInspection(true);
    else return false;
   }else if(e.target.matches('input,select'))return false;
   else if(e.code==='Space'&&!e.target.closest('button'))toggle();
@@ -285,7 +395,7 @@ export function createGazeView(stage){
   // Pose, overlay and counters share the export's capture bin.
   const instant=Math.floor(t*100+1e-8)/100;
   const state=sample(instant),frame=study.at(instant);
-  scene.draw(state,frame,options);
+  scene.draw(state,frame,options,inspection?.selected);
   const {direction,fixation,visit,blink,closure}=frame;
   const angle=direction?Math.round(Math.atan2(direction.x,direction.z)*180/Math.PI):0;
   const pitch=direction?Math.round(Math.asin(direction.y)*180/Math.PI):0;
@@ -295,10 +405,14 @@ export function createGazeView(stage){
   const gaze=closure?'Eyes closed':blink?'Blinking':options.mapped?frame.area||'Between areas':pitchFirst?vertical:horizontal;
   set('gzGaze',areaLabel(gaze));
   set('gzGazeNote',!frame.valid?'Gaze unavailable':options.mapped?'Scripted target':pitchFirst?horizontal:vertical);
-  set('gzFix',elapsed(fixation,instant));
-  set('gzFixNote',frame.fixationCount+' in replay');
-  set('gzVisit',options.mapped?elapsed(visit,instant):'Free gaze');
-  if(options.mapped){
+  const selected=inspection?.selected;
+  set('gzFix',selected?fmt(selected.durationSeconds):elapsed(fixation,instant));
+  set('gzFixNote',selected?(inspection.fixes.indexOf(selected)+1)+' of '+inspection.fixes.length+(selected.active?' so far':' in visit'):frame.fixationCount+' in replay');
+  set('gzVisit',inspection?fmt(inspection.visit.durationSeconds):options.mapped?elapsed(visit,instant):'Free gaze');
+  if(inspection){
+   const n=inspection.fixes.length;
+   set('gzVisitNote',n+' fixation'+(n===1?'':'s'));
+  }else if(options.mapped){
    const history=study.visitHistory(instant),latest=history.at(-1);
    set('gzVisitNote',latest?.active?latest.fixations+' fixation'+(latest.fixations===1?'':'s'):history.length+' in replay');
    if(log.hidden){set('gzCount',String(history.length));updateTotals(instant,frame.area)}
@@ -323,14 +437,19 @@ export function createGazeView(stage){
   Object.assign(options,defaults);updateOptions();pop();
  }
  return {tick,key,reset,csv:()=>study.csv(options.mapped),
-  enter(at){
+  enter(at,params){
    options.mapped=defaults.mapped;
    filter.value='';showHistory(false);
    if(at!=null&&at!==''&&Number.isFinite(+at))seek(+at);
    else play(false);
+   if(params?.has('visit')){
+    showHistory(true);
+    updateVisits(study.visitHistory(t));
+    inspectVisit(Number(params.get('visit')),params.has('fixation')?Number(params.get('fixation')):null);
+   }
    updateOptions();layout.observe($('gzTrace'));
    historyLayout.observe(log);historyLayout.observe($('gzHistory'));scene.enter();
   },
-  exit(){play(false);pop();expand(false);layout.disconnect();historyLayout.disconnect();scene.exit()}
+  exit(){closeInspection();play(false);pop();expand(false);layout.disconnect();historyLayout.disconnect();scene.exit()}
  };
 }

@@ -32,6 +32,17 @@ async function check(phone){
   row.cells[4].textContent,row.hasAttribute('aria-current')
  ]));
  const filter=async area=>{await el('#gzAreaFilter').selectOption(area);await paint()};
+ const openVisit=id=>activate('#gzHistory [data-visit="'+id+'"] button');
+ const selectFix=id=>activate('#gzFixations [data-fixation="'+id+'"] button');
+ const details=()=>el('#gzFixations tbody tr').evaluateAll(rows=>rows.map(row=>[
+  +row.dataset.fixation,...Array.from(row.cells).slice(1).map(cell=>cell.textContent)
+ ]));
+ async function selected(id,time){
+  assert.equal(await clock(),time);
+  assert.equal(await el('#gzFixations [aria-current=true]').getAttribute('data-fixation'),String(id));
+  assert.deepEqual(await el('.gzFixTag:visible').allTextContents(),['#'+id,'#'+id]);
+  assert.equal(await el('#gzPlay').getAttribute('aria-label'),'Play gaze replay');
+ }
  const advancing=t=>page.waitForFunction(t=>Number(document.getElementById('gzStage').dataset.time)>t+.05,t);
  async function seek(t){
   await el('#gzScrub').fill(String(t));await paint();
@@ -57,7 +68,7 @@ async function check(phone){
   });
   assert.ok(!overlaps,'Overlapping or clipped gaze data at '+width+'×'+height);
   const clipped=await el('#gzBreakdown').evaluate(panel=>{
-   const table=panel.querySelector('#gzTotals').hidden?'#gzLog':'#gzTotals';
+   const table=!panel.querySelector('#gzInspect').hidden?'#gzInspect':panel.querySelector('#gzTotals').hidden?'#gzLog':'#gzTotals';
    const body=panel.querySelector(table);
    return body.scrollWidth>body.clientWidth+1||body.getBoundingClientRect().bottom>panel.getBoundingClientRect().bottom+1||
     [...body.querySelectorAll('th,td')].some(cell=>cell.scrollWidth>cell.clientWidth+1);
@@ -184,13 +195,44 @@ async function check(phone){
   const initialVisits=[[3,'4.48 s','0.97 s',1,'0.97 s',true],[2,'2.31 s','1.68 s',1,'1.68 s',false],first];
   assert.deepEqual(await history(),initialVisits);
   await shot('visits');
+  await openVisit(1);await selected(1,.53);await layout();
+  assert.deepEqual(await details(),[
+   [1,'0.00 s','1.07 s','0.30° left','0.06° up'],
+   [2,'1.21 s','0.67 s','5.57° left','1.25° down'],
+   [3,'2.02 s','0.13 s','0.34° right','0.04° down']
+  ]);
+  const firstPoint=await el('.gzFixTag').first().boundingBox();
+  await selectFix(2);await selected(2,1.54);
+  assert.ok((await el('.gzFixTag').first().boundingBox()).x<firstPoint.x);
+  assert.equal(await el('#gzFix').innerText(),'0.67 s');
+  assert.equal(await el('#gzFixNote').innerText(),'2 of 3 in visit');
+  assert.equal(await el('#gzVisit').innerText(),'2.15 s');
+  await shot('fixation');
+  await activate('#gzOptions');await el('#gzStrength').fill('0');await activate('#gzOptions');
+  assert.equal(await el('.gzFixTag:visible').count(),0);
+  await activate('#gzShowMarkers');await selected(2,1.54);
+  await selectFix(3);await selected(3,2.08);
+  await activate('#gzBack');assert.equal(await clock(),5.45);
+  assert.deepEqual(await history(),initialVisits);
+  await activate('#gzHistory [data-visit="3"] td:last-child');
+  await selected(5,4.96);
+  assert.equal((await details())[0][2],'0.97 s');
+  assert.match(await el('#gzLength').innerText(),/so far/);
+  await page.keyboard.press('Escape');await paint();
+  assert.deepEqual(await history(),initialVisits);
   await filter('Instruments');
   assert.ok(await el('#gzEmpty').isVisible());
   assert.equal(await el('#gzCount').textContent(),'0 / 3');
   await seek(17.55);assert.deepEqual(await history(),[[12,'16.89 s','0.66 s',1,'0.66 s',true]]);
+  await openVisit(12);await selected(14,17.22);
+  await activate('#gzBack');assert.equal(await el('#gzAreaFilter').inputValue(),'Instruments');
   await filter('Road ahead');assert.equal((await history()).length,8);
   await seek(1.21);assert.deepEqual(await history(),[[1,'0.00 s','1.21 s',2,'1.07 s',true]]);
   assert.equal(await el('#gzVisitNote').textContent(),'2 fixations');
+  await openVisit(1);assert.equal((await details()).length,2);
+  await selectFix(2);await selected(2,1.21);
+  assert.equal(await el('#gzFix').innerText(),'0.00 s');
+  await activate('#gzBack');
   await seek(2.15);assert.deepEqual(await history(),[first]);
   await filter('');await seek(5.45);assert.deepEqual(await history(),initialVisits);
   await activate('#gzByArea');assert.deepEqual(await totals(),mirrorTotals);
@@ -222,6 +264,9 @@ async function check(phone){
   assert.ok(await el('#gzLog').evaluate(e=>e.scrollTop>0));
   await el('#gzHistory [data-visit="1"]').scrollIntoViewIfNeeded();
   await el('#gzEarlier.gzLatest').waitFor();
+  const savedScroll=await el('#gzLog').evaluate(e=>e.scrollTop);
+  await openVisit(1);await selected(1,.53);await activate('#gzBack');
+  assert.equal(await el('#gzLog').evaluate(e=>e.scrollTop),savedScroll);
   await activate('#gzEarlier');assert.equal(await el('#gzLog').evaluate(e=>e.scrollTop),0);
   await seek(5.45);assert.deepEqual(await history(),initialVisits);
   await activate('#gzByArea');
@@ -243,6 +288,9 @@ async function check(phone){
   assert.notDeepEqual(await totals(),zero);
   await activate('#gzByVisit');await advancing(await clock());
   assert.ok(await el('#gzLog').isVisible());
+  await openVisit(1);
+  const paused=await clock();await paint();assert.equal(await clock(),paused);
+  await activate('#gzBack');await advancing(await clock());
   const playingTime=await clock();await filter('Road ahead');await advancing(playingTime);
   assert.match(await el('#gzCount').textContent(),/^\d+ \/ \d+$/);
   await filter('');
@@ -268,6 +316,8 @@ async function check(phone){
     await page.setViewportSize({width,height});await paint();await layout();
     assert.deepEqual(await totals(),saved,'Layout changed area totals');
     await activate('#gzByVisit');await layout();assert.equal((await history()).length,13);
+    await openVisit(12);await selected(14,17.34);await layout();
+    await activate('#gzBack');assert.equal(await clock(),18.9);
     await activate('#gzByArea');
    }
   }
@@ -283,9 +333,22 @@ async function check(phone){
    assert.equal(await el('body').getAttribute('data-view'),'torso');
   }
   assert.deepEqual(errors,[]);
-  console.log(phone?'Phone':'Desktop','Gaze views, seeking, independent camera drags, playback and return passed');
+  console.log(phone?'Phone':'Desktop','Gaze views, fixation inspection, seeking, independent camera drags, playback and return passed');
  }catch(error){
   console.error(errors);await shot('failure').catch(()=>{});throw error;
  }finally{await page.close()}
 }
-try{await check(false);await check(true)}finally{await browser.close()}
+async function directLink(){
+ const page=await browser.newPage({viewport:{width:980,height:850}});
+ try{
+  const link='?experiment=visibility&study=gaze&time=5.45&visit=1&fixation=2';
+  await page.goto(new URL(link,root).href,{timeout:90000});
+  await page.locator('#gzStage[data-time="1.54"] .gzFixTag:visible').first().waitFor({timeout:60000});
+  assert.equal(await page.locator('#gzFix').innerText(),'0.67 s');
+  await page.locator('#gzBack').click();
+  await page.locator('#gzStage[data-time="5.45"]').waitFor();
+  assert.equal(await page.locator('#gzHistory tbody tr:visible').count(),3);
+  console.log('Direct fixation link and return to history passed');
+ }finally{await page.close()}
+}
+try{await check(false);await check(true);await directLink()}finally{await browser.close()}

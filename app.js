@@ -1130,7 +1130,7 @@ async function run(){
  if(focus==='split'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.openSplit();
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
  if(params.has('lab'))suite.open(params.get('lab'),params);
- else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'));
+ else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'),params);
  else if(params.get('warnings')==='open'&&!params.has('replay')&&!coverage)$('alertButton').click();
 }
 run().catch(err=>{

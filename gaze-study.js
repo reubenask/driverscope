@@ -95,6 +95,27 @@ export function createGazeStudy(){
   }
   return rows;
  }
+ // Match the history row at the inspection time. Retain the global
+ // fixation ID but use only its overlap with this visit so far.
+ function visitFixations(visitId,t){
+  const visit=history.find(v=>v.id===visitId);
+  if(!visit||!Number.isFinite(t)||t<0)return [];
+  const i=bin(t),rows=[];
+  for(const f of fixations){
+   const first=Math.max(visit.first,bin(f.start));
+   if(first>i||first>=visit.stop)break;
+   const stop=Math.min(visit.stop,bin(f.end));
+   if(stop<=first)continue;
+   // Use an actual 100 Hz sample, including the onset when no bin has
+   // elapsed. The scene and angle readouts must use the same target.
+   const end=Math.min(i,stop),mid=Math.floor((first+end)/2);
+   const {x,y,z}=frames[mid].direction;
+   rows.push({id:f.id,start:first/hz,end:end/hz,durationSeconds:(end-first)/hz,
+    sampleTime:mid/hz,horizontalDeg:MathUtils.radToDeg(Math.atan2(x,z)),
+    verticalDeg:MathUtils.radToDeg(Math.asin(y)),active:i<stop});
+  }
+  return rows;
+ }
  function csv(mapped=false){
   const header=['source','scenario','sample_hz','start_s','end_s','gaze_valid','eye_state',
    'target_x_m','target_y_m','target_z_m','reference_eye_x_m','reference_eye_y_m','reference_eye_z_m',
@@ -106,5 +127,5 @@ export function createGazeStudy(){
    mapped?'scripted':'none',mapped?f.area:'',mapped?f.visit?.id:''].join(','));
   return [header.join(','),...lines].join('\r\n')+'\r\n';
  }
- return {at,areaTotals,visitHistory,csv,events,fixations,visits,blinks,closures};
+ return {at,areaTotals,visitHistory,visitFixations,csv,events,fixations,visits,blinks,closures};
 }
