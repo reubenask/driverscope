@@ -1,0 +1,33 @@
+.ev-nav [aria-pressed=true]{color:white;background:#00776f;border-color:#00776f}
+.ev-nav .actions{gap:4px}
+.ev-nav a{font-size:13px}
+.ev-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.ev-body .numbers{margin:12px 0}
+.ev-body .grid,.ev-body .numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:14px}
+.ev-body .numbers{grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr))}
+.ev-body h3{font-size:15px}
+.ev-body .table-scroll{border:1px solid var(--line);border-radius:11px;max-height:520px}
+.ev-body table td{font-size:13px;white-space:normal;vertical-align:top;min-width:116px;max-width:235px;overflow-wrap:anywhere;line-height:1.55}
+.ev-body th{min-width:116px}
+.ev-body td small{margin-top:4px}
+.ev-body td button{padding:4px 8px;min-height:32px;color:#00776f}
+.ev-tag{display:inline-flex;font-size:12px;line-height:1.45;font-weight:600;align-items:center;background:#eaf0f6;color:#425b72;padding:4px 10px;border-radius:20px}
+.ev-tag:is([data-state="Met"],[data-state="Comparable"]){color:#00695c;background:#ddf4ec}
+.ev-tag:is([data-state="Not met"],[data-state="Mismatch"]){color:#914220;background:#ffede3}
+.ev-tag[data-state="Unknown"]{color:#805311;background:#fff3d4}
+.ev-path{display:flex;align-items:center;gap:15px;flex-wrap:wrap;font-weight:550;margin-bottom:16px}
+.ev-path b{color:#729898}
+.ev-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.ev-sides fieldset{margin:0;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;background:#f7fafb}
+.ev-sides legend{font-weight:600}
+.ev-form [role=alert]{color:#994621;font-weight:550}
+.ev-form [role=alert]:empty{display:none}
+@media(max-width:700px){
+ .ev-body table,.ev-body tbody{display:block}
+ .ev-body thead{position:absolute;clip-path:inset(100%);height:1px;overflow:hidden}
+ .ev-body table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;border-bottom:1px solid var(--line)}
+ .ev-body table td{display:block;max-width:none;min-width:0;padding:5px;border:0}
+ .ev-body table td::before{content:attr(data-label);font-size:12px;color:#5a7182;display:block;margin-bottom:4px}
+ .ev-body .ev-rule table td:last-child{grid-column:1/-1}
+ .ev-path b{display:none}
+}

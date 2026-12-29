@@ -1,0 +1,27 @@
+.wt-root{scroll-margin:12px}
+.wt-root>summary{font-size:16px;color:var(--teal)}
+.wt-root .wt-choice,.wt-root .wt-cards,.wt-root .wt-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wt-root .wt-choice{align-items:center}
+.wt-root .wt-choice small{margin-top:8px}
+.wt-root .wt-inputs,.wt-root #wt-history,.wt-root .wt-groups>div{display:grid;gap:12px;min-width:0}
+.wt-root .wt-groups>div{gap:7px;grid-template-rows:auto auto auto auto auto;grid-row:span 5;grid-template-rows:subgrid}
+.wt-root #wt-history:empty{display:none}
+.wt-root #wt-history{border-top:1px solid var(--line);padding-top:16px}
+.wt-root article{padding:16px;background:#f4f8fa;border-radius:12px;min-width:0}
+.wt-root article h3,.wt-root #wt-history h3{font-size:15px}
+.wt-root article strong{display:inline-block;font-size:23px;letter-spacing:-.02em;margin-top:8px}
+.wt-root article [data-status]{border-radius:8px;padding:4px 8px;background:#e1f2ee;color:#00665d;font-size:12px;font-weight:600}
+.wt-root article [data-status=ambiguous],.wt-root .wt-flag{background:#fff1dc;color:#804a11}
+.wt-root article [data-status=unestablished],.wt-root article [data-status=unknown]{background:#e5edf1;color:#40586b}
+.wt-root .wt-cards+*,.wt-root #wt-result>small,.wt-root #wt-history details button{margin-top:10px}
+.wt-root .wt-flag{border-radius:8px;padding:8px 12px}
+.wt-root .wt-scale{height:5px;border-radius:4px;background:#d9e3eb;margin:16px 0;position:relative}
+.wt-root .wt-scale i,.wt-root .wt-scale b,.wt-root .wt-scale:after{position:absolute;top:50%;border-radius:5px}
+.wt-root .wt-scale i{background:#7ac4bd;height:8px;transform:translateY(-50%)}
+.wt-root .wt-scale:after{content:'';width:1px;height:20px;left:50%;background:#687e89;transform:translateY(-50%)}
+.wt-root .wt-scale b{width:12px;height:12px;border:2px solid white;background:#006e63;transform:translate(-50%,-50%);z-index:1}
+@media (max-width:660px){
+ .wt-root .wt-choice,.wt-root .wt-cards,.wt-root .wt-groups{grid-template-columns:minmax(0,1fr);gap:12px}
+ .wt-root .wt-groups>div{grid-row:auto;grid-template-rows:none}
+ .wt-root article{padding:12px}
+}

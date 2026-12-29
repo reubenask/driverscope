@@ -37,3 +37,11 @@
 !/tools/foot-tracking.mjs
 !/tools/projection-check.mjs
 .DS_Store
+
+!/WORKBENCH.md
+!/workbench/
+!/workbench.css
+!/workbench.html
+!/tools/workbench.template
+!/tools/make-workbench.mjs
+!/tools/serve-workbench.mjs

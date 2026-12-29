@@ -1,0 +1,29 @@
+.wd-root{container:protocol / inline-size;font-variant-numeric:tabular-nums;color:#132d40}
+.wd-root .wd-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.wd-root .wd-tabs,.wd-root .wd-wide{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wd-root .wd-tabs{margin-bottom:16px}
+.wd-root .wd-tabs button{font-size:13px;font-weight:550;color:#435d6e}
+.wd-root .wd-tabs button[aria-pressed=true]{color:#05665e;background:#e5f6f3;border-color:#96ccc6}
+.wd-root .panel p.hint{max-width:84ch;line-height:1.55}
+.wd-root .panel form{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px;align-items:end}
+.wd-root .wd-wide{grid-column:1/-1;margin-top:3px}
+.wd-root .wd-alert{font-size:13px;color:#913b0a}
+.wd-root .wd-tag{display:inline-block;padding:3px 8px;letter-spacing:.045em;font-size:11px;font-weight:570;color:#405f71;background:#edf3f6;border-radius:6px}
+.wd-root .wd-stage input,.wd-root .wd-stage select{max-width:100%;min-width:0}
+.wd-root label select{padding-right:29px;appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23456175' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") right 10px center / 16px 16px no-repeat}
+.wd-root .wd-stage th,.wd-root .wd-stage td{min-width:96px;vertical-align:top;line-height:1.45}
+.wd-root .wd-stage td{max-width:320px}
+.wd-root .wd-stage th:first-child{min-width:135px}
+.wd-root output{display:block;color:#00776f;font-size:16px;font-weight:560}
+@container protocol (max-width:850px){
+  .wd-root .panel form{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container protocol (max-width:620px){
+  .wd-root .wd-tabs{display:grid;grid-template-columns:1fr 1fr}
+  .wd-root .wd-tabs button{min-height:40px;padding-inline:5px}
+  .wd-root .panel form{grid-template-columns:minmax(0,1fr);gap:12px}
+  .wd-root .wd-stage input,.wd-root .wd-stage select{font-size:16px}
+  .wd-root .wd-stage th:first-child,.wd-root .wd-stage td:first-child{position:sticky;left:0;min-width:115px;max-width:125px;box-shadow:1px 0 #e1eaef}
+  .wd-root .wd-stage td:first-child{background:white}
+  .wd-root .wd-stage th:first-child{z-index:2}
+}

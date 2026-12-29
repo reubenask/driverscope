@@ -1,0 +1,23 @@
+.wm-root{margin-top:16px;container:measurement / inline-size}
+.wm-root summary{color:var(--teal);font-size:15px;font-weight:600}
+.wm-root details summary{font-size:13px}
+.wm-root form,.wm-root .wm-results,.wm-root .wm-saved{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.wm-root p{margin-bottom:0}
+.wm-root .wm-saved:empty,.wm-root .wm-results:empty{display:none}
+.wm-root .wm-results{border-top:1px solid var(--line);padding-top:16px}
+.wm-root h3{margin:0;font-size:14px}
+.wm-root .wm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wm-root section{border:1px solid var(--line);border-radius:11px;background:#f7fafb;padding:14px}
+.wm-root section+section{background:#f4fbfa}
+.wm-root .wm-bar{height:8px;margin:12px 0 7px;background:#dfe9ed;border-radius:4px;overflow:hidden}
+.wm-root .wm-bar i{display:block;height:100%;background:#497bc5}
+.wm-root section+section .wm-bar i{background:var(--teal)}
+.wm-root dl{margin:8px 0;font-size:13px}
+.wm-root dl div{display:flex;justify-content:space-between;align-items:start;gap:8px;border-top:1px solid #dfe9ed;padding:7px 0}
+.wm-root dt{color:var(--muted)}
+.wm-root dd{text-align:right;font-weight:600;margin:0}
+@container measurement (max-width:640px){
+  .wm-root .wm-pair{grid-template-columns:minmax(0,1fr)}
+  .wm-root input,.wm-root select{font-size:16px}
+  .wm-root section{padding:10px}
+}

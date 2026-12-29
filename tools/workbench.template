@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; media-src blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+<title>Analytical Workbench · DriverScope</title><!--css--></head>
+<body>
+<header><div class="identity"><!--brand--><div class="ds-tabs" role="navigation" aria-label="Workspace"><a href="./index.html">Illustration</a><a href="./workbench.html" aria-current="page" aria-label="Analytical Workbench"><span>Analytical </span>Workbench</a></div></div>
+<div class="device" title="Study files stay in browser memory until you save them.">Local session</div></header>
+<div id="shell"><aside id="rail"></aside><main id="bench"></main></div>
+<div role="status" id="notice" hidden></div>
+<input type="file" id="files" accept=".xlsx,.csv,.tsv,.json" multiple hidden>
+<!--notice--><!--js--></body></html>

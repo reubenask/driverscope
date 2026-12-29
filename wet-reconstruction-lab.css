@@ -1,0 +1,45 @@
+.wr-root .wrc{container:reconstruct / inline-size;margin-top:12px;padding:12px 0 9px;border-block:1px solid #e6edf0}
+.wr-root .wrc-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.wr-root .wrc-tools strong{margin-right:auto}
+.wr-root .wrc-tools select{appearance:auto;width:auto;max-width:100%;min-height:31px;height:31px;cursor:pointer;padding:4px 9px;font-size:12px;color:#294a61}
+.wr-root .wrc-belt{display:flex;align-items:stretch;gap:12px}
+.wr-root .wrc-stage,.wr-root .wrc-maps{position:relative;min-width:0;border:1px solid #dfebef;border-radius:10px}
+.wr-root .wrc-stage{flex:auto;min-height:278px;background-image:radial-gradient(#9fb7cd33 .8px,transparent 1px),radial-gradient(ellipse at 48% 35%,#fff,#edf4f7);background-size:18px 18px,100% 100%}
+.wr-root .wrc-stage canvas{display:block;position:absolute;inset:0;cursor:grab;height:100%;width:100%;background:none;touch-action:none;border-radius:10px}
+.wr-root .wrc-stage canvas:active{cursor:grabbing}
+.wr-root .wrc-orbit{position:absolute;bottom:7px;right:7px;display:flex;background:#ffffffef;border:1px solid #dfe7ec;border-radius:9px;overflow:hidden}
+.wr-root .wrc-orbit button{min-height:30px;min-width:29px;height:30px;padding:2px 6px;font-size:14px;color:#294e61}
+.wr-root .wrc-orbit button:last-child{font-size:12px;padding-inline:8px}
+.wr-root .wrc-orbit button:focus-visible{outline-offset:-3px}
+.wr-root .wrc-basis,.wr-root .wrc-tips{position:absolute;top:8px;left:10px;font-size:11px;color:#516c7c;pointer-events:none}
+.wr-root .wrc-tips{left:auto;right:10px}
+.wr-root .wrc-blank{position:absolute;inset:0;color:#516c7c;display:grid;place-items:center;pointer-events:none}
+.wr-root .wrc-maps{flex:1;background:#f8fbfc;padding:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wr-root .wrc-stage:not([hidden])+.wrc-maps{flex:0 0 185px;justify-content:center;align-content:center;gap:6px}
+.wr-root .wrc-wheel svg{display:block;width:60px;height:60px;color:#466375}
+.wr-root .wrc-path,.wr-root .wrc-image{flex:1;min-width:130px;font-size:11px;color:#385264}
+.wr-root .wrc-path canvas,.wr-root .wrc-image canvas{border:1px solid #dbe5e9;display:block;width:100%;height:90px;cursor:default;margin-top:4px;background:linear-gradient(to bottom,#bdcbd61c 1px,transparent 1px),linear-gradient(to right,#bdcbd61c 1px,transparent 1px),#fff;background-size:16px 16px}
+.wr-root .wrc-image canvas{height:auto;aspect-ratio:16/9}
+.wr-root .wrc-signals{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:5px 16px;min-width:min(100%,150px)}
+.wr-root .wrc-signals div{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:space-between;font-size:11.5px;color:#576d7d}
+.wr-root .wrc-signals b{font-size:12px;color:#133a54}
+.wr-root .wrc-signals:not(:has(div:not([hidden]))){display:none}
+.wr-root .wrc-aoi{font-size:12px;overflow-wrap:anywhere;max-width:100%}
+.wr-root .wrc-status,.wr-root .wrc-report,.wr-root .wr-file,.wr-root .wr-check{color:#576d7d;font-size:12px;overflow-wrap:anywhere}
+.wr-root .wrc-status{margin:8px 0 4px;line-height:1.45}
+.wr-root .wrc-report>div>div{display:grid;grid-template-columns:37% 1fr;gap:8px;border-top:1px solid #edf2f4;padding:5px 0}
+.wr-root .wrc-report .wrc-ok span{color:#006b62}
+.wr-root .wrc-report p{margin:7px 0}
+.wr-root .wr-screen .wrc-overlay{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none}
+.wr-root .wr-file{margin-bottom:7px}
+.wr-root .wr-check{font-size:11px;display:block}
+.wr-root .wr-ribbon button{min-height:0}
+@container reconstruct (max-width:465px){
+  .wr-root .wrc-belt{flex-direction:column;gap:6px}
+  .wr-root .wrc-stage:not([hidden])+.wrc-maps{flex:auto}
+  .wr-root .wrc-stage{min-height:235px}
+  .wr-root .wrc-maps{padding:7px}
+  .wr-root .wrc-wheel svg{width:44px;height:44px}
+  .wr-root .wrc-tools strong{width:100%;font-size:12px}
+  .wr-root .wrc-blank{font-size:12px}
+}

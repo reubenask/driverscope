@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync, readFileSync, existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {build} from 'esbuild';
+import {studioBrowser} from './studio.mjs';
+import {example} from '../wet-example.js';
+import {prepareSource} from '../wet-time.js';
+import {annotate, mediaPosition} from '../wet-review.js';
+
+const study=example();
+const event={type:'state',label:'Mirror',start:2,end:4,rater:'R7',notes:'generated'};
+assert.throws(()=>annotate(study,{...event,end:2},0,24), /End must/);
+assert.throws(()=>annotate(study,{...event,start:24,end:25},0,24), /Choose a start/);
+annotate(study,event,0,24);
+const stored=study.annotations[0];
+assert.deepEqual({...stored,id:undefined},{...event,id:undefined});
+annotate(study,{...stored,label:'Mirror corrected'},0,24);
+assert.equal(study.audit.at(-1).before.label,'Mirror');
+assert.equal(study.audit.at(-2).after.label,'Mirror');
+annotate(study,study.annotations[0],0,24,true);
+assert.equal(study.audit.at(-1).before.label,'Mirror corrected');
+assert.equal(study.audit.at(-1).after,null);
+assert.equal(study.annotations.length,2);
+const eyes=study.sources[1];
+assert.ok(Math.abs(mediaPosition(prepareSource(eyes),10)-10.001)<1e-8);
+assert.ok(Math.abs(mediaPosition(prepareSource({...eyes,videoStart:1.2501}),10)-9.0009)<1e-8);
+assert.equal(mediaPosition(prepareSource({...eyes,anchors:[]}),10),null);
+console.log('PASS annotation bounds, immutable revisions, delete history, clock drift and unknown clock');
+
+const dir=mkdtempSync(join(tmpdir(),'driverscope-review-'));
+const clip=join(dir,'generated.webm');
+const ff=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=s=96x54:r=10:d=10','-c:v','libvpx','-g','10',clip]);
+if (ff.status!==0) throw new Error('Review clip fixture needs ffmpeg with libvpx. '+(ff.error||ff.stderr));
+const content=readFileSync(clip).toString('base64');
+const css=(existsSync('workbench.css')?readFileSync('workbench.css','utf8'):'body{font-family:Arial,sans-serif;background:#f5f8f9}')+readFileSync('wet-review-lab.css','utf8');
+const code=await build({stdin:{contents:`
+import {example} from './wet-example.js';
+import {prepareSource} from './wet-time.js';
+import {mountReview} from './wet-review.js';
+const study=example();
+study.sources[1].videoStart=1.2501;
+study.sources.push({...study.sources[0],id:'unknown',label:'Missing clock',anchors:[]});
+study.sources[0].rows[120][1]=10;
+study.sources[0].channels[0].unit='m/s';
+const videos=new Map();
+const sample=new Blob([Uint8Array.from(atob(window.mock),c=>c.charCodeAt(0))],{type:'video/webm'});
+for(const source of study.sources.slice(0,2)) videos.set(source.id,URL.createObjectURL(sample));
+window.saved=0;
+window.ctx={study,prepared:study.sources.map(prepareSource),time:2,start:0,end:24,videos,
+escape:text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
+save(){window.saved++}};
+window.closeReview=mountReview(document.getElementById('host'),ctx);
+`,resolveDir:process.cwd()},bundle:true,format:'iife',write:false});
+const browser=await studioBrowser();
+try {
+  const page=await browser.newPage({viewport:{width:1080,height:820}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));
+  await page.route('http://127.0.0.1:9117/test',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width"><style>${css}
+    body{padding:12px;box-sizing:border-box;display:block;overflow:auto}#host{max-width:1000px;margin:auto}</style><div id="host"></div>`}));
+  await page.goto('http://127.0.0.1:9117/test');
+  await page.evaluate(buf=>window.mock=buf,content);
+  await page.addScriptTag({content:code.outputFiles[0].text});
+  page.setDefaultTimeout(5000);
+  const el=sel=>page.locator(sel);
+  const at=t=>el('[data-seek]').evaluate((node,t)=>{node.value=t;node.dispatchEvent(new Event('input'))},t);
+  const text=sel=>el(sel).first().textContent();
+  const clipAt=async expected=>page.waitForFunction(([a,b])=>[...document.querySelectorAll('video')].every((v,i)=>!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-[a,b][i])<.001),expected);
+  assert.deepEqual(errors,[]);
+  assert.equal(await text('.wr-raw'),'10 m/s');
+  assert.equal(await text('.wr-value'),'36 km/h');
+  assert.equal(await text('[data-source="2"] .wr-origin'),'Clock unknown');
+  await clipAt([2,1.0001]);
+  await page.screenshot({path:join(dir,'desktop.png')});
+  for(const [second,expected] of [[2,['Human','Human']],[6,['Machine','Human']],[12,['Human','Machine']],[18,['Machine','Machine']],[24,['Unknown','Unknown']]]) {
+    await at(second);
+    assert.deepEqual(await el('.wr-routes output').allTextContents(),expected);
+  }
+  console.log('PASS independent lateral / longitudinal authority ribbons and unknown endpoint');
+  await at(.2);
+  assert.equal(await text('.wr-clip:nth-child(2) .wr-cover'),'Outside clip');
+  await at(12);
+  assert.equal(await text('.wr-cover'),'Outside clip');
+  await el('.wr-jump').nth(1).click();
+  assert.equal(await text('[data-source="1"] .wr-origin'),'No sample');
+  assert.equal(await text('[data-source="1"] .wr-value'),'—');
+  await clipAt([7.5,6.50065]);
+  assert.equal(await el('.wr-current').count(),1);
+  await at(8);
+  assert.equal(await el('.wr-current').count(),0);
+  assert.notEqual(await text('[data-source="1"] .wr-value'),'—');
+  await at(4);
+  assert.notEqual(await text('[data-source="1"] .wr-raw'),'—');
+  assert.equal(await text('[data-source="1"] .wr-value'),'—');
+  await at(2);
+  await el('[data-next]').click();
+  assert.ok(Math.abs(await page.evaluate(()=>ctx.time)-121/60)<1e-8);
+  await el('[data-prev]').click();
+  assert.equal(await page.evaluate(()=>ctx.time),2);
+  await el('[data-play]').click();
+  await page.waitForFunction(()=>ctx.time>2.25);
+  await el('[data-play]').click();
+  const t=await page.evaluate(()=>ctx.time);
+  await clipAt([t,(t-1)*1.0001]);
+  await el('.wr-options summary').click();
+  await el('[data-track="0"]').uncheck();
+  assert.equal(await el('.wr-tracks canvas').count(),3);
+  await el('.wr-options summary').click();
+  console.log('PASS synchronized local clips at displaced times, seek, play/pause, sample step, source units, gaps, flags, interval endpoint, track selection');
+
+  await at(3);
+  await el('[data-new="point"]').click();
+  await el('[name=label]').fill('<img onerror=alert()>');
+  await el('[name=rater]').fill('R2');
+  await el('.wr-save').click();
+  assert.equal(await el('.wr-jump img').count(),0);
+  assert.equal(await el('.wr-note').count(),3);
+  await el('.wr-edit').first().click();
+  await el('[name=label]').fill('Check');
+  await el('.wr-save').click();
+  assert.equal(await page.evaluate(()=>ctx.study.audit.at(-1).after.label),'Check');
+  await el('.wr-edit').first().click();
+  await el('[data-delete]').click();
+  await el('[data-delete]').click();
+  assert.equal(await el('.wr-note').count(),2);
+  await el('[data-new="state"]').click();
+  await el('[name=label]').fill('Observation');
+  await at(5);
+  await el('[data-now="end"]').click();
+  for (const width of [844,390,320]) {
+    await page.setViewportSize({width,height:840});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'layout at '+width);
+    await page.screenshot({path:join(dir,width+'.png')});
+  }
+  await el('.wr-save').click();
+  assert.deepEqual(await page.evaluate(()=>{const a=ctx.study.annotations[0];return [a.start,a.end,a.rater,saved]}),[3,5,'R2',4]);
+  await el('.wr-jump').first().click();
+  assert.equal(await page.evaluate(()=>ctx.time),3);
+  await page.evaluate(()=>closeReview());
+  assert.equal(await el('video[src]').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS editable points and intervals, escaping, revisions, rater, dirty flag, jump, responsive widths and cleanup · '+dir);
+} finally {await browser.close();}

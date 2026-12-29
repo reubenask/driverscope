@@ -1,0 +1,5 @@
+#cameraNeutral{max-width:170px}
+#cameraPanel .wc-consent{display:flex;align-items:center;gap:8px;cursor:pointer}
+#cameraPanel .wc-consent input{width:18px;height:18px;flex:none;margin:0}
+#cameraFeed{width:min(100%,640px);max-height:42vh;border-radius:12px;background:#10293b;object-fit:contain}
+#cameraTiming{font-size:13px;font-variant-numeric:tabular-nums}

@@ -22,7 +22,17 @@ const html=read('tools/viewer.template')
  .replace('<!--wordmark-->',()=>read('assets/wordmark.svg').trim())
  .replace('<!--reference-->',()=>image(portrait)+(original?'':' data-rendered'))
  .replace('<!--concept-->',()=>image('DriverScope vehicle concept.png'))
- .replace('<!--css-->',()=>'<style>'+css+fs.readdirSync('.').filter(p=>p.endsWith('-lab.css')).sort().map(read).join('\n')+'</style>')
+ .replace('<!--css-->',()=>'<style>'+css+fs.readdirSync('.').filter(p=>p.endsWith('-lab.css')&&!p.startsWith('wet-')).sort().map(read).join('\n')+'</style>')
  .replace('<!--js-->',()=>'<script>window.BIN='+JSON.stringify(data)+'</script><script>'+script.text.replaceAll('</script','<\\/script')+'</script>')
  .replace('<!--notice-->',()=>'<template id="licenses">'+notice.replaceAll('<','&lt;')+'</template>');
 fs.writeFileSync(pages?'index.html':'DriverScope.html',html);
+if (pages) {
+ const {outputFiles:[bench]}=await build({entryPoints:['workbench.js'],loader:{'.py':'text'},bundle:true,write:false,minify:true,target:'es2021',format:'iife',legalComments:'inline'});
+ const sheets=['workbench.css','workbench-entry-lab.css',...fs.readdirSync('.').filter(p=>p.startsWith('wet-')&&p.endsWith('-lab.css')).sort()];
+ const licenses=['node_modules/exceljs/LICENSE','node_modules/papaparse/LICENSE','node_modules/jszip/LICENSE.markdown','node_modules/three/LICENSE','node_modules/@fontsource-variable/roboto/LICENSE'].map(read).join('\n');
+ fs.writeFileSync('workbench.html',read('tools/workbench.template')
+  .replace('<!--brand-->',()=>html.match(/<a id="brandHome"[\s\S]*?<\/a>/)[0])
+  .replace('<!--css-->',()=>'<style>'+css.slice(0,css.indexOf('}')+1)+sheets.map(read).join('\n')+'</style>')
+  .replace('<!--notice-->',()=>'<template id="licenses">'+licenses.replaceAll('<','&lt;')+'</template>')
+  .replace('<!--js-->',()=>'<script>'+bench.text.replaceAll('</script','<\\/script')+'</script>'));
+}

@@ -4674,6 +4674,40 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
  .wrOutcome h3{font-size:12px}
  .wrTravel>div:first-child{padding-bottom:3px}
 }
+
+.ds-tabs{display:flex;align-items:center;margin-left:24px;padding:3px;background:#eff4f6;border-radius:10px;gap:2px}
+.ds-tabs a{font:550 13px/32px Roboto,sans-serif;padding:0 15px;border-radius:8px;color:#496175;text-decoration:none}
+.ds-tabs a:hover{color:#006b64;background:#f7fbfb}
+.ds-tabs a[aria-current]{background:white;color:#006e63;box-shadow:0 1px 4px #16344221}
+@media(max-width:820px){
+ .ds-tabs{margin-left:10px}
+ .ds-tabs a{font-size:12px;padding:0 9px}
+ body:not(.show) header:has(.ds-tabs) .header-right .sim{display:none}
+}
+@media(max-width:660px){
+ body>header:has(.ds-tabs){padding-inline:8px}
+ body>header .identity:has(.ds-tabs) .brandHome strong{font-size:15px}
+ body>header .identity:has(.ds-tabs) .brandHome .logo{margin-right:4px;width:24px}
+ header:has(.ds-tabs) #toolsButton{font-size:0;gap:0;min-width:36px;padding:0}
+ header:has(.ds-tabs) #toolsButton svg:last-child{display:none}
+}
+@media(max-width:470px){
+ .ds-tabs{margin-left:6px;padding:2px}
+ .ds-tabs a{padding:0 6px;font-size:11.5px}
+ header:has(.ds-tabs) .header-right{gap:2px}
+ header:has(.ds-tabs) .header-right>#openLabs.applying{min-width:36px;padding-inline:0}
+}
+
+@media(max-width:412px){
+  header:has(.ds-tabs) .ds-tabs{flex-direction:column;gap:0;justify-content:center;align-items:stretch;text-align:center;padding:1px}
+  header:has(.ds-tabs) .ds-tabs a{line-height:22px;padding-inline:9px}
+  header:has(.ds-tabs) .header-right>#openLabs.applying{min-width:32px}
+}
+@media(max-width:820px){.ds-tabs a span{display:none}}
+@media(min-width:821px) and (max-width:970px){.ds-tabs{margin-left:14px}.ds-tabs a{padding:0 10px}}
+header .identity>.sim{margin:0 0 0 22px}
+header .identity>.sim+.ds-tabs{margin-left:14px}
+@media(max-width:900px){header .identity>.sim{display:none}header .identity>.sim+.ds-tabs{margin-left:6px}}
 </style></head>
 <body>
 <header>
@@ -4697,8 +4731,10 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
 </svg></strong>
   </a>
   <span class="subtitle">E-Class sedan study</span>
+  <div class="sim"><i></i>Simulation</div>
+  <div class="ds-tabs" role="navigation" aria-label="Workspace"><a aria-current="page" href="./index.html">Illustration</a><a href="./workbench.html" aria-label="Analytical Workbench"><span>Analytical </span>Workbench</a></div>
  </div>
- <div class="header-right"><div class="sim"><i></i>Simulation</div><button id="experimental" aria-label="Experimental" aria-haspopup="dialog" aria-controls="experiments" title="Experimental (E)" disabled><i data-icon="flask"></i><span>Experimental</span></button><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
+ <div class="header-right"><button id="experimental" aria-label="Experimental" aria-haspopup="dialog" aria-controls="experiments" title="Experimental (E)" disabled><i data-icon="flask"></i><span>Experimental</span></button><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
    <button id="autoCamera" title="Follow the active scenario. Drag to take control." aria-label="Auto camera" aria-pressed="false"><i data-icon="camera"></i><span>Auto camera</span></button>
    <button id="snapshot" title="Save this frame in 3840 × 2160" aria-label="Save 4K PNG"><i data-icon="save"></i><span>Save </span>4K<span> PNG</span></button>
    <button id="leaveShow" title="Exit 4K presentation (P)" aria-label="Exit 4K presentation"><i data-icon="close"></i>Exit 4K</button>
@@ -5083,6 +5119,13 @@ body.outdoor :is(.parts,.legend,.orbit-tools,.drag-hint){background:#fffffff5}
  </details>
  <details><summary>Present and save in 4K</summary>
   <p>Press <kbd>P</kbd> to enter or exit presentation mode. <b>Auto camera</b> follows the scenario. Drag or select a body part to take control. <b>Save 4K PNG</b> captures the current frame.</p>
+ </details>
+ <details><summary>Choose a demonstration by topic</summary>
+  <p><b>Observability</b> groups camera coverage, sightlines and driver visibility. Gaze analysis tracks simulated visits and fixations.</p>
+  <p><b>Ergonomics</b> covers seat fit, posture, the 3D driver and changes over time.</p>
+  <p><b>Interaction and HMI</b> includes command authority, warning trials and comprehension.</p>
+  <p><b>Simulation and test cases</b> covers environment, synthetic drivers and signal timing. For research files, open <a href="./workbench.html">Analytical Workbench</a> and select Import.</p>
+  <p><a href="./workbench.html?guide=1">Browse demonstrations by topic</a></p>
  </details>
  <details><summary>Labs and Experimental</summary>
   <p>Open <b>Tools → Labs → Synthetic drivers</b> to replay a seeded simulation and export all 38 seconds as a CSV. Other labs explore camera coverage, control, comprehension, signal timing and weather.</p>
