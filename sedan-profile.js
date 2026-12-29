@@ -149,7 +149,6 @@ window.drawSedan=async function(){
     oval(0,-56,11,12,ink,'#84888b',4);
   }
   circ(43,grad(-42,-42,42,42,...chrome));circ(35,ink);circ(26,null,'#d0d4d5',3);
-  for(let i=0;i<3;i++){c.rotate(Math.PI*2/3);paint('M-5 2 0 -27 5 2Z','#eef1f3')}
   c.restore();
  }
  c.save(); c.clip(path(door));
