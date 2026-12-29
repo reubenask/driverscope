@@ -100,7 +100,7 @@ try{
   assert.equal(await el('#wxResponse').inputValue(),'modeled');
   await click('#weatherButton');
  }
- await click('#toolsButton');await click('#openLabs');
+ await click('#toolsButton');await click('#group-observe');await click('#tool-cameras');
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
  for(const view of ['cameras','interaction','comprehension','sync','synthetic','environment']){
   if(view!=='cameras')await click('[data-lab="'+view+'"]');

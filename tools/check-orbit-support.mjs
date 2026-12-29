@@ -170,7 +170,7 @@ try{
  assert.ok(await el('#signals').isHidden());
  // The two views share a mode without overwriting each other's clocks.
  await click(el('#toolsButton'));
- await click(el('#openLabs'));await click(el('.labTabs [data-lab=interaction]'));
+ await click(el('#group-interaction'));await click(el('#tool-interaction'));
  assert.equal(await el('[data-mode="Pedal Support"]').getAttribute('aria-pressed'),'true');
  await click(el('[data-mode="Combined Support"]'));await click(el('#labClose'));
  await selected(3);await pose(3);assert.equal(await time(),26.84);

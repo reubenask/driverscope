@@ -9,13 +9,19 @@
   "dependencies": {
     "@fontsource-variable/roboto": "^6.0.0",
     "exceljs": "4.4.0",
-    "papaparse": "5.5.3",
-    "three": "0.184.0",
-    "jszip": "3.10.2"
+    "jszip": "3.10.2",
+    "papaparse": "5.7.2",
+    "three": "0.184.0"
   },
   "devDependencies": {
     "esbuild": "0.28.1",
     "playwright": "^1.61.1",
     "three-mesh-bvh": "^0.9.10"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
   }
 }

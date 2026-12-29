@@ -116,7 +116,7 @@ async function check(phone){
   await page.goto(new URL(link,root).href,{timeout:90000});
   await el('body[data-ready=yes]').waitFor({state:'attached',timeout:90000});
   if(!phone){
-   await activate('#toolsButton');await activate('#experimental');await activate('[data-expage=visibility]');
+   await activate('#toolsButton');await activate('#group-observe');await activate('#tool-visibility');
    assert.ok(await el('#exScrub').isVisible());
    await el('#exScrub').fill('32.52');await paint();
    await activate('#exGazeMode');

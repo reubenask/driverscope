@@ -118,7 +118,7 @@ try{
    writeFileSync(dir+name+'-4k.png',Buffer.from(frame.image.split(',')[1],'base64'));
   }
   await tap('#leaveShow');await view('aerial');
-  await tap('#toolsButton');await tap('#coverageToggle');
+  await tap('#toolsButton');await tap('#group-observe');await tap('#coverageToggle');
   assert.ok(await aerial.isHidden());
   assert.equal(await el('body').getAttribute('data-view'),'orbit');
   await tap('#closeCoverage');await view('aerial');await sample(pedal,11);

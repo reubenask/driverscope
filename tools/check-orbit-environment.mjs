@@ -207,7 +207,7 @@ try{
  await click('#play');if(await spin())await toggleSpin();
  await click('#home');await choose('Night');await seek(20.8);
  await click('#toolsButton');
- await click('#coverageToggle');await click('[data-mount=dual]');
+ await click('#group-observe');await click('#coverageToggle');await click('[data-mount=dual]');
  const coverage=await signals();
  assert.deepEqual(coverage.slice(-2),['3/4','2/2']);
  await choose('Day');assert.deepEqual(await signals(),coverage);

@@ -137,7 +137,7 @@ async function capture(name){
 try{
  await page.goto(root,{timeout:90000});
  await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
- await click('#toolsButton');await click('#openLabs');await click('.labTabs [data-lab=environment]');
+ await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');
  await inView('full');
  assert.equal(await el('#envScrub').getAttribute('max'),'1139');
  await seek(282);await capture('replay-full');await checkOrbit();

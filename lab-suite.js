@@ -8,10 +8,10 @@ import {mountEnvironment} from './environment-lab.js';
 import {mountSynthetic} from './synthetic-lab.js';
 
 const labs={
- cameras:['Camera coverage',mountCameras],
- interaction:['Interaction',mountInteraction],
+ cameras:['Compare cameras',mountCameras],
+ interaction:['Who is in control',mountInteraction],
  warnings:['Warnings',mountWarnings],
- sync:['Signal sync',mountSync],
+ sync:['Signal timing',mountSync],
  comprehension:['Comprehension',mountComprehension],
  environment:['Environment & scenario',mountEnvironment],
  synthetic:['Synthetic drivers',mountSynthetic],
@@ -76,6 +76,19 @@ export function createLabs(context){
     dialog.close();
    }
   });
+  // Keep the original teaching diagrams inside the corresponding study.
+  // Restore the main scene before moving it to a different dialog.
+  if(id==='cameras'||id==='sync'){
+   const sketch=document.createElement('button');
+   sketch.id='simple-'+id;
+   sketch.textContent=id==='cameras'?'Placement sketch':'Twin signals';
+   sketch.onclick=()=>{
+    const time=current.exampleTime;
+    dialog.addEventListener('close',()=>context.openExample(id==='cameras'?'cameras':'signals',time),{once:true});
+    dialog.close();
+   };
+   host.querySelector('.labActions').prepend(sketch);
+  }
   host.scrollTop=0;
  }
  for(const tab of tabs)tab.onclick=()=>{if(tab.dataset.lab!==selected)open(tab.dataset.lab)};

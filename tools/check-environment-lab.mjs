@@ -86,7 +86,7 @@ async function capture(name,size=desktop,bottom=false){
 try{
  await page.goto(new URL('?example=transition',url).href,{timeout:90000});
  await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
- await click('#toolsButton');await click('#openLabs');await click('[data-lab=environment]');
+ await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');
  await el('#labStudio[open] #environmentLab').waitFor();
  await click('.enGuide summary');await click('#envViews');
  await click('#env119');await inspect(119,'Day',119/30,4.1);

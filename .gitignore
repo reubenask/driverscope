@@ -45,3 +45,5 @@
 !/tools/workbench.template
 !/tools/make-workbench.mjs
 !/tools/serve-workbench.mjs
+
+!/docs/

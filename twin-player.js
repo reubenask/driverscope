@@ -29,7 +29,7 @@ export function installTwinPlayer({start,end,pause,seek,inspect,download}){
  entry.id='openTwin';
  entry.setAttribute('aria-haspopup','dialog');
  entry.innerHTML=icon('upload')+'Drive replay <small>CSV</small>';
- $('toolsReview').before(entry);
+ $('items-signals').append(entry);
  $('supportBox').insertAdjacentHTML('beforeend',`
   <div id="twinBadge" hidden>
    <button id="twinSource" aria-haspopup="dialog" title="View replay data or import a CSV">${icon('compareData')}<span>Synthetic replay</span>${icon('down')}</button>

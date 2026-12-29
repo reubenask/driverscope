@@ -113,8 +113,8 @@ async function check(width,height,touch){
   await seek(15,'monitor');await on(true);
   await seek(24);await on(false);
   assert.ok(await el('#orbitWarning').isHidden());
-  await activate('#toolsButton');await activate('#openLabs');
-  await activate('#labStudio [data-lab=warnings]');
+  await activate('#toolsButton');await activate('#group-interaction');
+  await activate('#tool-warnings');
   await el('#warningLab').waitFor({state:'visible'});await shot('lab');
   await activate('#wrClose');
   assert.equal(await clock(),24,'Lab navigation moved the main clock');

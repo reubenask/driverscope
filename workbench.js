@@ -23,6 +23,8 @@ import {mountMeasurement} from './wet-measurement.js'
 import {evidenceStudy} from './wet-rules.js'
 import {mountEvidence} from './wet-evidence.js'
 import {catalogue} from './wet-catalogue.js'
+import {createDrafts} from './wet-drafts.js'
+import {toolGroups} from './tool-groups.js'
 
 const el=s=>document.querySelector(s)
 const e=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
@@ -30,8 +32,14 @@ const steps={study:['Study','flask'],sources:['Import','upload'],sync:['Synchron
 const ctx={python,study:blankStudy(),prepared:[],escape:e,time:0,videos:new Map(),render,go,notice,refresh,save,openFiles,ingest,addSummaries,videoInput,download}
 let category='other'
 let step='study',dirty=false,cleanup,pending=[],entries=[],active=false,timer,reading=false
+const drafts=createDrafts(ctx,{hasStudy:()=>active,restore(study){
+ if(reading||pending.length||entries.length){notice('Finish the current import first.',true);return false}
+ if(!replace(study,{fromDraft:true}))return false
+ render()
+ return true
+}})
 const ask=()=>!dirty||confirm('Discard unsaved study changes? Save a study file first to keep them.')
-function save(){active=true;el('#saveStudy').hidden=false;dirty=true;el('#saveStudy').textContent='Save study •'}
+function save(){active=true;el('#saveStudy').hidden=false;dirty=true;el('#saveStudy').textContent='Save study •';drafts.changed()}
 function notice(msg,problem=false){
  const n=el('#notice')
  n.hidden=false;n.classList.toggle('error',problem);n.textContent=msg
@@ -44,13 +52,15 @@ function refresh(){
  Object.assign(ctx,bounds(ctx.prepared))
  if(ctx.start!=null&&!(ctx.time>=ctx.start&&ctx.time<ctx.end))ctx.time=ctx.start
 }
-function replace(study,changed=false){
+function replace(study,{fromDraft=false}={}){
+ if(drafts.busy&&!fromDraft){notice('Wait for browser recovery to finish before changing studies.',true);return false}
  validateStudy(study)
  const checked=study.sources.map(prepareSource)
  if(!ask())return false
+ drafts.release()
  for(const url of ctx.videos.values())URL.revokeObjectURL(url)
  ctx.videos.clear();ctx.lastAnalysis=null
- ctx.study=study;dirty=changed;active=true;ctx.prepared=checked;Object.assign(ctx,bounds(checked));ctx.time=ctx.start??0
+ ctx.study=study;dirty=fromDraft;active=true;ctx.prepared=checked;Object.assign(ctx,bounds(checked));ctx.time=ctx.start??0
  return true
 }
 function go(next){
@@ -167,13 +177,10 @@ function studyPage(host){
  '<div class="actions"><button class="primary">'+(active?'Update study':'New study')+' →</button><button type="button" id="openStudy">Open study</button></div></form><small>Excel, CSV, TSV or JSON · Use authorized files only.</small></div>'+
  '<div class="panel demo"><div class="line"><span class="badge">SIMULATED</span><small>24 seconds</small></div><h2>Shared control study</h2><p>Explore a steering handover and a half-second gap in the eye samples.</p>'+preview()+
  '<div class="legend"><span>Steering</span><span>Throttle</span><span>Brake</span></div><div class="actions"><button id="sample">Explore sample →</button><a href="./examples/workbench/fictional.xlsx" download>Example Excel</a></div></div></div>'+
- '<details class="panel"><summary>About these workspaces</summary><p>Illustration opens the 360° simulation and its optional labs. Its Pedal Support demo also corrects the lane. Here, pedal-only assigns longitudinal control to the machine and lateral control to the human. Unknown logs stay unknown.</p><p>Study files stay in browser memory. Save JSON to resume on another device. No study is automatically uploaded, recorded or saved on disk.</p><a rel="noopener noreferrer" target="_blank" href="./index.html?experiment=visibility&study=gaze&time=5.45&visit=1&fixation=2">Explore simulated gaze in Illustration</a></details>'
+ '<details class="panel"><summary>About these workspaces</summary><p>Illustration opens the 360° simulation and its optional labs. Its Pedal Support demo also corrects the lane. Here, pedal-only assigns longitudinal control to the machine and lateral control to the human. Unknown logs stay unknown.</p><p>Studies stay in memory unless you enable browser recovery or export a file. Save JSON to resume on another device. Video files stay separate.</p><a rel="noopener noreferrer" target="_blank" href="./index.html?experiment=visibility&study=gaze&time=5.45&visit=1&fixation=2">Explore simulated gaze in Illustration</a></details>'
  el('#sample').onclick=()=>{if(replace(fullExample()))go('review')}
- const demos=[['Observability',['Camera coverage','lab=cameras'],['Driver visibility','experiment=visibility'],['Camera placement sketch','experiment=cameras'],['Gaze analysis','experiment=visibility&study=gaze&time=5.45&visit=1&fixation=2']],
-  ['Ergonomics',['Seat fit','experiment=fit'],['Posture','experiment=posture'],['3D driver','experiment=driver'],['Over time','experiment=period']],
-  ['Interaction and HMI',['Authority','lab=interaction'],['Warnings','lab=warnings'],['Comprehension','lab=comprehension']],
-  ['Signal timing',['Twin signals','experiment=signals'],['Signal sync','lab=sync'],['Drive replay','replay=synthetic']],
-  ['Simulation and test cases',['Environment','lab=environment'],['Synthetic drivers','lab=synthetic']]]
+ const demos=toolGroups.map(({name,items})=>[e(name),...items.map(([id,label,query])=>
+  [e(label),e(query+(id==='gaze'?'&time=5.45&visit=1&fixation=2':''))])])
  host.insertAdjacentHTML('beforeend','<details class="panel" id="demos"><summary>Illustration demonstrations by topic</summary><p>These links open the simulation. Use Import for recorded channels and Synchronize for measured clocks.</p>'+demos.map(([title,...links])=>'<div class="actions"><b>'+title+'</b>'+links.map(([name,params])=>'<a rel="noopener noreferrer" target="_blank" href="./index.html?'+params+'">'+name+'</a>').join('')+'</div>').join('')+'</details>')
  if(location.search.includes('guide=1')){el('#demos').open=true;el('#demos').scrollIntoView()}
  host.querySelector('details').insertAdjacentHTML('beforebegin','<div class="panel line"><div><h2>Try a partial dataset</h2><p class="hint">Synthetic examples · Inspect which movements each file can reconstruct.</p></div><div class="actions"><button id="onlyVehicle">Vehicle only</button><button id="onlyBody">Body and gaze</button></div></div>')
@@ -190,6 +197,7 @@ function studyPage(host){
   if(!name)return notice('Enter a study name.',true)
   active=true;Object.assign(s,{name,code});save();go('sources')
  }
+ drafts.mount(host)
 }
 function sourcePage(host){
  if(entries.length){
@@ -261,6 +269,7 @@ function render(){
  el('#openFiles').onclick=openFiles
  el('#bench').innerHTML='<div class="line heading"><div><small>'+e(ctx.study.code||'DriverScope')+'</small><h1>'+(step==='study'?'Analytical Workbench':step==='carla'?'CARLA log':step==='camera'?'Camera':step==='plan'?'Experimental Design Planner':step==='episodes'?'Interaction episodes':['scenarios','evidence'].includes(step)?'Evidence review':steps[step][0])+'</h1></div><button id="saveStudy" '+(!active?'hidden':'')+'>'+(dirty?'Save study •':'Save study')+'</button></div><div id="step"></div>'
  el('#saveStudy').onclick=()=>output('json')
+ if(step!=='study')drafts.status(el('.heading>div'))
  const host=el('#step')
  if(['compare','protocols','episodes'].includes(step)){
    const fromCompare=step==='compare'

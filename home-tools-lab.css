@@ -19,16 +19,13 @@ body.show header .header-right .sim{display:none}
 #toolsButton[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 #toolsMenu{
  position:fixed;top:var(--tools-top,62px);right:20px;z-index:5;
- width:min(278px,calc(100vw - 20px));max-height:calc(var(--tools-height,100dvh) - var(--tools-top,62px) - 12px - env(safe-area-inset-bottom,0px));
+ width:min(304px,calc(100vw - 20px));max-height:calc(var(--tools-height,100dvh) - var(--tools-top,62px) - 12px - env(safe-area-inset-bottom,0px));
  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 9px 9px;
  color:var(--ink);background:white;border:1px solid #d5e0e6;border-radius:15px;
  box-shadow:0 4px 10px #18354809,0 12px 34px #172f431e
 }
-#toolsMenu section+section{margin-top:5px;border-top:1px solid var(--line);padding-top:2px}
-#toolsMenu h2{
- padding:10px 11px 6px;font-size:11px;line-height:14px;letter-spacing:.085em;
- font-weight:650;text-transform:uppercase;color:#567084
-}
+#toolsUtilities{border-top:1px solid var(--line);padding-top:5px;margin-top:5px}
+#toolsResearch section{margin-top:2px;border-radius:10px;scroll-margin-block:7px}
 #toolsBox #toolsMenu button{
  display:flex;justify-content:flex-start;align-items:center;width:100%;height:39px;
  padding:0 11px;gap:11px;font-size:13px;font-weight:500;
@@ -46,21 +43,57 @@ body.show header .header-right .sim{display:none}
 #toolsBox #toolsMenu button:hover,#toolsBox #toolsMenu button:focus-visible{background:#eff5f7}
 #toolsBox #toolsMenu button[aria-pressed=true]{color:#006c60;background:#e1f5f2}
 #toolsBox #toolsMenu button[aria-pressed=true] svg{color:inherit}
-.show #toolsPresentation{display:none}
+#toolsBox #toolsMenu .toolGroup{height:43px;font-weight:585;font-size:14px}
+#toolsBox #toolsMenu .toolGroup svg:last-child{width:15px;height:15px;margin-left:auto}
+#toolsResearch section:has([aria-expanded=true]){background:#f1f8f7}
+#toolsBox #toolsMenu .toolGroup[aria-expanded=true]{color:#05665e;background:#e4f3f0}
+#toolsBox #toolsMenu .toolGroup[aria-expanded=true] svg{color:inherit}
+#toolsBox #toolsMenu .toolGroup[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#toolsBox #toolsMenu [id^=items-] button{padding-left:40px;height:36px;font-weight:470}
+#toolsBox #toolsMenu [id^=items-] button:hover{background:#dfefed}
+#toolsBox #toolsMenu [id^=items-] button svg{display:none}
+#toolsBox #toolsMenu button:focus-visible{outline:2px solid #008477;outline-offset:-2px}
+#toolsBox #toolsMenu #toolsUtilities button{font-weight:480;color:#374f61}
+.show #toolsBox #toolsMenu #present{display:none}
+.twinDrive #toolsResearch section:not(:has(#openTwin)),.twinDrive #toolsResearch [data-tool]{display:none!important}
 
 @media(pointer:coarse){
- #toolsBox #toolsMenu button{height:44px}
+ #toolsBox #toolsMenu button,#toolsBox #toolsMenu [id^=items-] button{height:44px}
  #toolsMenu kbd{display:none}
  #toolsButton{height:40px}
 }
-@media(max-height:500px){
- #toolsBox #toolsMenu button{height:37px}
- #toolsMenu h2{padding-block:7px 4px}
+@media(max-height:540px){
+ #toolsBox #toolsMenu button,#toolsBox #toolsMenu .toolGroup,#toolsBox #toolsMenu [id^=items-] button{height:36px}
+ #toolsBox #toolsMenu .toolGroup{font-size:13px}
 }
-@media(max-height:440px){
- /* Fit all eight choices above the bottom edge in phone landscape. */
- #toolsMenu h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
- #toolsBox #toolsMenu button{height:clamp(32px,calc((var(--tools-height) - var(--tools-top) - 48px) / 8),42px)}
+@media(max-height:540px) and (min-width:540px){
+ #toolsBox #toolsMenu{width:min(490px,calc(100vw - 24px));--row:38px}
+ #toolsMenu:not([hidden]){display:grid;grid-template-columns:1.04fr 1fr;column-gap:7px;grid-auto-rows:var(--row);align-items:start}
+ #toolsUtilities{border:0;border-left:1px solid var(--line);padding:0 0 0 7px;margin:2px 0;grid-column:2;grid-row:1/span 4}
+ #toolsMenu kbd,#toolsMenu small{display:none}
+ /* On short screens, keep the five topics in place. The selected tools
+    occupy the top of the right column, above the regular shortcuts. */
+ #toolsResearch,#toolsResearch section{display:contents}
+ #toolsResearch .toolGroup{grid-column:1}
+ #toolsResearch .toolGroup svg:last-child{transform:rotate(-90deg)}
+ #toolsBox #toolsMenu .toolGroup[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+ #toolsResearch [id^=items-]{grid-column:2;grid-row:1/span 2;background:#f1f8f7;border-radius:8px}
+ #toolsResearch [id^=items-]:has(button:nth-child(3)){grid-row-end:span 3}
+ #toolsResearch [id^=items-]:has(button:nth-child(4)){grid-row-end:span 4}
+ #toolsBox #toolsMenu [id^=items-] button{padding-left:13px;height:var(--row)}
+}
+@media(min-height:386px) and (max-height:540px) and (min-width:540px){
+ #toolsMenu:has(.toolGroup[aria-expanded=true]) #toolsUtilities{grid-row-start:3}
+ #toolsMenu:has(#group-interaction[aria-expanded=true]) #toolsUtilities{grid-row-start:4}
+ #toolsMenu:has(:is(#group-observe,#group-seating)[aria-expanded=true]) #toolsUtilities{grid-row-start:5}
+}
+@media(max-height:385px) and (min-width:540px){
+ #toolsBox #toolsMenu{--row:clamp(33px,calc((var(--tools-height) - var(--tools-top) - 36px) / 7),42px)}
+ #toolsBox #toolsMenu .toolGroup,#toolsBox #toolsMenu #toolsUtilities button{height:var(--row)}
+ #toolsMenu #toolsUtilities{
+  grid-column:1/-1;grid-row:6/span 2;display:grid;grid-template-columns:1.04fr 1fr;column-gap:7px;
+  border:0;border-top:1px solid var(--line);padding:2px 0 0
+ }
 }
 @media(max-width:540px){
  header .header-right{gap:6px}

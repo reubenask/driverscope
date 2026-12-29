@@ -19,7 +19,7 @@ try{
  await page.goto(base.href+'?hands=both&coverage=dual&time=20.8');
  await el('body[data-ready=yes]').waitFor({timeout:60000});
  await click('#layerButton');await el('#toggle-belt').uncheck();await el('#toggle-seat').uncheck();
- await el('#toolsButton').press('Space');await el('#openLabs').press('Space');await ready();
+ await el('#toolsButton').press('Space');await el('#group-observe').press('Space');await el('#tool-cameras').press('Space');await ready();
  assert.equal(await el('#time').inputValue(),'20.8');
  await el('#camScrub').fill('208');
  await click('[data-side=A] [data-key=rightHand] span:first-child');await paint();
@@ -48,7 +48,7 @@ try{
  assert.ok(await el('#startTrial').isVisible()&&await el('#exportResponses').isDisabled());
  await page.keyboard.press('Escape');await paint();
  assert.equal(await el('#time').inputValue(),'20.8');
- await click('#toolsButton');await click('#experimental');await click('[data-expage=signals]');
+ await click('#toolsButton');await click('#group-signals');await click('#tool-sync');await click('#simple-sync');
  await el('#stLag').fill('420');await el('#exScrub').fill('33.25');
  await el('.stSwitch input').nth(1).uncheck();
  await click('#openSync');await paint();

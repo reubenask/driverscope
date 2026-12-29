@@ -12,6 +12,7 @@ import {orbitAlerts} from './orbit-alerts.js';
 import {speedLabel} from './orbit-stop.js';
 import {phoneFocus} from './phone-focus.js';
 import {installHomeTools} from './home-tools.js';
+import {resolveToolLink} from './tool-groups.js';
 import {modes,systemControls} from './interaction-study.js';
 import {initialEnvironment} from './environment-clock.js';
 import {stamp} from './weather-session.js';
@@ -343,7 +344,11 @@ chapters.forEach(([name,t,key],i)=>{
 const focusMenus=['body','support','lines','alert','grip'];
 const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
 const menuIds=['tools','view','layer','weather',...focusMenus];
-installHomeTools({closeMenus});
+installHomeTools({closeMenus,openTool(params){
+ if(twin||!suite||!experiments)return;
+ if(params.has('lab'))suite.open(params.get('lab'),params);
+ else experiments.open(params.get('experiment'),null,params.get('study'),params);
+}});
 // Preserve the entire current drive (including future history after a seek).
 // The CSV has its own clock and cannot append commands to the original run.
 const replayUI=installTwinPlayer({
@@ -1008,6 +1013,7 @@ async function run(){
  $('coverage').addEventListener('scroll',measureEye);
  installPicking($('viewer'));
  const params=new URLSearchParams(location.search),preset=params.get('hands'),focus=params.get('view');
+ resolveToolLink(params);
  weather=createOrbitEnvironment(stage,environment,{
   clock:()=>time,close:closeMenus,invalidate:()=>{dirty=true},
   jump(t,run){
@@ -1063,6 +1069,7 @@ async function run(){
  $('experimental').onclick=()=>experiments.open('posture');
  suite=createLabs({
   stage,environment,interaction,warningPrefs,
+  openExample(id,at){experiments.open(id,at)},
   openReplay(data,name){
    if(data)replayUI.load(data,name,false);
    else replayUI.show();

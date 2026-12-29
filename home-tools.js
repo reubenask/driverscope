@@ -1,8 +1,7 @@
 import {icon} from './icons.js';
+import {toolGroups} from './tool-groups.js';
 
-// Keep the original controls, including their command handlers, state and
-// keyboard shortcuts. The Labs launcher is inserted before Experimental later.
-export function installHomeTools({closeMenus}){
+export function installHomeTools({closeMenus,openTool}){
  const get=id=>document.getElementById(id);
  const box=document.createElement('div');
  box.id='toolsBox';
@@ -13,9 +12,9 @@ export function installHomeTools({closeMenus}){
    </svg>Tools ${icon('down')}
   </button>
   <section id="toolsMenu" aria-labelledby="toolsButton" hidden>
-   <section id="toolsResearch" aria-label="Simulation tools"></section>
-   <section id="toolsPresentation"><h2>Presentation</h2></section>
-   <section id="toolsInfo"><h2>Information</h2></section>
+   <div id="toolsResearch" role="group" aria-label="Simulation tools"></div>
+   <div id="toolsUtilities" role="group" aria-label="Utilities"></div>
+   <div id="toolLaunchers" hidden></div>
   </section>`;
  get('full').before(box);
  const button=get('toolsButton'),menu=get('toolsMenu');
@@ -31,10 +30,46 @@ export function installHomeTools({closeMenus}){
  detail.textContent='E-Class sedan';
  vehicle.append(detail);
  get('help').append('Help & shortcuts');
- get('toolsResearch').append(get('experimental'),coverage,review);
- get('toolsPresentation').append(present);
- get('toolsInfo').append(vehicle,get('help'));
- for(const [id,key] of [['experimental','E'],['coverageToggle','C'],['present','P']]){
+ get('toolLaunchers').append(get('experimental'));
+ get('toolsUtilities').append(review,present,vehicle,get('help'));
+ const groups=[];
+ function expand(next){
+  for(const {toggle,panel} of groups){
+   panel.hidden=toggle!==next;
+   toggle.setAttribute('aria-expanded',String(!panel.hidden));
+  }
+  if(!next)return;
+  const section=next.parentElement.offsetWidth?next.parentElement:next.nextElementSibling;
+  const box=section.getBoundingClientRect(),scroll=menu.getBoundingClientRect();
+  if(box.top<scroll.top||box.bottom>scroll.bottom)
+   section.scrollIntoView({block:box.height>scroll.height?'start':'nearest'});
+ }
+ for(const {id,name,icon:symbol,items} of toolGroups){
+  const section=document.createElement('section');
+  const toggle=document.createElement('button'),panel=document.createElement('div');
+  toggle.id='group-'+id;toggle.className='toolGroup';
+  toggle.innerHTML=icon(symbol)+'<span></span>'+icon('down');
+  toggle.querySelector('span').textContent=name;
+  toggle.setAttribute('aria-expanded','false');
+  panel.id='items-'+id;panel.hidden=true;
+  panel.setAttribute('role','group');panel.setAttribute('aria-labelledby',toggle.id);
+  toggle.setAttribute('aria-controls',panel.id);
+  toggle.onclick=()=>expand(panel.hidden?toggle:null);
+  groups.push({toggle,panel});
+  for(const [key,label,query] of items){
+   if(key==='coverageToggle'){panel.append(coverage);continue}
+   if(key==='openTwin')continue; // installTwinPlayer adds its existing button.
+   const action=document.createElement('button');
+   action.id='tool-'+key;action.textContent=label;
+   action.dataset.tool=query;
+   action.setAttribute('aria-haspopup','dialog');
+   action.onclick=()=>openTool(new URLSearchParams(query));
+   panel.append(action);
+  }
+  section.append(toggle,panel);
+  get('toolsResearch').append(section);
+ }
+ for(const [id,key] of [['tool-posture','E'],['coverageToggle','C'],['present','P']]){
   const shortcut=document.createElement('kbd');
   shortcut.textContent=key;
   shortcut.setAttribute('aria-hidden','true');
@@ -70,25 +105,36 @@ export function installHomeTools({closeMenus}){
  new ResizeObserver(position).observe(warning);
  window.addEventListener('resize',position);
  box.addEventListener('click',e=>{
-  if(button.contains(e.target)&&!menu.hidden){menu.scrollTop=0;position()}
+  if(button.contains(e.target)&&!menu.hidden){expand(null);menu.scrollTop=0;position()}
  });
 
  // Close before a dialog opens so its native focus restoration points at
  // the visible Tools button instead of an item in the collapsed dropdown.
  menu.addEventListener('click',e=>{
-  if(!e.target.closest('button'))return;
+  const action=e.target.closest('button');
+  if(!action||action.classList.contains('toolGroup'))return;
   closeMenus();
   button.focus({preventScroll:true});
  },true);
  box.addEventListener('focusout',e=>{
   if(!menu.hidden&&e.relatedTarget&&!box.contains(e.relatedTarget))closeMenus();
  });
+ const available=parent=>[...parent.querySelectorAll('button:enabled')].filter(el=>el.offsetWidth);
  box.addEventListener('keydown',e=>{
+  if(!menu.hidden&&['ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
+  const group=groups.find(({toggle,panel})=>toggle===e.target||panel.contains(e.target));
+  if(group&&e.key==='ArrowRight'&&group.toggle===e.target){
+   e.preventDefault();expand(group.toggle);
+   available(group.panel)[0]?.focus();return;
+  }
+  if(group&&e.key==='ArrowLeft'&&!group.panel.hidden){
+   e.preventDefault();group.toggle.focus();expand(null);return;
+  }
   const down=e.key==='ArrowDown',up=e.key==='ArrowUp';
   if(!down&&!up&&(!['Home','End'].includes(e.key)||menu.hidden))return;
   e.preventDefault();
   if(menu.hidden)button.click();
-  const rows=[...menu.querySelectorAll('button:enabled')].filter(el=>el.offsetWidth);
+  const rows=available(menu);
   const index=rows.indexOf(document.activeElement);
   const next=e.key==='Home'?0:e.key==='End'?rows.length-1:
    index<0?(down?0:rows.length-1):(index+(down?1:-1)+rows.length)%rows.length;

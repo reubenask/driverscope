@@ -109,7 +109,7 @@ try{
  await click('driveCompare');
  assert.ok(Math.abs(Number(await text('driveSpeed'))-base+10)<.01);
  await click('toolsButton');
- await click('coverageToggle');await el('[data-mount=dual]').click();await paint();
+ await click('group-observe');await click('coverageToggle');await el('[data-mount=dual]').click();await paint();
  await seek(165);await shot('dual');
  await click('viewButton');await click('spin');await click('play');
  await page.waitForFunction(()=>Number(document.getElementById('time').value)>165.45);

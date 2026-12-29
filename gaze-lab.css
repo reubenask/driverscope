@@ -139,6 +139,7 @@
 #gzFixations tbody button svg{height:14px;width:14px;margin-right:6px}
 #gzFixations td:nth-child(3){font-weight:640}
 #gzSampleNote{height:var(--line-h);display:flex;align-items:end;flex:none;padding:0 7px;font-size:11px;color:#536c7c}
+#gzAsOf{margin-left:auto;font-variant-numeric:tabular-nums}
 #gzSampleNote #gzShowMarkers{height:100%;font-size:11px;color:#066c63;text-decoration:underline;text-underline-offset:2px}
 #gzInspect #gzNoFix{padding:10px 6px}
 #gzTotals tbody i{
@@ -208,10 +209,13 @@
 #gzMetrics>div{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:0 7%}
 #gzMetrics>div+div{border-left:1px solid var(--line)}
 #gzMetrics svg{width:19px;height:19px;flex:none;color:#668897}
-#gzMetrics>div:nth-child(2) svg{color:#b2976c}
+#gzMetrics>div:nth-child(even) svg{color:#b2976c}
 #gzMetrics span,#gzMetrics small{display:block;color:#546c7e;font-size:12px;line-height:1.35}
+#gzMetrics span b{font-weight:inherit}
 #gzMetrics small{font-size:11.5px}
 #gzMetrics strong{display:block;margin:4px 0;font-size:clamp(15px,1.42vw,19px);font-weight:560;letter-spacing:-.02em;line-height:1.1}
+#gzMetrics #gzFix,#gzMetrics #gzElapsed{display:inline-block}
+#gzMetrics #gzElapsed{margin-left:5px;font-size:11px}
 #gzTransport{gap:12px;color:#516c7c;min-width:0;font-size:12px}
 #gzPlay{background:#19384c;border-radius:50%;color:#fff;height:37px;width:37px;flex:none}
 #gzPlay:hover{background:#245d66}

@@ -28,7 +28,7 @@ async function inspect(){
 try{
  await load('inspect=stop');
  const first=await inspect();
- await tap('#toolsButton');await tap('#openLabs');
+ await tap('#toolsButton');await tap('#group-observe');await tap('#tool-cameras');
  await el('#camStudy[data-complete=yes]').waitFor({timeout:90000});
  await tap('[data-side=A] .editLens');
  await el('#sensorFov').waitFor();
@@ -51,7 +51,7 @@ try{
  assert.ok(end>180&&end<181);
  await seek(179);await el('#time').press('End');await paint();
  assert.equal(await inspect(),weather);
- await tap('#toolsButton');await tap('#openLabs');await el('#environmentLab').waitFor();await tap('#labClose');
+ await tap('#toolsButton');await tap('#group-scenarios');await tap('#tool-environment');await el('#environmentLab').waitFor();await tap('#labClose');
  assert.equal(await inspect(),weather);
  assert.deepEqual(errors,[]);
  console.log('History kept across camera edits, exact-boundary takeover, fractional end, and Environment lab return.');

@@ -150,7 +150,7 @@ try{
  await tap('#play');
  await tap('#alertButton');await tap('#alertGaze');
  await tap('#focusExit');await el('body.phone-focus').waitFor({state:'detached'});
- await tap('#toolsButton');await tap('#openLabs');await tap('.labTabs [data-lab=warnings]');
+ await tap('#toolsButton');await tap('#group-interaction');await tap('#tool-warnings');
  await tap('#warningLab [data-trigger=gaze]');
  assert.equal(await el('#warningLab').getAttribute('data-trigger'),'gaze');
  assert.equal(await el('#wrSound').getAttribute('aria-pressed'),'false');

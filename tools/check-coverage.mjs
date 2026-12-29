@@ -97,6 +97,7 @@ try{
  await active(false);
  await el('#time').fill('5.45');
  await el('#toolsButton').click();
+ await el('#group-observe').click();
  await el('#coverageToggle').click();
  await active(true);
  assert.equal(await time(),5.45);
@@ -167,6 +168,7 @@ try{
  await el('#closeCoverage').click();await active(false);
  assert.equal(await time(),paused);
  await el('#toolsButton').click();
+ await el('#group-observe').click();
  await el('#coverageToggle').click();await active(true);
  assert.equal(await time(),paused);
  await el('#home').click();
@@ -188,9 +190,11 @@ try{
    assert.ok([feet.leftFoot,feet.rightFoot].includes('visible'));
    await shot('mobile-braking');
    await el('#toolsButton').tap();
+   await el('#group-observe').tap();
    await el('#coverageToggle').tap();await active(false);
    assert.equal(await time(),33.4);
    await el('#toolsButton').tap();
+   await el('#group-observe').tap();
    await el('#coverageToggle').tap();await active(true);
    await el('#time').fill('0');await mount('dashboard',true);
   }
@@ -208,6 +212,7 @@ try{
  if(!live&&process.argv.includes('--still'))copyFileSync(file,new URL('../DriverScope 4K coverage.png',import.meta.url));
  await el('#leaveShow').click();await paint();
  await el('#toolsButton').click();
+ await el('#group-observe').click();
  await el('#coverageToggle').click();await active(false);
  await page.setViewportSize({width:1366,height:768});
  await page.goto(url+'?coverage=pillar&point=rightEye&time=12.7',{timeout:90000});

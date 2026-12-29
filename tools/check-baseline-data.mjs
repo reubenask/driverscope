@@ -82,7 +82,7 @@ async function capture(name,width,height){
 try{
  await page.goto(url,{timeout:90000});
  await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
- await click('#toolsButton');await click('#openLabs');await click('.labTabs [data-lab=environment]');
+ await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');
  await el('#labStudio[open] #environmentLab').waitFor();
  await single(0,'Clear');
  await el('#envWeatherA').selectOption('Rain');await paint();

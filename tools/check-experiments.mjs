@@ -22,11 +22,20 @@ try{
  const el=s=>page.locator(s),click=s=>el(s).click();
  const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
  const shot=async name=>{await paint();await page.screenshot({path:dir+(live?'live-':'')+name+'.png',scale:'css'})};
- const choose=s=>click('[data-expage='+s+']');
+ const choose=async s=>{
+  if(s!=='cameras'&&s!=='signals')return click('[data-expage='+s+']');
+  const cameras=s==='cameras',study=cameras?'cameras':'sync';
+  await click('#exClose');await click('#toolsButton');
+  await click(cameras?'#group-observe':'#group-signals');
+  await click('#tool-'+study);await click('#simple-'+study);
+  await el('#experiments[open]').waitFor();
+  assert.equal(await el('#experiments').getAttribute('data-page'),s);
+ };
+ const posture=async()=>{await click('#toolsButton');await click('#group-seating');await click('#tool-posture')};
  const ready=()=>page.waitForSelector('body[data-ready=yes]',{timeout:65000});
  await page.goto(base+'?coverage=dual&time=19.8',{timeout:65000});await ready();
  await shot('main');
- await click('#toolsButton');await click('#experimental');await shot('posture');
+ await posture();await shot('posture');
  assert.equal(await el('#experiments').getAttribute('data-page'),'posture');
  const tilt=()=>el('#exTilt').textContent();
  const before=await tilt();
@@ -58,7 +67,7 @@ try{
  await page.keyboard.press('Escape');await paint();
  assert.equal(await el('#time').inputValue(),'19.8');assert.ok(await el('#dualMonitor').isVisible());
  await shot('restore');assert.ok(await el('main > #viewer').isVisible());
- await click('#toolsButton');await click('#experimental');await click('#exReset');
+ await posture();await click('#exReset');
  for(const [width,height] of [[390,844],[320,690],[844,390],[1024,768],[1440,900]]){
   await page.setViewportSize({width,height});
   for(const p of ['posture','fit','driver','period','cameras','signals']){

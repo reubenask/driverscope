@@ -90,7 +90,7 @@ try{
   assert.ok(await el('#runReview').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
   await tap('#reviewClose');
  }
- await tap('#toolsButton');await tap('#openLabs');await tap('[data-lab=interaction]');
+ await tap('#toolsButton');await tap('#group-interaction');await tap('#tool-interaction');
  await tap('#authorityPlay');await p.waitForFunction(()=>document.getElementById('authorityScrub').valueAsNumber>.2);
  await tap('[data-mode="Pedal Support"]');await tap('#authorityPlay');
  const ax=await csv('#exportInteraction');

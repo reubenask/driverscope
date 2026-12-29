@@ -19,10 +19,9 @@
 }
 @media(max-width:820px) and (min-height:551px){
  #experiments .exTabs{grid-template-columns:repeat(12,minmax(0,1fr))}
- #experiments .exTabs button{grid-column:span 3}
+ #experiments .exTabs button{grid-column:span 6}
  #experiments .exTabs button:nth-child(-n+3){grid-column:span 4}
- #experiments .exTabs button[data-expage=visibility]{grid-column:span 4}
- #experiments .exTabs button[data-expage=cameras]{grid-column:span 2}
+ #experiments:is([data-page=cameras],[data-page=signals]) .exTabs button:nth-child(n+4){grid-column:span 4}
 }
 @media(max-width:540px) and (min-height:551px){
  #experiments .exTabs button:nth-child(n+4) svg{display:none}

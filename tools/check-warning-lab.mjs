@@ -71,7 +71,7 @@ await p.addInitScript(()=>{
 });
 try{
  await navigate('?mode=Steering%20Support&time=2.25');
- await tap('#toolsButton');await tap('#openLabs');await tap('.labTabs [data-lab=warnings]');await phase('ready');
+ await tap('#toolsButton');await tap('#group-interaction');await tap('#tool-warnings');await phase('ready');
  assert.equal(await el('#wrMode').inputValue(),'Steering Support');
  assert.equal(await el('#warningLab').getAttribute('data-color'),'green');
  await tap('#wrBack');await tap('#axWarnings');await phase('ready');

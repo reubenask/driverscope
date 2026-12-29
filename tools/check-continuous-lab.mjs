@@ -141,7 +141,7 @@ async function inspectChart(){
 try{
  await page.goto(url,{timeout:90000});
  await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
- await click('#toolsButton');await click('#openLabs');await click('.labTabs [data-lab=environment]');
+ await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');
  await el('#labStudio[open] #environmentLab').waitFor();
  assert.equal(await el('#envScrub').getAttribute('max'),'1139');
  await click('#envContinuous');await setup(10,'Rain',300,'modeled');
@@ -190,13 +190,13 @@ try{
  assert.equal(await el('#time').getAttribute('max'),'600');
  assert.equal(Number(await value('#time')),312);
  assert.equal(await text('#driveSpeed'),'40.5');
- await click('#toolsButton');await click('#openLabs');await el('#labStudio[open] #environmentLab').waitFor();
+ await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');await el('#labStudio[open] #environmentLab').waitFor();
  await setup(10,'Rain',300,'modeled');await sample(312,'40.5',28,'−10.0');
  // Closing a lab entered from an active 360 drive must preserve its edits.
  await choose('#envResponse','fixed');await click('#labClose');
  await el('#labStudio').waitFor({state:'hidden'});await paint();
  assert.equal(await text('#driveSpeed'),'50.5');
- await click('#play');await click('#toolsButton');await click('#openLabs');
+ await click('#play');await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');
  await page.waitForFunction(()=>document.querySelector('#envScrub')?.valueAsNumber>312.1);
  await click('#envPlay');
  await setup(10,'Rain',300,'fixed');

@@ -336,7 +336,7 @@
   <button id="driveCompare" aria-pressed="true"><i data-icon="tune"></i><span>Modeled response</span></button>
   <div class="driveStatus"><b id="drivePhase"></b><span id="driveDistance"></span></div>
   <div class="driveReading"><span id="activeName">Modeled</span><div><strong id="driveSpeed"></strong> km/h</div></div>
-  <div class="driveReference" title="Other response to the same weather. Use Labs to compare against a dry drive."><span id="comparisonName">Weather only</span> <b id="driveBase"></b></div>
+  <div class="driveReference" title="Other response to the same weather. Use Scenarios to compare against a dry drive."><span id="comparisonName">Weather only</span> <b id="driveBase"></b></div>
   <button id="driveJump"><i data-icon="next"></i><span>See onset</span></button>
   <button id="driveExit" title="Return to the 38-second demonstration"><i data-icon="left"></i>38 s demo</button>
  </div>
@@ -359,13 +359,13 @@
   <p>Click the 3D view, then press <kbd>Space</kbd> to play or pause. With a button in focus, <kbd>Space</kbd> activates that button.</p>
   <p>Select the time beside Play for <b>Run history</b>. Click an event to inspect it. Play from standstill replays the same run. Restart begins a fresh drive. The CSV reconstructs this run up to the furthest time visited, including skipped intervals.</p>
   <p>Drag the timeline to seek. Use <kbd>←</kbd> or <kbd>→</kbd> to step by 0.1 s. Select the current scenario beside Repeat to open the full row. Choose a scene or use <kbd>↑</kbd> or <kbd>↓</kbd> to jump between scenes.</p>
-  <p>Open <b>Tools</b> at the top right for labs, camera coverage, run history, CSV export, 4K presentation, the vehicle and help.</p>
+  <p>Open <b>Tools</b> and choose a topic. Run history, CSV export, 4K presentation, the vehicle and help are below the five topics.</p>
  </details>
  <details><summary>Views and tracking lines</summary>
   <p>Choose <b>View → Camera views → Aerial</b> to see the whole sedan. The dotted center guide stays fixed while the driver drifts. The numbers above the bonnet measure each outer tyre to its line. “Over” means a tyre crossed. The lower reading gives distance from lane center and any added steering. Choose <b>Overhead</b> for the driver alone.</p>
   <p>Open <b>View → Body close-ups</b> to switch between body parts as the simulation plays. Select <b>Whole driver</b> to zoom back out. Tap the section name again to fold it, or use <b>View</b>, the × button or <kbd>Esc</kbd> to close the panel.</p>
   <p>Choose <b>View → Camera views → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
-  <p>Open <b>Tools → Experimental → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
+  <p>Open <b>Tools → Cameras &amp; visibility → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>
   <p>Choose <b>View → Camera views → Split view</b> or tap <b>Split</b> in full screen to see the wheel and road from between the driver’s eyes while watching the upper body and feet. The top camera follows the head. Tap <b>Driver’s eye</b> to switch to the forward road alone. Tap <b>Road only</b> to return.</p>
   <p>For changing weather, start a <b>Continuous drive</b> in Weather before entering full screen. <b>Modeled</b> includes a simulated driver response. <b>Weather only</b> keeps the original driving pattern.</p>
@@ -387,14 +387,14 @@
   <p>During Steering or Combined Support, choose <b>Warnings</b> (triangle) to simulate <b>Both hands off</b> or <b>Look away</b> in the 360° view. Press Play to run the timer. <b>Respond</b> returns the driver’s hands and gaze. After a takeover request, <b>Take over</b> returns steering to the driver. Seeking restores earlier events. Editing a control in the past replaces later events. Sound and Pulse can be switched off independently.</p>
   <p>In <b>Custom</b>, the default stages are 3, 5 and 10 seconds. <b>Brake</b> shows when automatic slowing starts if the driver does not respond. It follows Take over by 5 seconds unless you choose another time. The simulated stop takes a further 5 seconds. Older replay links keep their original timing. Taking the wheel during braking restores steering while the system finishes the stop. At zero speed the simulation pauses for inspection. Select <b>Restart</b> for a fresh drive.</p>
   <p>Amber hazard lights start with emergency braking and continue at standstill. Choose <b>Hands</b> to see the two light strips on the steering wheel. They blink with the front corner, wing mirror and dashboard arrows. With <b>Pulse</b> off, the lights stay steady. Restart clears the exercise.</p>
-  <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. Open <b>Tools → Labs → Warnings</b> for separate timing examples and trials. All warning and braking behaviour is simulated.</p>
+  <p>Start early in the 38-second drive, before its scheduled braking, or use a continuous drive for more time. Open <b>Tools → Interaction &amp; HMI → Warnings</b> for separate timing examples and trials. All warning and braking behaviour is simulated.</p>
   <p>Small posture changes, breathing, contact, braking motion and light reflections are illustrative animation. They do not measure physical forces, perception or fatigue.</p>
   <p>The gaze ray fades during blinks. In the 38 s demo, <b>Manual</b> includes an <b>Eyes closed</b> exercise that shows time and distance during a long closure. Support modes replace that exercise with <b>Mirror recheck</b>.</p>
   <p>In every mode, press <kbd>H</kbd>, open <b>Wheel contact</b> or click either hand in Driver signals. Choose <b>Follow timeline</b> to restore scripted contact. One hand off is recorded without starting a hands-off alert. Returning either hand clears a hands reminder before the takeover stage. Gaze is tracked independently.</p>
   <p>Choose <b>Braking</b> to inspect the right foot. When the driver operates the pedals, bars show pedal travel and each new touch counts once, including initial contact. When the system controls speed, the bars show system commands while the physical pedals remain at rest.</p>
  </details>
  <details><summary>Replay a drive from CSV</summary>
-  <p>Open <b>Tools → Drive replay</b> and try the synthetic example. Download its CSV to edit the controls, then choose <b>Import drive CSV</b>. Playback starts with the first sample. Choose a reading below the timeline to inspect hands, pedals or the whole driver.</p>
+  <p>Open <b>Tools → Signals &amp; replay → Drive replay</b> and try the synthetic example. Download its CSV to edit the controls, then choose <b>Import drive CSV</b>. Playback starts with the first sample. Choose a reading below the timeline to inspect hands, pedals or the whole driver.</p>
   <p>Use Previous and Next to step one sample. Select the clock to jump to a time. The replay uses the file for steering, release of each hand, pedal travel, foot transfer and speed. Joint positions, gaze and head motion are simulated. Exit replay to return to the previous drive.</p>
  </details>
  <details><summary>Weather and continuous driving</summary>
@@ -408,16 +408,13 @@
  <details><summary>Present and save in 4K</summary>
   <p>Press <kbd>P</kbd> to enter or exit presentation mode. <b>Auto camera</b> follows the scenario. Drag or select a body part to take control. <b>Save 4K PNG</b> captures the current frame.</p>
  </details>
- <details><summary>Choose a demonstration by topic</summary>
-  <p><b>Observability</b> groups camera coverage, sightlines and driver visibility. Gaze analysis tracks simulated visits and fixations.</p>
-  <p><b>Ergonomics</b> covers seat fit, posture, the 3D driver and changes over time.</p>
-  <p><b>Interaction and HMI</b> includes command authority, warning trials and comprehension.</p>
-  <p><b>Simulation and test cases</b> covers environment, synthetic drivers and signal timing. For research files, open <a href="./workbench.html">Analytical Workbench</a> and select Import.</p>
-  <p><a href="./workbench.html?guide=1">Browse demonstrations by topic</a></p>
- </details>
- <details><summary>Labs and Experimental</summary>
-  <p>Open <b>Tools → Labs → Synthetic drivers</b> to replay a seeded simulation and export all 38 seconds as a CSV. Other labs explore camera coverage, control, comprehension, signal timing and weather.</p>
-  <p>Open <b>Experimental</b> with <kbd>E</kbd> to compare seat settings, adjust height and head support, inspect posture in 3D or explore a longer session. Press Escape to return.</p>
+ <details><summary>Where to find each tool</summary>
+  <p><b>Cameras &amp; visibility</b> compares camera positions and driver sightlines. Use Gaze analysis for visits and fixations. Choose Compare cameras → Placement sketch for the diagram.</p>
+  <p><b>Seating &amp; posture</b> lets you compare seat settings, change height and head support, inspect posture in 3D or explore a longer session. <kbd>E</kbd> opens Posture.</p>
+  <p><b>Interaction &amp; HMI</b> shows who controls each axis and lets you explore warnings and driver comprehension.</p>
+  <p><b>Signals &amp; replay</b> opens drive CSV files and compares signal timing. Choose Signal timing → Twin signals for the delay demonstration.</p>
+  <p><b>Scenarios</b> changes the weather and generates synthetic drives. Open Synthetic drivers to replay a seed or export the 38-second simulation.</p>
+  <p>For research files, open <a href="./workbench.html">Analytical Workbench</a> and select Import. You can also <a href="./workbench.html?guide=1">browse demonstrations by topic</a>.</p>
  </details>
  <p class="note">This simulation uses scripted motion. It does not access a camera, measure a real driver or establish regulatory compliance.</p>
  <details><summary>Model credits and licenses</summary><p>Driver adapted from Microsoft Rocketbox via <a href="https://github.com/memoriesrohit/avatar-studio" target="_blank" rel="noopener">Avatar Studio</a>. User-supplied portrait with landmarks from <a href="https://github.com/directed-games/charbaby" target="_blank" rel="noopener">CharBaby</a>. Seat adapted from the supplied Blender scene. Passenger compartment inspired by the Mercedes-Benz E-Class sedan. Dimensions and controls are illustrative. Visualization built with Three.js.</p><pre></pre></details>

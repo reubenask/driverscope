@@ -221,7 +221,7 @@ try{
  await click('#resetPairLab');await ready();
  assert.ok(await download()===original,'Reset did not restore the original report');
  await click('#labClose');await el('#labStudio').waitFor({state:'hidden'});
- await click('#toolsButton');await click('#openLabs');await ready();
+ await click('#toolsButton');await click('#group-observe');await click('#tool-cameras');await ready();
  await click('#restorePair');await ready();
  assert.ok(await download()===saved,'Saved setup did not reproduce the report');
  await click(side('A')+' button.editLens');

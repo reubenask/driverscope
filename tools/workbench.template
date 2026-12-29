@@ -7,7 +7,7 @@
 <title>Analytical Workbench · DriverScope</title><!--css--></head>
 <body>
 <header><div class="identity"><!--brand--><div class="ds-tabs" role="navigation" aria-label="Workspace"><a href="./index.html">Illustration</a><a href="./workbench.html" aria-current="page" aria-label="Analytical Workbench"><span>Analytical </span>Workbench</a></div></div>
-<div class="device" title="Study files stay in browser memory until you save them.">Local session</div></header>
+<div class="device" title="Studies stay in memory unless you enable browser recovery or export a file.">Local session</div></header>
 <div id="shell"><aside id="rail"></aside><main id="bench"></main></div>
 <div role="status" id="notice" hidden></div>
 <input type="file" id="files" accept=".xlsx,.csv,.tsv,.json" multiple hidden>

@@ -22,7 +22,7 @@ try{
  await open('?view=cockpit&weather=Day&mode=Combined%20Support&warning=hands&inspect=stop');
  assert.equal(await el('body').getAttribute('data-view'),'cockpit');
  await shot('stop');
- await click('#toolsButton');await click('#experimental');await click('[data-expage=visibility]');
+ await click('#toolsButton');await click('#group-observe');await click('#tool-visibility');
  await shot('default');
  const read=()=>el('#exBlockers').textContent();
  const original=await read();
@@ -69,7 +69,7 @@ try{
  await click('#viewButton');await shot('recenter');
  await click('#play');
  await page.waitForFunction(()=>+document.getElementById('time').value>2.4);await click('#play');
- await click('#toolsButton');await click('#experimental');await click('[data-expage=visibility]');
+ await click('#toolsButton');await click('#group-observe');await click('#tool-visibility');
  for(const [width,height] of [[390,844],[320,690],[844,390],[568,320],[1024,768],[1440,900]]){
   await page.setViewportSize({width,height});await shot('lab'+width);
   const overflow=await page.evaluate(()=>[...document.querySelectorAll('#experiments,.exTabs,.exScroll,.exMain,.exRail,.exTop,.exMetrics')].filter(e=>e.scrollWidth>e.clientWidth+2&&e.clientWidth>0).map(e=>[e.className,e.scrollWidth,e.clientWidth]));

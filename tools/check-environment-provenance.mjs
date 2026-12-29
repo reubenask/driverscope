@@ -163,7 +163,7 @@ try{
  await page.setViewportSize(phone);
  await page.goto(root.href,{timeout:90000});
  await el('body[data-ready=yes] #toolsButton').waitFor({timeout:90000});
- await click('#toolsButton');await click('#openLabs');await click('[data-lab=environment]');
+ await click('#toolsButton');await click('#group-scenarios');await click('#tool-environment');
  await el('#labStudio[open] #environmentLab').waitFor();
  const details=el('details:not([open])').filter({has:el('#envMissing')});
  if(await details.count())await details.locator('summary').first().click();

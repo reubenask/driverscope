@@ -348,7 +348,7 @@ export function mountSync(host,{memory,download,params,openReplay}){
  };
  if(params.get('example')==='events'&&!fromTwin)setupImport(eventCSV(),false);
  else load();
- return {tick(now){
+ return {get exampleTime(){return model.example==='file'?null:data.times[model.bin]},tick(now){
   if(!playing)return;
   const i=Math.max(0,Math.floor((now-origin)/50));
   if(model.bin!==i){model.bin=Math.min(data.times.length-1,i);paint()}

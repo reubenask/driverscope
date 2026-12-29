@@ -299,6 +299,9 @@ export function createExperiments(stage,onOpen,onClose,onSync){
   const reset=analysing?'Reset gaze replay and both cameras':'Reset both setups';
   $('exReset').setAttribute('aria-label',reset);$('exReset').title=reset;
   pressed('expage',page);
+  for(const id of ['cameras','signals']){
+   modal.querySelector('[data-expage='+id+']').hidden=page!==id;
+  }
   $('exExport').disabled=false;
   if(analysing){
    play(false);

@@ -1,5 +1,6 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
+const port=Number(process.env.PORT||5199)
 const mime={html:'text/html; charset=utf-8',svg:'image/svg+xml',glb:'model/gltf-binary',png:'image/png',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',csv:'text/csv',json:'application/json'}
 createServer(async(req,res)=>{
  try{
@@ -9,4 +10,4 @@ createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':mime[path.split('.').at(-1)],'Cache-Control':'no-store','Content-Length':file.length,'X-Content-Type-Options':'nosniff'})
   res.end(req.method==='HEAD'?undefined:file)
  }catch{res.writeHead(404).end()}
-}).listen(5199,'127.0.0.1',()=>console.log('http://127.0.0.1:5199/workbench.html'))
+}).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/workbench.html'))

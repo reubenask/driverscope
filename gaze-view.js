@@ -12,6 +12,7 @@ const chips=['road','closed','mirror','left','right','tune','eye','brake'];
 const fmt=t=>t.toFixed(2)+' s';
 const areaLabel=label=>label==='Instruments'?'Dashboard':label;
 const elapsed=(event,t)=>event?fmt(Math.max(0,t-event.start)):'—';
+const captureTime=t=>Math.floor(t*100+1e-8)/100;
 function bearing(angle,positive,negative){
  const degrees=Math.abs(angle).toFixed(2);
  return degrees==='0.00'?'0.00°':degrees+'° '+(angle>0?positive:negative);
@@ -31,7 +32,7 @@ function areaTable(study){
    </button></th>
    <td class="gzStart">${fmt(start)}</td><td></td><td></td><td></td>
   </tr>`);
- const fixationHead='<th scope="col">Fixations</th><th scope="col" aria-label="Total fixation time"><span class="gzLong">Total fixation</span><span class="gzShort">Fix. time</span></th>';
+ const fixationHead=scope=>'<th scope="col">Fixations</th><th scope="col" aria-label="Total fixation time in '+scope+'"><span class="gzLong">Fixation time</span><span class="gzShort">Fix. time</span></th>';
  return `<section id="gzBreakdown" aria-label="Simulated gaze through the current time">
   <div id="gzSwitch" role="group" aria-label="Gaze breakdown">
    <button id="gzByArea" aria-pressed="true" aria-controls="gzTotals">Area totals</button>
@@ -39,7 +40,7 @@ function areaTable(study){
    <button id="gzEarlier" hidden aria-controls="gzLog"><span></span>${icon('down')}</button>
   </div>
   <table id="gzTotals" aria-label="Simulated gaze totals by area up to the playhead">
-   <thead><tr><th scope="col">Area</th><th scope="col">Visits</th>${fixationHead}</tr></thead>
+   <thead><tr><th scope="col">Area</th><th scope="col">Visits</th>${fixationHead('area')}</tr></thead>
    <tbody>${rows.join('')}</tbody>
   </table>
   <div id="gzLog" hidden tabindex="0" role="region" aria-label="Visit history, newest first">
@@ -47,7 +48,7 @@ function areaTable(study){
     <thead><tr><th scope="col"><select id="gzAreaFilter" aria-label="Filter visits by area">
      <option value="">All areas</option>
      ${areas.map(({area})=>'<option value="'+area+'">'+(area==='Rearview mirror'?'Rearview':areaLabel(area))+'</option>').join('')}
-    </select></th><th scope="col" class="gzStart">Start</th><th scope="col">Duration</th>${fixationHead}</tr></thead>
+    </select></th><th scope="col" class="gzStart">Start</th><th scope="col">Duration</th>${fixationHead('visit')}</tr></thead>
     <tbody>${history.join('')}</tbody>
    </table>
    <p id="gzEmpty" hidden>No visits here yet.</p>
@@ -59,20 +60,22 @@ function areaTable(study){
    </div>
    <div id="gzFixList">
     <table id="gzFixations" aria-label="Select a fixation to show its midpoint in both views">
-     <thead><tr><th scope="col">Fixation</th><th scope="col">Start</th><th scope="col">Duration</th><th scope="col">Horizontal</th><th scope="col">Vertical</th></tr></thead>
+     <thead><tr><th scope="col">Fixation</th><th scope="col" aria-label="Start within visit">Start</th><th scope="col" aria-label="Fixation within visit">In visit</th><th scope="col">Horizontal</th><th scope="col">Vertical</th></tr></thead>
      <tbody></tbody>
     </table>
     <p id="gzNoFix" hidden>No fixation in this visit yet.</p>
    </div>
    <div id="gzSampleNote"><span id="gzMidpoint"></span>
     <button id="gzShowMarkers" hidden>Gaze markers hidden · Show</button>
+    <span id="gzAsOf"></span>
    </div>
   </div>
  </section>`;
 }
 
 function markup(study){
- const metric=(symbol,label,id)=>'<div>'+icon(symbol)+'<div><span>'+label+'</span><strong id="gz'+id+'"></strong><small id="gz'+id+'Note"></small></div></div>';
+ const metric=(symbol,label,id)=>'<div>'+icon(symbol)+'<div><span>'+label+'</span><strong id="gz'+id+'"></strong>'+
+  (id==='Fix'?'<span id="gzElapsed" hidden>so far</span>':'')+'<small id="gz'+id+'Note"></small></div></div>';
  $('gzTools').innerHTML=`
   <button id="gzMap" aria-pressed="true" title="Toggle scripted areas of interest" aria-label="Show scripted areas of interest">${icon('focus')}<span>Areas on</span></button>
   <div id="gzLayers">
@@ -89,10 +92,10 @@ function markup(study){
   <div id="gzWorkspace">
    <div id="gzStage" role="group" aria-label="Synchronized simulated gaze views"></div>
    <div id="gzMetrics">
-    ${metric('eye','Gaze','Gaze')}
-    ${metric('focus','Current fixation','Fix')}
-    ${metric('time','Current visit','Visit')}
-    ${metric('closed','Blinks','Blink')}
+    ${metric('eye','Gaze · <b id="gzBlink"></b> <b id="gzBlinkUnit"></b>','Gaze')}
+    ${metric('focus','Total fixation duration','Fix')}
+    ${metric('time','Visit duration','Visit')}
+    ${metric('focus','Fixation within visit','Within')}
    </div>
    ${areaTable(study)}
    <div id="gzTransport">
@@ -117,9 +120,10 @@ function markup(study){
     <p>The trace samples direction at 100 Hz from a fixed reference eye. Up means left and down means right. Gaps mark blinks and the longer eye closure. The fading path covers the last 0.62 seconds.</p>
     <p>For this illustration, the amber ring marks a fixation when the target moves at 10°/s or less for at least 100 ms. Its arc shows progress through the fixation.</p>
     <p>Scripted areas are on by default. Select <b>Areas on</b> to switch to free gaze. Dashed outlines are approximate. A visit lasts while the eyes are open and settled in one named area. Blinks, closures and transitions break visits.</p>
+    <p><b>Total fixation duration</b> starts when the current or selected fixation begins. “So far” counts only time elapsed to the playhead. <b>Fixation within visit</b> counts just the part of that fixation inside this visit. At 5.45 s, the fixation began at 4.47 s and the rearview visit at 4.48 s. The first 0.01 s falls outside the visit.</p>
     <p><b>Area totals</b> shows visits and distinct fixations in each area up to the playhead. A fixation can begin before a visit starts. Only the time inside the area contributes to its total. Bars show each area's share of mapped fixation time. Dashboard refers to the instrument cluster.</p>
     <p><b>Visit history</b> lists the latest visit first. Choose an area to filter the list. Duration includes time moving between fixations within the same visit. The highlighted visit is still in progress.</p>
-    <p>Select a visit to pause and inspect its fixations up to that moment. Times are clipped to the visit. Each row shows the direction at its middle sample, measured from straight ahead at the fixed reference eye. Select a row to see that sample in both views. The number matches the fixation ID in the CSV.</p>
+    <p>Select a visit to pause and inspect its fixations. Durations stay frozen at the inspection time as the views move to each midpoint. Table rows show only time inside this visit. Each row shows the direction at its middle sample, measured from straight ahead at the fixed reference eye. Select a row to see that sample in both views. The number matches the fixation ID in the CSV.</p>
     <p><b>Visits</b> returns to your previous time. Play continues from the selected sample. The targets are simulated points in the cabin coordinate system. They do not identify an object in the outside world.</p>
     <p>All values are simulated. No eye tracker is connected. Pupil diameter is unavailable. Gaze alone cannot tell us whether a driver understood a warning.</p>
    </div>
@@ -221,7 +225,6 @@ export function createGazeView(stage){
  let t=0,previous=0,playing=false,rate=1,dirty=true,inspection=null;
  const invalidate=()=>dirty=true;
  const detail=$('gzInspect'),fixList=$('gzFixations').tBodies[0];
- const fixLabel=$('gzFix').previousElementSibling,visitLabel=$('gzVisit').previousElementSibling;
  function markerNote(){
   const hidden=!!inspection?.selected&&(!options.point||!options.strength);
   $('gzMidpoint').hidden=hidden;
@@ -241,7 +244,7 @@ export function createGazeView(stage){
    row.querySelector('button').setAttribute('aria-pressed',i===index);
   }
   t=f.sampleTime;
-  set('gzMidpoint','Midpoint at '+fmt(t)+' · Angles from straight ahead');
+  set('gzMidpoint','Midpoint '+fmt(t));
   markerNote();
   invalidate();
  }
@@ -253,18 +256,17 @@ export function createGazeView(stage){
   const fixes=study.visitFixations(id,t);
   const index=fixationId==null?0:fixes.findIndex(f=>f.id===fixationId);
   if(index<0)return;
-  inspection={visit,fixes,time:t,playing,scroll:log.scrollTop,labScroll:$('gzLab').scrollTop};
+  inspection={visit,fixes,time:t,asOf:captureTime(t),playing,scroll:log.scrollTop,labScroll:$('gzLab').scrollTop};
   play(false);
   $('gzLab').scrollTop=0;
   log.hidden=$('gzSwitch').hidden=true;
   detail.hidden=false;
   set('gzVisitName','#'+id+' · '+areaLabel(visit.area));
   set('gzLength',fmt(visit.durationSeconds)+(visit.active?' so far':''));
-  fixLabel.textContent='Selected fixation';
-  visitLabel.textContent='Visit duration';
+  set('gzAsOf','Durations at '+fmt(inspection.asOf));
   fixList.innerHTML=fixes.map(f=>{
    const x=bearing(f.horizontalDeg,'left','right'),y=bearing(f.verticalDeg,'up','down');
-   const label='Fixation '+f.id+', '+fmt(f.durationSeconds)+', '+x+', '+y;
+   const label='Fixation '+f.id+', '+fmt(f.durationSeconds)+' within visit, '+x+', '+y;
    return `<tr data-fixation="${f.id}">
     <th scope="row"><button aria-label="${label}">${icon('focus')}#${f.id}</button></th>
     <td>${fmt(f.start)}</td><td>${fmt(f.durationSeconds)}</td><td>${x}</td><td>${y}</td>
@@ -283,8 +285,6 @@ export function createGazeView(stage){
   inspection=null;
   detail.hidden=true;
   $('gzSwitch').hidden=log.hidden=false;
-  fixLabel.textContent='Current fixation';
-  visitLabel.textContent='Current visit';
   if(restore){
    t=saved.time;
    $('gzLab').scrollTop=saved.labScroll;
@@ -393,7 +393,7 @@ export function createGazeView(stage){
   if(!dirty)return;
   dirty=false;
   // Pose, overlay and counters share the export's capture bin.
-  const instant=Math.floor(t*100+1e-8)/100;
+  const instant=captureTime(t);
   const state=sample(instant),frame=study.at(instant);
   scene.draw(state,frame,options,inspection?.selected);
   const {direction,fixation,visit,blink,closure}=frame;
@@ -404,10 +404,23 @@ export function createGazeView(stage){
   const pitchFirst=Math.abs(pitch)>Math.abs(angle);
   const gaze=closure?'Eyes closed':blink?'Blinking':options.mapped?frame.area||'Between areas':pitchFirst?vertical:horizontal;
   set('gzGaze',areaLabel(gaze));
-  set('gzGazeNote',!frame.valid?'Gaze unavailable':options.mapped?'Scripted target':pitchFirst?horizontal:vertical);
+  set('gzGazeNote',closure?'Long closure · '+elapsed(closure,instant):blink?'Blink · '+elapsed(blink,instant):options.mapped?'Scripted target':pitchFirst?horizontal:vertical);
+  set('gzBlink',String(frame.blinkCount));
+  set('gzBlinkUnit',frame.blinkCount===1?'blink':'blinks');
+  // During inspection the scene shows a midpoint, but both durations
+  // stop at the original inspection time, never at a future sample.
   const selected=inspection?.selected;
-  set('gzFix',selected?fmt(selected.durationSeconds):elapsed(fixation,instant));
-  set('gzFixNote',selected?(inspection.fixes.indexOf(selected)+1)+' of '+inspection.fixes.length+(selected.active?' so far':' in visit'):frame.fixationCount+' in replay');
+  const asOf=inspection?.asOf??instant;
+  const stop=fixation?Math.min(asOf,fixation.end):null;
+  const within=selected?.durationSeconds??(options.mapped&&fixation&&visit?
+   Math.max(0,stop-Math.max(fixation.start,visit.start)):null);
+  const outside=within==null?0:Math.round((stop-fixation.start-within)*100)/100;
+  set('gzFix',elapsed(fixation,stop));
+  $('gzElapsed').hidden=!fixation||asOf>=fixation.end;
+  set('gzFixNote',selected?(inspection.fixes.indexOf(selected)+1)+' of '+inspection.fixes.length+' in visit':frame.fixationCount+' in replay');
+  set('gzWithin',within==null?'—':fmt(within));
+  set('gzWithinNote',!options.mapped?'Areas off':!frame.valid?'Gaze unavailable':!visit?'No current visit':
+   !fixation?'No current fixation':outside>0?fmt(outside)+' outside visit':(selected?'Selected':'Current')+' fixation #'+fixation.id);
   set('gzVisit',inspection?fmt(inspection.visit.durationSeconds):options.mapped?elapsed(visit,instant):'Free gaze');
   if(inspection){
    const n=inspection.fixes.length;
@@ -418,8 +431,6 @@ export function createGazeView(stage){
    if(log.hidden){set('gzCount',String(history.length));updateTotals(instant,frame.area)}
    else updateVisits(history);
   }else set('gzVisitNote','Enable scripted areas');
-  set('gzBlink',String(frame.blinkCount));
-  set('gzBlinkNote',closure?'Long closure · '+elapsed(closure,instant):blink?'Blink · '+elapsed(blink,instant):'Eyes open');
   set('gzTime',fmt(instant));
   scrub.value=instant;
   scrub.setAttribute('aria-valuetext',fmt(instant)+' · '+areaLabel(gaze));

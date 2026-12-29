@@ -273,7 +273,7 @@ export function mountCameras(host,{stage,memory,params,getSensors,edit,download}
   });
  }
  start();
- return {invalidate(){dirty=true},tick(now){
+ return {get exampleTime(){return saved.bin/hz},invalidate(){dirty=true},tick(now){
   if(!results){
    const until=performance.now()+22;
    do{frames.push(observations(poseAt(frames.length)))}while(frames.length<bins&&performance.now()<until);

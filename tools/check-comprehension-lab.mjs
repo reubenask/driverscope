@@ -184,7 +184,7 @@ try{
  await el('#time').fill('9.5');await click('#play');
  await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>9.5);
  await click('#play');await el('#time').fill('13.6');await paint();
- await click('#toolsButton');await click('#openLabs');await el(root).waitFor();
+ await click('#toolsButton');await click('#group-interaction');await click('#tool-comprehension');await el(root).waitFor();
  await click(session('training'));await el('#trialIndex').selectOption('4');
  await click('#startTrial');await paint();
  assert.equal(await el('#trialSpeed').innerText(),'0.0 km/h');

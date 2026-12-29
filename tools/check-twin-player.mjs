@@ -69,7 +69,7 @@ async function imported(){
 }
 try{
  await open('?mode=Combined%20Support&time=4.5');
- await tap('#toolsButton');await tap('#openTwin');await shot('import');
+ await tap('#toolsButton');await tap('#group-signals');await tap('#openTwin');await shot('import');
  const [download]=await Promise.all([page.waitForEvent('download'),tap('#saveTwin')]);
  assert.equal(readFileSync(await download.path(),'utf8'),csv);
  await el('#twinFile').setInputFiles(await download.path());await imported();
@@ -109,7 +109,7 @@ try{
  assert.equal(await time(),4.5);assert.equal(await el('#time').getAttribute('max'),'38');
  assert.equal(await text('#supportLabel'),'Combined Support');
  assert.ok(await el('#supportButton').isVisible());
- await tap('#toolsButton');await tap('#openTwin');await tap('#tryTwin');
+ await tap('#toolsButton');await tap('#group-signals');await tap('#openTwin');await tap('#tryTwin');
  await page.waitForFunction(()=>document.querySelector('#time').valueAsNumber>.15);
  assert.ok(await running());await tap('#twinSpeed');
  await tap('#viewButton');await tap('#spin');await tap('#viewClose');
