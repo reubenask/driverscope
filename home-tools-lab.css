@@ -84,7 +84,7 @@ body.show header .header-right .sim{display:none}
 }
 @media(min-height:386px) and (max-height:540px) and (min-width:540px){
  #toolsMenu:has(.toolGroup[aria-expanded=true]) #toolsUtilities{grid-row-start:3}
- #toolsMenu:has(#group-interaction[aria-expanded=true]) #toolsUtilities{grid-row-start:4}
+ #toolsMenu:has(#group-interaction[aria-expanded=true]) #toolsUtilities{grid-row-start:5}
  #toolsMenu:has(:is(#group-observe,#group-seating)[aria-expanded=true]) #toolsUtilities{grid-row-start:5}
 }
 @media(max-height:385px) and (min-width:540px){

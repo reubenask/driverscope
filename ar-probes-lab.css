@@ -1,0 +1,35 @@
+/* Participant mode masks all facilitator controls, including when a phone is rotated. */
+dialog#labStudio:has(>.arRun){width:100%;height:100dvh;border:0;border-radius:0;margin:0}
+#labStudio .arRun{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#labStudio .arRun .arQuit{top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));height:38px;min-width:60px;color:#e3edf3}
+.arRun .arAsk{padding-block:max(54px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-bottom));gap:16px;scrollbar-color:#556b79 #0e171d;overscroll-behavior:contain}
+.arRun .arAsk>*{flex-shrink:0}
+.arRun .arStep{color:#8fdbd4;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;margin-bottom:-9px}
+.arRun .arOwners{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;border-top:1px solid #334956;padding-top:16px}
+.arRun .arChoice{gap:7px}
+.arRun .arSaid:empty{display:none}
+#labStudio .arRun .arAsk button{padding-inline:14px;min-height:44px}
+#labStudio .arRun .arAsk button.primary{background:#08796e;border-color:#299386;padding-inline:24px}
+#labStudio .arRun .arAsk button:focus-visible,#labStudio .arRun .arAsk input:focus-visible{outline:2px solid #98ede3;outline-offset:3px}
+#labStudio .arRun .arAsk button[aria-pressed=true]{color:#102d32;background:#bdece7;border-color:#bdece7}
+#labStudio .arRun .arAsk button:disabled{opacity:.55}
+.arRun .arAsk .arCertainty{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(90px,1fr) minmax(114px,auto);width:min(100%,555px)}
+.arRun .arAsk .arCertainty input{width:100%;min-width:0}
+.arRun .arAsk .arCertainty legend{padding-bottom:1px}
+.arRun .arAsk .arCertainty output{font-size:14px;color:#bdece7;text-align:end}
+.arRun .arAsk .arCertainty input:disabled{opacity:.45;cursor:default}
+.arRun .arAsk .arLine .arEnds{gap:8px}
+.arRun .arAsk .arLine .arEnds span:last-child{text-align:right}
+@media (max-width:680px){
+ .arRun .arOwners{grid-template-columns:1fr;gap:16px}
+ .arRun .arAsk{padding-inline:max(15px,env(safe-area-inset-left)) max(15px,env(safe-area-inset-right))}
+ #labStudio .arRun .arAsk button{padding-inline:10px}
+ #labStudio .arRun .arAsk button.primary{width:100%}
+}
+@media (max-height:520px){
+ .arRun .arAsk{gap:12px}
+ #labStudio .arRun .arAsk h2{font-size:21px}
+}
+/* Remove setup and the alternate stimulus from layout and accessibility
+   navigation for the entire handoff, even before Begin and after Finish. */
+dialog#labStudio:has(>.arRun)>:is(.labBar,#labBody){display:none}

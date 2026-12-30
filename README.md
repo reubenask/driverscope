@@ -16,13 +16,17 @@ Open **Tools** in Illustration and expand one topic at a time.
 | --- | --- |
 | Cameras & visibility | Move cameras, compare placements, inspect driver sightlines and explore gaze visits and fixations. |
 | Seating & posture | Compare postures, adjust seat fit, inspect the 3D driver and examine changes over time. |
-| Interaction & HMI | See who is in control, try warning trials and test comprehension. |
+| Interaction & HMI | See who is in control, try warning trials, compare AR windscreen displays and test comprehension. |
 | Signals & replay | Compare signal timing or replay synchronized controls from a drive CSV. |
 | Scenarios | Change weather and lighting or generate a reproducible synthetic drive. |
 
 Find **Review run & export**, **4K presentation**, **Vehicle** and **Help** below the five topics. Press **E** for Posture, **C** for Camera coverage and **P** for presentation. Use the arrow keys to navigate Tools and **Esc** to return.
 
 The original **Placement sketch** is inside **Compare cameras**. Find **Twin signals** inside **Signal timing**. Old links still work.
+
+### Private AR preview
+
+Open **Tools → Interaction & HMI → AR windscreen** in the local build. Compare two displays at the same instant, then run a supervised simulation with the selected study display. [Pilot walkthrough and verification](docs/ar-review.md) · [Research notes](docs/ar-evidence.md).
 
 ## Run locally
 

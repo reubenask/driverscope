@@ -2,6 +2,7 @@ import {icon} from './icons.js';
 import {mountCameras} from './camera-lab.js';
 import {mountInteraction} from './interaction-lab.js';
 import {mountWarnings} from './warning-lab.js';
+import {mountAR} from './ar-lab.js';
 import {mountComprehension} from './comprehension-lab.js';
 import {mountSync} from './sync-lab.js';
 import {mountEnvironment} from './environment-lab.js';
@@ -11,6 +12,7 @@ const labs={
  cameras:['Compare cameras',mountCameras],
  interaction:['Who is in control',mountInteraction],
  warnings:['Warnings',mountWarnings],
+ ar:['AR windscreen',mountAR],
  sync:['Signal timing',mountSync],
  comprehension:['Comprehension',mountComprehension],
  environment:['Environment & weather',mountEnvironment],

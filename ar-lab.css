@@ -1,0 +1,268 @@
+#arLab{max-width:1240px;margin:0 auto}
+#arLab h2{font-size:13px;margin:0;color:#294759}
+#arLab h2 small{font-weight:450;color:#577083;margin-left:6px}
+#arLab [hidden]{display:none!important}
+#labStudio #arNote{margin:0 0 8px;min-height:1.3em;font-size:12.5px;color:#0c6b63}
+#labStudio #arLab button[aria-pressed=true]{background:#126960;border-color:#126960;color:#fff}
+.arTop{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:12px;margin-bottom:12px}
+.arView{padding:0;overflow:hidden}
+.arView canvas{display:block;width:100%;background:#16222b}
+.arPlayer{display:flex;align-items:center;gap:10px;padding:8px 12px 0}
+#labStudio #arPlay{width:34px;padding:0;flex:none}
+.arPlayer input{flex:1;min-width:0;accent-color:#126960}
+.arPlayer output{min-width:46px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+#labStudio #arNow{margin:4px 12px 10px;min-height:1.4em;font-size:12.5px;color:#40586b}
+.arSide{display:flex;flex-direction:column;gap:9px;padding:14px}
+.arSide label{display:grid;gap:4px;font-size:12px;color:#40586b}
+#labStudio .arSide :is(input,select){width:100%;height:34px;padding:0 9px;border:1px solid #d5e0e6;border-radius:8px;background-color:#fff;font:inherit;font-size:13px}
+.arSide>h2:not(:first-child){margin-top:6px}
+.arSide small{color:#577083;font-size:11.5px}
+.arChoice{display:flex;flex-wrap:wrap;gap:6px}
+#labStudio #arStyles button{flex:1 1 45%;padding:0 6px;font-size:12px}
+.arPair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#labStudio .arPair button{padding:0 4px;font-size:12px}
+.arItems{padding:12px 14px}
+.arHead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:34px;font-size:12px;color:#577083}
+.arRow{display:grid;grid-template-columns:172px minmax(90px,1fr) auto 172px;gap:12px;align-items:center;border-top:1px solid #e0e7ec;padding:6px 0;font-size:12px;color:#40586b}
+.arRow.dim{opacity:.45}
+#labStudio .arRow .arName{justify-content:flex-start;text-align:left;font-weight:600}
+#labStudio .arRow .arName[aria-pressed=false]{border-color:transparent;background:none}
+.arTrack{position:relative;height:22px;border-radius:6px;background:#e6edf1;overflow:hidden}
+.arTrack i{position:absolute;inset-block:5px;border-radius:5px;background:#6d95a6}
+.arTrack b{position:absolute;inset-block:0;width:2px;background:#c2410c}
+.arSwitch{display:flex;gap:5px}
+#labStudio .arSwitch button{font-size:12px;padding:0 9px}
+#labStudio .arSwitch button:disabled{opacity:.4}
+.arBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;margin-bottom:10px;font-size:12.5px}
+.arBar label{flex:1 1 260px}
+#labStudio .arBar select{max-width:100%}
+.arEmpty,.arStop{padding:14px;margin-bottom:10px}
+#labStudio .arSetup{margin:0 2px 8px;font-size:12.5px;color:#40586b}
+.arScroll{overflow-x:auto}
+.arStop table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px;min-width:760px}
+.arStop :is(th,td){text-align:left;padding:8px 6px;border-top:1px solid #e0e7ec;font-weight:450}
+.arStop thead th{border:0;color:#577083;font-size:11.5px}
+.arStop tbody th,.arStop td:last-child{font-weight:600}
+.arStop .yes{color:#007567}.arStop .no{color:#a43f25}
+#labStudio #arNote:empty{display:none}
+/* The participant's screen */
+.arRun{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0e171d;color:#eef5f8}
+.arRun [hidden]{display:none!important}
+.arStage canvas{display:block;width:min(100vw,177.78dvh);aspect-ratio:16/9}
+#labStudio .arRun .arQuit{position:absolute;top:10px;right:10px;background:#0e171dcc;color:#b9c8d0;border-color:#3a4a54}
+.arAsk{width:min(720px,100vw);max-height:100dvh;overflow:auto;padding:52px 22px 26px;display:flex;flex-direction:column;gap:18px}
+#labStudio .arAsk h2{margin:0;font-size:25px;line-height:1.2;outline:0;color:#fff}
+#labStudio .arAsk p{margin:0;font-size:16px;color:#c3d1d8}
+.arAsk fieldset{border:0;margin:0;padding:0;min-width:0}
+.arAsk legend{padding:0 0 8px;font-size:16px;font-weight:600}
+#labStudio .arAsk button{height:auto;min-height:46px;padding:8px 16px;font-size:15px;white-space:normal;background:#1c2a33;color:#eef5f8;border-color:#46586a}
+#labStudio .arAsk button[aria-pressed=true]{background:#eefaff;color:#10212b;border-color:#eefaff}
+#labStudio .arAsk button.primary{align-self:flex-start;background:#1a8a7d;border-color:#1a8a7d;color:#fff}
+#labStudio .arAsk button.primary:disabled{opacity:.4}
+.arAsk input[type=range]{width:min(440px,100%);min-height:44px;accent-color:#5fd0c2;display:block}
+.arAsk output{font-size:15px;color:#c3d1d8}
+.arSaid{display:flex;flex-wrap:wrap;gap:6px}
+#labStudio .arLine>button{position:relative;display:block;width:100%;height:92px;background:#15222a}
+.arLine i{position:absolute;left:2%;right:2%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#eefaff 8%,#eefaff 92%,transparent)}
+.arLine b{position:absolute;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:#eefaff}
+.arLine b.now{background:#ffc247;width:22px;height:22px;margin:-11px}
+.arEnds{display:flex;justify-content:space-between;padding-top:6px;font-size:13px;color:#a9bcc6}
+@media(max-width:900px){
+ .arTop{grid-template-columns:minmax(0,1fr)}
+ .arRow{grid-template-columns:1fr 1fr;gap:6px 10px}
+ .arSwitch{grid-column:1/-1;flex-wrap:wrap}
+ .arRow>span{grid-column:1/-1}
+}
+/* Eight tools now share the tab bar, so it needs a little less space on smaller screens. */
+@media(min-width:721px) and (max-width:900px){
+ dialog#labStudio .labBar>strong{display:none}
+ dialog#labStudio .labBar .labTabs{gap:1px}
+ dialog#labStudio .labBar .labTabs button{padding-inline:3px;font-size:11px}
+}
+@media(max-width:720px){
+ dialog#labStudio .labBar .labTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+ dialog#labStudio .labBar .labTabs button:nth-child(n){grid-column:auto;padding:1px 2px;font-size:11px;line-height:1.05;white-space:normal}
+}
+@media(max-width:370px){
+ dialog#labStudio .labBar .labTabs button:nth-child(n){font-size:10px;padding-inline:1px}
+}
+@media(min-width:721px) and (max-width:767px){
+ dialog#labStudio .labBar .labTabs button{padding-inline:2px;font-size:10.5px}
+}
+/* Keep the road visible while changing the study settings. */
+#arLab .arTop{grid-template-columns:minmax(0,1fr) 302px;align-items:start}
+#arLab .arView{position:sticky;top:0}
+#arLab .arSide{gap:8px;min-width:0}
+#arLab :is(.arSide label,.arSide input,.arSide select,.arPair>* ){min-width:0}
+#arLab .arSide select{padding-right:var(--arrow-space)}
+#arLab .arPair{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#labStudio #arPlay{background:#123548;color:white;border:0;border-radius:50%;height:34px}
+.arSeek{display:flex;position:relative;flex:1}
+.arSeek input{width:100%;margin:0;cursor:pointer;height:30px}
+#arTicks{position:absolute;inset:0 7px;pointer-events:none}
+#arTicks i{width:2px;height:7px;position:absolute;bottom:0;background:#b25819}
+#arLab .arPlayer{padding:10px 15px}
+#arLab .arPlayer output{font-size:13px;font-weight:650}
+#arLab .arPlayer span{font-size:12px;color:#577083;margin-left:-6px}
+#arLab #arNow{font-size:12px;margin:0 15px 10px;min-height:54px}
+#arNow>div{display:grid;grid-template-columns:1.15fr .6fr 1fr 2fr;border-top:1px solid #e6edf1;padding:5px 0;gap:4px}
+#arNow span:first-child{color:#102f42;font-weight:600}
+#arNow span:last-child{color:#00655f}
+#arStyles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#labStudio #arStyles button{flex-direction:column;height:57px;gap:3px;padding:4px 2px}
+#labStudio #arStyles svg{width:38px;height:22px}
+#arLab summary{font-weight:550;color:#14635f;cursor:pointer;padding:7px 0;font-size:12.5px}
+#arLab details{border-block:1px solid #e0e9ed}
+#arLab details[open]>*:not(summary){margin:0 0 9px;display:grid}
+#arLab .arSide details[open]>button{width:100%}
+#arLab .arSide details[open] .arPair{display:grid}
+#arOrder{gap:5px}
+#arLab .arSide>h2{margin-top:0}
+#arLab .arRunHead{display:flex;justify-content:space-between;align-items:center}
+#labStudio #arOpen{padding:0;background:none;color:#00655f;border:0;font-size:12px;height:22px}
+#arLab label.arRemember{display:flex;align-items:center;gap:7px;cursor:pointer}
+#labStudio .arSide #arRemember{height:16px;width:16px;margin:0;accent-color:#006960}
+#labStudio #arStart{height:38px;font-size:13px}
+#arLab #arStops>div{display:flex;gap:0}
+#labStudio #arStops button{background:#f3f8f9;padding-inline:9px;border-radius:7px 0 0 7px}
+#labStudio #arStops button+button{border-radius:0 7px 7px 0;border-left:0;font-size:16px;color:#526c7c}
+#arLab .arHead{padding-bottom:10px}
+#arLab .arHead label{margin-left:auto;display:flex;align-items:center;gap:6px;max-width:100%}
+#arLab .arHead select{max-width:100%}
+#arLab .arDetail{padding:8px 14px 12px}
+#arLab .arMethod{margin:8px 2px 12px;border:0}
+#arLab .arStats{display:grid;grid-template-columns:repeat(5,1fr);padding:14px 3px;gap:10px}
+#arLab .arStats>div{display:grid;gap:3px;padding-left:14px;color:#4b6170;font-size:12px}
+#arLab .arStats b{font-size:19px;color:#143547}
+#arLab .arStop td small{display:block;color:#546c7c;font-size:12px}
+#arLab .arStop .labNote{white-space:pre-wrap}
+#arLab .arBar select{flex:1;min-width:min(100%,225px)}
+@media(max-width:1020px){
+ #arLab .arRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+ #arLab :is(.arSwitch,.arRow>span){grid-column:1/-1}
+ #arLab .arSwitch{flex-wrap:wrap}
+ #arNow>div{grid-template-columns:1.2fr .8fr 1fr}
+ #arNow>div span:last-child{grid-column:1/-1}
+}
+@media(max-width:900px){
+ #arLab .arTop{grid-template-columns:minmax(0,1fr)}
+ #arLab .arView{position:static}
+ #arLab #arStyles{grid-template-columns:repeat(4,1fr)}
+ #arLab .arStats{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:550px){
+ #arLab #arStyles{grid-template-columns:repeat(2,1fr)}
+ #arLab .arHead label{margin-left:0}
+ #labStudio #arLab .arName{padding:0 2px;white-space:normal;height:auto;min-height:34px}
+ #arLab .arRow{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+ #arLab .arSide{padding:12px}
+ #arLab #arNow{font-size:11.5px;margin-inline:10px}
+ #arLab #arNow>div{grid-template-columns:auto auto}
+ #labStudio #arLab .arSwitch button{font-size:11.5px;padding:0 6px}
+ #labStudio #arLab .arSwitch{gap:4px}
+ #labStudio #arLab .arActions button{padding-inline:6px}
+}
+.arStop th small{display:block;color:#546c7c;font-size:12px;font-weight:450}
+#arLab #arRemember{appearance:auto;accent-color:#006960}
+#arLab .labActions button{transition:none}
+/* Supervised setup and display comparison */
+dialog#labStudio[data-lab=ar] .labBar>:is(strong,.labTabs){display:none}
+#labStudio[data-lab=ar] .labBar{flex-wrap:nowrap;gap:8px}
+.arSwitchTool,.arSwitchTool span,.arFiles,.arLens,#arCompareFoot,#arJumps{display:flex;align-items:center}
+.arSwitchTool{gap:16px}
+.arSwitchTool span{position:relative;cursor:pointer;gap:5px;font-weight:600;color:#13445a}
+.arSwitchTool svg{width:15px;height:15px;order:1}
+#labStudio .arSwitchTool select{position:absolute;inset:0;opacity:0;width:100%;margin:auto}
+#labStudio .arSwitchTool strong{font-size:13px;border-left:1px solid #d5e0e6;padding-left:16px;letter-spacing:0;font-weight:520;color:#446079}
+#labStudio .arSwitchTool span:focus-within,#arLab :is(button,input,summary,select):focus-visible{outline:2px solid #00776f;outline-offset:2px}
+#labStudio #arLab .labActions{background:#e5edf1;border-radius:10px;padding:3px;gap:1px}
+#labStudio #arLab .labActions button{background:transparent;border:0;padding:0 12px;border-radius:7px;min-height:33px;font-size:13px}
+#labStudio #arLab .labActions button:hover{background:#f1f6f7}
+#labStudio #arLab .labActions button[aria-pressed=true]{color:#005d55;background:white;box-shadow:0 1px 3px #18394a24}
+#arLab .arSide{padding:15px;gap:10px}
+#arLab .arSide h2{font-size:14px;font-weight:600}
+#arLab .arSide .arTry{grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-size:13px;font-weight:550}
+#arLab .arSide .arTry select{font-weight:450}
+#arLab .arSide summary{padding:8px 0}
+#arLab .arSide details{border-bottom:0}
+#arLab .arSide details[open] label.arRemember{display:flex}
+#arLab #arProtocol{border-bottom:1px solid #e0e9ed}
+#arLab #arCodes{border-top:0;margin-top:-6px}
+#arLab #arCodes summary{font-weight:480;padding:4px 0}
+#labStudio #arAdd,#labStudio #arLab .arFiles button{padding:0 2px;background:transparent;color:#00665f;border:0;font-size:12px;height:24px}
+#labStudio #arAdd:hover,#labStudio #arLab .arFiles button:hover{text-decoration:underline}
+#labStudio #arAdd:disabled{color:#536878}
+#arLab .arFiles{justify-content:space-between}
+#arLab .arSetupHash{display:none}
+#arLab #arNow>div{align-items:center;gap:6px;grid-template-columns:1.15fr .65fr 1fr 2fr}
+#arLab #arNow>div:first-child{padding-block:7px}
+#arLab #arNow>div:first-child span{color:#527083;font-weight:500;font-size:11.5px}
+#arLab #arNow>div:not(:first-child) span:nth-child(n+4){color:#00665f}
+#arLab .arLens,#arLab.comparing :is(.arSide,.arItems,.arMethod){display:none}
+#arLab.comparing .arTop{display:block}
+#arLab.comparing .arWindscreens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#d1dce4}
+#arLab.comparing .arLens{display:flex;gap:10px;padding:8px 14px;min-height:50px;background:#fff}
+.arLens small{margin-left:auto;color:#496879;font-size:12px}
+.arLens b{color:#006d65;background:#def4ef;border-radius:7px;width:27px;height:27px;display:grid;place-items:center;flex:none}
+#arSecond b{background:#e1edf9;color:#255374}
+#labStudio #arLab #arAlt{max-width:100%;font-size:13px}
+#arLab.comparing #arNow>div{grid-template-columns:1.15fr .7fr 1fr 1.8fr 1.8fr}
+#arLab.comparing #arNow>div:not(:first-child) span:last-child{grid-column:auto;color:#235679}
+#arLab #arCompareFoot{justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 15px;border-top:1px solid #e0e9ed;color:#40586b;font-size:12px;background:#f8fbfc}
+#arJumps{gap:6px;flex-wrap:wrap}
+@media(min-width:901px){
+ #arLab .arTop{grid-template-columns:minmax(0,1fr) 306px;gap:16px}
+ #arLab .arSide{gap:8px}
+}
+@media(max-width:900px){
+ #arLab .arLens small{display:none}
+ #arLab .arSide{gap:8px}
+ #arLab .arSide .arTry{grid-template-columns:auto minmax(0,220px);justify-content:space-between}
+ #arLab .arSide .arFiles{justify-content:center;gap:12px}
+}
+@media(max-width:720px){
+ #labStudio[data-lab=ar] #labBody{padding:12px}
+ #labStudio #arLab .labActions{width:100%;display:grid;grid-template-columns:1fr 1.2fr 1.68fr 1fr;gap:0}
+ #labStudio #arLab .labActions button{padding:0 2px;font-size:12px}
+ #labStudio #arLab .labIntro p{font-size:12px}
+ #arLab.comparing .arWindscreens{grid-template-columns:minmax(0,1fr)}
+ #arLab.comparing .arLens{padding:5px 10px;min-height:42px}
+ #arLab.comparing .arLens small{display:block}
+ #arLab.comparing #arNow>div,#arLab #arNow>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px}
+ #arLab #arNow>div span:last-child{grid-column:auto}
+ #arLab.comparing #arNow span:nth-child(2){display:none}
+ #arLab #arNow>div:first-child{display:none}
+ #arLab.comparing #arNow span:nth-child(4):before{content:'A  ·  ';font-weight:700}
+ #arLab.comparing #arNow span:nth-child(5):before{content:'B  ·  ';font-weight:700}
+ #arLab .arSide .arFiles{gap:6px;justify-content:space-between}
+}
+@media(max-width:365px){
+ #labStudio #arLab .labActions button{font-size:11.5px}
+ #arLab.comparing .arLens small{display:none}
+ #arLab .arSide .arFiles{gap:2px}
+ #labStudio #arLab .arFiles button{font-size:11.5px}
+ #arLab .arSide .arTry{grid-template-columns:auto minmax(0,1fr)}
+}
+#arLab .arSetupHash{display:block;color:#546d7e;text-align:center;padding-top:5px;border-top:1px solid #e6edf1}
+#arLab .arSetupHash b{font-weight:550;letter-spacing:.03em}
+/* A complete windscreen and the transport fit above the fold in landscape. */
+@media(min-width:721px) and (max-width:1024px) and (max-height:520px){
+ dialog#labStudio[data-lab=ar]{height:100dvh;width:100%;border-radius:0}
+ #labStudio[data-lab=ar] .labBar{padding:5px 12px}
+ #labStudio[data-lab=ar] #labBody{padding:6px 12px}
+ #labStudio #arLab .labIntro{margin-bottom:6px}
+ #labStudio #arLab .labIntro>div:first-child{display:flex;align-items:baseline;gap:14px}
+ #labStudio #arLab .labIntro h1{font-size:17px}
+ #labStudio #arLab .labIntro p{font-size:12px}
+ #labStudio #arLab .labActions{position:absolute;z-index:5;right:58px;top:3px;padding:2px}
+ #labStudio #arLab .labActions button{min-height:32px;font-size:12px}
+ #arLab .arTop{grid-template-columns:minmax(0,1fr) 302px;gap:12px}
+ #arLab .arView{position:static}
+ #arLab .arWindscreens{background:#10202c}
+ #arLab .arWindscreens canvas{margin:auto;max-width:calc((100dvh - 137px)*1.7777)}
+ #arLab.comparing .arWindscreens canvas{max-width:calc((100dvh - 176px)*1.7777)}
+ #arLab.comparing .arLens{min-height:38px;padding:3px 10px}
+ #arLab .arPlayer{padding:4px 12px}
+ #arLab #arStyles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #arLab .arSide{padding:12px}
+}

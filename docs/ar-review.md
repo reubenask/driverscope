@@ -1,0 +1,68 @@
+# AR windscreen | Private review
+
+This preview builds on DriverScope `ae30f8e`. Open **Illustration → Tools → Interaction & HMI → AR windscreen**. The private guide stays outside the application. The preview has no Git remote and the public links in the README still lead to the previous release.
+
+[Build a trial](http://127.0.0.1:5247/?lab=ar) · [Compare displays](http://127.0.0.1:5247/?lab=ar&compare=displays) · [Analytical Workbench](http://127.0.0.1:5247/workbench.html) · [Evidence and pilot plan](ar-evidence.md)
+
+## A two-minute review
+
+1. Open **Compare** at 26 seconds. A highlights a cyclist and shows a low cue for a motorbike. B starts with no AR. Change B to **Mark everything** and scrub or play. The controls and road scene stay synchronized. A alone defines the participant display.
+2. In **Build**, select **Try a case → Missed pedestrian**. At 39 seconds a person is crossing even though there is no corresponding cue. Compare with **False alarm**. The road item is now absent, yet the display shows a cue. No cue can establish that the road is clear.
+3. Try **Wrong marker** at 26 seconds. Look at where the cyclist label points. In **Display & detection faults**, switch to a fixed symbol to see why an object association requires a road marker.
+4. Choose **Declined request**. The dashboard acknowledges the request without changing who steers or operates the pedals. Open **Questions & study order** to try the accepted case. Both command axes then change at the same scripted moment.
+5. For a synthetic dry run, enter a disposable code such as TEST01. Review the session and condition codes. Select **Start the run** before handing over the screen. Only the road and common instruments appear during playback. Recall uses the last moment of the drive before each pause. The questions also cover the car's knowledge, the two control axes, confidence and intended action. The scripted drive lasts 60 seconds plus question time.
+6. After **Finish**, use **Researcher · Review results**. Compare presence, detection, display, report and belief for each stop. Use **Workbench study** to export one run, then **Analytical Workbench → Open file** to inspect it. Use **Save all as CSV** for item records. **Save backup** downloads all run records as JSON. **Open setup** reads a setup recipe only.
+
+## Study design decisions
+
+- **Compare one change at a time.** The four display conditions are No AR, Line only, Line and one marker, and Mark everything. Both preview canvases use the same time and setup apart from display style. A marker can be fixed or projected onto a road object. The first-person scene is a stylized browser rendering.
+- **Keep the road independent of the display.** The car, speed sign, motorcycle, bicycle, pedestrian and ambulance each have separate presence, detection and display-permission switches. A modeled confidence threshold can suppress a detected cue. A stale cue can outlive an object. Narrow field and eye-box settings limit markers only. The dashboard speed limit follows the sign rule even while isolating a different item. No AR, isolation and low contrast do not change who controls the two axes.
+- **Keep uncertainty visible.** Confidence is a chosen illustrative detector setting shared across detections. Participants give separate confidence about the missed-item answer. Unsure responses carry no confidence score. Unreported items have unknown beliefs. A visual region indicates where the drawing may appear. It cannot establish visibility, attention or gaze.
+- **Separate recall from belief.** Match by kind first, using the nearest horizontal location for ties. A remaining report within 0.1 of a remaining item's normalized location can be paired as a wrong kind. Score location separately. Recall denominators count present items in submitted probes, including items outside the forward view. The nominated target is independent of the item isolated for inspection. Select it deliberately. Other road users exclude speed signs. Count false cues and extra reports separately. No eligible observation is a dash.
+- **Counterbalance without promising learning control.** The seed and roster position generate four periods. Blocks of four balance display position and immediately preceding display. Blocks of sixteen balance display and timing pairs. Four timings translate the approach and departure, joining while stationary. Item order is still recognizable. Use separate first exposures when learning matters. The 18 road sketches and 10 concepts are a separate library, outside this study.
+- **Preserve circumstances.** One to six stops can be scheduled in 0.1 s steps between 1 and 59 s. Use a code instead of a name. Keep a single seed and a unique roster position per person. Record any custom condition code. Changing the allocation controls clears the scheduled assignment. A setup link omits participant codes and the roster assignment.
+- **Supervise handoff.** The participant screen hides settings, the comparison, answers and results. The review button is a facilitator handoff with no authentication. Turn off browser storage on shared computers. A hidden tab or stopped trial can leave a partial record. Export before reload. Storage is opt-in per attempt. JSON and CSV may contain study codes.
+
+## Exports and clocks
+
+CSV includes setup, run and stop identifiers, scene time, detection confidence, stale or withheld cues, stimulus and report locations, authority, response timing and interpretation. Use one row per item or unmatched report. Empty stops and attempts with no submission are preserved. Group by run and stop before calculating probe measures. The confidence error is mean squared error between stated certainty in [0,1] and correctness in {0,1} for definite missed-item answers only. A single answer cannot establish calibration.
+
+Workbench imports a full run as 600 **SIMULATED** samples on the 10 Hz interval [0,60) and a sparse **RECORDED** browser-response stream at the corresponding freeze frames. Automated test answers are fictional. The simulated signal grid reconstructs the script. It does not record physical screen exposure. Browser milliseconds from Begin include questions. Clip time pauses for questions and advances by at most 100 ms per animation step. Results flag extended playback. First response time measures the probe, never a driving reaction. An interrupted frame may be exported separately. Control authority describes a scenario and does not measure effort or physical input.
+
+For later integration, capture shared start, freeze, resume and end markers on each logger and keep native frame IDs and clocks. Estimate offset and drift separately for each source and check held-out synchronization markers. Align around pauses piecewise, retain uncertainty and leave gaps unmatched. Use separate calibration for eye-to-display mapping, segment poses and simulator coordinates. The current export cannot establish CARLA, Tobii or Xsens alignment.
+
+## Verification
+
+The guide baseline was exercised before extending the private build. Browser review led to a compact tool switcher, larger instrument labels, distance-based road texture, dedicated participant masking, a separate results handoff, explicit recall timing and a clearer mobile comparison. The road, marker and answer layers share one presentation model.
+
+| Check | Evidence |
+| --- | --- |
+| Road and switches | 23,232 sampled combinations of time, item, isolation and switch settings. Higher urgency wins. Equal-priority ties respect the hold time. |
+| Display and faults | 14,424 presentation snapshots. Checked missed and phantom objects, threshold equality, delayed cues after exit, wrong-object fallback, field and eye-box limits, double image, drift, contrast and world versus screen placement. |
+| Authority | Four timing variants × four displays × six role scenarios. The role transition is independent of cue latency. |
+| Schedule and scoring | Four seeds × 16 slots. Balanced display order and pairs. Tested missing, unsure, empty, incorrect, unmatched and interrupted cases, malformed links and the confidence calculation. |
+| Pixel check | 16 adjacent comparisons at 0.1 s either side of 26 and 39 s. Eight return seeks matched pixel for pixel. All six display pairs differed at 26 s. This samples two intervals and cannot rule out every rendering artifact. |
+| Researcher comparison | Matched A and B against the single display at the same time. Tested moving playback, scrubbing, display changes, freeze jumps, preserved recipe, keyboard navigation and tool switching. |
+| Participant flow | Entered via the home menu. Exercised both recall formats, 28 library choices, early exit, two complete probes, result denominators, explicit review, optional persistence, reload, CSV and backup. A complete scripted run was opened through the Workbench file picker. |
+| Responsive checks | Local Chromium at 320, 390, 844, 1024 and 1440 px, including 844 × 390 landscape. Checked for horizontal overflow, fitting playback controls and equal display widths. |
+
+To reproduce with Node, npm and Playwright Chromium installed, build and serve from the private working directory.
+
+```sh
+npm run build
+npm run build:pages
+PORT=5247 node tools/serve-workbench.mjs
+```
+
+In another terminal in the same directory, run the focused checks or the full benchmark. The summary reads the last saved outcome per script.
+
+```sh
+export PREVIEW_URL=http://127.0.0.1:5247/
+node tools/check-benchmark.mjs drive ar-study ar-presentation ar-workbench ar-lab ar-pilot ar-frames ar-compare tool-groups
+node tools/check-benchmark.mjs
+node tools/check-benchmark.mjs --summary
+```
+
+## Validation still required
+
+These checks use synthetic inputs and browser automation. There were no human participants, road tests, optical measurements, physical phones, live sensors or head-up display hardware. Real-world attention, comprehension, crash risk and safety benefit remain untested. The next step is a consented, stationary pilot with independent stimulus labels, an extra practice scene, explicit exposure criteria, calibrated display timing and review of missed or delayed frames. See the [evidence notes](ar-evidence.md) before choosing an experimental contrast.

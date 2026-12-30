@@ -9,7 +9,7 @@ mkdirSync(dir,{recursive:true});
 const routes={
  observe:{coverageToggle:'#coverage',cameras:'#camStudy',visibility:'#exSightMode[aria-pressed=true]',gaze:'#gzStage'},
  seating:{posture:'[data-page=posture]',fit:'[data-page=fit]',driver:'[data-page=driver]',period:'[data-page=period]'},
- interaction:{interaction:'#authorityLab',warnings:'#warningLab',comprehension:'#comprehensionLab'},
+ interaction:{interaction:'#authorityLab',warnings:'#warningLab',ar:'#arLab',comprehension:'#comprehensionLab'},
  signals:{sync:'#syncLab',openTwin:'#twinDialog'},
  scenarios:{environment:'#environmentLab',synthetic:'#syLab'}
 };
@@ -29,7 +29,7 @@ try{
  await go('?time=5.45');
  assert.equal(await el('#openLabs:visible,#experimental:visible').count(),0);
  assert.equal(await el('#toolsResearch .toolGroup').count(),5);
- assert.equal(await el('#toolsResearch [role=group] button').count(),15);
+ assert.equal(await el('#toolsResearch [role=group] button').count(),16);
  assert.equal(await el('#toolsMenu #experimental').isVisible(),false);
  for(const [group,tools] of Object.entries(routes)){
   for(const [name,target] of Object.entries(tools)){
@@ -114,7 +114,7 @@ try{
   await page.goto(new URL('workbench.html?guide=1',root).href);
   await el('#demos[open]').waitFor();
   assert.equal(await el('#demos .actions').count(),5);
-  assert.equal(await el('#demos a').count(),15);
+  assert.equal(await el('#demos a').count(),16);
   assert.equal(await el('#demos a[href*="experiment=cameras"],#demos a[href*="experiment=signals"]').count(),0);
  }
  assert.deepEqual(errors,[]);
