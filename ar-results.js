@@ -3,6 +3,8 @@ import {kinds,places,runRows,summarize,probes,toCSV} from './ar-study.js'
 import {arWorkbench} from './ar-workbench.js'
 import {recipeID,readRecipe,setupFrom} from './ar-recipe.js'
 import {validCode} from './research-codes.js'
+import {pauseReplay,exampleRun} from './ar-replay.js'
+import {recallChart} from './ar-recall-chart.js'
 
 const storageKey='driverscope.ar.pilot.2.'
 export function persist(run){
@@ -18,7 +20,8 @@ export function recover(){
     if(![r.id,r.participant,r.session,r.condition].every(validCode)||storageKey+r.id!==key||
      !r.local||!Array.isArray(r.stops)||r.stops.length>6)throw Error()
     r.recipe=readRecipe(r.recipe)
-    if(r.stops.some((s,i)=>s.t!==r.recipe.stops[i]||!Array.isArray(s.said)||s.said.length>200))throw Error()
+    if(r.stops.some((s,i)=>s.t!==r.recipe.stops[i]||!Array.isArray(s.said)||s.said.length>200||
+     (s.shownTime!=null&&(!Number.isFinite(s.shownTime)||s.shownTime<0||s.shownTime>60))))throw Error()
     runRows(r)
     if(r.reason==='in-progress')r.reason='interrupted'
     runs.push(r)
@@ -49,14 +52,20 @@ function stopLabel(rows,p){
 
 // Compare like with like. Count opportunities only for items present at the
 // probe. Keep phantom cues and unmatched reports in the item-level ledger.
-function matrix(rows,p){
+function matrix(rows,p,onReplay){
  const card=el('section','labCard arStop'),heading=el('h2'),title=el('span','arStopTitle')
  title.append(el('span','arStopTime','Pause '+p.stop+' · '+p.frame_s+' s'),stopLabel(rows,p))
  heading.append(title)
  const times=[]
  if(p.first_response_ms!=='')times.push('First response '+p.first_response_ms+' ms')
  if(p.total_ms!=='')times.push('Total '+p.total_ms+' ms')
- heading.append(el('small','',times.join(' · ')||'Timing unavailable'))
+ const actions=el('div','arStopActions')
+ const replay=el('button','','Replay')
+ replay.setAttribute('aria-label','Replay pause '+p.stop)
+ replay.onclick=()=>onReplay(p.stop-1)
+ actions.append(el('small','',times.join(' · ')||'Timing unavailable'),replay)
+ heading.append(actions)
+ card.tabIndex=-1
  const real=rows.filter(r=>r.in_road==='yes'),summary=el('div','arTotals')
  const counts=[[real.length,real.length===1?'road item':'road items'],[fractionOf(real,r=>r.car_noticed==='yes'),'detected'],[fractionOf(real,isCued),'with a cue'],[fractionOf(real,r=>r.kind_match==='yes'),'recalled']]
  for(const [n,label] of counts){
@@ -91,7 +100,7 @@ function matrix(rows,p){
   const cue={nothing:'None',marker:'Marker',line:'Line'}[r.shown_as]
   const detail=r.display_false_alarm==='yes'?'False alarm':!here&&r.delayed==='yes'?'Delayed cue':r.cue_reason
   cell(cue||'N/A',!isCued(r)?'arMuted':here&&!r.locked_to?'arOn':'arFlag',detail)
-  cell(r.reported==='yes'?(kinds[r.reported_kind]||r.reported_kind):'No report',r.reported==='yes'?'':'arMuted',locationOf(r.reported_place))
+  cell(r.reported==='yes'?(kinds[r.reported_kind]||r.reported_kind):'No report',r.reported==='yes'?'':'arMuted',locationOf(r.reported_place)||(r.reported==='yes'?'Direction unknown':''))
   // This belief concerns the item as named by the participant. It is not
   // evidence about the real item if that item was not correctly recalled.
   const belief=({Yes:'Car detected it',No:'Car missed it',Unsure:'Unsure'})[r.thinks_car_noticed]
@@ -114,13 +123,46 @@ function matrix(rows,p){
  card.append(answers)
  return card
 }
-export function showResults(box,runs,download,say,load,exported){
+export function showResults(box,runs,download,say,load,exported,example=false,selectedIndex=runs.length-1){
  box.replaceChildren()
- if(!runs.length){box.append(el('div','labCard arEmpty','No runs yet. Enter a participant code in Setup and start a run to see results here.'));return}
+ function switchReview(demo){
+  say('')
+  showResults(box,runs,download,say,load,exported,demo,selectedIndex)
+  const next=box.querySelector(demo?'#arExampleExit':runs.length?'select':'#arOpenExample')
+  next?.focus({preventScroll:true})
+  const body=box.closest('#labBody')
+  if(body)body.scrollTop=0
+ }
+ function exampleButton(){
+  const open=el('button','','Explore an example')
+  open.id='arOpenExample';open.onclick=()=>switchReview(true)
+  return open
+ }
+ function addPauses(out,run,rows,review){
+  for(const p of probes(run))out.append(matrix(rows.filter(r=>r.stop===p.stop),p,review))
+ }
+ if(example){
+  // The example never enters the recording picker, storage, or real-study downloads.
+  const demo=exampleRun(),rows=runRows(demo),replay=pauseReplay(demo,rows,1)
+  const body=el('div'),banner=el('div','arFiction'),back=el('button','','Exit example')
+  body.id='arExampleReview'
+  back.id='arExampleExit';back.onclick=()=>switchReview(false)
+  banner.append(el('strong','','Synthetic example'),el('span','','Fictional responses · Kept separate from study runs'),back)
+  body.append(banner,replay.card,recallChart(demo,true,download,say))
+  addPauses(body,demo,rows,replay.review)
+  box.append(body)
+  return
+ }
+ if(!runs.length){
+  const empty=el('section','labCard arEmpty arFirstReview')
+  empty.append(el('h2','','No runs yet'),el('p','','Start a participant run in Setup or explore four pauses with fictional responses.'),exampleButton())
+  box.append(empty)
+  return
+ }
  const bar=el('div','labCard arBar'),pick=el('select'),out=el('div')
  pick.setAttribute('aria-label','Recorded run')
  pick.append(...runs.map((r,i)=>new Option(r.participant+' · '+r.session+' · '+r.condition+' · '+new Date(r.started).toLocaleString()+(r.finished?'':' · partial'),i)))
- pick.selectedIndex=runs.length-1
+ pick.selectedIndex=selectedIndex
  const selected=()=>runs[pick.selectedIndex]
  const controls=el('div','arRunControls'),all=el('div','arAllControls')
  controls.append(pick)
@@ -162,6 +204,8 @@ export function showResults(box,runs,download,say,load,exported){
   setup.append(el('span','',tags.join(' · ')),el('span',run.finished?'arOn':'arFlag',run.finished?'Complete':'Partial · '+(reasons[run.reason]||'interrupted')),
    el('span','',run.local?'Saved in this browser':'In this tab only'))
   out.append(setup)
+  const replay=run.stops.length?pauseReplay(run,rows):null
+  if(replay)out.append(replay.card,recallChart(run,false,download,say))
   const chart=el('section','labCard arStats')
   chart.setAttribute('aria-label','Run summary')
   const target=itemName(rows[0].target)
@@ -189,12 +233,13 @@ export function showResults(box,runs,download,say,load,exported){
   note('Recall.','Each item present at an answered pause counts once, even outside the forward view. Matching the type counts as recall. Location is checked separately. Signs are excluded from other road users. View labels describe approximate regions and cannot establish what the participant saw.')
   note('Detection and display.','A car detection may have no visible cue. Cues include both lines and markers. The belief refers to the item the participant reported. N/A means there was no corresponding simulated item.')
   note('Confidence error.',(stats.n?stats.mse.toFixed(3)+' across '+stats.n+' definite '+(stats.n===1?'answer.':'answers.'):'No scored answers.')+' For the missed detection question, this is the mean squared difference between confidence (0–1) and correctness (0 or 1). Unsure answers are excluded.')
-  note('Downloads.','Workbench study saves only the selected run. Open the JSON file in Analytical Workbench. The CSV and backup include every run, code and response. The CSV includes a row for each item or report and preserves empty pauses and interrupted attempts. Group rows by run and pause before counting answers.')
+  note('Downloads.','Workbench study saves only the selected run. Open the JSON file in Analytical Workbench. Cue CSV covers the selected run and flags excluded rows. Save all as CSV and Save backup include every run, code and response. The CSV includes a row for each item or report and preserves empty pauses and interrupted attempts. Group rows by run and pause before counting answers.')
   note('Timing.','Simulated signals follow the drive clock. Answers refer to the paused frame. Response times describe the questionnaire. No driving actions or gaze were measured.')
   out.append(details)
   if(!run.recipe.stops.length)out.append(el('div','labCard arEmpty','This drive had no scheduled questions.'))
   else if(!run.stops.length)out.append(el('div','labCard arEmpty','This attempt ended before a response was submitted.'))
-  for(const p of probes(run))out.append(matrix(rows.filter(r=>r.stop===p.stop),p))
+  if(replay)addPauses(out,run,rows,replay.review)
+  out.append(exampleButton())
  }
- pick.onchange=()=>{say('');draw()};box.append(bar,out);draw()
+ pick.onchange=()=>{selectedIndex=pick.selectedIndex;say('');draw()};box.append(bar,out);draw()
 }

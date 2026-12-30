@@ -457,7 +457,7 @@ export function mountAR(host,{params,memory,download}){
   live={close:back}
   for(const b of panel.querySelectorAll('button'))b.onclick=()=>{const to=b.dataset.to;back();turn(to);(to==='build'?$('Start'):host.querySelector('[data-page=results]')).focus()}
  }
- function turn(name){
+ function turn(name,example=false){
   pause();library.pause()
   comparing=name==='compare'
   $('Lab').classList.toggle('comparing',comparing)
@@ -472,12 +472,13 @@ export function mountAR(host,{params,memory,download}){
   }
   for(const key of ['Build','Results','Library'])$(key).hidden=(comparing?'build':name)!==key.toLowerCase()
   for(const b of host.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
-  if(name==='results')showResults($('Results'),runs,download,say,r=>{load(r);turn('build')},()=>{for(const r of runs)exported.set(r.id,r.stops.length)})
+  if(name==='results')showResults($('Results'),runs,download,say,r=>{load(r);turn('build')},()=>{for(const r of runs)exported.set(r.id,r.stops.length)},example)
   else if(name==='library')library.load()
   else change()
   host.scrollTop=0
  }
  for(const b of host.querySelectorAll('[data-page]'))b.onclick=()=>{say('');turn(b.dataset.page)}
- turn(params?.get('compare')==='displays'?'compare':'build')
+ if(params?.get('review')==='example')turn('results',true)
+ else turn(params?.get('compare')==='displays'?'compare':'build')
  return {close(){closed=true;switcher.remove();pause();library.pause();live?.close();live=null}}
 }

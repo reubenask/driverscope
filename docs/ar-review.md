@@ -13,6 +13,20 @@ Open **Illustration → Tools → Interaction & HMI → AR windscreen**. This 60
 5. For a synthetic dry run, enter a disposable code such as TEST01. Review the session and condition codes. Select **Start participant run** before handing over the screen. Only the road and common instruments appear during playback. Recall uses the last moment of the drive before each pause. The questions also cover the car's knowledge, the two control axes, confidence and intended action. The scripted drive lasts 60 seconds plus question time.
 6. After **Finish**, use **Researcher · Review results**. Compare presence, detection, display, report and belief for each stop. Use **Workbench study** to export one run, then **Analytical Workbench → Open file** to inspect it. Use **Save all as CSV** for item records. **Save backup** downloads all run records as JSON. **Open setup** reads a setup recipe only.
 
+## Review what someone reported
+
+Open **Results → Explore an example**, or use the [local example](http://127.0.0.1:5247/?lab=ar&review=example) while the preview is running. The four responses are fictional. They stay outside the run list and study backups. Choose **Exit example** to return to the selected study run.
+
+- At **26 s**, compare **Road scene** with **AR display**. Both a motorbike and a cyclist are present. Switch to **Detections**. The car detected both, withheld the motorbike cue and marked the cyclist. The example participant reported only the cyclist.
+- At **39 s** the participant reported a person the car did not detect. At **54 s** the participant reported an ambulance that was absent. **Pause details** opens the item records. **Replay** returns to the matching pause.
+- The detector image illustrates the simulated detection flags. The display is a reconstruction of the paused frame using the saved setup and frame time. The map places each reported object in one of five directions. Multiple reports in a direction show a count. Distance, gaze and attention are unknown. Beliefs come only from the participant’s explicit answers.
+
+**Recall by cue** groups opportunities by the cue emitted for each road user at each answered pause. A type match counts even when direction differs. A marker takes precedence over the line for an object that has both. A misplaced marker follows its intended identity and carries a separate wrong-placement flag. An unmarked object can reflect a missed detection, a withheld cue, timing or display settings. Speed signs, absent objects, extra reports and unanswered pauses do not add opportunities. The same road user at two pauses counts twice.
+
+**All pauses** in the example gives 2 of 2 cued and 1 of 2 uncued road users reported. **Mixed pauses** restricts the comparison to scenes containing both kinds. Only the 26 s pause qualifies, with 1 of 1 and 0 of 1. A dash means no opportunity. These counts do not isolate an effect of AR. Roles, object types and visibility can differ within the same scene.
+
+**Cue CSV** exports the selected run with its row-level evidence, including excluded rows. Filter on `included=yes` to reproduce the current chart. Inspect `selection`, `mixed_pause`, `cue_group`, `exclusion`, `wrong_lock`, `delayed` and `cue_after_exit` for audit. Example files mark both scene and response sources as simulated. This export does not mark other runs as backed up.
+
 ## Running a four-drive study
 
 Choose **4-drive study** and open **Questions & study order**. Set a study seed and a different roster slot for each participant. Select period 1 and verify the drive letter, display and four pause times. Enter a participant code. The optional practice clip has no scored or saved answers. The next period loads after a completed drive. Use **Single drive** to return to the setup you were exploring before the study.
@@ -67,7 +81,7 @@ In another terminal in the same directory, run the focused checks or the full be
 
 ```sh
 export PREVIEW_URL=http://127.0.0.1:5247/
-node tools/check-benchmark.mjs drive ar-study ar-presentation ar-workbench ar-lab ar-pilot ar-periods ar-frames ar-compare ar-setup tool-groups pages
+node tools/check-benchmark.mjs drive ar-study ar-presentation ar-workbench ar-lab ar-pilot ar-periods ar-frames ar-compare ar-setup ar-recall ar-replay-frame ar-cue-recall tool-groups pages
 node tools/check-benchmark.mjs
 node tools/check-benchmark.mjs --summary
 ```

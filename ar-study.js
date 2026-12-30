@@ -6,7 +6,7 @@ export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',si
 export const places=[['back-left','Beside or behind, left',.09],['left','Ahead, left',.33],['ahead','Straight ahead',.5],['right','Ahead, right',.67],['back-right','Beside or behind, right',.91]]
 export const next=['Keep going','Slow down','Brake now','Move over','Not sure']
 export const yesNo=['Yes','No','Unsure']
-export const placeOf=x=>x<.135?'back-left':x<.46?'left':x<=.54?'ahead':x<=.865?'right':'back-right'
+export const placeOf=x=>!Number.isFinite(x)||x<0||x>1?'':x<.135?'back-left':x<.46?'left':x<=.54?'ahead':x<=.865?'right':'back-right'
 
 // What was really there when the drive stopped.
 const asTruth=s=>s.list.map(o=>({...o,kind:o.icon,worldX:o.x,x:Math.round(lineX(o,width)/width*1000)/1000}))
@@ -23,7 +23,7 @@ export function pair(real,said){
  const left=[...real],rows=[],open=[]
  const take=(a,test)=>{const best=left.filter(test).sort((p,q)=>Math.abs(p.x-a.x)-Math.abs(q.x-a.x))[0];if(best){left.splice(left.indexOf(best),1);rows.push([best,a])}return best}
  for(const a of said)if(!take(a,r=>r.kind===a.kind))open.push(a)
- for(const a of open)if(!take(a,r=>Math.abs(r.x-a.x)<=.1))rows.push([null,a])
+ for(const a of open)if(!placeOf(a.x)||!take(a,r=>Math.abs(r.x-a.x)<=.1))rows.push([null,a])
  return [...rows,...left.map(r=>[r,null])]
 }
 export function verdict(r,a){
@@ -64,7 +64,7 @@ export function runRows(run){
   drive:driveOf(setup).name,target:opt.target,registration:opt.registration,marker_field:opt.field,
   fault:opt.fault,latency_ms:opt.latency,detector_confidence_pct:opt.confidence,
   threshold_pct:opt.threshold,authority_case:opt.authority,browser_run_ms:run.elapsedMs??'',submitted_frames:run.draws??'',max_frame_interval_ms:run.maxFrameMs??'',clamped_ms:run.clippedMs??'',
-  world_source:'SIMULATED',answer_source:run.stops.length?'Browser response':''}
+  world_source:'SIMULATED',answer_source:run.stops.length?(run.synthetic?'SIMULATED':'Browser response'):''}
  const stops=probes(run)
  // Keep every attempt, including interruptions before an answer and empty probes.
  return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>(pairs.length?pairs:[[null,null]]).map(([r,a])=>{
@@ -77,7 +77,7 @@ export function runRows(run){
    cue_confidence:r?.cueConfidence??'',cue_text:r?.cueText??'',delayed:r?yn(r.stale):'',locked_to:r?.lockedTo??'',
    display_false_alarm:r?yn(!road&&r.car&&r.shown!=='nothing'):'',
    reported:stops.length?yn(!!a):'',reported_kind:a?.kind??'',reported_place:a?placeOf(a.x):'',reported_x:a?.x??'',true_x:road?r.x:'',
-   kind_match:road?yn(same):'',zone_match:road&&same?yn(placeOf(a.x)===placeOf(r.x)):'',
+   kind_match:road?yn(same):'',zone_match:road&&same&&placeOf(a.x)?yn(placeOf(a.x)===placeOf(r.x)):'',
    thinks_car_noticed:a?.noticed??'',result:stops.length?verdict(r,a):'No submitted probe'}
  }))
 }

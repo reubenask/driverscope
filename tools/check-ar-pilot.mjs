@@ -97,6 +97,13 @@ try{
  await q('.arStop').first().waitFor();await shot('results')
  const counts=await q('.arTotals').evaluateAll(nodes=>nodes.map(el=>[...el.querySelectorAll('b')].map(e=>e.textContent)))
  assert.deepEqual(counts,[['2','2 / 2','2 / 2','1 / 2'],['1','1 / 1','1 / 1','0 / 1']])
+ assert.equal(await q('#arExampleReview').count(),0)
+ assert.deepEqual(await q('.arRecallRow b').allTextContents(),['1 / 3','—'])
+ await q('[data-scope=mixed]').click()
+ assert.deepEqual(await q('.arRecallRow b').allTextContents(),['—','—'])
+ assert.match(await q('.arRecall p').first().innerText(),/No answered pause/)
+ await q('[data-scope=all]').click()
+ console.log('PASS run-only recall, missing comparison group and empty mixed scope')
  assert.match(await q('.arMatrix').first().innerText(),/Unknown\s*Not asked/)
  for(const [width,height] of [[320,690],[390,844],[844,390],[1024,768],[1440,940]]){
   await page.setViewportSize({width,height})
