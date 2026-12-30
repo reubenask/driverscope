@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 import {studioBrowser} from './studio.mjs';
 import {header} from '../sync-data.js';
 
@@ -36,7 +36,8 @@ try{
  await click('[data-lab=interaction]');await click('[data-mode="Pedal Support"]');
  await el('#authorityScrub').fill('33.2');await paint();
  await click('[data-lab=comprehension]');await click('[data-session=assessment]');
- await click('#startTrial');await paint();
+ await click('#cqExampleCodes');await click('#startTrial');await paint();
+ await click('[data-answer=authority][data-choice=unsure]');
  await click('[data-lab=sync]');
  const csv=header+'\nbrake,32.2,scenario,0,20,%,12,ok,user\n';
  await el('#syncFile').setInputFiles({name:'sample.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
@@ -45,7 +46,14 @@ try{
  assert.equal(await el('#authorityScrub').inputValue(),'33.2');
  assert.equal(await el('[data-mode="Pedal Support"]').getAttribute('aria-pressed'),'true');
  await click('[data-lab=comprehension]');
- assert.ok(await el('#startTrial').isVisible()&&await el('#exportResponses').isDisabled());
+ assert.ok(await el('#startTrial').isVisible()&&await el('#exportResponses').isEnabled());
+ assert.match(await el('#cqAttempt option').innerText(),/Interrupted/);
+ const event=page.waitForEvent('download');await click('#exportResponses');
+ const interrupted=readFileSync(await (await event).path(),'utf8');
+ assert.match(interrupted,/,interrupted,closed,/);
+ assert.match(interrupted,/,unsure,/);
+ await el('#cqParticipant').selectOption('DEMO02');
+ assert.ok(await el('#exportResponses').isDisabled());
  await page.keyboard.press('Escape');await paint();
  assert.equal(await el('#time').inputValue(),'20.8');
  await click('#toolsButton');await click('#group-signals');await click('#tool-sync');await click('#simple-sync');

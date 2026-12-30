@@ -51,7 +51,10 @@ try{
   return yellow;
  });
  const on=await paths();
- await page.click('#layerButton');await page.click('#toggle-legs');await wait(180);
+ await page.click('#layerButton');await page.click('#toggle-legs');
+ assert.equal(await page.isChecked('#toggle-legs'),false);
+ // Wait for the canvas to paint the changed layer, even under GPU contention.
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
  const off=await paths();
  assert.ok(on>off+70,'Expected leg lines to disappear when disabled, '+on+' vs '+off);
  assert.equal(await page.isChecked('#toggle-arms'),true);

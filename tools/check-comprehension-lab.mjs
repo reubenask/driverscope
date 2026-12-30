@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {studioBrowser} from './studio.mjs';
-import {policy,choices,questions,scenarios} from '../comprehension-study.js';
+import {assessmentOrder,policy,choices,questions,scenarios} from '../comprehension-study.js';
 
 const url=new URL('../DriverScope.html?lab=comprehension',import.meta.url).href;
 const dir=fileURLToPath(new URL('./.checks/comprehension/',import.meta.url));
@@ -26,7 +26,8 @@ const assessment=[
  ['yes','driver','both','defer',100,1],
  ['no','driver','both','hold',75,2],
  ['yes','system','neither','defer',25,3],
- ['no','driver','both','hold',75,4]
+ ['no','driver','both','hold',75,4],
+ ['yes','unsure','both','monitor',75,3]
 ];
 
 async function capture(size,name,bottom=false){
@@ -50,7 +51,18 @@ async function noExport(){
 }
 async function setup(mode,info,alerts){
  await click(session(mode));await noExport();
- assert.ok((await el('.cqPolicy').innerText()).includes(policy));
+ assert.ok((await el('.cqPolicy').textContent()).includes(policy));
+ if(mode==='training'){
+  assert.ok(await el('#startTrial').isDisabled());
+  await click('#cqExampleCodes');
+  assert.ok(await el('#startTrial').isEnabled());
+  await el('#cqRoster').fill('001 001');assert.ok(await el('#startTrial').isDisabled());
+  await el('#cqRoster').fill('001, 01, 003, 004, 005, 006');
+  await el('#cqParticipant').selectOption('001');
+  await el('#cqSession').fill('S-A');await el('#cqCondition').fill('=NOW()');
+  assert.ok(await el('#startTrial').isDisabled());
+  await el('#cqCondition').fill('C01');assert.ok(await el('#startTrial').isEnabled());
+ }
  assert.equal(await el('#trialIndex').isDisabled(),mode==='assessment');
  await el('#infoLevel').selectOption(info);
  await el('#showAlert').setChecked(alerts);
@@ -63,6 +75,9 @@ async function setup(mode,info,alerts){
 async function respond(record,touch=false){
  assert.equal(await el('#feedback').isVisible(),false);
  assert.equal(await el(root+' [data-right]').count(),0);
+ assert.equal(await el('#cqParticipant,#cqAttempt,#exportResponses,.cqPolicy').count(),0);
+ assert.ok(!(await el(root).textContent()).includes('S-A'),'Session setup visible');
+ assert.equal(await el('[data-choice=unsure]').count(),4);
  const colors=await el('#trialScene').evaluate(canvas=>{
   const ctx=canvas.getContext('2d');
   return new Set(ctx.getImageData(0,0,canvas.width,canvas.height).data).size;
@@ -73,6 +88,10 @@ async function respond(record,touch=false){
  for(const [i,key] of fields.entries()){
   assert.ok(await submit.isDisabled(),'Submission enabled before '+key);
   const button=el(root+' [data-answer="'+key+'"][data-choice="'+record[i]+'"]');
+  if(key==='ability'){
+   const otherAnswer=record[i]==='yes'?'no':'yes';
+   await click(root+' [data-answer="ability"][data-choice="'+otherAnswer+'"]');
+  }
   if(touch)await button.tap();else await button.click();
   assert.equal(await button.getAttribute('aria-pressed'),'true');
  }
@@ -101,10 +120,18 @@ async function report(mode,records,info,alerts){
  const columns=cells(head);
  assert.equal(lines.length,records.length,mode+' history length');
  for(const [i,line] of lines.entries()){
-  const values=cells(line),scenario=scenarios[i],answers=records[i];
+  const values=cells(line),scenario=scenarios.find(s=>s.id===values[1]),answers=records[i];
   assert.equal(values.length,columns.length);
   const r=Object.fromEntries(columns.map((key,j)=>[key,values[j]]));
   assert.equal(r.mode,mode);assert.equal(r.scenario_id,scenario.id);
+  assert.equal(r.participant_code,'001');assert.equal(r.session_code,'S-A');assert.equal(r.condition_code,'C01');
+  assert.equal(r.trial_number,String(i+1));
+  assert.equal(r.trial_id,r.attempt_id+'-'+(i+1));
+  assert.equal(r.trial_status,'submitted');
+  assert.ok(+r.first_answer_ms>=0&&+r.first_answer_ms<+r.submit_ms);
+  assert.notEqual(r.ability_first_answer,r.ability_answer);
+  assert.equal(r.submit_ms,r.response_ms);
+  assert.equal(r.unsure,String(answers.filter(x=>x==='unsure').length));
   assert.equal(r.info,info);assert.equal(r.alerts_enabled,String(alerts));
   assert.equal(Boolean(r.detail),info==='detailed');
   assert.equal(Boolean(r.alert),alerts);
@@ -115,11 +142,12 @@ async function report(mode,records,info,alerts){
   for(const [j,key] of fields.slice(0,4).entries()){
    assert.equal(r[key+'_truth'],scenario.truth[key]);
    assert.equal(r[key+'_answer'],answers[j]);
-   assert.equal(r[key+'_correct'],String(scenario.truth[key]===answers[j]));
+   assert.equal(r[key+'_correct'],answers[j]==='unsure'?'':String(scenario.truth[key]===answers[j]));
   }
   assert.equal(r.confidence_pct,String(answers[4]));
   assert.equal(r.correct,String(answers[5]));
-  assert.ok(Math.abs(+r.accuracy_pct-100*answers[5]/4)<.051);
+  assert.equal(+r.definite_answers,4-Number(r.unsure));
+  assert.ok(Math.abs(+r.accuracy_pct-100*answers[5]/(4-Number(r.unsure)))<.051);
   assert.ok(Number.isFinite(+r.response_ms)&&+r.response_ms>0,'Missing response time');
  }
  return csv;
@@ -138,7 +166,14 @@ try{
 
  await setup('assessment','compact',false);
  assert.equal(scenarios.length,assessment.length);
- for(const [index,answers] of assessment.entries()){
+ const order=assessmentOrder(1);
+ const planned=order.map(s=>assessment[scenarios.indexOf(s)]);
+ for(const [position,answers] of planned.entries()){
+  const index=scenarios.indexOf(order[position]);
+  assert.match(await el(root+' h1').innerText(),new RegExp('Scenario '+(position+1)+' of 6'));
+  assert.equal(await el('.cqExample b').innerText(),order[position].display);
+  assert.equal(await el('.cqPrompt p').innerText(),order[position].situation);
+  assert.equal(await el('#simAlert,#simDetail').count(),0);
   assert.ok((await el(root+' h1').innerText()).includes(scenarios[index].title));
   assert.equal(await el('#simAlert').isVisible(),false);
   assert.equal(await el('#simDetail').isVisible(),false);
@@ -159,8 +194,10 @@ try{
   }
   await respond(answers,index===0||index===4);
  }
- await feedback('10/20','50%','75.0%');
- assert.deepEqual(await el('.cqBreakdown b').allTextContents(),['3/5','1/5']);
+ assert.equal(await el('#feedback,#exportResponses,[data-right]').count(),0);
+ await click('#setupTrial');await click('#cqReview');
+ await feedback('13/24','57%','75.0%');
+ assert.deepEqual(await el('.cqBreakdown b').allTextContents(),['3/6','2/6','10','1']);
  assert.equal(await el('[data-scenario=s04] [data-item=authority]').getAttribute('data-right'),'true');
  assert.equal(await el('[data-scenario=s04] [data-item=response]').getAttribute('data-right'),'false');
  assert.equal(await el('[data-scenario=s05] [data-item=response]').getAttribute('data-right'),'true');
@@ -168,15 +205,44 @@ try{
  assert.match(await el('[data-scenario=s05]').innerText(),/hold the brake/);
  await capture(desktop,'assessment-feedback');
  await capture(small,'small-feedback');await capture(phone,'phone-feedback',true);
- const scored=await report('assessment',assessment,'compact',false);
+ const scored=await report('assessment',planned,'compact',false);
  await click('#setupTrial');
  await click(session('training'));
  assert.ok(await report('training',training,'detailed',true)===practice,'Assessment altered training responses');
  await click(session('assessment'));
- assert.ok(await report('assessment',assessment,'compact',false)===scored,'Training altered assessment responses');
+ assert.ok(await report('assessment',planned,'compact',false)===scored,'Training altered assessment responses');
  await click('#startTrial');await paint();
- await respond(assessment[0]);await click('#cancelTrial');
- assert.ok(await report('assessment',assessment,'compact',false)===scored,'Discarded draft replaced completed assessment');
+ await respond(assessment[0]);
+ await click('[data-answer=authority][data-choice=unsure]');
+ await click('#cancelTrial');await click('#setupTrial');
+ assert.equal(await el('#cqAttempt option').count(),2);
+ assert.match(await el('#cqAttempt option').first().innerText(),/Interrupted/);
+ const event=page.waitForEvent('download');await click('#exportResponses');
+ const partial=readFileSync(await (await event).path(),'utf8').trimEnd().split(/\r?\n/);
+ assert.equal(partial.length,3);
+ const partialHeader=cells(partial[0]),partialRow=cells(partial[2]);
+ const last=Object.fromEntries(partialHeader.map((k,i)=>[k,partialRow[i]]));
+ assert.equal(last.trial_status,'interrupted');assert.equal(last.stop_reason,'stopped');
+ assert.equal(last.authority_answer,'unsure');assert.equal(last.correct,'');assert.equal(last.submit_ms,'');
+ assert.ok(+last.interrupted_ms>=+last.first_answer_ms);
+ await el('#cqAttempt').selectOption({index:1});
+ assert.ok(await report('assessment',planned,'compact',false)===scored,'Partial session altered prior assessment');
+ await el('#cqParticipant').selectOption('01');await noExport();
+ await click('#startTrial');await paint();
+ assert.ok((await el(root+' h1').innerText()).includes(assessmentOrder(2)[0].title));
+ await click('#cancelTrial');await click('#setupTrial');
+ await el('#cqParticipant').selectOption('001');
+ await el('#cqSession').fill('S-B');await noExport();await el('#cqSession').fill('S-A');
+ await el('#cqCondition').fill('C02');await noExport();await el('#cqCondition').fill('C01');
+ await el('#cqAttempt').selectOption({index:1});
+ assert.equal(await report('assessment',planned,'compact',false),scored);
+ await click('#startTrial');await paint();
+ for(const answers of planned)await respond(answers);
+ await click('#setupTrial');assert.equal(await el('#cqAttempt option').count(),3);
+ const repeated=await report('assessment',planned,'compact',false);
+ assert.notEqual(repeated,scored);
+ await el('#cqAttempt').selectOption({index:2});
+ assert.equal(await report('assessment',planned,'compact',false),scored);
  await el('#labClose').tap();await el('#labStudio').waitFor({state:'hidden'});
  // The original viewer can still seek and play independently. Reopening
  // the lab must neither move the paused script nor mix stored answers.
@@ -188,11 +254,12 @@ try{
  await click(session('training'));await el('#trialIndex').selectOption('4');
  await click('#startTrial');await paint();
  assert.equal(await el('#trialSpeed').innerText(),'0.0 km/h');
- await click('#cancelTrial');
+ await click('#cancelTrial');await click('#setupTrial');
+ await el('#cqAttempt').selectOption({index:1});
  assert.ok(await report('training',training,'detailed',true)===practice);
  await click('#labClose');await paint();
  assert.equal(await el('#time').inputValue(),'13.6');
  assert.ok(await el('#viewer').isVisible());
  assert.deepEqual(errors,[]);
- console.log('Comprehension lab passed. Training 4/4, assessment 10/20, independent confidence, gated feedback, separate exports and mobile layouts.',dir);
+ console.log('Comprehension lab passed. Training 4/4, assessment 13/24, isolated repeated and interrupted attempts, independent confidence, gated feedback, separate exports and mobile layouts.',dir);
 }finally{await browser.close()}

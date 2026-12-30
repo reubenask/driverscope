@@ -154,7 +154,9 @@ try{
  const timing=['alertProfile','alertFirst','alertSecond','alertThird','alertBrake',
   'alertGazeFirst','alertGazeSecond','alertGazeThird','alertGazeBrake'];
  for(const name of timing)assert.ok(seen.has(name),'Missing warning control '+name);
- assert.equal(seen.size,30+timing.length);
+ const sessions=['cqParticipant','cqAttempt'];
+ for(const key of sessions)assert.ok(seen.has(key),'Missing comprehension control '+key);
+ assert.equal(seen.size,30+timing.length+sessions.length);
  assert.deepEqual(errors,[]);
  console.log('Control alignment passed in main viewer, weather and six labs at widths',sizes.map(s=>s[0]),'Keyboard and forced colors passed.');
 }finally{await browser.close()}

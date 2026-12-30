@@ -148,7 +148,7 @@ if(process.argv.includes('--integration'))test('built planner on phone and deskt
         for await(const part of stream)data+=part;
         return data;
       };
-      await page.goto('http://127.0.0.1:5199/workbench.html?example=body&step=plan');
+      await page.goto(new URL('workbench.html?example=body&step=plan',process.env.PREVIEW_URL||'http://127.0.0.1:5199/').href);
       await click('#planExplore');
       assert.equal(await page.inputValue('#wpDesign [name=repeatGoal]'),'repeated-use');
       assert.ok(await page.locator('#wpDesign [name=assessmentSeed]').isHidden());

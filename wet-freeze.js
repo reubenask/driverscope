@@ -38,6 +38,7 @@ export async function digest(text){
 // Capture the original time basis, validity and provenance along with the channel mapping.
 // The observation rows themselves are retained in the study, not copied into the plan.
 const definitions=study=>({
+ theoryCases:study.belief?.planned??[],theoryRules:study.belief?.rules??[],participantRoster:study.protocol?.roster??[],
  scenarioPlan:study.scenarios?.plan??null,assertions:study.assertions??[],
  episodeDefinitions:(study.episodes||[]).map(({verified,...ep})=>ep),
  expectedTables:study.sources.map(({rows,...mapping})=>mapping)
@@ -45,7 +46,7 @@ const definitions=study=>({
 export function evidenceChanges(study){
  if(!study.freeze)return {status:'unfrozen',changes:[]}
  const frozen=JSON.parse(study.freeze.text),current=definitions(study)
- const names={scenarioPlan:'Scenario criteria',assertions:'Event rules',episodeDefinitions:'Episode definitions',expectedTables:'Sources, clocks or mappings'}
+ const names={theoryCases:'Theory cases',theoryRules:'Theory rules',participantRoster:'Participant allocation',scenarioPlan:'Scenario criteria',assertions:'Event rules',episodeDefinitions:'Episode definitions',expectedTables:'Sources, clocks or mappings'}
  const changes=Object.keys(names).filter(k=>JSON.stringify(current[k])!==JSON.stringify(frozen[k]??(k==='scenarioPlan'?null:[]))).map(k=>names[k])
  if(frozen.mappingVersion!==1)changes.push('Earlier snapshot lacks complete source metadata')
  return {status:frozen.status,changes}

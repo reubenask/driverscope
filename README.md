@@ -4,7 +4,7 @@
 
 **Illustration** replays a simulated drive. Press Play, drag to orbit and choose a body part under Inspect. Open Driver signals for live readouts. The examples cannot establish real driver behaviour or regulatory compliance.
 
-**Analytical Workbench** aligns authorized data for review, comparison and export. Choose **Explore sample** to try a fictional study.
+**Analytical Workbench** aligns authorized data for review, comparison and export. Choose **Explore sample** to try a fictional study. Under [Protocols](workbench/PROTOCOLS.md), set up coded assessments, find potential mismatches with **Confusion Hunter** and compare simulated explanations with **Theory Duel**.
 
 On a private device, **Study → Auto-save & recovery** can keep one local draft. Saving starts off. Drafts may include raw data, filenames and notes. [Review storage and privacy](workbench/IO.md) before enabling it. Export a file for a portable backup and reattach videos separately.
 

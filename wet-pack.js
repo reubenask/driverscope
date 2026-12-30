@@ -1,3 +1,4 @@
+import {screeningRows,beliefRows} from './wet-belief.js'
 import {episodeCSV,episodeLedger} from './wet-episodes.js'
 import {dryRun,evidenceChanges} from './wet-freeze.js'
 import JSZip from 'jszip'
@@ -18,6 +19,11 @@ export async function makePack(study,prepared,lastAnalysis,python){
  const files={'study.json':source,'analysis-report.csv':csv(report(study,prepared)),'events.json':JSON.stringify({annotations:study.annotations,audit:study.audit}),'reproduce.py':python,
   'README.txt':'Open study.json in Analytical Workbench. Original cells and clock pairs are preserved there. Report times are study seconds, windows are half-open. Media stays separate. Check manifest SHA-256 values before analysis. These digests check file contents and do not authenticate the study author.'}
  if(study.freeze)files['frozen-plan.json']=JSON.stringify(study.freeze,null,2)
+ if(study.belief){
+  files['theory-predictions.csv']=csv(screeningRows(study.belief.rules,study.belief.planned))
+  files['theory-responses.csv']=csv(beliefRows(study.belief))
+  files['README.txt']+='\nTheory predictions are scripted model probabilities conditional on binary responses. Each trial retains its own rule snapshot in study.json. Timings are browser events in ms. First choice and submission are relative to the probe.'
+ }
  const screening=screeningRecords(prepared)
  if(screening.length)files['quality.json']=JSON.stringify({schema:'driverscope.quality/1',
   scope:'All source rows before time alignment. Means use original measurement units. The supplied rule is an investigator choice.',

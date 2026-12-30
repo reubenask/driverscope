@@ -96,28 +96,90 @@ try{
  }
  await tap('#wrParticipant');
  await inspect('cue');
- await tap('#wrVisual');assert.equal(await el('#wrStart').isDisabled(),true);
- await tap('#wrHaptic');await tap('#wrStart');await tap('#wrTap');
- assert.equal(await el('#wrResult').innerText(),'Early tap');
+ await tap('#wrVisual');assert.equal(await el('#wrPrepare').isDisabled(),true);
+ await tap('#wrHaptic');
+ const prepare=async code=>{
+  await el('#wrPerson').fill(code);
+  await el('#wrSession').fill('S01');
+  await el('#wrCondition').fill('C01');
+  await el('#wrSize').selectOption('4');
+  await tap('#wrPrepare');
+ };
+ const verifyIsolation=async()=>{
+  for(const field of ['#wrSetup','#wrRecords','#wrBlocks','#wrStudy','.wrConfig','.wrStudyTabs','#wrLog','#wrResearcher']){
+   assert.equal(await el(field).isVisible(),false,field);
+  }
+  assert.doesNotMatch(await el('#warningLab').innerText(),/P01|C01|S01|seed|early tap|3 s|first alert|attempt| ms|5 s|haptic|chime|correct rejection/i);
+ };
+ const rows=async()=>{
+  const [header,...r]=await csv('#wrExportTaps');
+  const keys=header.split(',');
+  return r.map(line=>Object.fromEntries(line.split(',').map((item,i)=>[keys[i],item])));
+ };
+ await prepare('=bad');assert.equal(await el('#wrSetup').isVisible(),true);
+ await prepare('P01');
+ await verifyIsolation();
+ await inspect('participant');
+ await el('#wrStart').focus();
+ await p.keyboard.down('Enter');await p.keyboard.down('Enter');await p.keyboard.up('Enter');
+ assert.equal(await el('#wrStart').isDisabled(),true);
+ assert.equal(await el('#wrTap').isEnabled(),true);
+ await tap('#wrTap');await verifyIsolation();
+ assert.match(await el('#wrTrialNumber').innerText(),/2 of 4/);
  await tap('#wrStart');await el('#wrIllustration.haptic').waitFor();
  assert.equal(await el('#wrIllustration.light').isVisible(),false);
- await shot('haptic');await tap('#wrTap');
- assert.match(await el('#wrResult').innerText(),/ ms$/);
- await tap('#wrHaptic');await tap('#wrAudio');await tap('#wrStart');
- await p.waitForFunction(()=>window.cueSounds>0);
+ await tap('#wrTap');await verifyIsolation();
+ // Keep screenshots outside response-critical taps on slower runners.
+ await tap('#wrStart');await el('#wrIllustration.haptic').waitFor();await shot('haptic');
+ await el('#wrStart:enabled').waitFor();
+ await tap('#wrStart');await el('#wrResearcher').waitFor();
+ assert.equal(await el('#wrRecords').isVisible(),false);
+ await tap('#wrResearcher');
+ for(const selector of ['#wrPerson','#wrSession','#wrCondition'])assert.equal(await el(selector).inputValue(),'');
+ const first=await rows();
+ assert.deepEqual(first.map(r=>r.status),['early','responded','missed','correct_rejection']);
+ assert.equal(first[1].trial_kind,'cue');
+ assert.ok(+first[1].response_from_command_ms>=0&&+first[1].response_from_command_ms<3000);
+ assert.equal(first[3].cue_command_ms,'');
+ assert.equal(new Set(first.map(r=>r.trial_id)).size,4);
+ assert.ok(first.every(r=>r.participant_code==='P01'&&r.session_code==='S01'&&r.condition_code==='C01'&&r.attempt==='1'));
+ await tap('#wrHaptic');await tap('#wrAudio');
+ await prepare('P02');await verifyIsolation();
+ const played=await p.evaluate(()=>window.cueSounds);
+ await tap('#wrStart');
+ await p.waitForFunction(count=>window.cueSounds>count,played);
  assert.equal(await el('#wrIllustration').getAttribute('class'),'');
- await tap('#wrTap');assert.match(await el('#wrResult').innerText(),/ ms$/);
- await tap('#wrAudio');await tap('#wrVisual');await tap('#wrStart');
- await el('#wrIllustration.light').waitFor();await shot('visual');
- await p.waitForFunction(()=>document.querySelector('#wrResult').innerText==='No response');
- await tap('#wrStart');await tap('#wrStart');
- assert.equal(await el('#wrResult').innerText(),'Interrupted');
- const records=await csv('#wrExportTaps');
- assert.equal(records.length,6);
- assert.deepEqual(records.slice(1).map(r=>r.split(',')[records[0].split(',').indexOf('status')]),['early','responded','responded','missed','interrupted']);
- await shot('cue-log');
+ await tap('#wrTap');await tap('#wrEndBlock');await tap('#wrResearcher');
+ const second=await rows();
+ assert.equal(second.length,1);assert.equal(second[0].status,'responded');
+ assert.equal(second[0].participant_code,'P02');assert.equal(second[0].audio,'true');
+ assert.notEqual(first[0].block_id,second[0].block_id);
+ await tap('#wrAudio');await tap('#wrVisual');await prepare('P03');
+ await tap('#wrStart');await tap('#wrTap');
+ await tap('#wrStart');await el('#wrIllustration.light').waitFor();await shot('visual');
+ await el('#wrStart:enabled').waitFor();
+ await tap('#wrStart');await tap('#wrEndBlock');await tap('#wrResearcher');
+ const third=await rows();
+ assert.deepEqual(third.map(r=>r.status),['false_alarm','missed','interrupted']);
+ assert.equal(third[0].response_from_command_ms,'');
+ assert.equal(third[2].interruption,'cancelled');
+ await prepare('P01');await verifyIsolation();
+ await tap('#wrStart');
+ await p.evaluate(()=>{
+  Object.defineProperty(document,'hidden',{value:true,configurable:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  delete document.hidden;
+ });
+ await tap('#wrEndBlock');await tap('#wrResearcher');
+ const repeat=await rows();
+ assert.equal(repeat[0].attempt,'2');
+ assert.equal(repeat[0].interruption,'hidden');
+ assert.notEqual(repeat[0].seed,first[0].seed);
+ await el('#wrBlocks').selectOption({index:0});
+ assert.deepEqual(await rows(),first);
+ await inspect('cue-log');
  await tap('#wrStudy');await tap('#wrRestart');
  assert.equal(await el('#warningLab').getAttribute('data-phase'),'ready');
  assert.deepEqual(errors,[]);
- console.log(engine,'Warning studies passed. Verified 3D wheel pixels, blink, reduced motion, four matched replays, independent cue trials, two CSVs and four viewports.');
+ console.log(engine,'Warning studies passed. Verified 3D wheel pixels, blink, reduced motion, four matched replays, isolated participant view, timed cues, catch trials, independent block CSVs and four viewports.');
 }finally{await browser.close()}

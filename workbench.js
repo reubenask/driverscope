@@ -1,3 +1,4 @@
+import {mountBelief} from './wet-belief-ui.js'
 import python from './workbench/reproduce.py'
 import {makePack} from './wet-pack.js'
 import {icon} from './icons.js'
@@ -60,7 +61,7 @@ function replace(study,{fromDraft=false}={}){
  drafts.release()
  for(const url of ctx.videos.values())URL.revokeObjectURL(url)
  ctx.videos.clear();ctx.lastAnalysis=null
- ctx.study=study;dirty=fromDraft;active=true;ctx.prepared=checked;Object.assign(ctx,bounds(checked));ctx.time=ctx.start??0
+ ctx.theoryFocus=null;ctx.study=study;dirty=fromDraft;active=true;ctx.prepared=checked;Object.assign(ctx,bounds(checked));ctx.time=ctx.start??0
  return true
 }
 function go(next){
@@ -249,7 +250,9 @@ function sourcePage(host){
  })
 }
 function protocols(host){
- host.innerHTML='<div class="line"><p class="hint">Prepare the design and record what happened in each trial.</p><button id="openPlan">Experimental Design Planner →</button></div><div id="protocolBody"></div><div class="stack" id="protocolFreeze"></div>'
+ host.innerHTML='<div class="bd-links"><button id="openPlan">Experimental Design Planner →</button><button id="openHunter">'+icon('focus')+'Confusion Hunter</button><button id="openDuel">'+icon('compareData')+'Theory Duel</button></div><div id="protocolBody"></div><div class="stack" id="protocolFreeze"></div>'
+ el('#openHunter').onclick=()=>go('hunter')
+ el('#openDuel').onclick=()=>go('duel')
  el('#openPlan').onclick=()=>go('plan')
  mountFreeze(el('#protocolFreeze'),ctx)
  return mountDesign(el('#protocolBody'),ctx)
@@ -267,7 +270,7 @@ function render(){
  el('#rail').querySelectorAll('[data-step]').forEach(btn=>btn.onclick=()=>go(btn.dataset.step))
  el('#newStudy').onclick=()=>{if(replace(blankStudy())){active=false;pending=[];entries=[];go('study')}}
  el('#openFiles').onclick=openFiles
- el('#bench').innerHTML='<div class="line heading"><div><small>'+e(ctx.study.code||'DriverScope')+'</small><h1>'+(step==='study'?'Analytical Workbench':step==='carla'?'CARLA log':step==='camera'?'Camera':step==='plan'?'Experimental Design Planner':step==='episodes'?'Interaction episodes':['scenarios','evidence'].includes(step)?'Evidence review':steps[step][0])+'</h1></div><button id="saveStudy" '+(!active?'hidden':'')+'>'+(dirty?'Save study •':'Save study')+'</button></div><div id="step"></div>'
+ el('#bench').innerHTML='<div class="line heading"><div><small>'+e(ctx.study.code||'DriverScope')+'</small><h1>'+(step==='study'?'Analytical Workbench':step==='carla'?'CARLA log':step==='camera'?'Camera':step==='hunter'?'Confusion Hunter':step==='duel'?'Theory Duel':step==='plan'?'Experimental Design Planner':step==='episodes'?'Interaction episodes':['scenarios','evidence'].includes(step)?'Evidence review':steps[step][0])+'</h1></div><button id="saveStudy" '+(!active?'hidden':'')+'>'+(dirty?'Save study •':'Save study')+'</button></div><div id="step"></div>'
  el('#saveStudy').onclick=()=>output('json')
  if(step!=='study')drafts.status(el('.heading>div'))
  const host=el('#step')
@@ -282,7 +285,7 @@ function render(){
   host.querySelector('.primary').onclick=have?()=>go('sync'):openFiles
   el('#demoQuick').onclick=()=>{if(replace(example()))render()}
  }else{
-  const mounts={study:studyPage,sources:sourcePage,sync:mountSync,review:mountReview,analyze:mountPlots,compare:mountCompare,export:outputPage,carla:mountCarla,camera:mountCamera,protocols,plan:mountPlan,episodes:mountEpisodes,evidence:mountEvidence,scenarios:(h,c)=>mountEvidence(h,c,true)}
+  const mounts={hunter:(h,c)=>mountBelief(h,c,false),duel:(h,c)=>mountBelief(h,c,true),study:studyPage,sources:sourcePage,sync:mountSync,review:mountReview,analyze:mountPlots,compare:mountCompare,export:outputPage,carla:mountCarla,camera:mountCamera,protocols,plan:mountPlan,episodes:mountEpisodes,evidence:mountEvidence,scenarios:(h,c)=>mountEvidence(h,c,true)}
   const unmount=mounts[step](host,ctx)
   if(step==='sources'&&!entries.length&&ctx.study.sources.some(s=>s.provenance!=='SIMULATED'&&(!identityOf(s).participant||!identityOf(s).session)))
    host.querySelector('.panel')?.insertAdjacentHTML('afterend','<p class="hint">Identity unverified. A participant or session code is missing. Confirm that these files cover the same person and run before aligning.</p>')
@@ -302,7 +305,7 @@ function render(){
    el('#saveStudy').insertAdjacentHTML('beforebegin','<button id="openEpisodes">Explore episodes</button>')
    el('#openEpisodes').onclick=()=>go('episodes')
  }
- const parent={camera:'sources',carla:'sources',plan:'protocols',episodes:'review',evidence:'protocols',scenarios:'compare'}[step]
+ const parent={hunter:'protocols',duel:'protocols',camera:'sources',carla:'sources',plan:'protocols',episodes:'review',evidence:'protocols',scenarios:'compare'}[step]
  if(parent){
   el('[data-step="'+parent+'"]').setAttribute('aria-current','step')
   const back=document.createElement('button');back.textContent='← '+steps[parent][0];back.onclick=()=>go(parent)
@@ -318,7 +321,7 @@ refresh()
 const params=new URLSearchParams(location.search)
 const initial=params.get('example')
 if(initial!=null){replace(initial==='body'?bodyOnly():initial==='vehicle'?vehicleOnly():initial==='evidence'?evidenceStudy():initial==='quality'?qualityExample():fullExample());step='review'}
-if(['protocols','plan','sources','analyze','episodes','review','compare','sync','evidence','scenarios'].includes(params.get('step')))step=params.get('step')
+if(['hunter','duel','protocols','plan','sources','analyze','episodes','review','compare','sync','evidence','scenarios'].includes(params.get('step')))step=params.get('step')
 render()
 if(step==='plan'&&params.get('explore')==='1')el('#planExplore')?.click()
 if(step==='analyze'&&params.get('measurement')==='1'){

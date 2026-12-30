@@ -1,6 +1,9 @@
 import {compare} from './wet-compare.js'
+import {makeRoster,validateRoster,orderLabel,startAssessment,validateAssessment,present,noteChoice,
+  interrupt,submitAssessment} from './wet-comprehension.js'
 
 const finite=Number.isFinite
+// Version 1 answer keys are retained only to reproduce previously saved studies.
 const choice=['human','machine']
 const phases=['training','transfer']
 const targets=[
@@ -140,7 +143,13 @@ export function validateProtocol(protocol) {
   const check=ok=>ensure(ok,'The study contains an invalid protocol record.')
   const text=v=>typeof v==='string' && v.trim()
   check(typeof protocol==='object' && !Array.isArray(protocol))
-  const ids=new Set()
+  const ids=new Set(),sessions=new Set()
+  if(protocol.roster!==undefined){
+    const roster=protocol.roster
+    check(text(roster?.id)&&text(roster.at)&&finite(Date.parse(roster.at)))
+    validateRoster(roster)
+    ids.add(roster.id)
+  }
   for(const key of ['runs','observations','windows','evidence']) {
     const records=protocol[key]??[]
     check(Array.isArray(records))
@@ -148,6 +157,13 @@ export function validateProtocol(protocol) {
       check(text(r?.id) && !ids.has(r.id) && text(r.at) && finite(Date.parse(r.at)))
       ids.add(r.id)
       if (key==='runs') {
+        if(r.version===2){
+          validateAssessment(r,protocol.roster)
+          const key=r.participant+'/'+r.session.toUpperCase()
+          check(!sessions.has(key))
+          sessions.add(key)
+          continue
+        }
         const {trials,feedback}=planTrials(r.seed)
         check(r.version===1 && r.feedback===feedback && Number.isInteger(r.delaySeconds) && r.delaySeconds>=0 && r.delaySeconds<=604800)
         check(Array.isArray(r.trials) && r.trials.length===8 && Array.isArray(r.answers) && r.answers.length<=8)
@@ -187,7 +203,19 @@ export function designRows(study) {
       if (value!==undefined && (value===null||typeof value!=='object')) rows.push([kind,entry.id,entry.at,group,key,value])
     }
   }
+  if(p.roster) {
+    fields('Comprehension',p.roster,'Roster',{version:2,seed:p.roster.seed,delaySeconds:p.roster.delaySeconds})
+    for(const a of p.roster.assignments) fields('Comprehension',p.roster,'Allocation '+a.participant,
+      {...a,training:orderLabel(a.training),transfer:orderLabel(a.transfer)})
+  }
   for(const run of p.runs||[]) {
+    if(run.version===2) {
+      fields('Comprehension',run,'Session',{...run,stimulus:'SIMULATED',timing:'Browser presentation command to selection or submission (ms)'})
+      run.trials.forEach((t,i)=>fields('Comprehension',run,'Stimulus '+(i+1),t))
+      for(const a of run.attempts)fields('Comprehension',run,'Attempt '+a.attempt,a)
+      for(const answer of run.answers)fields('Comprehension',run,'Trial '+answer.trial,answer)
+      continue
+    }
     fields('Comprehension',run,'Plan',{version:run.version,seed:run.seed,delaySeconds:run.delaySeconds,feedback:run.feedback,
       releaseAt:run.releaseAt,stimulus:'SIMULATED'})
     for(const answer of run.answers) fields('Comprehension',run,'Trial '+answer.trial,answer)
@@ -220,9 +248,10 @@ export function mountDesign(host,ctx) {
     '</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
   const stamp=()=>finite(ctx.time)?' value="'+ctx.time+'"':''
   const decorate=label=>'<span class="wd-tag">'+esc(label)+'</span>'
-  let active=0, timer, awaiting=null
+  let active=0, timer, participant, frame
   function save(key,row,action='add') {
-    if (action==='add') p[key].push(row)
+    if(key==='roster') p.roster=row
+    else if(action==='add') p[key].push(row)
     study.protocol=p
     study.audit.push({at:now(),action:'protocol.'+key+'.'+action,id:row.id})
     ctx.save()
@@ -243,63 +272,165 @@ export function mountDesign(host,ctx) {
   for(const b of host.querySelectorAll('[data-protocol]')) b.onclick=()=>{active=Number(b.dataset.protocol);render()}
   function render() {
     clearInterval(timer)
-    awaiting=null
     for(const b of host.querySelectorAll('[data-protocol]')) b.setAttribute('aria-pressed',String(Number(b.dataset.protocol)===active))
     ;[comprehension,observability,events,evidence][active]()
   }
   function results() {
-    const rows=[]
-    for(const run of p.runs) {
-      if(run.answers.length!==8) continue
+    const rows=[],legacy=p.runs.filter(r=>r.version===1)
+    for(const run of p.runs.filter(r=>r.version===2)) {
       for(const phase of phases) {
         const a=run.answers.filter(x=>x.phase===phase)
+        if(!a.length)continue
         const mean=key=>fmt(a.reduce((sum,x)=>sum+x[key],0)/a.length)
-        rows.push([run.seed,run.feedback?'Feedback':'No feedback',phase,a.filter(x=>x.correct).length+' / '+a.length,mean('confidence')+'%',mean('rtMs')])
+        const correct=key=>a.filter(x=>x[key]).length+' / '+a.filter(x=>x[key]!==null).length
+        const unsure=field=>a.filter(x=>x[field+'Belief']==='unsure').length
+        rows.push([run.participant+' • '+run.session,run.feedback?'Feedback':'No feedback',phase,a.length,
+          correct('correct'),correct('availabilityCorrect'),unsure('lateral'),unsure('longitudinal'),unsure('availability'),
+          mean('confidence')+'%',mean('lateralFirstMs'),mean('longitudinalFirstMs'),mean('availabilityFirstMs'),mean('submissionMs')])
       }
     }
-    return rows.length?panel('Completed runs',table(['Seed','Training','Phase','Both correct','Mean confidence','Mean response (ms)'],rows)):''
+    const report=rows.length?panel('Session results','<p class="hint">Correct counts exclude Unsure for that item. Both axes require two definite answers. Times are means from browser presentation to first choice or submission, including reading time. Interrupted attempts stay in the export.</p>'+
+      table(['Participant / session','Training','Phase','Answered','Both correct','Availability correct','Steering unsure','Speed unsure','Availability unsure',
+        'Confidence','Steering (ms)','Speed (ms)','Availability (ms)','Submit (ms)'],rows)):''
+    return report+(legacy.length?panel('Legacy sessions','<p class="hint">These read-only sessions predate participant codes and the revised prompts. Their original answers remain in the study export.</p>'+
+      table(['Run','Seed','Training','Answered','Both correct'],legacy.map(r=>[r.at,r.seed,r.feedback?'Feedback':'No feedback',r.answers.length+' / 8',r.answers.filter(a=>a.correct).length]))):'')
   }
+
   function comprehension() {
-    const run=p.runs.at(-1)
-    if(run && run.answers.length<run.trials.length) {
-      const remaining=()=>Math.ceil((Date.parse(run.releaseAt)-Date.now())/1000)
-      function ready() {
-        stage.innerHTML='<div class="panel">'+intro('Predict the active controller','Read one simulated case at a time. Choose who commands each axis. Response time begins when the case appears.')+
-          '<p>'+run.answers.length+' / 8 answered</p><button class="primary" data-next>Show next case</button></div>'
-        find('[data-next]').onclick=()=>pose(run)
-      }
-      if(run.releaseAt && remaining()>0) {
-        stage.innerHTML='<div class="panel">'+intro('Transfer pending','The delay begins after the last training answer. You can save the study and reopen it later.')+'<output></output></div>'
-        const tick=()=>{if(remaining()>0)find('.wd-stage output').textContent=remaining()+' s remaining';else {clearInterval(timer);ready()}}
-        timer=setInterval(tick,500)
-        tick()
-      }else ready()
+    const roster=p.roster
+    if(!roster){
+      const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1
+      const codes=study.plan?.spec?.codes||[]
+      stage.innerHTML='<div class="panel">'+intro('Comprehension study','Assign training feedback and case order before testing. Each person sees four training events and four delayed transfer events on a fictional dashboard.')+
+        '<form><label class="wd-wide wd-roster">Participant codes<textarea name="codes" required rows="2" placeholder="P01, P02, P03, …">'+esc(codes.join(', '))+'</textarea></label>'+
+        '<div class="wd-wide"><button type="button" data-example>Use 8 example codes</button><small>Use anonymous codes only, separated by commas or spaces.'+(codes.length?' Codes copied from the planner.':'')+'</small></div>'+
+        input('seed','Allocation seed','number','required min="1" max="4294967295" value="'+seed+'"')+
+        input('delay','Delay before transfer (s)','number','min="0" max="604800" required value="30"')+
+        submit('Prepare roster')+'</form><p class="hint">Each block of eight balances case order within both feedback groups. Save the study and reuse its roster across sessions. A new study starts a separate allocation.</p></div>'+results()
+      find('[data-example]').onclick=()=>{find('[name=codes]').value=Array.from({length:8},(_,i)=>'P0'+(i+1)).join(', ')}
+      bind(data=>{
+        const roster=makeRoster(data.codes.trim().split(/[\s,]+/),data.seed,data.delay)
+        save('roster',{id:id(),at:now(),...roster})
+        render()
+      })
       return
     }
-    stage.innerHTML='<div class="panel">'+intro('Assigned and believed authority','Eight simulated cases. A seed assigns training feedback and shuffles four cases per phase. Transfer uses new transitions and gives no feedback. Confidence and correctness are recorded separately.')+
-      '<form>'+input('seed','Seed','number','required min="1" max="4294967295" value="'+(p.runs.length+1)+'"')+
-      input('delay','Delay before transfer (s)','number','min="0" max="604800" required value="30"')+
-      submit('Prepare run')+'</form><p class="hint">Use a study code only. Timing covers reading, choices and confidence entry. Leaving a case restarts timing when it reopens.</p></div>'+results()
-    bind(data=>{save('runs',startRun(data.seed,data.delay));render()})
-  }
-  function pose(run) {
-    const index=run.answers.length, trial=run.trials[index]
-    const answers=[['','Choose…'],['human','Human'],['machine','System']]
-    stage.innerHTML='<div class="panel">'+decorate('SIMULATED')+'<small>'+esc(trial.phase)+' · '+(index%4+1)+' / 4</small><h2>'+esc(trial.prompt)+'</h2>'+
-      '<form>'+select('lateral','Steering command',answers)+select('longitudinal','Pedal command',answers)+
-      input('confidence','Confidence (%)','number','required min="0" max="100" step="any"')+submit('Record answer')+'</form></div>'
-    awaiting=performance.now()
+    const assigned=roster.assignments
+    const partial=p.runs.filter(r=>r.version===2&&r.answers.length<8)
+    const n=assigned.length
+    const used=new Set(p.runs.map(r=>r.participant))
+    stage.innerHTML='<div class="panel"><div class="line"><h2>Participant sessions</h2>'+decorate('RESEARCHER')+'</div>'+
+      '<p class="hint">'+n+' assigned · '+assigned.filter(a=>a.feedback).length+' with training feedback · '+roster.delaySeconds+' s transfer delay · Seed '+roster.seed+'</p>'+
+      (n%8?'<p class="caution">Partial block. Check feedback groups and first-case balance before collection.</p>':'')+
+      '<form>'+select('participant','Participant',[['','Choose a code…'],...assigned.map(a=>[a.participant,a.participant+(used.has(a.participant)?' · previously started':'')])])+
+      input('session','Session code','text','required placeholder="e.g. S01" autocomplete="off"')+submit('Open participant view')+'</form>'+
+      '<p class="hint">Hand over the screen only after opening the participant view. Keep the researcher controls supervised. Each new session retains the assigned order and adds a separate record.</p>'+
+      (partial.length?'<div class="wd-resumes"><h3>In progress</h3>'+partial.map((r,i)=>'<button data-resume="'+i+'">Resume '+esc(r.participant)+' • '+esc(r.session)+' ('+r.answers.length+'/8)</button>').join('')+'</div>':'')+
+      '<details><summary>Allocation and display key</summary><p class="hint">Filled means engaged, an outline means available to engage and a dash means unavailable. When a function is not engaged, the driver controls that axis. Transfer has no feedback.</p>'+
+      table(['Code','Training group','Training order','Transfer order','Seed'],assigned.map(a=>[a.participant,a.feedback?'Feedback':'No feedback',orderLabel(a.training),orderLabel(a.transfer),a.seed]))+'</details>'+
+      (!p.runs.some(r=>r.version===2)?'<button data-edit-roster>Edit roster</button>':'')+'</div>'+results()
     bind(data=>{
-      if(awaiting==null || document.hidden) return
-      const result=scoreTrial(run,{...data,rtMs:Math.round(performance.now()-awaiting)})
-      awaiting=null
-      save('runs',run,'answer')
-      if (!result.trainingFeedback){render();return}
-      stage.innerHTML='<div class="panel">'+intro(result.correct?'Both correct':'Check the controllers',
-        'Steering is commanded by the '+(result.lateral==='human'?'human':'system')+'. The '+(result.longitudinal==='human'?'human':'system')+' commands the pedals.')+
-        '<button class="primary" data-continue>Continue</button></div>'
-      find('[data-continue]').onclick=render
+      const run=startAssessment(roster,data.participant,data.session.trim(),p.runs)
+      save('runs',run)
+      openParticipant(run)
     })
+    for(const b of stage.querySelectorAll('[data-resume]')) b.onclick=()=>openParticipant(partial[Number(b.dataset.resume)])
+    const edit=find('[data-edit-roster]')
+    if(edit)edit.onclick=()=>{
+      delete p.roster
+      study.audit.push({at:now(),action:'protocol.roster.remove',id:roster.id})
+      ctx.save();render()
+      find('[name=codes]').value=assigned.map(a=>a.participant).join(', ')
+      find('[name=seed]').value=roster.seed
+      find('[name=delay]').value=roster.delaySeconds
+    }
+  }
+
+  // The participant sees only the event, cluster and response choices.
+  // Never rely on a modal as an access control for sensitive local files.
+  function openParticipant(run){
+    if(interrupt(run,'restored',null))save('runs',run,'restored')
+    stage.innerHTML='<dialog class="wd-participant" aria-label="Comprehension task"><div class="panel"><div data-case></div>'+
+      '<button data-leave>Return to researcher</button></div></dialog>'
+    const dialog=find('.wd-participant'),body=find('[data-case]')
+    let started=null
+    const elapsed=()=>Math.round(performance.now()-started)
+    function show(html){
+      body.innerHTML=html
+      body.tabIndex=-1
+      body.focus({preventScroll:true})
+      dialog.scrollTop=0
+    }
+    function pause(reason){
+      clearInterval(timer)
+      cancelAnimationFrame(frame)
+      if(started!==null&&interrupt(run,reason,elapsed()))save('runs',run,reason)
+      started=null
+    }
+    function leave(){
+      pause('left')
+      dialog.close()
+      participant=null
+      render()
+    }
+    function ready(){
+      const n=run.answers.length
+      if(n===8){
+        show(intro('Session complete','Thank you. Please return the device to the researcher.'))
+        return
+      }
+      const remaining=()=>Math.ceil((Date.parse(run.releaseAt)-Date.now())/1000)
+      if(run.releaseAt&&remaining()>0){
+        show(intro('Transfer pending','The next cases will be available after the break.')+'<output></output>')
+        const tick=()=>{if(remaining()>0)find('[data-case] output').textContent=remaining()+' s remaining';else {clearInterval(timer);ready()}}
+        timer=setInterval(tick,500)
+        tick()
+        return
+      }
+      show(intro('Who is in control?','Compare the dashboard before and after each event. Pick who controls steering and speed now, then indicate whether lane support is available. You can choose Unsure.')+
+        '<p>'+n+' / 8 answered</p><button class="primary" data-next>Show next case</button>')
+      find('[data-next]').onclick=()=>{
+        find('[data-next]').disabled=true
+        frame=requestAnimationFrame(()=>{if(!document.hidden)pose();else ready()})
+      }
+    }
+    function dashboard(title,lane,speed){
+      const glyph=(name,value)=>'<span class="wd-signal"><i aria-hidden="true" class="wd-'+value+'"></i><span>'+name+'</span><span class="wd-hidden">'+(value==='solid'?'Filled circle':value==='outline'?'Open circle':'Dash')+'</span></span>'
+      return '<div class="wd-cluster"><strong>'+title+'</strong>'+glyph('Lane',lane)+glyph('Speed',speed)+'</div>'
+    }
+    function pose(){
+      const index=run.answers.length,trial=run.trials[index]
+      const answers=[['','Choose…'],['human','Driver'],['machine','System'],['unsure','Unsure']]
+      show('<div class="line">'+decorate('SIMULATED')+'<small>'+esc(trial.phase)+' · '+(index%4+1)+' / 4</small></div><h2>'+esc(trial.event)+'</h2>'+
+        '<div class="wd-displays">'+dashboard('Before',trial.oldLane,trial.oldSpeed)+dashboard('Now',trial.lane,trial.speed)+'</div>'+
+        '<form>'+select('lateral','Who controls steering now?',answers)+select('longitudinal','Who controls speed now?',answers)+
+        select('availability','Is lane support available now?',[['','Choose…'],['yes','Yes'],['no','No'],['unsure','Unsure']])+
+        input('confidence','Confidence (%)','number','required min="0" max="100" step="any"')+submit('Record answer')+'</form>')
+      present(run)
+      started=performance.now()
+      save('runs',run,'present')
+      for(const control of body.querySelectorAll('select'))control.onchange=()=>{
+        if(control.value&&started!==null){
+          noteChoice(run,control.name,control.value,elapsed())
+          save('runs',run,'select')
+        }
+      }
+      bind(data=>{
+        if(started===null||document.hidden)return
+        const result=submitAssessment(run,data.confidence,elapsed())
+        started=null
+        save('runs',run,'answer')
+        if(!result.trainingFeedback){ready();return}
+        show(intro('Training feedback','The '+(trial.lateral==='human'?'driver':'system')+' controls steering. The '+(trial.longitudinal==='human'?'driver':'system')+' controls speed. Lane support is '+(trial.availability==='yes'?'available.':'unavailable.'))+
+          '<button class="primary" data-continue>Continue</button>')
+        find('[data-continue]').onclick=ready
+      })
+    }
+    participant={pause,hidden(){if(started!==null){pause('hidden');ready()}}}
+    find('[data-leave]').onclick=leave
+    dialog.oncancel=e=>{e.preventDefault();pause('left');ready()}
+    dialog.showModal()
+    ready()
   }
   function observability() {
     const labels=[['unknown','Unknown'],['yes','Yes'],['no','No']]
@@ -353,8 +484,8 @@ export function mountDesign(host,ctx) {
       (entries.length?panel('Evidence register',table(['Vehicle / version','Market','Document / clause','Source','Status','Note','Artifact'],entries)):'')
     bind(d=>{save('evidence',evidenceEntry(d));render()})
   }
-  function visibility(){if(document.hidden && awaiting!==null)render()}
+  function visibility(){if(document.hidden)participant?.hidden()}
   document.addEventListener('visibilitychange',visibility)
   render()
-  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visibility)}
+  return ()=>{participant?.pause('left');clearInterval(timer);document.removeEventListener('visibilitychange',visibility)}
 }

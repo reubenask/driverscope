@@ -1,0 +1,3 @@
+.bd-cockpit{background:#102535;color:#fff;overflow:hidden;border-radius:12px}
+.bd-cockpit svg{display:block;width:100%;height:auto}
+.bd-caption{background:#102535;border-top:1px solid #2a4357;font-size:clamp(14px,1.1vw,17px);padding:11px 8px;text-align:center;line-height:1.35;color:#e3f2f7;font-weight:470}

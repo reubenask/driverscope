@@ -1,3 +1,5 @@
+import {validCode} from './research-codes.js';
+
 // The paired outcomes and participant cue trials use different clocks.
 // Only an actual button activation can yield a participant response.
 const rounded=x=>Math.round(x*1e3)/1e3;
@@ -32,28 +34,69 @@ export function warningCSV(records){
  return [keys.join(','),...records.map(r=>keys.map(k=>r[k]??'').join(','))].join('\r\n')+'\r\n';
 }
 
-// Use the monotonic browser clock, never the demo's scrubber or animation rate.
-// Onset is the command to present a cue. Hardware latency is not measured.
+// Each assigned block gets one reproducible schedule. Draw the catch slots
+// independently of the waits, so their distribution does not reveal the cue.
 export const responseWindow=3000;
-export function participantTrial(trial,{visual,audio,haptic},id,start){
+export function cueSchedule(seed,count){
+ if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||![4,8,12,16,24].includes(count))throw new RangeError('Invalid cue schedule');
+ let state=seed;
+ function draw(n){
+  state=(Math.imul(state,1664525)+1013904223)>>>0;
+  return Math.floor(state*n/4294967296);
+ }
+ function shuffle(items){
+  for(let i=items.length-1;i>0;i--){
+   const j=draw(i+1);
+   [items[i],items[j]]=[items[j],items[i]];
+  }
+  return items;
+ }
+ // Equal numbers of waits in each one-second stratum across the block.
+ const lead=shuffle(Array.from({length:count},(_,i)=>(i%4)*1000+draw(1000)));
+ const catchSlots=shuffle(Array.from({length:count},(_,i)=>i<count/4));
+ return lead.map((lead_in_ms,i)=>({trial:i+1,lead_in_ms,trial_kind:catchSlots[i]?'catch':'cue'}));
+}
+
+export function cueBlock(trial,{visual,audio,haptic},{participant,session,condition,count},attempt,blockId){
+ if(![participant,session,condition,blockId].every(v=>validCode(v))||!Number.isSafeInteger(attempt)||attempt<1)
+  throw new RangeError('Check the participant, session, condition and attempt codes');
  if(![visual,audio,haptic].every(v=>typeof v==='boolean')||!(visual||audio||haptic))throw new RangeError('Select a cue');
- const due=start+trial.first*1000;
+ // A fresh start in another tab can intentionally reproduce an assignment.
+ // Block IDs distinguish those observations even when their schedules match.
+ let seed=2166136261;
+ for(const ch of [participant,session,condition,attempt].join('|'))seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+ const plan=cueSchedule(seed,count);
+ const metadata={
+  source:'participant_input',scenario:'warning-cue-v2',participant_code:participant,session_code:session,
+  condition_code:condition,attempt,block_id:blockId,planned_trials:count,seed,
+  ...setup(trial),visual,audio,haptic_visual_proxy:haptic
+ };
+ return Object.freeze(plan.map(step=>Object.freeze({...metadata,...step,
+  trial_id:blockId+'-'+step.trial,planned_wait_ms:trial.first*1000+step.lead_in_ms})));
+}
+
+// The waiting interval precedes a fixed reminder deadline. The visible
+// simulation and warning profiles are unchanged. During catch trials the same
+// interval and response window elapse with no presentation command.
+export function participantTrial(step,start){
+ const due=start+step.planned_wait_ms;
+ const catchTrial=step.trial_kind==='catch';
  let onset=null,result=null;
- function finish(status,now){
+ function finish(status,now,reason=null){
   if(result)return result;
-  result={
-   source:'participant_input',scenario:'warning-cue-v1',trial:id,...setup(trial),
-   visual,audio,haptic_visual_proxy:haptic,clock:'browser_monotonic_ms',
-   response_window_ms:responseWindow,cue_command_ms:onset===null?null:rounded(onset-start),
-   command_delay_ms:onset===null?null:rounded(onset-due),status,
-   tap_ms:['early','responded'].includes(status)?rounded(now-start):null,
-   response_from_command_ms:status==='responded'?rounded(now-onset):null
-  };
+  result=Object.freeze({
+   ...step,clock:'browser_monotonic_ms',trial_start_ms:rounded(start),response_window_ms:responseWindow,
+   cue_command_ms:onset===null?null:rounded(onset-start),
+   command_delay_ms:onset===null?null:rounded(onset-due),status,interruption:reason,
+   tap_ms:['early','responded','false_alarm'].includes(status)?rounded(now-start):null,
+   response_from_command_ms:status==='responded'?rounded(now-onset):null,elapsed_ms:rounded(now-start)
+  });
   return result;
  }
  return {
   tick(now,present){
    if(result)return result;
+   if(catchTrial)return now>=due+responseWindow?finish('correct_rejection',now):null;
    if(onset===null&&now>=due){
     if(!present())return finish('unavailable',now);
     onset=now;
@@ -61,7 +104,10 @@ export function participantTrial(trial,{visual,audio,haptic},id,start){
    if(onset!==null&&now-onset>=responseWindow)return finish('missed',now);
    return null;
   },
-  press(now){return finish(onset===null?'early':now-onset>=responseWindow?'missed':'responded',now)},
-  interrupt(now){return finish('interrupted',now)}
+  press(now){
+   if(catchTrial)return finish(now>=due+responseWindow?'correct_rejection':'false_alarm',now);
+   return finish(onset===null?'early':now-onset>=responseWindow?'missed':'responded',now);
+  },
+  interrupt(now,reason='interrupted'){return finish('interrupted',now,reason)}
  };
 }

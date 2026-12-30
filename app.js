@@ -1,3 +1,4 @@
+import {observerReplay} from './belief-observer.js';
 import {presenter,frame,eyes,follow} from './presentation.js';
 import {drawAerial} from './aerial.js';
 import {buildStage} from './stage.js';
@@ -734,6 +735,7 @@ function zoom(amount){
 $('zoomIn').onclick=()=>zoom(.83);
 $('zoomOut').onclick=()=>zoom(1.2);
 window.addEventListener('keydown',e=>{
+ if(document.body.classList.contains('belief-observer'))return;
  if(suite?.active||document.body.dataset.ready==='fallback')return;
  if(replayUI.open||review.open||guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  if(experiments?.active){experiments.key(e);return}
@@ -997,6 +999,7 @@ async function run(){
  stage=await buildStage($('webgl'),$('viewer'),(message,progress='')=>{
   text('loadPhase',message);text('loadProgress',progress);
  });
+ if(observerReplay(stage))return;
  resize();opacity();$('signals').addEventListener('scroll',measureEye);
  stage.controls.addEventListener('start',()=>{
   if(experiments?.active)return;

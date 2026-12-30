@@ -1,5 +1,6 @@
 import {icon} from './icons.js';
-import {compareWarnings,participantTrial,warningCSV} from './warning-research.js';
+import {validCode} from './research-codes.js';
+import {compareWarnings,cueBlock,participantTrial,warningCSV} from './warning-research.js';
 import {warningChime} from './warning-chime.js';
 
 const template=`<section id="wrResearch" hidden aria-label="Warning studies">
@@ -14,31 +15,53 @@ const template=`<section id="wrResearch" hidden aria-label="Warning studies">
   <p id="wrMatchScope"></p>
  </div>
  <div id="wrCues" hidden>
-  <div class="labCard wrSheet">
-   <h2>Participant response</h2>
-   <p>Choose the first reminder. Start the trial and press <b>Respond</b> as soon as you notice a cue. The response window lasts 3 seconds.</p>
+  <form class="labCard wrSheet" id="wrSetup">
+   <h2>Set up a cue block</h2>
+   <p>Use study codes only. Start with a letter or digit. Letters, digits, hyphens and underscores are allowed up to 32 characters.</p>
+   <div class="wrCodes">
+    <label>Participant<input id="wrPerson" placeholder="P01" required maxlength="32" autocomplete="off"></label>
+    <label>Session<input id="wrSession" placeholder="S01" required maxlength="32" autocomplete="off"></label>
+    <label>Condition<input id="wrCondition" placeholder="C01" required maxlength="32" autocomplete="off"></label>
+    <label>Trials<select id="wrSize"><option>4</option><option selected>8</option><option>12</option><option>16</option><option>24</option></select></label>
+   </div>
    <div id="wrChannels" role="group" aria-label="Reminder channels">
-    <button id="wrVisual" aria-pressed="true">${icon('eye')}Light</button>
-    <button id="wrAudio" aria-pressed="false">${icon('sound')}Chime</button>
-    <button id="wrHaptic" aria-pressed="false">${icon('pulse')}Simulated haptics</button>
+    <button type="button" id="wrVisual" aria-pressed="true">${icon('eye')}Light</button>
+    <button type="button" id="wrAudio" aria-pressed="false">${icon('sound')}Chime</button>
+    <button type="button" id="wrHaptic" aria-pressed="false">${icon('pulse')}Simulated haptics</button>
    </div>
-   <div id="wrCueDisplay">
-    <div id="wrIllustration" aria-hidden="true">${icon('wheel')}<i></i><i></i></div>
-    <span id="wrResult" role="status">Ready</span>
-    <div><button id="wrStart">Start trial</button><button id="wrTap" disabled>Respond</button></div>
-   </div>
-   <p>Haptic pulses appear as lines around the wheel. There is no physical vibration. Chime settings here apply only to cue trials.</p>
-  </div>
-  <div class="labCard wrSheet">
+   <p id="wrPlan"></p>
+   <button class="primary" id="wrPrepare">Open participant view</button>
+   <details><summary>Timing and measurement</summary>
+    <p>Each block draws one quarter of trials without a cue. The wait adds a hidden 0–4 s lead-in to the chosen reminder. Each one-second band occurs equally often. The codes and attempt number determine a repeatable schedule. Demo timing stays fixed.</p>
+    <p>Pressing before a cue counts as early. Any press in a no-cue trial counts as a false alarm. Withholding a response counts as a correct rejection. On cue trials the response window lasts 3 seconds from the browser command. A click measures button activation including release and device delay. Physical onset and actual takeover are unknown.</p>
+    <p>Haptic lines are visual only. Check audio before testing. The display hides setup, results and block assignments from the participant. Return the device to the researcher after each block.</p>
+   </details>
+  </form>
+  <div class="labCard wrSheet" id="wrRecords">
    <div class="wrSheetHead"><h2>Recorded trials <span id="wrCount"></span></h2><button id="wrExportTaps">${icon('save')}CSV</button></div>
-   <p>Elapsed time from the browser cue command to a button press. Hardware delay is unknown and the fixed wait can be anticipated. These results do not establish driving ability.</p>
+   <label id="wrBlockPicker" hidden>Participant · session · condition · attempt<select id="wrBlocks"></select></label>
+   <p id="wrRecordNote"></p>
    <div id="wrLog"></div>
-   <p>Saved in this tab until reload. CSV includes all trials, including early taps, misses and interruptions.</p>
+   <p>Export each block before reloading or closing this tab. The CSV includes all attempted trials in the selected block, including interruptions. Nothing is uploaded.</p>
   </div>
+ </div>
+ <div id="wrCueDisplay" hidden>
+  <div id="wrIllustration" aria-hidden="true">${icon('wheel')}<i></i><i></i></div>
+  <div class="wrInstructions">
+   <h2 id="wrTrialNumber"></h2>
+   <p id="wrInstructions"></p>
+   <span id="wrResult" role="status"></span>
+  </div>
+  <div id="wrResponseControls">
+   <button id="wrStart">Start trial</button>
+   <button id="wrTap" disabled>Respond</button>
+  </div>
+  <button id="wrEndBlock">End block</button>
+  <button id="wrResearcher" hidden>Researcher setup</button>
  </div>
 </section>`;
 
-const statuses={missed:'No response',early:'Early tap',unavailable:'Audio unavailable',interrupted:'Interrupted'};
+const statuses={false_alarm:'False alarm',correct_rejection:'Correct rejection',missed:'No response',early:'Early tap',unavailable:'Audio unavailable',interrupted:'Interrupted'};
 const resultText=r=>r.status==='responded'?Math.round(r.response_from_command_ms)+' ms':statuses[r.status];
 const label=r=>[r.visual&&'Light',r.audio&&'Chime',r.haptic_visual_proxy&&'Haptic proxy'].filter(Boolean).join(' + ');
 
@@ -47,10 +70,12 @@ export function warningResearch(panel,{memory,download,getTrial,pause,replay}){
  const $=id=>panel.querySelector('#wr'+id);
  const study=$('Study'),body=$('Research');
  const demo=panel.querySelectorAll('.wrStage,.wrTransport,#wrNote,#wrSound,#wrPulse,#wrHelp');
- const config=panel.querySelectorAll('.wrConfig button,.wrConfig select');
+ const setupControls=panel.querySelectorAll('.wrHead,.wrConfig,.wrStudyTabs');
  const channels=[...$('Channels').children];
  const pressed=node=>node.getAttribute('aria-pressed')==='true';
- const log=memory.cueTrials??=[];
+ const blocks=memory.cueBlocks??=[];
+ const codes=[$('Person'),$('Session'),$('Condition')];
+ let active=null;
  let running=null,trials=false,rows=[],audioAvailable;
  const chime=warningChime((enabled,available)=>{
   audioAvailable=available;
@@ -93,64 +118,138 @@ export function warningResearch(panel,{memory,download,getTrial,pause,replay}){
   show(false);replay(branch);
  };
  $('ExportCompare').onclick=()=>download('driverscope-simulated-outcomes.csv',warningCSV(rows.map(r=>r.record)));
+ function selected(){return blocks[$('Blocks').selectedIndex]}
  function report(){
+  const block=selected(),log=block?.rows??[];
+  $('BlockPicker').hidden=!block;
   $('Count').textContent=log.length;
-  $('ExportTaps').disabled=!log.length||!!running;
-  $('Log').innerHTML=log.slice(-5).reverse().map(r=>
-   `<div><b>#${r.trial}</b><span>${label(r)}</span><strong>${resultText(r)}</strong></div>`).join('');
+  $('ExportTaps').disabled=!log.length;
+  $('RecordNote').textContent=block?
+   log.length+' of '+block.plan.length+' attempted · '+label(block.plan[0])+' · Seed '+block.plan[0].seed:
+   'No trials recorded yet. Each participant block has a separate export.';
+  $('Log').innerHTML=log.map(r=>
+   `<div><b>#${r.trial}</b><span>${r.trial_kind==='catch'?'No cue':'Cue'}</span><strong>${resultText(r)}</strong></div>`).join('');
  }
- $('ExportTaps').onclick=()=>download('driverscope-participant-cues.csv',warningCSV(log));
- function refresh(){
-  const some=channels.some(pressed);
-  $('Start').disabled=!some;
-  $('Start').textContent=running?'Cancel':'Start trial';
-  $('Tap').disabled=!running;
-  for(const node of channels)node.disabled=!!running||node===$('Audio')&&!audioAvailable;
-  for(const node of config)node.disabled=!!running||node===$('Delay')&&getTrial().trigger==='gaze';
-  if(!some)$('Result').textContent='Select a cue';
-  else if(running)$('Result').textContent='Respond when you notice a cue';
+ function listBlocks(){
+  $('Blocks').replaceChildren(...blocks.map(({plan:[r]})=>new Option(
+   [r.participant_code,r.session_code,r.condition_code,'Attempt '+r.attempt].join(' · ')
+  )));
+  $('Blocks').selectedIndex=blocks.length-1;
   report();
  }
+ $('Blocks').onchange=report;
+ $('ExportTaps').onclick=()=>{
+  const {plan:[r],rows}=selected();
+  download('driverscope-cues-'+[r.participant_code,r.session_code,r.condition_code,r.attempt,r.block_id].join('-')+'.csv',warningCSV(rows));
+ };
+ function refresh(){
+  $('Prepare').disabled=!channels.some(pressed);
+  for(const node of channels)node.disabled=node===$('Audio')&&!audioAvailable;
+  const n=+$('Size').value,first=getTrial().first;
+  $('Plan').textContent=channels.some(pressed)?
+   `${n-n/4} cue trials · ${n/4} no-cue trials · shuffled waits of ${first}–${first+4} s. Each block hides results until researcher review.`:'Select a cue to continue.';
+  report();
+ }
+ $('Size').onchange=refresh;
  for(const channel of channels)channel.onclick=()=>{
   channel.setAttribute('aria-pressed',String(!pressed(channel)));
-  $('Result').textContent='Ready';refresh();
+  refresh();
+ };
+ function participantView(on){
+  for(const element of setupControls)element.hidden=on;
+  $('Cues').hidden=on;$('CueDisplay').hidden=!on;
+  panel.parentElement.scrollTop=0;
+ }
+ function ready(){
+  const completed=active.rows.length;
+  $('TrialNumber').textContent='Trial '+(completed+1)+' of '+active.plan.length;
+  $('Instructions').textContent='Press Respond as soon as you notice a cue. If no cue appears, wait for the trial to finish.';
+  $('Result').textContent=completed?'Ready for the next trial':'Start when ready';
+  $('Tap').disabled=true;$('Start').disabled=false;
+  $('Start').textContent=completed?'Next trial':'Start trial';
+  $('Start').focus({preventScroll:true});
+ }
+ function handBack(){
+  $('TrialNumber').textContent='Block ended';
+  $('Instructions').textContent='Return the device to the researcher.';
+  $('Result').textContent='';
+  $('EndBlock').hidden=$('ResponseControls').hidden=true;
+  $('Researcher').hidden=false;
+  $('Researcher').focus({preventScroll:true});
+ }
+ function leave(){
+  if(!active)return;
+  interrupt('closed');
+  active=null;
+  participantView(false);
+  listBlocks();refresh();
+  for(const field of codes)field.value='';
+ }
+ $('Researcher').onclick=()=>{leave();$('Person').focus()};
+ $('EndBlock').onclick=()=>{interrupt('cancelled');handBack()};
+ for(const field of codes)field.oninput=()=>field.setCustomValidity('');
+ $('Setup').onsubmit=e=>{
+  e.preventDefault();
+  if(active||$('Prepare').disabled)return;
+  const invalid=codes.find(field=>!validCode(field.value));
+  if(invalid){
+   invalid.setCustomValidity('Start with a letter or digit. Only letters, digits, hyphens and underscores are allowed.');
+   invalid.reportValidity();return;
+  }
+  const [participant,session,condition]=codes.map(field=>field.value);
+  const [visual,audio,haptic]=channels.map(pressed);
+  const attempt=1+blocks.filter(({plan:[r]})=>participant===r.participant_code&&session===r.session_code&&condition===r.condition_code).length;
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+  active={plan:cueBlock(getTrial(),{visual,audio,haptic},{participant,session,condition,count:+$('Size').value},attempt,id),rows:[]};
+  blocks.push(active);
+  participantView(true);
+  $('Researcher').hidden=true;
+  $('EndBlock').hidden=$('ResponseControls').hidden=false;
+  ready();
  };
  function finish(result){
   if(!running||!result)return;
-  running=null;log.push(result);chime.silence();
+  running=null;active.rows.push(result);chime.silence();
   $('Illustration').className='';
-  $('Result').textContent=resultText(result);
-  refresh();
-  if(result.status==='unavailable')$('Result').textContent='Audio unavailable · choose another cue';
+  if(active.rows.length===active.plan.length||result.status==='unavailable')handBack();
+  else ready();
  }
- function interrupt(){if(running)finish(running.trial.interrupt(performance.now()))}
+ function interrupt(reason='hidden'){if(running)finish(running.trial.interrupt(performance.now(),reason))}
+ // The focused action changes between Start and Respond. Holding the
+ // activation key must never count as a second, independent press.
+ $('CueDisplay').onkeydown=event=>{
+  if(event.repeat&&(event.key==='Enter'||event.key===' '))event.preventDefault();
+ };
  $('Start').onclick=()=>{
-  if(running){interrupt();return}
-  const [visual,audio,haptic]=channels.map(pressed);
-  if(audio)chime.unlock();
-  running={visual,audio,haptic,trial:participantTrial(getTrial(),{visual,audio,haptic},log.length+1,performance.now())};
-  refresh();$('Tap').focus();
+  if(running||!active||$('EndBlock').hidden)return;
+  const step=active.plan[active.rows.length];
+  if(step.audio)chime.unlock();
+  $('Result').textContent='Trial in progress';
+  $('Start').disabled=true;$('Tap').disabled=false;
+  $('Tap').focus({preventScroll:true});
+  running={step,trial:participantTrial(step,performance.now())};
  };
  $('Tap').onclick=()=>{if(running)finish(running.trial.press(performance.now()))};
  function tick(){
   if(!running)return;
-  const {trial,audio,visual,haptic}=running;
+  const {trial,step}=running;
   finish(trial.tick(performance.now(),()=>{
-   if(audio&&!chime.play('request',0))return false;
-   $('Illustration').classList.toggle('light',visual);
-   $('Illustration').classList.toggle('haptic',haptic);
+   if(step.audio&&!chime.play('request',0))return false;
+   $('Illustration').classList.toggle('light',step.visual);
+   $('Illustration').classList.toggle('haptic',step.haptic_visual_proxy);
    return true;
   }));
  }
+ listBlocks();
  function tab(participant){
-  interrupt();trials=participant;
+  leave();trials=participant;
   $('Compare').setAttribute('aria-pressed',String(!trials));
   $('Participant').setAttribute('aria-pressed',String(trials));
   $('Matched').hidden=trials;$('Cues').hidden=!trials;
   if(trials)refresh();else compare();
  }
  function show(on,participant=trials){
-  interrupt();pause();body.hidden=!on;
+  leave();pause();body.hidden=!on;
   study.setAttribute('aria-expanded',String(on));
   study.innerHTML=on?icon('video')+'Demo':icon('compareData')+'Study';
   for(const node of demo)node.hidden=on;
@@ -163,6 +262,6 @@ export function warningResearch(panel,{memory,download,getTrial,pause,replay}){
  $('Participant').onclick=()=>tab(true);
  return {get visible(){return !body.hidden},show,tick,interrupt,
   update(){if(!body.hidden)tab(trials)},
-  close(){interrupt();chime.close()}
+  close(){interrupt('closed');chime.close()}
  };
 }

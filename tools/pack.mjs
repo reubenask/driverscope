@@ -28,7 +28,7 @@ const html=read('tools/viewer.template')
 fs.writeFileSync(pages?'index.html':'DriverScope.html',html);
 if (pages) {
  const {outputFiles:[bench]}=await build({entryPoints:['workbench.js'],loader:{'.py':'text'},bundle:true,write:false,minify:true,target:'es2021',format:'iife',legalComments:'inline'});
- const sheets=['workbench.css','workbench-entry-lab.css',...fs.readdirSync('.').filter(p=>p.startsWith('wet-')&&p.endsWith('-lab.css')).sort()];
+ const sheets=['workbench.css','belief-scene-lab.css','workbench-entry-lab.css',...fs.readdirSync('.').filter(p=>p.startsWith('wet-')&&p.endsWith('-lab.css')).sort()];
  const licenses=['node_modules/exceljs/LICENSE','node_modules/papaparse/LICENSE','node_modules/jszip/LICENSE.markdown','node_modules/three/LICENSE','node_modules/@fontsource-variable/roboto/LICENSE'].map(read).join('\n');
  fs.writeFileSync('workbench.html',read('tools/workbench.template')
   .replace('<!--brand-->',()=>html.match(/<a id="brandHome"[\s\S]*?<\/a>/)[0])

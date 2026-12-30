@@ -1,3 +1,4 @@
+import {validateBelief} from './wet-belief.js'
 // The same parsers run in the browser and in the fixture tests. No network or storage access.
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import Papa from 'papaparse';
@@ -81,6 +82,7 @@ export function validateStudy(study){
   validateAgreement(study.agreement);
   validateSensitivity(study.sensitivity);
   validateProtocol(study.protocol);
+  validateBelief(study.belief);
   validateTiming(study.timing)
   validateMeasurement(study.measurement)
   validateScenarios(study.scenarios)

@@ -131,7 +131,7 @@ if(process.argv.includes('--integration'))test('built Analytical Workbench → P
         return data;
       };
       const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
-      await page.goto('http://127.0.0.1:5199/workbench.html');
+      await page.goto(new URL('workbench.html',process.env.PREVIEW_URL||'http://127.0.0.1:5199/').href);
       await plan();
       assert.ok(await noOverflow());
       await click('#planForm .primary');
@@ -255,7 +255,7 @@ if(process.argv.includes('--integration'))test('built what-if planner → N=51, 
       page.on('dialog',dialog=>dialog.accept());
       const click=selector=>page.locator(selector).click();
       const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
-      await page.goto('http://127.0.0.1:5199/workbench.html?step=plan');
+      await page.goto(new URL('workbench.html?step=plan',process.env.PREVIEW_URL||'http://127.0.0.1:5199/').href);
       await click('#planExplore');
       assert.ok(await noOverflow());
       assert.match(await page.textContent('#wpPreview'),/Mixed/);

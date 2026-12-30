@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {addPair,designRows,eventSnapshot,evidenceEntry,pairStats,planTrials,scoreTrial,startRun,validateProtocol} from '../wet-design.js'
+import {makeRoster,validateRoster,startAssessment,present,noteChoice,interrupt,submitAssessment} from '../wet-comprehension.js'
 import {blankStudy,example} from '../wet-example.js'
 import {prepareSource} from '../wet-time.js'
 import {readTables,validateStudy,writeExcel,writeJSON} from '../wet-io.js'
@@ -60,6 +61,83 @@ check('delayed transfer blocked until exact release and no transfer feedback',()
   changedKey.trials[5].prompt='Different question'
   assert.throws(()=>validateProtocol({runs:[changedKey]}))
 })
+
+const codes=Array.from({length:8},(_,i)=>'P0'+(i+1))
+const roster={...makeRoster(codes,2,30),at:stamp(0),id:'R-01'}
+check('roster balances every order, period and first exposure per feedback group',()=>{
+  validateRoster(roster)
+  for(const seed of [1,2,1234,4294967295]){
+    const r=makeRoster(codes,seed,0)
+    assert.deepEqual(r,makeRoster([...codes].reverse(),seed,0))
+    assert.equal(new Set(r.assignments.map(a=>a.seed)).size,8)
+    for(const feedback of [false,true])for(const phase of ['training','transfer']){
+      const rows=r.assignments.filter(a=>a.feedback===feedback).map(a=>a[phase])
+      assert.equal(rows.length,4)
+      for(let i=0;i<4;i++)assert.equal(new Set(rows.map(s=>s[i])).size,4)
+      assert.equal(new Set(rows.flatMap(s=>[s.slice(0,2),s.slice(1,3),s.slice(2,4)])).size,12)
+    }
+    const partial=makeRoster(codes.slice(0,5),seed,0)
+    assert.equal(Math.abs(partial.assignments.filter(a=>a.feedback).length-2.5),.5)
+  }
+  for(const invalid of [['P','p'],['=P1'],[],[' abc']])assert.throws(()=>makeRoster(invalid,2,0))
+  const changed=structuredClone(roster)
+  changed.assignments[2].seed++
+  assert.throws(()=>validateRoster(changed))
+})
+const person=roster.assignments.find(r=>r.feedback).participant
+const assessment=startAssessment(roster,person,'S01')
+const protocol={roster,runs:[assessment],observations:[],windows:[],evidence:[]}
+check('coded sessions, interrupted exposure, revised answers, uncertainty and separate first/submit clocks',()=>{
+  assert.throws(()=>startAssessment(roster,person,'s01',protocol.runs))
+  assert.throws(()=>startAssessment(roster,'UNKNOWN','S01'))
+  assert.throws(()=>startAssessment(roster,person,'=01'))
+  assert(assessment.trials.some(t=>t.lateral==='human'&&t.availability==='yes'))
+  assert(assessment.trials.some(t=>t.lateral==='human'&&t.availability==='no'))
+  assert(assessment.trials.every(t=>!/controls|human|machine|active|manual/i.test(t.event)))
+  present(assessment,stamp(0))
+  noteChoice(assessment,'lateral','machine',211)
+  interrupt(assessment,'hidden',350,stamp(350))
+  validateProtocol(protocol)
+  assert.equal(assessment.answers.length,0)
+  for(let i=0;i<8;i++){
+    const t=i*2000+(i>=4?30000:0)
+    if(i===4)assert.throws(()=>present(assessment,stamp(37499)),/delay/)
+    const attempt=present(assessment,stamp(t+500))
+    noteChoice(assessment,'lateral','machine',81)
+    noteChoice(assessment,'lateral','unsure',160)
+    noteChoice(assessment,'longitudinal','human',185)
+    noteChoice(assessment,'availability','yes',333)
+    assert.throws(()=>submitAssessment(assessment,99,190,stamp(t+690)))
+    const answer=submitAssessment(assessment,76,1000,stamp(t+1500))
+    assert.equal(attempt.lateralFirst,'machine')
+    assert.equal(answer.lateralFirstMs,81)
+    assert.equal(answer.lateralBelief,'unsure')
+    assert.equal(answer.lateralCorrect,null)
+    assert.equal(answer.correct,null)
+    assert.equal(answer.trainingFeedback,i<4)
+    assert.equal(answer.submissionMs,1000)
+    assert.equal(answer.session,'S01')
+    assert.equal(answer.condition,'FEEDBACK')
+    assert.equal(answer.participant,person)
+    assert.equal(answer.trialId,assessment.trials[i].trialId)
+  }
+  validateProtocol(protocol)
+  for(const change of [
+    r=>r.attempts[2].lateralFirstMs=9999,r=>r.answers[1].lateralCorrect=false,
+    r=>r.trials[0].lane='different',r=>r.answers[2].participant='PXX',r=>r.session='DIFFERENT'
+  ]){
+    const copy=structuredClone(protocol)
+    change(copy.runs[0])
+    assert.throws(()=>validateProtocol(copy))
+  }
+})
+const v2={...blankStudy(),protocol}
+const workbook=await readTables(new File([await writeExcel(v2,designRows(v2))],'sessions.xlsx'))
+assert.deepEqual(workbook.study,v2)
+assert.deepEqual(JSON.parse(writeJSON(v2)),v2)
+for(const field of ['participant','session','condition','trialId','lateralFirstMs','submissionMs','status','availabilityCorrect'])
+  assert(designRows(v2).some(row=>row[4]===field))
+console.log('PASS J08 coded session JSON and Excel round trip, response and attempt exports')
 
 const pair={time:1,criterion:'Marker center visible',task:'visibility',setup:'A',target:'Wrist',
   weather:'Dusk',lux:null,eyewear:'None',occlusion:'Wheel',provenance:'SIMULATED'}
@@ -145,22 +223,47 @@ if (process.argv.includes('--browser')) {
         await locate('[data-protocol="'+index+'"]').click()
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       }
-      await page.goto(new URL('../workbench.html',import.meta.url).href)
+      await page.goto(process.env.PREVIEW_URL?new URL('workbench.html',process.env.PREVIEW_URL).href:new URL('../workbench.html',import.meta.url).href)
       await locate('#sample').click()
       await locate('[data-step="protocols"]').click()
       await tab(0)
+      await locate('[data-example]').click()
       await field('seed').fill('2')
       await field('delay').fill('0')
       await submit()
+      await choose('participant',person)
+      await field('session').fill('S01')
+      await submit()
+      await locate('[data-next]').click()
+      await choose('lateral','unsure')
+      await locate('[data-leave]').click()
+      assert.match(await locate('.wd-stage').innerText(),/Resume/)
+      await locate('[data-resume]').click()
       for(let i=0;i<8;i++) {
         await locate('[data-next]').click()
+        await locate('.wd-displays').waitFor()
+        const popup=locate('dialog.wd-participant')
+        assert.doesNotMatch(await popup.innerText(),/is active|Manual|controls return|S01|FEEDBACK/i)
+        assert(await popup.evaluate(d=>d.scrollWidth<=d.clientWidth))
         await choose('lateral','machine')
+        await choose('lateral','unsure')
         await choose('longitudinal','human')
+        await choose('availability','yes')
         await field('confidence').fill('60')
         await submit()
         if(i<4) await locate('[data-continue]').click()
       }
-      assert.match(await locate('.wd-stage').innerText(),/Completed runs/)
+      assert.match(await locate('.wd-stage').innerText(),/Session complete/)
+      await locate('[data-leave]').click()
+      assert.match(await locate('.wd-stage').innerText(),/Session results/)
+      await choose('participant',person)
+      await field('session').fill('S01')
+      await submit()
+      assert.match(await locate('.wd-alert').innerText(),/already exists/)
+      await field('session').fill('S02')
+      await submit()
+      assert.doesNotMatch(await locate('.wd-stage').innerText(),/Session results|S01/)
+      await locate('[data-leave]').click()
       await tab(1)
       for(const [key,value] of Object.entries({criterion:pair.criterion,setup:pair.setup,target:pair.target}))await field(key).fill(value)
       await choose('provenance','SIMULATED')
@@ -192,7 +295,13 @@ if (process.argv.includes('--browser')) {
       for await(const chunk of await (await downloaded).createReadStream())chunks.push(chunk)
       const exported=JSON.parse(Buffer.concat(chunks).toString('utf8'))
       validateStudy(exported)
-      assert.equal(exported.protocol.runs[0].answers.length,8)
+      assert.equal(exported.protocol.runs.length,2)
+      const first=exported.protocol.runs[0]
+      assert.equal(first.answers.length,8)
+      assert.equal(first.attempts[0].status,'left')
+      assert.equal(first.attempts[1].lateralFirst,'machine')
+      assert.equal(first.answers[0].lateralCorrect,null)
+      assert(first.answers.every(a=>a.lateralFirstMs<=a.submissionMs&&a.availabilityFirstMs<=a.submissionMs))
       for(const key of ['observations','windows','evidence'])assert.equal(exported.protocol[key].length,1)
       assert.deepEqual(errors,[])
       await page.close()

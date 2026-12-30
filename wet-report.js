@@ -1,3 +1,4 @@
+import {beliefRows} from './wet-belief.js'
 import {iterateWindows} from './wet-time.js'
 import {comparisonRows} from './wet-compare.js'
 import {designRows} from './wet-design.js'
@@ -31,6 +32,7 @@ export function report(study,prepared){
     }
    }
  }
+ if(study.belief)rows.push([], ...beliefRows(study.belief))
  if(study.protocol){rows.push([]);for(const r of designRows(study))rows.push(r)}
  return rows
 }

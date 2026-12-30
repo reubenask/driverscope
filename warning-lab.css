@@ -221,7 +221,7 @@
 #warningLab[data-hazards=on] #wrHazard{color:#ffcb78}
 #warningLab[data-hazards=off] #wrHazard{color:#d5dde3}
 #wrResearch{display:grid;gap:14px}
-.wrStudyTabs,.wrSheetHead,#wrChannels,#wrCueDisplay>div:last-child{display:flex;align-items:center;gap:8px}
+.wrStudyTabs,.wrSheetHead,#wrChannels,#wrResponseControls{display:flex;align-items:center;gap:8px}
 .wrSheetHead{justify-content:space-between}
 #labStudio .wrSheet h2{font-size:17px}
 .wrSheet{padding:clamp(14px,2vw,24px);display:grid;gap:12px;align-content:start}
@@ -251,7 +251,7 @@
  #wrIllustration.haptic i{animation:wrHapticEcho .55s ease-in-out infinite alternate}
  @keyframes wrHapticEcho{from{transform:scaleX(.82);opacity:.58}to{transform:scaleX(1.34);opacity:1}}
 }
-#wrCueDisplay>div:last-child{width:100%}
+#wrResponseControls{width:min(360px,100%)}
 #labStudio #wrCueDisplay button{height:42px;flex:1}
 #labStudio #wrTap{color:white;background:#008379;border:1px solid #58beb5}
 #wrCount{display:inline-block;font-size:13px;font-weight:550;min-width:24px;padding:3px 6px;text-align:center;border-radius:6px;background:#edf3f7}
@@ -314,4 +314,32 @@
  .wrOutcome span{font-size:11px}
  .wrOutcome h3{font-size:12px}
  .wrTravel>div:first-child{padding-bottom:3px}
+}
+
+/* Only the response surface is visible while a study block is running. */
+.wrCodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 78px;gap:8px}
+.wrCodes label,#wrBlockPicker{display:grid;gap:5px;min-width:0;font-size:12px;color:#41596d;font-weight:560}
+#labStudio .wrCodes input{background:#fff;font:500 13px Roboto,sans-serif;color:#15394f;padding:0 9px;border:1px solid #c8d8e0;border-radius:8px;height:34px;width:100%;min-width:0}
+#labStudio .wrCodes select,#labStudio #wrBlocks{width:100%;height:34px;text-overflow:ellipsis}
+#labStudio #wrRecords{grid-template-columns:minmax(0,1fr)}
+#labStudio #wrPrepare{height:40px}
+#wrSetup details summary{color:#08685f;font-weight:560;cursor:pointer}
+#labStudio #wrSetup details p{margin:8px 0}
+#wrLog{max-height:300px;overflow:auto}
+#wrLog:empty{display:none}
+#wrResearch:has(#wrCueDisplay:not([hidden])){flex:1;padding-top:12px;min-height:min(480px,88dvh)}
+#labStudio #wrCueDisplay{grid-template-columns:minmax(0,1fr);gap:22px;text-align:center}
+.wrInstructions{max-width:380px}
+#labStudio .wrInstructions h2{color:#fff;font-size:19px}
+#labStudio .wrInstructions p{color:#deecf1;font-size:14px;margin:6px 0}
+#wrResult{display:block;color:#a6dad7;font-size:13px;font-weight:550}
+#labStudio #wrEndBlock{height:32px;background:transparent;color:#dae4ee;border:0}
+@media(min-width:691px) and (max-width:960px),(max-width:480px){
+ .wrCodes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #labStudio .wrCodes input{font-size:16px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #labStudio #wrCueDisplay{grid-template-columns:110px minmax(0,380px);justify-content:center;gap:12px}
+ #wrIllustration{grid-row:1/4}
+ #wrEndBlock,#wrResearcher{grid-column:2}
 }

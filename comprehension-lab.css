@@ -1,7 +1,7 @@
 #comprehensionLab{max-width:1030px;margin:0 auto;padding-top:10px}
 .cqGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .cqGrid .labCard{padding:22px;min-width:0}
-.cqSetup,.cqGuide,.cqQuestions{display:flex;flex-direction:column;gap:16px}
+.cqSetup,.cqQuestions{display:flex;flex-direction:column;gap:16px}
 .cqSetup label,.cqHistory{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#294759;font-weight:560}
 .cqHistory{padding:12px 2px;color:#546a7b}
 .cqModes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
@@ -33,7 +33,7 @@
  #comprehensionLab{padding:0}
  .cqGrid{grid-template-columns:1fr;gap:10px}
  .cqGrid .labCard,.cqResult,.cqScore{padding:12px}
- .cqSetup,.cqQuestions,.cqGuide{gap:12px}
+ .cqSetup,.cqQuestions{gap:12px}
  .cqScore{grid-template-columns:1fr 1fr}
  .cqScene canvas{display:block;max-width:245px;margin:auto}
  .cqExample{padding:12px;gap:5px}
@@ -44,14 +44,38 @@
 #labStudio .cqPolicy p{margin-top:4px;color:#254b50}
 .cqPrompt h2,.cqBreakdown{display:flex;justify-content:space-between;gap:8px;align-items:center}
 #trialSpeed{background:#e8f1f7;color:#284962;font-size:13px;padding:3px 9px;border-radius:6px}
-.cqQuestions [data-question=response] div{grid-template-columns:repeat(3,minmax(0,1fr))}
 #labStudio .cqQuestions [data-answer=response]{line-height:1.3;font-size:12px;padding:7px}
 .cqBreakdown{justify-content:flex-start;flex-wrap:wrap;gap:6px 20px;margin:10px 4px;color:#445f73}
 .cqBreakdown b{color:#126960}
-@media(max-width:950px){
- .cqQuestions [data-question=response] div{grid-template-columns:1fr}
- .cqQuestions [data-question=response] div button{min-height:34px}
-}
 @media(max-width:720px){
  .cqTable{grid-template-columns:minmax(0, .9fr) repeat(2,minmax(0,1fr));overflow-wrap:anywhere}
+}
+.cqSetup label.cqRoster{flex-direction:column;align-items:stretch}
+#labStudio .cqSetup :is(input[type=text],textarea){
+ min-width:0;width:59%;height:38px;border:1px solid #d5e0e6;border-radius:8px;
+ font:500 14px/1.45 Roboto,sans-serif;color:#234357;padding:8px 10px
+}
+#labStudio .cqSetup #cqRoster{width:100%;height:auto;resize:vertical}
+.cqRow{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#labStudio #cqExampleCodes{min-height:32px;color:#0c6b63}
+.cqPolicy summary{color:#116961;cursor:pointer;font-weight:600}
+.cqHistory,.cqHistory label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.cqHistory select{max-width:100%}
+.cqFinish{max-width:490px;margin:12vh auto;padding:24px;display:grid;gap:15px;text-align:center}
+.cqQuestions :is([data-question=ability],[data-question=authority]) div{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cqQuestions [data-question=action] button:last-child{grid-column:span 2}
+.cqQuestions [data-question=response] div{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cqTable [data-right=null]{color:#8e5e14}
+@media(hover:none){
+ #labStudio .cqQuestions button[aria-pressed=false]:hover{color:#324c61;background:white;border-color:#d5e0e6}
+}
+@media(max-width:720px){
+ #labStudio .cqSetup :is(input[type=text],textarea,select){font-size:16px}
+ .cqHistory .labActions{gap:6px}
+ .cqHistory button{flex:auto}
+ .cqHistory select{flex:auto}
+}
+@media(max-width:720px){
+ #labStudio .cqSetup label:has(:is(#trialIndex,#cqParticipant)){flex-direction:column;align-items:stretch;gap:6px}
+ #labStudio .cqSetup :is(#trialIndex,#cqParticipant){width:100%;max-width:100%}
 }

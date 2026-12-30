@@ -1,0 +1,35 @@
+.belief-observer :is(.header-right,.subtitle),.belief-observer>footer,.belief-observer main>:not(#viewer,#webgl){display:none!important}
+.belief-observer main{margin:0 36% 0 0}
+.belief-observer #viewer{inset:0}
+#beliefReplay aside{position:absolute;inset:64px 0 62px auto;width:36%;display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:auto;padding:20px;box-sizing:border-box}
+#beliefReplay h2{margin:4px 0 0;font-size:20px}
+#beliefReplay p,#beliefReplay small{color:#536b7d;line-height:1.55;font-size:13px;margin:6px 0 0}
+#beliefReplay strong{display:block;margin-top:8px;font-size:16px}
+#beliefReplay section{display:flex;align-items:center;gap:14px;padding:12px 20px;border-top:1px solid #dce5eb}
+#beliefReplay button{min-width:76px;background:#00776f;color:white;min-height:38px;border-radius:9px;font-size:13px;padding:0 12px}
+#beliefReplay #brReset{background:#e8f4f3;color:#075e59}
+#beliefReplay input{min-width:48px;flex:1;accent-color:#00776f;width:auto;appearance:auto;height:20px}
+#beliefReplay output{font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:720px) and (orientation:portrait){
+ .belief-observer main{margin:0}
+ #beliefReplay aside{position:static;width:auto;gap:7px;padding:10px 18px;max-height:46dvh}
+ #beliefReplay aside .bd-cockpit{flex:none;width:min(100%,52dvh);margin:auto}
+ #beliefReplay aside h2,#beliefReplay aside p,#beliefReplay aside small{display:none}
+ #beliefReplay strong{margin:0;text-align:center}
+ #beliefReplay section{gap:7px;padding:9px}
+ #beliefReplay section button{min-width:56px;padding:0 7px}
+}
+@media(max-height:570px){
+ #beliefReplay aside{inset:50px 0 60px auto;padding:10px;justify-content:safe center;gap:6px}
+ #beliefReplay h2,#beliefReplay aside p,#beliefReplay aside small{display:none}
+ #beliefReplay strong{font-size:13px}
+ #beliefReplay .bd-cockpit{flex:none}
+}
+@media(max-width:412px){
+ body.belief-observer header:has(.ds-tabs) .ds-tabs{flex-direction:row;margin-left:auto}
+ body.belief-observer header .identity{width:100%;justify-content:space-between}
+ body.belief-observer header:has(.ds-tabs) .ds-tabs a{padding:4px 6px}
+}
+@media(max-width:720px),(max-height:570px){
+ #beliefReplay strong::before{content:'SIMULATED · ';font-size:10px;color:#526976;letter-spacing:.03em}
+}
