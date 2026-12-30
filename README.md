@@ -24,9 +24,9 @@ Find **Review run & export**, **4K presentation**, **Vehicle** and **Help** belo
 
 The original **Placement sketch** is inside **Compare cameras**. Find **Twin signals** inside **Signal timing**. Old links still work.
 
-### Private AR preview
+### AR windscreen
 
-Open **Tools → Interaction & HMI → AR windscreen** in the local build. Compare two displays at the same instant, then run a supervised simulation with the selected study display. [Pilot walkthrough and verification](docs/ar-review.md) · [Research notes](docs/ar-evidence.md).
+Open **Tools → Interaction & HMI → [AR windscreen](https://reubenask.github.io/driverscope/?lab=ar)** in Illustration. Compare two displays at the same instant, then run a supervised simulation with the selected study display. [Pilot walkthrough and verification](docs/ar-review.md) · [Research notes](docs/ar-evidence.md).
 
 ## Run locally
 

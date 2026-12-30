@@ -1,8 +1,8 @@
-# AR windscreen | Private review
+# AR windscreen | Research simulator
 
-This preview builds on DriverScope `ae30f8e`. Open **Illustration → Tools → Interaction & HMI → AR windscreen**. The private guide stays outside the application. The preview has no Git remote and the public links in the README still lead to the previous release.
+Open **Illustration → Tools → Interaction & HMI → AR windscreen**. This 60-second simulated drive lets you compare four displays under matched conditions.
 
-[Build a trial](http://127.0.0.1:5247/?lab=ar) · [Compare displays](http://127.0.0.1:5247/?lab=ar&compare=displays) · [Analytical Workbench](http://127.0.0.1:5247/workbench.html) · [Evidence and pilot plan](ar-evidence.md)
+[Build a trial](https://reubenask.github.io/driverscope/?lab=ar) · [Compare displays](https://reubenask.github.io/driverscope/?lab=ar&compare=displays) · [Analytical Workbench](https://reubenask.github.io/driverscope/workbench.html) · [Evidence and pilot plan](ar-evidence.md)
 
 ## A two-minute review
 
@@ -33,7 +33,7 @@ For later integration, capture shared start, freeze, resume and end markers on e
 
 ## Verification
 
-The guide baseline was exercised before extending the private build. Browser review led to a compact tool switcher, larger instrument labels, distance-based road texture, dedicated participant masking, a separate results handoff, explicit recall timing and a clearer mobile comparison. The road, marker and answer layers share one presentation model.
+Browser review led to a compact tool switcher, larger instrument labels, distance-based road texture, dedicated participant masking, a separate results handoff, explicit recall timing and a clearer mobile comparison. The road, marker and answer layers share one presentation model.
 
 | Check | Evidence |
 | --- | --- |
@@ -46,7 +46,7 @@ The guide baseline was exercised before extending the private build. Browser rev
 | Participant flow | Entered via the home menu. Exercised both recall formats, 28 library choices, early exit, two complete probes, result denominators, explicit review, optional persistence, reload, CSV and backup. A complete scripted run was opened through the Workbench file picker. |
 | Responsive checks | Local Chromium at 320, 390, 844, 1024 and 1440 px, including 844 × 390 landscape. Checked for horizontal overflow, fitting playback controls and equal display widths. |
 
-To reproduce with Node, npm and Playwright Chromium installed, build and serve from the private working directory.
+To reproduce with Node, npm and Playwright Chromium installed, build and serve from the project directory.
 
 ```sh
 npm run build
