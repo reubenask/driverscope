@@ -1,4 +1,4 @@
-import {items,styles} from './ar-drive.js'
+import {drives,items,styles} from './ar-drive.js'
 import {kinds,runRows,summarize,probes,toCSV} from './ar-study.js'
 import {arWorkbench} from './ar-workbench.js'
 import {recipeID,readRecipe} from './ar-recipe.js'
@@ -35,7 +35,7 @@ const isCued=r=>r.shown_as==='line'||r.shown_as==='marker'
 // Compare like with like. Count opportunities only for items present at the
 // probe. Keep phantom cues and unmatched reports in the item-level ledger.
 function matrix(rows,p){
- const card=el('section','labCard arStop'),heading=el('h2','','Stop '+p.stop+'  ·  '+p.frame_s+' s')
+ const card=el('section','labCard arStop'),heading=el('h2','','Stop '+p.stop+'  ·  '+p.frame_s+' s  ·  '+p.situation)
  const times=[]
  if(p.first_response_ms!=='')times.push(p.first_response_ms+' ms to first response')
  if(p.total_ms!=='')times.push(p.total_ms+' ms total')
@@ -95,7 +95,7 @@ function matrix(rows,p){
  card.append(answers)
  return card
 }
-export function showResults(box,runs,download,say,load){
+export function showResults(box,runs,download,say,load,exported){
  box.replaceChildren()
  if(!runs.length){box.append(el('div','labCard arEmpty','No runs yet. In Build, enter a participant code and start a run.'));return}
  const bar=el('div','labCard arBar'),pick=el('select'),out=el('div')
@@ -106,19 +106,19 @@ export function showResults(box,runs,download,say,load){
  bar.append(pick)
  const button=(label,fn)=>{const b=el('button','',label);b.onclick=()=>{try{fn(selected())}catch(e){say(e.message)}};bar.append(b);return b}
  button('Review setup',r=>load(r.recipe))
- button('Save all as CSV',()=>download('driverscope-ar-results.csv',toCSV(runs.flatMap(runRows))))
+ button('Save all as CSV',()=>{download('driverscope-ar-results.csv',toCSV(runs.flatMap(runRows)));exported()})
  const study=button('Workbench study',r=>download('ar-'+r.id+'.json',JSON.stringify(arWorkbench(r))))
- button('Save backup',()=>download('driverscope-ar-backup.json',JSON.stringify(runs,null,1)))
+ button('Save backup',()=>{download('driverscope-ar-backup.json',JSON.stringify(runs,null,1));exported()})
  button('Delete this run',r=>{
   if(!confirm('Delete the selected run from this browser? This cannot be undone.'))return
   if(r.local)localStorage.removeItem(storageKey+r.id)
-  runs.splice(pick.selectedIndex,1);showResults(box,runs,download,say,load)
+  runs.splice(pick.selectedIndex,1);showResults(box,runs,download,say,load,exported)
  })
  function draw(){
   const run=selected(),rows=runRows(run),stats=summarize(run)
   study.disabled=run.shownTime==null
   out.replaceChildren()
-  out.append(el('p','arSetup',[styles[run.recipe.style],run.recipe.focus?items[run.recipe.focus].name:'Full drive','Setup '+recipeID(run.recipe),run.finished?'Complete':'Partial · '+run.reason,run.local?'Saved in browser':'Tab only'].join(' · ')))
+  out.append(el('p','arSetup',[styles[run.recipe.style],run.recipe.focus?items[run.recipe.focus].name:'Drive '+drives[run.recipe.opt.variant].name,'Setup '+recipeID(run.recipe),run.finished?'Complete':'Partial · '+run.reason,run.local?'Saved in browser':'Tab only'].join(' · ')))
   const chart=el('section','labCard arStats')
   const target=items[rows[0].target].name
   for(const [key,v,context] of [

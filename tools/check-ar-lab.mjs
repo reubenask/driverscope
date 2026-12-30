@@ -18,7 +18,7 @@ try{
  const row=el('.arRow',{hasText:'Person crossing'});await row.getByRole('button',{name:'Car notices'}).click()
  assert.equal(await row.locator('> span').innerText(),'Car misses it');assert.ok(await row.getByRole('button',{name:'Driver is told'}).isDisabled());assert.notEqual(await el('#arID').innerText(),id)
  await row.getByRole('button',{name:'Car notices'}).click();assert.equal(await el('#arID').innerText(),id)
- await button('Cyclist on the right').click();await el('#arRest').selectOption('unshown');await shot('alone');await click('#arEvery')
+ await button('Cyclist').click();await el('#arRest').selectOption('unshown');await shot('alone');await click('#arEvery')
  await click('#arStart');assert.match(await el('#arNote').innerText(),/participant code/)
  console.log('PASS menu, switches, one item alone')
  // A link brings back the same setup, and a damaged link does no harm.
@@ -30,6 +30,7 @@ try{
  if(await options.count())await options.first().click()
  assert.equal(await remember.isChecked(),false)
  await remember.check()
+ await el('#arPractice').uncheck()
  await el('#arPerson').fill('P01');await click('#arStart');await shot('begin');await button('Begin').click();await page.keyboard.press('Escape');assert.ok(await el('.arRun').isVisible())
  await el('.arLine').waitFor({timeout:40000});assert.equal(await el('.arStage').isVisible(),false);assert.doesNotMatch(await el('.arRun').innerText(),/No AR|Line only|marker|misses|setup/i)
  assert.equal(await el('.arRun .arOwners').count(),0)

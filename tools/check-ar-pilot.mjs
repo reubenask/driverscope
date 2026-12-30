@@ -68,6 +68,7 @@ try{
  await click('[data-page=build]');await click('#arProtocol summary')
  assert.deepEqual(errors,[])
  console.log('PASS 28 separate sketches, case presets, saved setup, seeded allocation, clipping at 320–1440 px, detection and marker settings')
+ await q('#arPractice').uncheck()
  await q('#arPerson').fill('TEST01');await click('#arStart')
  assert.equal(await q('.arRun .arStep').innerText().then(t=>t.toLowerCase()),'participant run')
  assert.equal(await page.getByRole('button',{name:'Compare',exact:true}).count(),0)

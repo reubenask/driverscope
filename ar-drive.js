@@ -3,29 +3,60 @@
 export const length=60
 const mix=(a,b,t,t0,t1)=>a+(b-a)*Math.max(0,Math.min(1,(t-t0)/(t1-t0)))
 const path=(t,points)=>{for(let i=1;i<points.length;i++)if(t<=points[i][0])return mix(points[i-1][1],points[i][1],t,points[i-1][0],points[i][0]);return points.at(-1)[1]}
-export const speedAt=t=>path(t,[[0,50],[18,50],[21,30],[38,30],[42,0],[47,0],[50,30],[60,30]])
-const table=[0];for(let i=1;i<=length*20;i++)table[i]=table[i-1]+speedAt((i-.5)/20)/3.6/20
-export function distanceAt(t){
- if(t<0)return t*speedAt(0)/3.6
- if(t>length)return table.at(-1)+(t-length)*speedAt(length)/3.6
- const q=t*20,i=Math.min(Math.floor(q),length*20-1)
- return table[i]+(table[i+1]-table[i])*(q-i)
+const word=side=>side<0?'left':'right'
+// One script gives a drive its own speed, timing and sides. Times are seconds from the start.
+// sign: passes the sign. cross: stops for the person. pass: overtakes the cyclist.
+function drive(name,{speed,sign,lead,motorbike:moto,cyclist,person,ambulance}){
+ const speedAt=t=>path(t,speed),table=[0]
+ for(let i=1;i<=length*20;i++)table[i]=table[i-1]+speedAt((i-.5)/20)/3.6/20
+ function distanceAt(t){
+  if(t<0)return t*speedAt(0)/3.6
+  if(t>length)return table.at(-1)+(t-length)*speedAt(length)/3.6
+  const q=t*20,i=Math.min(Math.floor(q),length*20-1)
+  return table[i]+(table[i+1]-table[i])*(q-i)
+ }
+ // z is metres ahead. A negative z is behind the car.
+ const all={
+  lead:lead&&{name:'Car ahead',icon:'car',from:2,to:17,w:1.8,weight:2,at:t=>({x:0,z:path(t,[[2,45],[9,20],[12,22],[17,60]])}),
+   judge:(p,v)=>{const gap=p.z/(v/3.6);return gap<2?[2,'Gap '+gap.toFixed(1)+' s']:[1]}},
+  limit:sign&&{name:'Speed limit ahead',icon:'limit',from:Math.max(0,sign-7),to:sign,w:.9,weight:1,at:t=>({x:4.6,z:distanceAt(sign)-distanceAt(t)}),
+   judge:p=>p.z<62?[2,'Limit 30 ahead']:[1]},
+  motorbike:moto&&{name:'Motorbike from behind',icon:'moto',from:moto.path[0][0],to:moto.path.at(-1)[0],w:.8,weight:3,at:t=>({x:3.4*moto.side,z:path(t,moto.path)}),
+   judge:p=>p.z>-20&&p.z<moto.near?[2,'Motorbike on '+word(moto.side)]:[1]},
+  cyclist:cyclist&&{name:'Cyclist',icon:'bike',from:cyclist.from,to:cyclist.to,w:.7,weight:4,at:t=>({x:2.7*cyclist.side,z:(cyclist.pass-t)*3.83}),
+   judge:p=>p.z<26&&p.z>-4?[2,'Cyclist · leave room']:[1]},
+  person:person&&{name:'Person crossing',icon:'person',from:person.cross-6,to:person.to,w:.65,weight:6,
+   at:t=>{const walked=Math.max(0,t-person.cross+5);return {x:person.side*(5.5-walked*1.1),z:distanceAt(person.cross)+9-distanceAt(t),walked,flip:person.side<0}},
+   judge:(p,v)=>{const x=p.x*person.side,on=word(person.side);return x<-2.4?[1]:v<3?[2,'Wait']:x<4.8?[3,'Brake · person '+on]:[2,'Person on '+on]}},
+  ambulance:ambulance&&{name:'Ambulance from behind',icon:'siren',from:ambulance.start,to:ambulance.start+11,w:2,weight:5,
+   at:t=>({x:3.4*ambulance.side,z:path(t-ambulance.start,[[0,-60],[6,-8],[11,35]])}),
+   judge:p=>p.z<ambulance.near?[2,'Ambulance · give way']:[1]}
+ }
+ return {name,speedAt,distanceAt,sign:sign??Infinity,items:Object.fromEntries(Object.entries(all).filter(([,o])=>o))}
 }
-// z is metres ahead. A negative z is behind the car.
-export const items={
- lead:{name:'Car ahead',icon:'car',from:2,to:17,w:1.8,weight:2,at:t=>({x:0,z:path(t,[[2,45],[9,20],[12,22],[17,60]])}),
-  judge:(p,v)=>{const gap=p.z/(v/3.6);return gap<2?[2,'Gap '+gap.toFixed(1)+' s']:[1]}},
- limit:{name:'Speed limit ahead',icon:'limit',from:14,to:21,w:.9,weight:1,at:t=>({x:4.6,z:distanceAt(21)-distanceAt(t)}),
-  judge:p=>p.z<62?[2,'Limit 30 ahead']:[1]},
- motorbike:{name:'Motorbike from behind',icon:'moto',from:12,to:30,w:.8,weight:3,at:t=>({x:-3.4,z:path(t,[[12,-40],[22,-8],[30,30]])}),
-  judge:p=>p.z>-20&&p.z<6?[2,'Motorbike on left']:[1]},
- cyclist:{name:'Cyclist on the right',icon:'bike',from:22,to:36,w:.7,weight:4,at:t=>({x:2.7,z:(31-t)*3.83}),
-  judge:p=>p.z<26&&p.z>-4?[2,'Cyclist · leave room']:[1]},
- person:{name:'Person crossing',icon:'person',from:36,to:48,w:.65,weight:6,at:t=>({x:5.5-Math.max(0,t-37)*1.1,z:distanceAt(42)+9-distanceAt(t)}),
-  judge:(p,v)=>p.x<-2.4?[1]:v<3?[2,'Wait']:p.x<4.8?[3,'Brake · person right']:[2,'Person on right']},
- ambulance:{name:'Ambulance from behind',icon:'siren',from:48,to:59,w:2,weight:5,at:t=>({x:-3.4,z:path(t,[[48,-60],[54,-8],[59,35]])}),
-  judge:p=>p.z<8?[2,'Ambulance · give way']:[1]}
-}
+const slowFor=cross=>[[cross-4,30],[cross,0],[cross+5,0],[cross+8,30]]
+const speeds=(sign,cross)=>[[0,50],[sign-3,50],[sign,30],...(cross?slowFor(cross):[]),[60,30]]
+const overtake=start=>[[start,-35],[start+7,-8],[start+14,35]]
+const bicycle=(pass,side)=>({pass,side,from:pass-9,to:pass+3})
+// Drive 0 is the demonstration. Drives A to D are the study: different orders, sides and roles.
+// Drive 5 is the practice clip. Its car ahead never appears in A to D.
+export const drives=[
+ drive('Demo',{speed:speeds(21,42),sign:21,lead:true,motorbike:{path:[[12,-40],[22,-8],[30,30]],side:-1,near:6},
+  cyclist:{pass:31,side:1,from:22,to:36},person:{cross:42,side:1,to:48},ambulance:{start:48,side:-1,near:8}}),
+ drive('A',{speed:speeds(10,42),sign:10,motorbike:{path:overtake(9),side:-1,near:16},cyclist:bicycle(24,1),
+  person:{cross:42,side:1,to:48},ambulance:{start:48,side:-1,near:20}}),
+ drive('B',{speed:speeds(6,33),sign:6,cyclist:bicycle(17,-1),ambulance:{start:22,side:-1,near:20},
+  person:{cross:33,side:1,to:39},motorbike:{path:overtake(40),side:1,near:16}}),
+ // Nobody is really crossing in C, so its driver has no reason to stop.
+ drive('C',{speed:speeds(7),sign:7,person:{cross:16,side:-1,to:17},ambulance:{start:20,side:-1,near:20},
+  motorbike:{path:overtake(40),side:1,near:16},cyclist:bicycle(55,-1)}),
+ drive('D',{speed:speeds(5,36),sign:5,cyclist:bicycle(22,1),ambulance:{start:25,side:1,near:20},
+  person:{cross:36,side:-1,to:42},motorbike:{path:overtake(44),side:-1,near:16}}),
+ drive('Practice',{speed:[[0,50],[60,50]],lead:true})
+]
+export const practiceDrive=5
+export const driveOf=setup=>drives[setup?.opt?.variant??0]
+export const {items,speedAt,distanceAt}=drives[0]
 export const styles={none:'No AR',line:'Line only',quiet:'Line and one marker',all:'Mark everything'}
 export const fresh=()=>({style:'quiet',focus:null,rest:'gone',items:Object.fromEntries(Object.keys(items).map(id=>[id,{road:true,car:true,driver:true}]))})
 // What the driver can be told depends on what the car noticed.
@@ -36,8 +67,7 @@ export function switches(id,setup){
 }
 export const outcome=s=>s.road?(!s.car?'Car misses it':!s.driver?'Car knows, driver is not told':'Works'):s.car?(s.driver?'False alarm':'Hidden false alarm'):'Not in this drive'
 export function around(t,setup){
- t=sceneTime(t,setup)
- const v=speedAt(t)
+ const {items,speedAt}=driveOf(setup),v=speedAt(t)
  return Object.entries(items).filter(([,o])=>t>=o.from&&t<=o.to).map(([id,o])=>{const p=o.at(t),[level,words]=o.judge(p,v);return {id,...p,level,words,w:o.w,icon:o.icon,weight:o.weight,...switches(id,setup)}}).filter(o=>o.road||o.car)
 }
 // One thing gets the marker and the words. A tie does not make it flicker: it holds for 1.5 seconds.
@@ -55,24 +85,14 @@ export function moment(t,setup,steps=plan(setup)){
  const list=around(t,setup),told=list.filter(o=>o.driver),main=told.find(o=>o.id===steps[Math.min(length*10,Math.floor(t*10+1e-6))])??null
  // The limit beside the speed is always on. Testing another item alone must not make it wrong.
  const limit=setup.items.limit,sign=limit.road?limit.car&&limit.driver:false
- return {t,speed:Math.round(speedAt(sceneTime(t,setup))),list,told,main,limit:sceneTime(t,setup)>=21&&sign?30:50}
+ const {speedAt,distanceAt,sign:passes}=driveOf(setup)
+ return {t,speed:Math.round(speedAt(t)),distance:distanceAt(t),list,told,main,limit:t>=passes&&sign?30:50}
 }
 
-// Shift the approach and departure independently. Join only at standstill
-// (42..47 s), so changing timing never speeds up a moving car.
-export const variants=[[0,0],[1.6,-.7],[-1.3,.8],[.8,-1.4]]
-export function sceneTime(t,setup){
- const [a,b]=variants[setup.opt?.variant??0]
- return t<=42+a?t-a:t>=47+b?t-b:mix(42,47,t,42+a,47+b)
-}
-export function elapsedAt(clock,setup){
- const [a,b]=variants[setup.opt?.variant??0]
- return clock<=42?clock+a:clock>=47?clock+b:mix(42+a,47+b,clock,42,47)
-}
 // These are scenario roles. No pedal, wheel, or human control was measured.
 export const controlCases={manual:'Driver on both axes',steering:'Steering support',pedal:'Pedal support',combined:'Combined support',accepted:'Assist accepted at 24 s',declined:'Assist declined at 24 s'}
 export function authorityAt(t,setup){
- const mode=setup.opt?.authority??'manual',clock=sceneTime(t,setup)
+ const mode=setup.opt?.authority??'manual',clock=t
  const request=mode==='accepted'||mode==='declined'
  const on=mode==='accepted'&&clock>=24
  return {steering:mode==='steering'||mode==='combined'||on?'System':'Driver',

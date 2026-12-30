@@ -3,7 +3,6 @@
 import {drawRoad} from './environment-road.js'
 import {preset} from './environment-study.js'
 import {G,car,bike,person,rr,poly,limitSign,wheelIcon,cabin,text,zoom,rise} from './ar-draw.js'
-import {distanceAt} from './ar-drive.js'
 import {lineY as Y,presentation,width} from './ar-presentation.js'
 export {lineX,onGlass} from './ar-presentation.js'
 const ink=['#eefaff','#eefaff','#ffc247','#ff5a52'],layers=new WeakMap()
@@ -138,8 +137,8 @@ function contact(c,w,o){
  g.addColorStop(0,'#0b172380');g.addColorStop(.4,'#1027334b');g.addColorStop(1,'#0e203000')
  c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
 }
-function mirror(c,w,list,clock){
- const x=w/2-24,y=5,W=48,H=12,cx=w/2,hz=y+5,d=distanceAt(clock)
+function mirror(c,w,list,clock,d){
+ const x=w/2-24,y=5,W=48,H=12,cx=w/2,hz=y+5
  rr(c,cx-1.6,1,3.2,5,.4,'#101923')
  rr(c,x-1,y-.94,W+2,H+2.25,3,gradient(c,4,19,'#384751','#0b151c','#101922'),'#0b131b',.26)
  c.save();c.beginPath();c.roundRect(x,y,W,H,2.2);c.clip()
@@ -212,20 +211,20 @@ function quietLine(c,w,s,style){
  const placed=[];for(const b of [...swell].sort((a,b)=>b.main-a.main)){let x=b.x;while(placed.some(q=>Math.abs(q-x)<6.5))x+=x<w/2?-3.2:3.2;placed.push(x);icon(c,b.o.icon,x,Y+4,b.color,b.main?1.15:.9)}
 }
 export function drawDrive(canvas,t,setup,steps){
- const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.sceneTime
+ const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.t
  let road=layers.get(canvas);if(!road){road=document.createElement('canvas');road.width=Math.round(canvas.width*zoom);road.height=Math.round(canvas.height*zoom);layers.set(canvas,road)}
- drawRoad(road,{...preset('Day'),fog:0,glare:25},clock,distanceAt(clock),0,{offset:0,heading:0})
+ drawRoad(road,{...preset('Day'),fog:0,glare:25},clock,s.distance,0,{offset:0,heading:0})
  c.save();c.scale(canvas.width/w,canvas.height/100);c.clearRect(0,0,w,100)
  c.save();c.translate(w/2,rise);c.scale(zoom,zoom);c.translate(-w/2,-57);c.drawImage(road,0,0,w,100)
- surface(c,w,distanceAt(clock))
+ surface(c,w,s.distance)
  for(const o of s.list.filter(o=>o.road&&o.z>3.2).sort((a,b)=>b.z-a.z)){
   contact(c,w,o)
-  if(o.icon==='car')car(c,w,o,'#5f7f93');if(o.icon==='limit')limitSign(c,w,{...o,y0:1.7});if(o.icon==='bike')bike(c,w,o,clock*7);if(o.icon==='person')person(c,w,o,Math.max(0,clock-37)*6);if(o.icon==='moto')moto(c,w,o)
+  if(o.icon==='car')car(c,w,o,'#5f7f93');if(o.icon==='limit')limitSign(c,w,{...o,y0:1.7});if(o.icon==='bike')bike(c,w,o,clock*7);if(o.icon==='person')person(c,w,{...o,name:o.flip?'Person crossing from the left':''},o.walked*6);if(o.icon==='moto')moto(c,w,o)
   if(o.icon==='siren')ambulance(c,w,o,clock)
  }
  c.restore()
  {c.save();const shade=c.createLinearGradient(0,62,0,86);shade.addColorStop(0,'#0b1c2900');shade.addColorStop(.6,'#0b1c2966');shade.addColorStop(1,'#0b1c2980');c.beginPath();c.rect(0,62,w,38);c.clip();c.fillStyle=shade;c.fillRect(0,62,w,38);c.restore()}
- cabin(c,w);mirror(c,w,s.list,clock)
+ cabin(c,w);mirror(c,w,s.list,clock,s.distance)
  if(setup.style!=='none'){
   c.save();c.globalAlpha=s.contrast
   for(const o of s.told){

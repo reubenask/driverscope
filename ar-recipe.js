@@ -5,15 +5,19 @@ const fail=m=>{throw Error(m)}
 const flags=['road','car','driver']
 export const answers={line:'Tap on the line',list:'Choose from a list'}
 export const maxStops=6
+// The demonstration keeps its first name, so its older links still open. The study drives are new.
+const scriptOf=variant=>variant?'study-60':'town-60'
 
-export function makeRecipe(setup,stops,answer='line'){
- return readRecipe({opt:settings(setup.opt),version:1,drive:'town-60',style:setup.style,focus:setup.focus,rest:setup.rest,answer,stops,
+export function makeRecipe(setup,stops,answer='list'){
+ const opt=settings(setup.opt)
+ return readRecipe({opt,version:1,drive:scriptOf(opt.variant),style:setup.style,focus:setup.focus,rest:setup.rest,answer,stops,
   items:Object.fromEntries(Object.entries(setup.items).map(([id,s])=>[id,{road:s.road,car:s.car,driver:s.car&&s.driver}]))})
 }
 // Check everything, then return a clean copy with its parts in a fixed order.
 export function readRecipe(r){
  if(!r||typeof r!=='object')fail('This is not a setup.')
- if(r.version!==1||r.drive!=='town-60')fail('This setup comes from another version.')
+ const opt=settings(r.opt)
+ if(r.version!==1||r.drive!==scriptOf(opt.variant))fail('This setup comes from another version.')
  if(typeof r.style!=='string'||!Object.hasOwn(styles,r.style))fail('Unknown display.')
  if(typeof r.answer!=='string'||!Object.hasOwn(answers,r.answer))fail('Unknown way of answering.')
  if(!['gone','unshown'].includes(r.rest))fail('Unknown choice for the other items.')
@@ -31,7 +35,7 @@ export function readRecipe(r){
   if(s.driver&&!s.car)fail('The driver cannot be told about something the car did not notice.')
   out[id]={road:s.road,car:s.car,driver:s.driver}
  }
- return {version:1,drive:'town-60',opt:settings(r.opt),style:r.style,focus:r.focus,rest:r.rest,answer:r.answer,stops,items:out}
+ return {version:1,drive:r.drive,opt,style:r.style,focus:r.focus,rest:r.rest,answer:r.answer,stops,items:out}
 }
 export function setupFrom(recipe){
  const r=readRecipe(recipe),off={road:false,car:false,driver:false}

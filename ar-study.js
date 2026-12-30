@@ -1,5 +1,5 @@
 // Compares three things at each stop: what was in the road, what the car noticed, and what the person said.
-import {items,plan} from './ar-drive.js'
+import {drives,items,plan} from './ar-drive.js'
 import {lineX,presentation,width} from './ar-presentation.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
 export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',siren:'Ambulance',limit:'Speed sign',other:'Something else'}
@@ -12,6 +12,11 @@ export const placeOf=x=>x<.135?'back-left':x<.46?'left':x<=.54?'ahead':x<=.865?'
 const asTruth=s=>s.list.map(o=>({...o,kind:o.icon,worldX:o.x,x:Math.round(lineX(o,width)/width*1000)/1000}))
 export function truth(recipe,t){
  return asTruth(presentation(t,setupFrom(recipe)))
+}
+// What kind of moment this was, from the script alone. It is the same in every display.
+export function situation(list){
+ return list.some(o=>o.road&&!o.car)?'Missed by the car':list.some(o=>!o.road&&o.car)?'False alarm':
+  !list.some(o=>o.road)?'Empty road':list.some(o=>o.road&&!o.driver)?'Unmarked road user':'All detected and cued'
 }
 // Pair each answer with one real item: first the same kind, then something else in nearly the same place.
 export function pair(real,said){
@@ -39,7 +44,7 @@ export function probes(run){
   const missed=real.some(o=>o.road&&!o.car)?'Yes':'No',error=grade(missed,stop.missed)
   const sure=stop.missedSure,score=Number.isFinite(sure)&&['correct','incorrect'].includes(error)?
    Number(((sure/100-Number(error==='correct'))**2).toFixed(6)):null
-  return {stop:i+1,stop_time_s:stop.t,frame_s:t,scene_s:s.sceneTime,actual_miss:missed,miss_grade:error,
+  return {stop:i+1,stop_time_s:stop.t,frame_s:t,situation:situation(real),actual_miss:missed,miss_grade:error,
    steering:s.authority.steering,pedals:s.authority.pedals,confirmation:s.authority.message,
    believed_steering:stop.steering??'',believed_pedals:stop.pedals??'',
    steering_grade:grade(s.authority.steering,stop.steering),pedals_grade:grade(s.authority.pedals,stop.pedals),
@@ -54,7 +59,7 @@ export function runRows(run){
   finished:yn(run.finished),end_reason:run.reason??'',end_time_s:run.elapsed??'',setup_id:recipeID(run.recipe),
   display:run.recipe.style,tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
   seed:run.assignment?.seed??'',roster_position:run.assignment?.slot??'',period:run.assignment?.period??'',
-  variant:'ABCD'[opt.variant],target:opt.target,registration:opt.registration,marker_field:opt.field,
+  practice:run.practice??'',drive:drives[opt.variant].name,target:opt.target,registration:opt.registration,marker_field:opt.field,
   fault:opt.fault,latency_ms:opt.latency,detector_confidence_pct:opt.confidence,
   threshold_pct:opt.threshold,authority_case:opt.authority,browser_run_ms:run.elapsedMs??'',submitted_frames:run.draws??'',max_frame_interval_ms:run.maxFrameMs??'',clamped_ms:run.clippedMs??'',
   world_source:'SIMULATED',answer_source:run.stops.length?'Browser response':''}
@@ -63,7 +68,7 @@ export function runRows(run){
  return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>(pairs.length?pairs:[[null,null]]).map(([r,a])=>{
   const same=r&&a&&r.kind===a.kind
   const road=r?.road
-  return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',
+  return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',cue_planned:r?yn(r.driver):'',
    shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?r.id===opt.target?'target':r.id==='limit'?'sign':'other':'',
    view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',
    cue_reason:r?.reason??'',cue_source_s:r?.cueTime??'',cue_x:r?.cueX??'',cue_y:r?.cueY??'',

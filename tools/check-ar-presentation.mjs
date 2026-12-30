@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {fresh,plan,styles,authorityAt,sceneTime} from '../ar-drive.js'
+import {fresh,plan,styles,authorityAt} from '../ar-drive.js'
 import {presentation,lineX,width} from '../ar-presentation.js'
 
 const base=fresh()
 const at=(t,opt={},style='quiet')=>presentation(t,{...base,style,opt:{...base.opt,...opt}})
 const cue=(t,id,opt={},style='quiet')=>at(t,opt,style).list.find(o=>o.id===id)
 const coord=o=>[o.cueX,o.cueY]
-const compareScene=s=>[s.speed,s.limit,s.authority,s.sceneTime,s.list.filter(o=>o.road||o.car).map(o=>[o.id,o.x,o.z,o.car,o.road])]
+const compareScene=s=>[s.speed,s.limit,s.authority,s.distance,s.list.filter(o=>o.road||o.car).map(o=>[o.id,o.x,o.z,o.car,o.road])]
 const normal=cue(26,'cyclist')
 assert.equal(normal.shown,'marker')
 assert.ok(lineX(normal)>.54&&lineX(normal)<.865)
@@ -74,7 +74,6 @@ for(const style of Object.keys(styles))for(const opt of [
   const t=bin/10,s=presentation(t,setup,steps)
   assert.deepEqual(compareScene(s),compareScene(presentation(t,base,cleanSteps)))
   assert.deepEqual(s.authority,authorityAt(t,base))
-  assert.equal(s.sceneTime,sceneTime(t,base))
   for(const o of s.list){
    if(o.shown==='nothing')assert.deepEqual([o.cueX,o.cueY,o.cueText,o.cueTime],[null,null,null,null])
    else {
@@ -90,7 +89,8 @@ for(const style of Object.keys(styles))for(const opt of [
 }
 console.log('PASS '+count+' presentation frames hold physical scene, clocks and both command axes constant')
 
-for(const [variant,start] of [24,25.6,22.7,24.8].entries()){
+const start=24
+for(const variant of [0,1,2,3,4]){
  for(const style of Object.keys(styles)){
   const request=(authority,t)=>at(t,{variant,authority,latency:1500,fault:'glare'},style).authority
   const prior=request('accepted',start-.001)
@@ -104,4 +104,4 @@ for(const [variant,start] of [24,25.6,22.7,24.8].entries()){
   }
  }
 }
-console.log('PASS 4 variants × 4 display types × 6 authority timelines, including request boundary under 1500 ms AR lag')
+console.log('PASS 5 drives × 4 display types × 6 authority timelines, including request boundary under 1500 ms AR lag')

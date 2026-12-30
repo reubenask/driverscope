@@ -17,7 +17,7 @@ const objectIds=Object.keys(items)
 const stimulus=[
  ['speed','km/h'],label('lateral_authority'),label('longitudinal_authority'),label('mode'),
  ['road_count','count'],['detection_count','count'],['cue_count','count'],label('confirmation'),
- ['scene_s','s'],['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
+ ['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
  ...objectIds.flatMap(id=>objectSignals.map(([name,...rest])=>[id+'_'+name,...rest]))
 ]
 function worldRow(t,setup,steps,setupID,condition){
@@ -25,7 +25,7 @@ function worldRow(t,setup,steps,setupID,condition){
  const mode=steering==='System'?(pedals==='System'?'combined':'steering'):(pedals==='System'?'pedal':'manual')
  const objects=new Map(s.list.map(o=>[o.id,o]))
  return [t,s.speed,axis(steering),axis(pedals),mode,s.list.filter(o=>o.road).length,s.list.filter(o=>o.car).length,
-  s.told.length,message||null,s.sceneTime,s.limit,setupID,condition,setup.style,
+  s.told.length,message||null,s.limit,setupID,condition,setup.style,
   ...objectIds.flatMap(id=>{
    const o=objects.get(id)
    return [o?.road?1:0,o?.car?1:0,o?.confidence,o?.road?o.x:null,o?.road?o.z:null,

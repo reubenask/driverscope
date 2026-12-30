@@ -1,7 +1,8 @@
 // Two-stage freeze probe. The road and the facilitator's controls are both hidden during recall.
-import {length,plan} from './ar-drive.js'
+import {fresh,length,plan,practiceDrive} from './ar-drive.js'
 import {drawDrive} from './ar-line.js'
 import {setupFrom} from './ar-recipe.js'
+import {settings} from './ar-schedule.js'
 import {kinds,places,next,yesNo} from './ar-study.js'
 
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}
@@ -19,8 +20,12 @@ function choices(title,list,set){
  return box
 }
 
-export function runDrive(dialog,recipe,{save,done}){
- const setup=setupFrom(recipe),steps=plan(setup),stops=[...recipe.stops]
+// Practice uses the same display and questions on a short clip with a road user the study never uses.
+const practiceStop=9
+export function runDrive(dialog,recipe,{save,done,practice=false}){
+ const main=setupFrom(recipe),{registration,field}=main.opt
+ let setup=main,steps=plan(setup),stops=[...recipe.stops],practising=false
+ function script(next,times){setup=next;steps=plan(next);stops=times;t=0;shownTime=null}
  const root=make('div','arRun'),stage=make('div','arStage'),view=make('canvas'),panel=make('div','arAsk')
  view.width=1600;view.height=900;view.setAttribute('role','img');view.setAttribute('aria-label','The road ahead')
  const quit=press('Stop',()=>finish(false,'stopped'));quit.className='arQuit'
@@ -49,7 +54,7 @@ export function runDrive(dialog,recipe,{save,done}){
   dialog.removeEventListener('close',close)
   for(const n of behind)n.inert=false
   root.remove()
-  done(complete,reason,{elapsed:t,shownTime,phase,elapsedMs:ms(),draws,maxFrameMs:Math.round(maxDelta),clippedMs:Math.round(clippedMs)})
+  done(complete,reason,{elapsed:practising?0:t,shownTime:practising?null:shownTime,phase:practising?'practice':phase,elapsedMs:ms(),draws,maxFrameMs:Math.round(maxDelta),clippedMs:Math.round(clippedMs)})
  }
  function show(step,...nodes){
   phase=step;stage.hidden=true
@@ -58,8 +63,8 @@ export function runDrive(dialog,recipe,{save,done}){
  }
  function go(){
   if(over)return
-  phase='drive';panel.hidden=true;stage.hidden=false
-  last=performance.now();origin??=last
+  phase=practising?'practice':'drive';panel.hidden=true;stage.hidden=false
+  last=performance.now();if(!practising)origin??=last
   frame=requestAnimationFrame(tick)
  }
  function tick(now){
@@ -68,7 +73,7 @@ export function runDrive(dialog,recipe,{save,done}){
   // interval before masking it. This is canvas timing, not physical display timing.
   const boundary=stops[0]??length
   const delta=Math.max(0,now-last)
-  maxDelta=Math.max(maxDelta,delta);clippedMs+=Math.max(0,delta-100);draws++
+  if(!practising){maxDelta=Math.max(maxDelta,delta);clippedMs+=Math.max(0,delta-100);draws++}
   t=Math.min(boundary,t+Math.min(.1,delta/1000))
   last=now
   drawDrive(view,t,setup,steps)
@@ -94,7 +99,8 @@ export function runDrive(dialog,recipe,{save,done}){
   kindRow.append(press('Cancel',()=>{x=null;list()}))
   function pick(value){mark();x=Math.round(value*1000)/1000;list()}
   function list(){
-   kindRow.hidden=x===null
+   // The types stay in place, so nothing jumps under the pointer.
+   for(const b of kindRow.children)b.disabled=x===null
    chips.replaceChildren(...a.said.map((item,i)=>{
     const b=press(kinds[item.kind]+' ×',()=>{a.said.splice(i,1);list()})
     b.setAttribute('aria-label','Remove '+kinds[item.kind]);return b
@@ -137,7 +143,8 @@ export function runDrive(dialog,recipe,{save,done}){
    const now=performance.now()
    a.beliefMs=Math.round(now-start);a.totalMs=Math.round(now-began)
    a.submittedMs=ms();a.seconds=Math.round(a.totalMs/100)/10
-   save(a);go()
+   if(practising)practised()
+   else{save(a);go()}
   })
   send.className='primary'
   const check=()=>{
@@ -171,7 +178,24 @@ export function runDrive(dialog,recipe,{save,done}){
    missed,sure,axis,choices('What would you do next?',next,v=>{a.action=v;check()}),send)
   check();start=performance.now()
  }
- show('intro',make('div','arStep','Participant run'),title('Watch the road'),make('p','','The drive will pause for questions. Answer from memory. You are watching a simulation, and your answers do not control the car.'),press('Begin',go))
- panel.lastChild.className='primary'
+ function start(name,...nodes){
+  const b=press(name,go);b.className='primary'
+  show('intro',...nodes,b)
+ }
+ function practised(){
+  practising=false;script(main,[...recipe.stops])
+  start('Begin',make('div','arStep','Practice finished'),title('Ready for the drive?'),
+   make('p','','At that pause there was one car straight ahead. The car had noticed it. The driver controlled both the steering and the pedals.'),
+   make('p','','The drive is next. It lasts about a minute, plus the questions. Ask the researcher now if anything is unclear.'))
+ }
+ // Everyone reads the same words, whichever display they are about to see.
+ const guide=['The drive will pause for questions. Answer from memory. You are watching a simulation, and your answers do not control the car.',
+  'Some drives show cues on the windscreen. A line stands for the space around the car: its middle is ahead, and its ends are beside and behind. It rises where the car is pointing something out. A ring marks something on the road.',
+  'The car can make mistakes.'].map(text=>make('p','',text))
+ if(practice){
+  practising=true
+  script({...main,...fresh(),style:main.style,opt:{...settings(),registration,field,variant:practiceDrive}},[practiceStop])
+ }
+ start(practice?'Start practice':'Begin',make('div','arStep','Participant run'),title('Watch the road'),...guide)
  return {close}
 }

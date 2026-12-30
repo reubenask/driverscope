@@ -266,3 +266,11 @@ dialog#labStudio[data-lab=ar] .labBar>:is(strong,.labTabs){display:none}
  #arLab #arStyles{grid-template-columns:repeat(2,minmax(0,1fr))}
  #arLab .arSide{padding:12px}
 }
+
+/* The answer line stays dark under the pointer. Its marks are pale. */
+#labStudio .arRun .arAsk .arLine button:is(:hover,:focus,:active){background:#15222a;border-color:#7fb9b5}
+.arRun .arAsk .arSaid{min-height:44px}
+#arLab .arRow[hidden]{display:none}
+#labStudio #arNext{color:#00665f}
+#labStudio #arNext[hidden]{display:none}
+#labStudio .arSide #arPractice{appearance:auto;flex:none;height:16px;width:16px;min-height:0;padding:0;margin:0;accent-color:#006960}

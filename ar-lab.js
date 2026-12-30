@@ -1,4 +1,4 @@
-import {items,styles,fresh,plan,outcome,length,switches,elapsedAt} from './ar-drive.js'
+import {items,styles,fresh,plan,outcome,length,switches,drives,driveOf} from './ar-drive.js'
 import {drawDrive} from './ar-line.js'
 import {answers,makeRecipe,readRecipe,recipeID,setupFrom,toCode,fromCode,maxStops} from './ar-recipe.js'
 import {settings,labels,allocation} from './ar-schedule.js'
@@ -52,16 +52,17 @@ const page=`<section id="arLab">
     <details id="arProtocol"><summary>Questions &amp; study order</summary>
      <label>Recall format<select id="arAnswer">${options(answers)}</select></label>
      ${menu('target','Target for scoring')}${menu('authority','Control scenario')}
-     <small id="arVariantNote"></small>
      <div class="arPair"><label>Study seed<input id="arSeed" type="number" value="171" min="1" max="2147483647"></label><label>Roster position<input id="arSlot" type="number" value="1" min="1" max="99999"></label></div>
-     <div id="arOrder"></div><small>Pick a period to apply its display, timing and two stops. Use one roster position per person. Complete blocks of four balance display order. Sixteen balance display and timing pairs. Use a single exposure if learning matters.</small>
+     <div id="arOrder"></div><small>Pick a period to apply its display, drive and four pauses. Each study drive has an unmarked road user, one the car misses, a false alarm and an empty road. Use one roster position per person. Complete blocks of four balance display order. Sixteen balance display and drive pairs. Use a single exposure if learning matters.</small>
     </details>
     <div class="arRunHead"><h2>Participant run</h2><small id="arAssign"></small></div>
+    <button id="arNext">Use the study order</button>
     <label>Participant code<input id="arPerson" autocomplete="off" maxlength="32" placeholder="e.g. P01"></label>
     <details id="arCodes"><summary>Session, condition &amp; storage</summary>
     <div class="arPair"><label>Session code<input id="arSession" autocomplete="off" maxlength="32" value="S01"></label>
     <label>Condition code<input id="arCondition" autocomplete="off" maxlength="32"></label></div>
-    <label class="arRemember"><input type="checkbox" id="arRemember">Keep this run in this browser</label></details>
+    <label class="arRemember"><input type="checkbox" id="arRemember">Keep runs in this browser</label></details>
+    <label class="arRemember"><input type="checkbox" id="arPractice">Practice clip first</label>
     <button id="arStart" class="primary">Start the run</button>
     <div class="arFiles"><button id="arLink">Copy setup link</button><button id="arFile">Save setup</button><button id="arOpen">Open setup</button><input id="arLoad" hidden type="file" accept=".json"></div>
     <small class="arSetupHash">Setup <b id="arID"></b></small>
@@ -80,7 +81,7 @@ const page=`<section id="arLab">
 export function mountAR(host,{params,memory,download}){
  host.innerHTML=page
  const $=id=>host.querySelector('#ar'+id),dialog=host.closest('dialog')
- const state=memory.ar??={setup:{...fresh(),opt:settings()},stops:[26,39],answer:'line',t:26,person:'',session:'S01',condition:'',seed:171,slot:1}
+ const state=memory.ar??={setup:{...fresh(),opt:settings()},stops:[26,39],answer:'list',remember:false,practice:true,t:26,person:'',session:'S01',condition:'',seed:171,slot:1}
  // Compact tool switcher is local to this research surface.
  const switcher=document.createElement('div')
  switcher.className='arSwitchTool'
@@ -97,6 +98,14 @@ export function mountAR(host,{params,memory,download}){
  switcher.firstChild.append(tools)
  dialog.querySelector('.labBar').prepend(switcher)
  const {runs,invalid}=memory.arData??=recover()
+ // Reloading loses runs that are neither kept in the browser nor exported. Ask first.
+ const exported=memory.arExported??=new Map()
+ if(!memory.arGuard){
+  memory.arGuard=true
+  addEventListener('beforeunload',e=>{
+   if(runs.some(r=>!r.local&&r.stops.length&&exported.get(r.id)!==r.stops.length)){e.preventDefault();e.returnValue=''}
+  })
+ }
  const library=gallery($('Library'))
  let steps,playing=false,last=0,frame=0,live=null,closed=false,stamp='',comparing=false
  const say=text=>{$('Note').textContent=text}
@@ -116,7 +125,7 @@ export function mountAR(host,{params,memory,download}){
   row.innerHTML=`<button class="arName">${o.name}</button><div class="arTrack"><i></i><b></b></div><div class="arSwitch"><button data-k="road">In the road</button><button data-k="car">Car notices</button><button data-k="driver">Driver is told</button></div><span></span>`
   row.querySelector('.arName').onclick=()=>{
    state.setup.focus=state.setup.focus===id?null:id
-   if(state.setup.focus)state.t=elapsedAt((o.from+o.to)/2,state.setup)
+   if(state.setup.focus){const {from,to}=driveOf(state.setup).items[id];state.t=(from+to)/2}
    pause();change()
   }
   for(const b of row.querySelectorAll('[data-k]'))b.onclick=()=>{const s=state.setup.items[id];s[b.dataset.k]=!s[b.dataset.k];change()}
@@ -161,15 +170,21 @@ export function mountAR(host,{params,memory,download}){
   state.seed=seed;state.slot=slot
   for(const q of schedule){
    const b=document.createElement('button')
-   b.textContent=q.period+' · '+styles[q.style]+' · Drive '+'ABCD'[q.variant]
+   b.textContent=q.period+' · '+styles[q.style]+' · Drive '+drives[q.variant].name
    b.setAttribute('aria-pressed',String(state.assignment?.period===q.period&&state.assignment?.slot===slot&&state.assignment?.seed===seed))
    b.onclick=()=>{
-    pause();state.assignment={seed,slot,period:q.period};state.stops=q.stops;state.t=q.stops[0]
-    state.setup.style=q.style;state.setup.opt.variant=q.variant;state.condition='';change()
+    pause();assign(q.period);change()
    }
    $('Order').append(b)
   }
  }
+ function assign(period){
+  const {seed,slot,setup}=state,q=allocation(seed,slot)[period-1]
+  state.assignment={seed,slot,period};state.stops=q.stops;state.t=q.stops[0];state.condition=''
+  Object.assign(setup,{style:q.style,items:q.items,focus:null})
+  setup.opt.variant=q.variant;setup.opt.target=q.target
+ }
+ $('Next').onclick=()=>{pause();assign(1);change()}
  $('Seed').value=state.seed;$('Slot').value=state.slot
  $('Seed').oninput=$('Slot').oninput=()=>{
   state.assignment=null
@@ -177,20 +192,24 @@ export function mountAR(host,{params,memory,download}){
  }
  function showAllocation(){
   const q=state.assignment
-  $('Assign').textContent='Drive '+'ABCD'[state.setup.opt.variant]+(q?' · Slot '+q.slot+' · Period '+q.period:' · Unscheduled')
+  $('Next').hidden=!!q
+  $('Assign').textContent='Drive '+drives[state.setup.opt.variant].name+(q?' · Slot '+q.slot+' · Period '+q.period:' · Unscheduled')
  }
  function change(){
-  const {setup}=state;steps=plan(setup)
+  const {setup}=state,script=driveOf(setup).items
+  if(setup.focus&&!script[setup.focus])setup.focus=null
+  steps=plan(setup)
   if(state.assignment){
    const {seed,slot,period}=state.assignment,q=allocation(seed,slot)[period-1]
-   if(q.style!==setup.style||q.variant!==setup.opt.variant||String(state.stops)!==String(q.stops))state.assignment=null
+   if(q.style!==setup.style||q.variant!==setup.opt.variant||setup.focus||setup.opt.target!==q.target||String(state.stops)!==String(q.stops)||JSON.stringify(setup.items)!==JSON.stringify(q.items))state.assignment=null
   }
   order()
   for(const b of $('Styles').children)b.setAttribute('aria-pressed',String(b.dataset.style===setup.style))
   for(const el of host.querySelectorAll('[data-ar]'))el.value=setup.opt[el.dataset.ar]
   $('Every').hidden=$('Rest').hidden=!setup.focus;$('Hint').hidden=!!setup.focus;$('Rest').value=setup.rest;$('Answer').value=state.answer
   for(const [id,row] of Object.entries(rows)){
-   const active=!setup.focus||setup.focus===id,s=switches(id,setup),o=items[id],from=elapsedAt(o.from,setup),to=elapsedAt(o.to,setup)
+   row.hidden=!script[id];if(row.hidden)continue
+   const active=!setup.focus||setup.focus===id,s=switches(id,setup),{from,to}=script[id]
    const range=row.querySelector('i');range.style.left=from/length*100+'%';range.style.width=(to-from)/length*100+'%'
    row.classList.toggle('dim',!active);row.querySelector('.arName').setAttribute('aria-pressed',String(setup.focus===id))
    for(const b of row.querySelectorAll('[data-k]')){b.setAttribute('aria-pressed',String(s[b.dataset.k]));b.disabled=!active||b.dataset.k==='driver'&&!s.car}
@@ -212,7 +231,6 @@ export function mountAR(host,{params,memory,download}){
   const id=recipeID(recipe())
   $('Start').disabled=!state.stops.length;$('ID').textContent=id;$('Condition').value=state.condition||'AR_'+id
   showAllocation()
-  $('VariantNote').textContent='Scenario times refer to drive A. In this drive assist requests resolve at '+elapsedAt(24,setup).toFixed(1)+' s. Roles are scripted.'
   paint()
  }
  function pause(){playing=false;cancelAnimationFrame(frame);$('Play').innerHTML=icon('play');$('Play').setAttribute('aria-label','Play')}
@@ -242,6 +260,9 @@ export function mountAR(host,{params,memory,download}){
   if(['miss','false'].includes(id))setup.opt.target='person'
   load(makeRecipe(setup,[26,39],state.answer));state.t=setup.opt.target==='person'?39:26;change();host.scrollTop=0
  }
+ for(const k of ['Remember','Practice']){
+  const el=$(k);el.checked=state[k.toLowerCase()];el.onchange=()=>{state[k.toLowerCase()]=el.checked}
+ }
  for(const k of ['person','session','condition']){
   const el=$(k[0].toUpperCase()+k.slice(1));el.value=state[k];el.oninput=e=>{state[k]=e.target.value.trim()}
  }
@@ -262,29 +283,39 @@ export function mountAR(host,{params,memory,download}){
   }
   pause();say('')
   const run={id:crypto.randomUUID().replaceAll('-',''),participant:state.person,session:state.session,condition:$('Condition').value.trim(),assignment:state.assignment,
-   started:new Date().toISOString(),finished:false,reason:'in-progress',local:$('Remember').checked,recipe:recipe(),stops:[]}
+   started:new Date().toISOString(),finished:false,reason:'in-progress',practice:$('Practice').checked?'yes':'no',local:$('Remember').checked,recipe:recipe(),stops:[]}
   const keep=()=>{try{persist(run)}catch{run.local=false;try{localStorage.removeItem('driverscope.ar.pilot.2.'+run.id)}catch{}say('Save failed. Export this run before reloading.')}}
   runs.push(run);keep()
-  live=runDrive(dialog,run.recipe,{save(answer){run.stops.push(answer);run.shownTime=run.elapsed=answer.shownTime;keep()},
+  live=runDrive(dialog,run.recipe,{practice:$('Practice').checked,save(answer){run.stops.push(answer);run.shownTime=run.elapsed=answer.shownTime;keep()},
    done(complete,reason,detail){live=null;Object.assign(run,detail,{finished:complete,reason});keep()
-    state.person='';$('Person').value='';$('Remember').checked=false
-    state.assignment=null
-    if(!closed)handoff()
+    // A finished period moves on by itself. A stopped one stays loaded, ready to repeat.
+    const q=run.assignment
+    let next=null
+    if(!q)state.person=''
+    else if(complete){
+     if(q.period<4)next=q.period+1
+     else{state.person='';state.slot=Math.min(99999,q.slot+1)}
+     state.seed=q.seed
+     assign(next??1)
+    }
+    if(closed)return
+    $('Person').value=state.person;$('Seed').value=state.seed;$('Slot').value=state.slot
+    handoff(next)
    }})
  }
- function handoff(){
+ function handoff(next){
   const shield=document.createElement('section'),panel=document.createElement('div')
   shield.className='arRun';panel.className='arAsk'
   const behind=[...dialog.children].filter(n=>!n.inert)
   for(const n of behind)n.inert=true
-  panel.innerHTML='<h2 tabindex="-1">The run has ended</h2><p>Please return the device to the researcher.</p><button>Researcher · Review results</button>'
+  panel.innerHTML='<h2 tabindex="-1">The run has ended</h2><p>Please return the device to the researcher.</p><button data-to="results">Researcher · Review results</button>'+(next?'<button data-to="build">Researcher · Set up period '+next+'</button>':'')
   shield.append(panel);dialog.append(shield);panel.querySelector('h2').focus()
   const back=()=>{
    for(const n of behind)n.inert=false
    shield.remove();live=null
   }
   live={close:back}
-  panel.querySelector('button').onclick=()=>{back();turn('results');host.querySelector('[data-page=results]').focus()}
+  for(const b of panel.querySelectorAll('button'))b.onclick=()=>{const to=b.dataset.to;back();turn(to);(to==='build'?$('Start'):host.querySelector('[data-page=results]')).focus()}
  }
  function turn(name){
   pause();library.pause()
@@ -300,7 +331,7 @@ export function mountAR(host,{params,memory,download}){
   }
   for(const key of ['Build','Results','Library'])$(key).hidden=(comparing?'build':name)!==key.toLowerCase()
   for(const b of host.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
-  if(name==='results')showResults($('Results'),runs,download,say,r=>{load(r);turn('build')})
+  if(name==='results')showResults($('Results'),runs,download,say,r=>{load(r);turn('build')},()=>{for(const r of runs)exported.set(r.id,r.stops.length)})
   else if(name==='library')library.load()
   else change()
   host.scrollTop=0

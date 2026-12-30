@@ -1,6 +1,6 @@
 // Canonical 16:9 scene coordinates. The renderer and freeze probes use this
 // same pure function. In particular, delayed graphics never move the world.
-import {authorityAt,items,moment,plan,sceneTime} from './ar-drive.js'
+import {authorityAt,items,moment,plan} from './ar-drive.js'
 import {clipBox,G,toScreen,zoom} from './ar-draw.js'
 import {focal} from './ar-design.js'
 
@@ -85,7 +85,7 @@ export function presentation(t,setup,steps=plan(setup)){
    cueConfidence:confidence,lineX:x,lineDistance:Math.abs(a.z)}
  })
  const told=rows.filter(q=>q.shown!=='nothing')
- return {...s,authority:authorityAt(t,setup),sceneTime:sceneTime(t,setup),list:rows,told,
+ return {...s,authority:authorityAt(t,setup),list:rows,told,
   main:told.find(q=>q.id===sample.main?.id)??null,
   markerField:opt.field==='narrow'?fieldOfView:null,contrast:opt.fault==='glare'?.24:1}
 }
