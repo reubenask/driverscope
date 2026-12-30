@@ -1,42 +1,54 @@
-/* Researcher review. A narrow matrix reflows into one block per object. */
+/* Researcher review. Keep per-run controls separate from all-run downloads. */
 #arResults{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#arResults .arBar select{min-width:0;text-overflow:ellipsis}
-#arResults .arBar button:last-child{color:#93432e}
-#arLab #arResults .arStats{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:13px 0}
-#arLab #arResults .arStats>div{padding-inline:14px;align-content:start;border-left:1px solid #e3ebee}
+#arLab #arResults .arBar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:12px;margin-bottom:12px}
+#arResults :is(.arRunControls,.arAllControls){display:flex;align-items:center;gap:8px;min-width:0}
+#arResults .arAllControls{border-left:1px solid #dce5ea;padding-left:13px}
+#arResults .arAllCaption{font-size:12px;color:#425c6e;font-weight:550}
+#arLab #arResults .arBar select{min-width:0;text-overflow:ellipsis}
+#arResults .arRunControls button:last-child{color:#93432e}
+#arLab #arResults .arSetup{display:flex;align-items:baseline;gap:5px 14px;flex-wrap:wrap;margin:0 3px 9px;font-size:13px}
+#arResults .arSetup span:first-child{margin-right:auto;font-weight:550;color:#254457}
+#arLab #arResults .arStats{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:16px 0}
+#arLab #arResults .arStats>div{padding-inline:15px;align-content:start;border-left:1px solid #e3ebee;gap:5px;font-size:12.5px;line-height:1.28;color:#385364}
 #arLab #arResults .arStats>div:first-child{border:0}
-#arLab #arResults .arStats small{font-size:11.5px;line-height:1.35;color:#536c79}
-#arLab #arResults .arStats b{font-size:21px;letter-spacing:-.02em}
-#arResults .arStop{padding:15px 17px}
-#arLab #arResults .arStop h2{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:15px;color:#143547}
-#arLab #arResults .arStop h2 small{font-size:12px;margin:0}
-#labStudio #arResults .arLegend{margin:10px 2px 0}
-#arLab #arResults .arMethod{margin-top:0;margin-bottom:8px}
-#arResults .arTotals,#arResults .arJudgments{display:flex;flex-wrap:wrap;gap:6px 21px;color:#4b6170;font-size:12.5px;line-height:1.4}
-#arResults .arTotals{margin:9px 0 11px}
-#arResults .arJudgments{border-top:1px solid #e0e7eb;padding-top:10px}
+#arLab #arResults .arStats small{font-size:12px;line-height:1.35;color:#536c79}
+#arLab #arResults .arStats b{font-size:22px;letter-spacing:-.02em;line-height:1.15}
+#arResults .arStop{padding:16px 18px;margin-bottom:14px}
+#arLab #arResults .arStop h2{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;font-size:16px;font-weight:600;letter-spacing:-.01em;color:#143547;line-height:1.35;margin:0}
+#arLab #arResults .arStop h2 small{font-size:12px;font-weight:450;margin:0;letter-spacing:normal;color:#506879}
+#arResults .arStopTitle{display:flex;gap:5px 12px;align-items:center;flex-wrap:wrap}
+#arResults .arStopTime{color:#075e56;background:#e8f4f2;border-radius:6px;padding:4px 8px;font-size:13px;font-weight:550;letter-spacing:normal}
+#labStudio #arResults .arLegend{margin:11px 2px 3px;font-size:12.5px}
+#arLab #arResults .arMethod{margin-top:0;margin-bottom:10px}
+#arLab #arResults .arMethod summary{font-size:13px}
+#arResults .arTotals,#arResults .arJudgments{display:flex;flex-wrap:wrap;gap:6px 21px;color:#455f70;font-size:13px;line-height:1.45}
+#arResults .arTotals{margin:11px 0 12px}
+#arResults .arJudgments{border-top:1px solid #e0e7eb;padding-top:12px;justify-content:space-between}
 #arResults :is(.arTotals,.arJudgments) b{font-weight:600;color:#183748}
 #arResults .arTotals b{color:#0a655f}
-#arResults .arMatrix{min-width:0;table-layout:fixed;margin:0;line-height:1.35}
-#arResults .arMatrix :is(th,td){padding:9px 7px;vertical-align:top}
-#arResults .arMatrix thead th{padding-block:7px;background:#eff5f7;color:#416072;font-size:12px;font-weight:550;vertical-align:middle}
-#arResults .arMatrix th:first-child{width:20%}
+#arResults .arMatrix{min-width:0;table-layout:fixed;margin:0;line-height:1.4;font-size:13px}
+#arResults .arMatrix :is(th,td){padding:11px 9px;vertical-align:top}
+#arResults .arMatrix thead th{padding-block:8px;background:#eff5f7;color:#38596c;font-size:12.5px;font-weight:550;vertical-align:middle}
+#arResults .arMatrix thead th:first-child{border-radius:6px 0 0 6px}
+#arResults .arMatrix thead th:last-child{border-radius:0 6px 6px 0}
+#arResults .arMatrix th:first-child{width:19%}
 #arResults .arMatrix :is(th,td):last-child{width:21%;font-weight:500}
-#arResults .arMatrix thead th:nth-child(4){width:11%}
-#arResults .arMatrix small{margin-top:2px;line-height:1.3}
+#arResults .arMatrix small{margin-top:3px;line-height:1.35;font-weight:400}
 #arResults .arMuted{color:#526a79}
 #arResults .arOn{font-weight:600;color:#07695e}
 #arLab #arResults .arFlag{font-weight:600;color:#984421}
 @media(max-width:1050px){
- #arLab #arResults .arStats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
- #arLab #arResults .arBar select{flex-basis:100%}
+ #arLab #arResults .arStats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:15px}
+ #arLab #arResults .arStats>div:nth-child(4){border-left:0}
+ #arLab #arResults .arBar{grid-template-columns:minmax(0,1fr);gap:10px}
+ #arResults .arAllControls{border-left:none;border-top:1px solid #e3ebee;padding:10px 0 0}
 }
 @media(max-width:880px){
  #arResults .arMatrix,#arResults .arMatrix tbody{display:block}
  #arResults .arMatrix thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #arResults .arMatrix tbody tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding-bottom:11px}
+ #arResults .arMatrix tbody tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding-bottom:13px}
  #arResults .arMatrix tbody :is(th,td):nth-child(n){border:0;width:auto;padding:0}
- #arResults .arMatrix tbody th:first-child{grid-column:1/-1;background:#eff5f7;padding:7px 8px;display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline}
+ #arResults .arMatrix tbody th:first-child{grid-column:1/-1;background:#eff5f7;padding:7px 8px;display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;border-radius:5px}
  #arResults .arMatrix td:before{content:attr(data-label);font-size:12px;color:#496375;display:block;margin-bottom:3px}
  #arResults .arJudgments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #arResults .arJudgments b{display:block}
@@ -44,11 +56,16 @@
 @media(max-width:650px){
  #arResults .arMatrix tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))}
  #arResults .arMatrix tbody td:last-child{grid-column:1/-1}
- #arResults .arStop{padding:12px}
+ #arResults .arStop{padding:13px}
  #arResults .arTotals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #arLab #arResults .arStats{grid-template-columns:repeat(2,minmax(0,1fr))}
- #arLab #arResults .arStats>div{padding-inline:10px}
- #arLab #arResults .arBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
- #arLab #arResults .arBar select{grid-column:1/-1;width:100%;min-width:0}
- #labStudio #arResults .arBar button{white-space:normal;height:auto;min-height:37px;padding:5px}
+ #arLab #arResults .arStats>div{padding-inline:11px}
+ #arLab #arResults .arStats>div:nth-child(odd){border-left:0}
+ #arLab #arResults .arStats>div:nth-child(even){border-left:1px solid #e3ebee}
+ #arLab #arResults .arBar{padding:10px}
+ #arLab #arResults .arRunControls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #arLab #arResults .arBar select{grid-column:1/-1;width:100%;height:38px}
+ #labStudio #arResults .arBar button{white-space:normal;height:auto;min-height:39px;padding:5px;line-height:1.25}
+ #arResults .arAllControls{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px}
+ #arResults .arSetup span:first-child{flex-basis:100%}
 }

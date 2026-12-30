@@ -55,9 +55,22 @@ export const drives=[
  drive('Practice',{speed:[[0,50],[60,50]],lead:true})
 ]
 export const practiceDrive=5
-export const driveOf=setup=>drives[setup?.opt?.variant??0]
+// Older town-60 links shifted the approach and departure independently,
+// interpolating only at standstill. Keep their clocks separate from A–D.
+// The editor uses elapsed times. Replay tests visibility on the original
+// scene clock so the first and last frame of each item stay unchanged.
+const legacyDrives=[null,...[[1.6,-.7],[-1.3,.8],[.8,-1.4]].map(([a,b],i)=>{
+ const demo=drives[0]
+ const clockAt=t=>t<=42+a?t-a:t>=47+b?t-b:mix(42,47,t,42+a,47+b)
+ const elapsed=t=>t<=42?t+a:t>=47?t+b:mix(42+a,47+b,t,42,47)
+ return {name:'Demo · legacy '+(i+1),clockAt,sign:elapsed(demo.sign),
+  speedAt:t=>demo.speedAt(clockAt(t)),distanceAt:t=>demo.distanceAt(clockAt(t)),
+  items:Object.fromEntries(Object.entries(demo.items).map(([id,o])=>
+   [id,{...o,from:elapsed(o.from),to:elapsed(o.to),at:t=>o.at(clockAt(t))}]))}
+})]
+export const driveOf=setup=>setup?.legacyVariant&&setup.opt?.variant===0?legacyDrives[setup.legacyVariant]:drives[setup?.opt?.variant??0]
 export const {items,speedAt,distanceAt}=drives[0]
-export const styles={none:'No AR',line:'Line only',quiet:'Line and one marker',all:'Mark everything'}
+export const styles={none:'No AR',line:'Line only',quiet:'Line + one marker',all:'Line + all markers'}
 export const fresh=()=>({style:'quiet',focus:null,rest:'gone',items:Object.fromEntries(Object.keys(items).map(id=>[id,{road:true,car:true,driver:true}]))})
 // What the driver can be told depends on what the car noticed.
 export function switches(id,setup){
@@ -67,7 +80,9 @@ export function switches(id,setup){
 }
 export const outcome=s=>s.road?(!s.car?'Car misses it':!s.driver?'Car knows, driver is not told':'Works'):s.car?(s.driver?'False alarm':'Hidden false alarm'):'Not in this drive'
 export function around(t,setup){
- const {items,speedAt}=driveOf(setup),v=speedAt(t)
+ const drive=driveOf(setup),{items,speedAt}=drive.clockAt?drives[0]:drive
+ t=drive.clockAt?.(t)??t
+ const v=speedAt(t)
  return Object.entries(items).filter(([,o])=>t>=o.from&&t<=o.to).map(([id,o])=>{const p=o.at(t),[level,words]=o.judge(p,v);return {id,...p,level,words,w:o.w,icon:o.icon,weight:o.weight,...switches(id,setup)}}).filter(o=>o.road||o.car)
 }
 // One thing gets the marker and the words. A tie does not make it flicker: it holds for 1.5 seconds.
@@ -85,14 +100,15 @@ export function moment(t,setup,steps=plan(setup)){
  const list=around(t,setup),told=list.filter(o=>o.driver),main=told.find(o=>o.id===steps[Math.min(length*10,Math.floor(t*10+1e-6))])??null
  // The limit beside the speed is always on. Testing another item alone must not make it wrong.
  const limit=setup.items.limit,sign=limit.road?limit.car&&limit.driver:false
- const {speedAt,distanceAt,sign:passes}=driveOf(setup)
- return {t,speed:Math.round(speedAt(t)),distance:distanceAt(t),list,told,main,limit:t>=passes&&sign?30:50}
+ const {speedAt,distanceAt,sign:passes,clockAt}=driveOf(setup)
+ const sceneTime=clockAt?.(t)??t,passed=sceneTime>=(clockAt?drives[0].sign:passes)
+ return {t,sceneTime,speed:Math.round(speedAt(t)),distance:distanceAt(t),list,told,main,limit:passed&&sign?30:50}
 }
 
 // These are scenario roles. No pedal, wheel, or human control was measured.
 export const controlCases={manual:'Driver on both axes',steering:'Steering support',pedal:'Pedal support',combined:'Combined support',accepted:'Assist accepted at 24 s',declined:'Assist declined at 24 s'}
 export function authorityAt(t,setup){
- const mode=setup.opt?.authority??'manual',clock=t
+ const mode=setup.opt?.authority??'manual',clock=driveOf(setup).clockAt?.(t)??t
  const request=mode==='accepted'||mode==='declined'
  const on=mode==='accepted'&&clock>=24
  return {steering:mode==='steering'||mode==='combined'||on?'System':'Driver',

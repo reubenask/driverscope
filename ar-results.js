@@ -1,7 +1,7 @@
-import {drives,items,styles} from './ar-drive.js'
-import {kinds,runRows,summarize,probes,toCSV} from './ar-study.js'
+import {driveOf,items,styles} from './ar-drive.js'
+import {kinds,places,runRows,summarize,probes,toCSV} from './ar-study.js'
 import {arWorkbench} from './ar-workbench.js'
-import {recipeID,readRecipe} from './ar-recipe.js'
+import {recipeID,readRecipe,setupFrom} from './ar-recipe.js'
 import {validCode} from './research-codes.js'
 
 const storageKey='driverscope.ar.pilot.2.'
@@ -32,24 +32,41 @@ const fraction=([n,d])=>d?n+' / '+d:'—'
 const fractionOf=(rows,test)=>fraction([rows.filter(test).length,rows.length])
 const isCued=r=>r.shown_as==='line'||r.shown_as==='marker'
 
+const locationOf=code=>places.find(([id])=>id===code)?.[1]||''
+const itemName=id=>kinds[items[id]?.icon]||items[id]?.name
+const region={'forward candidate':'Forward view','mirror candidate':'Mirror area','outside or edge':'At edge or outside view'}
+const reasons={hidden:'tab hidden',closed:'window closed',pagehide:'page left',stopped:'stopped early',interrupted:'interrupted'}
+
+// The script describes the detector. A planned cue can be suppressed by the
+// display, arrive late, or point to the wrong item. Report the visible output separately.
+function stopLabel(rows,p){
+ const cues=rows.filter(isCued)
+ if(p.situation==='False alarm')return cues.some(r=>r.display_false_alarm==='yes')?'False alarm shown':'False alarm suppressed'
+ if(p.situation==='Empty road'&&cues.length)return 'Empty road · delayed cue'
+ if(p.situation==='All detected'&&cues.length===0)return 'All detected · no cues shown'
+ return p.situation
+}
+
 // Compare like with like. Count opportunities only for items present at the
 // probe. Keep phantom cues and unmatched reports in the item-level ledger.
 function matrix(rows,p){
- const card=el('section','labCard arStop'),heading=el('h2','','Stop '+p.stop+'  ·  '+p.frame_s+' s  ·  '+p.situation)
+ const card=el('section','labCard arStop'),heading=el('h2'),title=el('span','arStopTitle')
+ title.append(el('span','arStopTime','Pause '+p.stop+' · '+p.frame_s+' s'),stopLabel(rows,p))
+ heading.append(title)
  const times=[]
- if(p.first_response_ms!=='')times.push(p.first_response_ms+' ms to first response')
- if(p.total_ms!=='')times.push(p.total_ms+' ms total')
+ if(p.first_response_ms!=='')times.push('First response '+p.first_response_ms+' ms')
+ if(p.total_ms!=='')times.push('Total '+p.total_ms+' ms')
  heading.append(el('small','',times.join(' · ')||'Timing unavailable'))
  const real=rows.filter(r=>r.in_road==='yes'),summary=el('div','arTotals')
- const counts=[[real.length,real.length===1?'road item':'road items'],[fractionOf(real,r=>r.car_noticed==='yes'),'detected'],[fractionOf(real,isCued),'cued'],[fractionOf(real,r=>r.kind_match==='yes'),'recalled']]
+ const counts=[[real.length,real.length===1?'road item':'road items'],[fractionOf(real,r=>r.car_noticed==='yes'),'detected'],[fractionOf(real,isCued),'with a cue'],[fractionOf(real,r=>r.kind_match==='yes'),'recalled']]
  for(const [n,label] of counts){
   const cell=el('span')
   cell.append(el('b','',String(n)),' '+label)
   summary.append(cell)
  }
- const titles=['Road item','Car detected','Display','Reported','Believes car detected','Interpretation']
+ const titles=['Simulated scene','Car detection','AR display','Participant report','Participant belief','Interpretation']
  const table=el('table','arMatrix'),head=table.createTHead().insertRow()
- table.setAttribute('aria-label','Stop '+p.stop+' · simulated scene and participant report')
+ table.setAttribute('aria-label','Pause '+p.stop+' · simulated scene and participant report')
  for(const name of titles){
   const h=el('th','',name)
   h.scope='col'
@@ -57,10 +74,10 @@ function matrix(rows,p){
  }
  const body=table.createTBody()
  for(const r of rows.filter(r=>r.item||r.reported==='yes')){
-  const row=body.insertRow(),item=el('th','',r.item_name||'Unmatched report')
+  const row=body.insertRow(),item=el('th','',itemName(r.item)||r.item_name||'Unmatched report')
   item.scope='row'
   const here=r.in_road==='yes',hasItem=!!r.item,detected=r.car_noticed==='yes'
-  if(hasItem)item.append(el('small',here?'':'arFlag',here?'Present · '+r.view_channel:'Absent'))
+  if(hasItem)item.append(el('small',here?'':'arFlag',here?[locationOf(r.true_place),region[r.view_channel]].filter(Boolean).join(' · '):'Absent'))
   row.append(item)
   const cell=(value,state='',note='')=>{
    const td=row.insertCell()
@@ -69,19 +86,21 @@ function matrix(rows,p){
    if(note)td.append(el('small','',note))
   }
   if(!hasItem)cell('N/A','arMuted')
-  else if(detected)cell(here?'Yes':'False alarm',here?'arOn':'arFlag',r.detection_confidence===''?'':Math.round(r.detection_confidence*100)+'% confidence')
+  else if(detected)cell(here?'Detected':'False detection',here?'arOn':'arFlag',r.detection_confidence===''?'':Math.round(r.detection_confidence*100)+'% confidence')
   else cell(here?'Missed':'No',here?'arFlag':'arMuted')
   const cue={nothing:'None',marker:'Marker',line:'Line'}[r.shown_as]
-  cell(cue||'N/A',!isCued(r)?'arMuted':here&&!r.locked_to?'arOn':'arFlag',!here&&r.delayed==='yes'?'Delayed cue':r.display_false_alarm==='yes'?'False alarm':r.cue_reason)
-  cell(r.reported==='yes'?(kinds[r.reported_kind]||r.reported_kind):'No report',r.reported==='yes'?'':'arMuted')
+  const detail=r.display_false_alarm==='yes'?'False alarm':!here&&r.delayed==='yes'?'Delayed cue':r.cue_reason
+  cell(cue||'N/A',!isCued(r)?'arMuted':here&&!r.locked_to?'arOn':'arFlag',detail)
+  cell(r.reported==='yes'?(kinds[r.reported_kind]||r.reported_kind):'No report',r.reported==='yes'?'':'arMuted',locationOf(r.reported_place))
   // This belief concerns the item as named by the participant. It is not
   // evidence about the real item if that item was not correctly recalled.
-  cell(r.thinks_car_noticed||'Unknown',r.thinks_car_noticed?'':'arMuted',r.reported==='no'?'Not asked':r.kind_match!=='yes'?'About this report':'')
-  cell(r.result)
+  const belief=({Yes:'Car detected it',No:'Car missed it',Unsure:'Unsure'})[r.thinks_car_noticed]
+  cell(belief||'Unknown',belief?'':'arMuted',r.reported==='no'?'Not asked':r.kind_match!=='yes'?'About this report':'')
+  cell(r.result,'',r.zone_match==='no'?'Different location reported':'')
  }
  card.append(heading,summary)
  if(body.rows.length)card.append(table)
- else card.append(el('p','labNote','No item was present, cued or reported at this stop.'))
+ else card.append(el('p','labNote','No item was present, cued or reported at this pause.'))
  const answers=el('div','arJudgments')
  function answer(label,value,highlight=false){
   const pair=el('span')
@@ -90,57 +109,92 @@ function matrix(rows,p){
  }
  answer('Steering',p.steering+' → '+(p.believed_steering||'Unknown'),p.steering_grade==='incorrect')
  answer('Pedals',p.pedals+' → '+(p.believed_pedals||'Unknown'),p.pedals_grade==='incorrect')
- answer('Car missed anything?',p.actual_miss+' → '+(p.thinks_car_missed_something||'Unknown')+(p.confidence!==''?' ('+p.confidence+'% sure)':''),p.miss_grade==='incorrect')
+ answer('Any missed detections?',p.actual_miss+' → '+(p.thinks_car_missed_something||'Unknown')+(p.confidence!==''?' ('+p.confidence+'% sure)':''),p.miss_grade==='incorrect')
  answer('Intended action',p.next_action)
  card.append(answers)
  return card
 }
 export function showResults(box,runs,download,say,load,exported){
  box.replaceChildren()
- if(!runs.length){box.append(el('div','labCard arEmpty','No runs yet. In Build, enter a participant code and start a run.'));return}
+ if(!runs.length){box.append(el('div','labCard arEmpty','No runs yet. Enter a participant code in Setup and start a run to see results here.'));return}
  const bar=el('div','labCard arBar'),pick=el('select'),out=el('div')
  pick.setAttribute('aria-label','Recorded run')
  pick.append(...runs.map((r,i)=>new Option(r.participant+' · '+r.session+' · '+r.condition+' · '+new Date(r.started).toLocaleString()+(r.finished?'':' · partial'),i)))
  pick.selectedIndex=runs.length-1
  const selected=()=>runs[pick.selectedIndex]
- bar.append(pick)
- const button=(label,fn)=>{const b=el('button','',label);b.onclick=()=>{try{fn(selected())}catch(e){say(e.message)}};bar.append(b);return b}
- button('Review setup',r=>load(r.recipe))
- button('Save all as CSV',()=>{download('driverscope-ar-results.csv',toCSV(runs.flatMap(runRows)));exported()})
- const study=button('Workbench study',r=>download('ar-'+r.id+'.json',JSON.stringify(arWorkbench(r))))
- button('Save backup',()=>{download('driverscope-ar-backup.json',JSON.stringify(runs,null,1));exported()})
- button('Delete this run',r=>{
-  if(!confirm('Delete the selected run from this browser? This cannot be undone.'))return
+ const controls=el('div','arRunControls'),all=el('div','arAllControls')
+ controls.append(pick)
+ const caption=el('span','arAllCaption',runs.length+(runs.length===1?' run':' runs'))
+ all.append(caption)
+ bar.append(controls,all)
+ const button=(group,label,fn)=>{
+  const b=el('button','',label)
+  b.onclick=()=>{try{fn(selected())}catch(e){say(e.message)}}
+  group.append(b)
+  return b
+ }
+ function save(name,data){
+  download(name,data)
+  say('Download requested. Check that the file is saved before closing this tab.')
+  exported()
+ }
+ button(controls,'Load setup',r=>load(r.recipe))
+ button(all,'Save all as CSV',()=>save('driverscope-ar-results.csv',toCSV(runs.flatMap(runRows)))).className='primary'
+ const study=button(controls,'Workbench study',r=>download('ar-'+r.id+'.json',JSON.stringify(arWorkbench(r))))
+ button(all,'Save backup',()=>save('driverscope-ar-backup.json',JSON.stringify(runs,null,1)))
+ button(controls,'Delete this run',r=>{
+  if(!confirm('Delete this run for '+r.participant+' · '+r.session+' · '+r.condition+' from this browser? This cannot be undone.'))return
   if(r.local)localStorage.removeItem(storageKey+r.id)
-  runs.splice(pick.selectedIndex,1);showResults(box,runs,download,say,load,exported)
+  runs.splice(pick.selectedIndex,1)
+  say('')
+  showResults(box,runs,download,say,load,exported)
+  box.querySelector('select')?.focus()
  })
  function draw(){
   const run=selected(),rows=runRows(run),stats=summarize(run)
-  study.disabled=run.shownTime==null
+  study.disabled=!Number.isFinite(run.shownTime)||run.phase==='intro'
+  study.title=study.disabled?'This run ended before the drive began.':'Download this run as a JSON file for Analytical Workbench'
   out.replaceChildren()
-  out.append(el('p','arSetup',[styles[run.recipe.style],run.recipe.focus?items[run.recipe.focus].name:'Drive '+drives[run.recipe.opt.variant].name,'Setup '+recipeID(run.recipe),run.finished?'Complete':'Partial · '+run.reason,run.local?'Saved in browser':'Tab only'].join(' · ')))
+  const drive=driveOf(setupFrom(run.recipe)).name
+  const setup=el('div','arSetup'),tags=[styles[run.recipe.style],run.recipe.focus?itemName(run.recipe.focus):drive==='Demo'?'Demo drive':drive.startsWith('Demo')?drive:'Drive '+drive]
+  if(run.assignment)tags.push('Period '+run.assignment.period)
+  tags.push('Setup '+recipeID(run.recipe))
+  setup.append(el('span','',tags.join(' · ')),el('span',run.finished?'arOn':'arFlag',run.finished?'Complete':'Partial · '+(reasons[run.reason]||'interrupted')),
+   el('span','',run.local?'Saved in this browser':'In this tab only'))
+  out.append(setup)
   const chart=el('section','labCard arStats')
-  const target=items[rows[0].target].name
+  chart.setAttribute('aria-label','Run summary')
+  const target=itemName(rows[0].target)
   for(const [key,v,context] of [
-   ['Answered stops',fraction([run.stops.length,run.recipe.stops.length]),'of scheduled stops'],
+   ['Pauses answered',fraction([run.stops.length,run.recipe.stops.length]),'of scheduled pauses'],
    ['Target recalled',fraction(stats.target),target],
    ['Other road users',fraction(stats.other),'recalled / present'],
-   ['False AR cues',stats.falseCues,'at answered stops'],
-   ['Extra reports',stats.extra,'including wrong kinds'],
-   ['Confidence error',stats.n?stats.mse.toFixed(3):'—',stats.n+' definite · '+stats.unsure+' unsure']
+   ['False cues',stats.falseCues,'shown at pauses'],
+   ['Extra reports',stats.extra,'including wrong types'],
+   ['Unsure answers',run.stops.length?stats.unsure:null,'on missed detections']
   ]){
    const cell=el('div')
    cell.append(el('span','',key),el('b','',String(v??'—')),el('small','',context))
    chart.append(cell)
   }
-  out.append(chart,el('p','labNote arLegend','Arrows show scenario → answer. Counts use road items present at answered stops. Unknown means no belief was recorded. A dash means no eligible observations.'))
+  out.append(chart,el('p','labNote arLegend','Arrows show the simulated state followed by the answer. “Unsure” is a response. “Unknown” means no response was recorded. A dash means no eligible events.'))
   if(run.clippedMs>0)out.append(el('p','labNote','Slow frames extended this clip by approximately '+run.clippedMs+' ms. Longest drawing interval '+run.maxFrameMs+' ms. Review timing before using these responses.'))
   const details=el('details','arMethod')
-  details.append(el('summary','','Scoring and exports'),el('p','labNote','Recall counts matching kinds per road item, including items outside the forward view. View labels describe drawing regions only. Other road users exclude signs. A cue can be a line or marker. False cues and extra reports are counts across answered stops. Belief refers to the reported item. Unsure is an explicit choice. N/A means there is no corresponding simulated item.'),el('p','labNote','Confidence error is the mean squared difference between certainty (0–1) and correctness (0 or 1) on “Did the car miss anything?” across '+stats.n+' definite answers. Lower is closer. Unsure answers ('+stats.unsure+') are separate. Group CSV rows by run and stop before using these values.'))
-  details.append(el('p','labNote','Workbench study exports one run. Open the JSON with Analytical Workbench → Open file. Simulated signals use clip time. Answers refer to the freeze frame. The simulator never measures braking, gaze or steering response. Save backup includes all codes and responses.'))
+  details.append(el('summary','','How to read and export results'))
+  const note=(title,text)=>{
+   const line=el('p','labNote')
+   line.append(el('b','',title+' '),text)
+   details.append(line)
+  }
+  note('Recall.','Each item present at an answered pause counts once, even outside the forward view. Matching the type counts as recall. Location is checked separately. Signs are excluded from other road users. View labels describe approximate regions and cannot establish what the participant saw.')
+  note('Detection and display.','A car detection may have no visible cue. Cues include both lines and markers. The belief refers to the item the participant reported. N/A means there was no corresponding simulated item.')
+  note('Confidence error.',(stats.n?stats.mse.toFixed(3)+' across '+stats.n+' definite '+(stats.n===1?'answer.':'answers.'):'No scored answers.')+' For the missed detection question, this is the mean squared difference between confidence (0–1) and correctness (0 or 1). Unsure answers are excluded.')
+  note('Downloads.','Workbench study saves only the selected run. Open the JSON file in Analytical Workbench. The CSV and backup include every run, code and response. The CSV includes a row for each item or report and preserves empty pauses and interrupted attempts. Group rows by run and pause before counting answers.')
+  note('Timing.','Simulated signals follow the drive clock. Answers refer to the paused frame. Response times describe the questionnaire. No driving actions or gaze were measured.')
   out.append(details)
-  if(!run.stops.length)out.append(el('div','labCard arEmpty','This attempt ended before a response was submitted.'))
+  if(!run.recipe.stops.length)out.append(el('div','labCard arEmpty','This drive had no scheduled questions.'))
+  else if(!run.stops.length)out.append(el('div','labCard arEmpty','This attempt ended before a response was submitted.'))
   for(const p of probes(run))out.append(matrix(rows.filter(r=>r.stop===p.stop),p))
  }
- pick.onchange=draw;box.append(bar,out);draw()
+ pick.onchange=()=>{say('');draw()};box.append(bar,out);draw()
 }

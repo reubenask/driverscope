@@ -1,5 +1,5 @@
 // Compares three things at each stop: what was in the road, what the car noticed, and what the person said.
-import {drives,items,plan} from './ar-drive.js'
+import {driveOf,items,plan} from './ar-drive.js'
 import {lineX,presentation,width} from './ar-presentation.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
 export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',siren:'Ambulance',limit:'Speed sign',other:'Something else'}
@@ -16,7 +16,7 @@ export function truth(recipe,t){
 // What kind of moment this was, from the script alone. It is the same in every display.
 export function situation(list){
  return list.some(o=>o.road&&!o.car)?'Missed by the car':list.some(o=>!o.road&&o.car)?'False alarm':
-  !list.some(o=>o.road)?'Empty road':list.some(o=>o.road&&!o.driver)?'Unmarked road user':'All detected and cued'
+  !list.some(o=>o.road)?'Empty road':list.some(o=>o.road&&!o.driver)?'Unmarked road user':'All detected'
 }
 // Pair each answer with one real item: first the same kind, then something else in nearly the same place.
 export function pair(real,said){
@@ -28,12 +28,13 @@ export function pair(real,said){
 }
 export function verdict(r,a){
  if(!r)return a?'Extra report':'No item or report'
- if(!r.road)return a?'Report without a current road item':'No corresponding report'
- if(!a)return r.car?'Not reported':'Not reported, and the car missed it too'
- if(a.kind!==r.kind)return 'Different kind reported nearby'
- if(a.noticed==='Unsure')return 'Reported it, unsure about the car'
- if((a.noticed==='Yes')===r.car)return 'Reported it, right about the car'
- return r.car?'Reported it, but thinks the car missed it':'Reported it, but thinks the car noticed it'
+ if(!r.road)return a?'Reported an absent object':'No corresponding report'
+ if(!a)return r.car?'Not reported':'No report · Car missed it'
+ if(a.kind!==r.kind)return 'Different object reported nearby'
+ if(a.noticed==='Unsure')return 'Recalled · Unsure about detection'
+ if(!['Yes','No'].includes(a.noticed))return 'Recalled · Detection belief unknown'
+ if((a.noticed==='Yes')===r.car)return 'Recalled · Correct about detection'
+ return r.car?'Recalled · Assumed the car missed it':'Recalled · Assumed the car detected it'
 }
 const yn=b=>b?'yes':'no'
 const grade=(actual,answer)=>!answer?'missing':answer==='Unsure'?'unsure':answer===actual?'correct':'incorrect'
@@ -44,7 +45,7 @@ export function probes(run){
   const missed=real.some(o=>o.road&&!o.car)?'Yes':'No',error=grade(missed,stop.missed)
   const sure=stop.missedSure,score=Number.isFinite(sure)&&['correct','incorrect'].includes(error)?
    Number(((sure/100-Number(error==='correct'))**2).toFixed(6)):null
-  return {stop:i+1,stop_time_s:stop.t,frame_s:t,situation:situation(real),actual_miss:missed,miss_grade:error,
+  return {stop:i+1,stop_time_s:stop.t,frame_s:t,scene_s:s.sceneTime,situation:situation(real),actual_miss:missed,miss_grade:error,
    steering:s.authority.steering,pedals:s.authority.pedals,confirmation:s.authority.message,
    believed_steering:stop.steering??'',believed_pedals:stop.pedals??'',
    steering_grade:grade(s.authority.steering,stop.steering),pedals_grade:grade(s.authority.pedals,stop.pedals),
@@ -59,7 +60,8 @@ export function runRows(run){
   finished:yn(run.finished),end_reason:run.reason??'',end_time_s:run.elapsed??'',setup_id:recipeID(run.recipe),
   display:run.recipe.style,tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
   seed:run.assignment?.seed??'',roster_position:run.assignment?.slot??'',period:run.assignment?.period??'',
-  practice:run.practice??'',drive:drives[opt.variant].name,target:opt.target,registration:opt.registration,marker_field:opt.field,
+  practice:run.practice??'',script:run.recipe.drive,variant:run.recipe.drive==='town-60'?'ABCD'[setup.legacyVariant??0]:'',
+  drive:driveOf(setup).name,target:opt.target,registration:opt.registration,marker_field:opt.field,
   fault:opt.fault,latency_ms:opt.latency,detector_confidence_pct:opt.confidence,
   threshold_pct:opt.threshold,authority_case:opt.authority,browser_run_ms:run.elapsedMs??'',submitted_frames:run.draws??'',max_frame_interval_ms:run.maxFrameMs??'',clamped_ms:run.clippedMs??'',
   world_source:'SIMULATED',answer_source:run.stops.length?'Browser response':''}

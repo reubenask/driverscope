@@ -11,13 +11,13 @@ const axis=owner=>owner==='Driver'?'human':owner==='System'?'machine':null
 const objectSignals=[
  ['road','state'],['detected','state'],['confidence','normalized'],['x_m','m'],['z_m','m'],
  label('view_channel'),label('shown'),label('cue_reason'),['cue_source_s','s'],['cue_x','normalized'],['cue_y','normalized'],
- ['cue_confidence','normalized'],['delayed','state'],label('locked_to'),label('cue_text')
+ ['cue_confidence','normalized'],['delayed','state'],label('locked_to'),label('cue_text'),['cue_planned','state']
 ]
 const objectIds=Object.keys(items)
 const stimulus=[
  ['speed','km/h'],label('lateral_authority'),label('longitudinal_authority'),label('mode'),
  ['road_count','count'],['detection_count','count'],['cue_count','count'],label('confirmation'),
- ['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
+ ['scene_s','s'],['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
  ...objectIds.flatMap(id=>objectSignals.map(([name,...rest])=>[id+'_'+name,...rest]))
 ]
 function worldRow(t,setup,steps,setupID,condition){
@@ -25,12 +25,12 @@ function worldRow(t,setup,steps,setupID,condition){
  const mode=steering==='System'?(pedals==='System'?'combined':'steering'):(pedals==='System'?'pedal':'manual')
  const objects=new Map(s.list.map(o=>[o.id,o]))
  return [t,s.speed,axis(steering),axis(pedals),mode,s.list.filter(o=>o.road).length,s.list.filter(o=>o.car).length,
-  s.told.length,message||null,s.limit,setupID,condition,setup.style,
+  s.told.length,message||null,s.sceneTime,s.limit,setupID,condition,setup.style,
   ...objectIds.flatMap(id=>{
    const o=objects.get(id)
    return [o?.road?1:0,o?.car?1:0,o?.confidence,o?.road?o.x:null,o?.road?o.z:null,
     o?.viewChannel??'absent',o?.shown??'nothing',o?.reason,o?.cueTime,o?.cueX,o?.cueY,o?.cueConfidence,
-    o?.cueTime==null?null:Number(o.stale),o?.lockedTo,o?.cueText]
+    o?.cueTime==null?null:Number(o.stale),o?.lockedTo,o?.cueText,o?.driver?1:0]
   })
  ]
 }
@@ -106,7 +106,7 @@ export function arWorkbench(run){
   if(last)last.end=row[0]
   conditions.push({id:'segment_'+(conditions.length+1),label:condition+' · '+styles[setup.style]+' · '+mode,mode,start:row[0],end})
  }
- const ar={id,participant,session,condition,started,finished,reason,phase,assignment:run.assignment??null,
+ const ar={id,participant,session,condition,started,finished,reason,phase,practice:run.practice??null,assignment:run.assignment??null,
   recipe,setupID,shownTime:run.shownTime,elapsed:run.elapsed??null,exportedThrough:end,
   stimulusClock:seconds,responseClock:'Browser durations from question onset. Frame time identifies the stimulus only.',
   coordinates:'Road x right, z forward in metres. Cue x/y are screen fractions from top left. Report x is a position on the response line.',

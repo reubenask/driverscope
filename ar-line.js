@@ -211,7 +211,7 @@ function quietLine(c,w,s,style){
  const placed=[];for(const b of [...swell].sort((a,b)=>b.main-a.main)){let x=b.x;while(placed.some(q=>Math.abs(q-x)<6.5))x+=x<w/2?-3.2:3.2;placed.push(x);icon(c,b.o.icon,x,Y+4,b.color,b.main?1.15:.9)}
 }
 export function drawDrive(canvas,t,setup,steps){
- const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.t
+ const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.sceneTime
  let road=layers.get(canvas);if(!road){road=document.createElement('canvas');road.width=Math.round(canvas.width*zoom);road.height=Math.round(canvas.height*zoom);layers.set(canvas,road)}
  drawRoad(road,{...preset('Day'),fog:0,glare:25},clock,s.distance,0,{offset:0,heading:0})
  c.save();c.scale(canvas.width/w,canvas.height/100);c.clearRect(0,0,w,100)

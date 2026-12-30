@@ -9,14 +9,14 @@ export function gallery(box){
   <canvas width="1600" height="900" aria-label="Concept scene" role="img"></canvas>
   <div class="arPlayer"><button data-play>Play</button><input type="range" min="0" max="1" step=".001" aria-label="Scene position"><output></output></div>
   <p class="arDetail"></p></section>
-  <aside class="labCard arSide">
-  <h2>Scene library</h2><p>Explore 18 driving situations and 10 concepts. These separate sketches stay out of participant runs and exports.</p>
+  <aside class="labCard arSide arPanel">
+  <h2>Scene preview</h2><p>Choose from 18 road situations and 10 concepts. These sketches stay out of study runs and exports.</p>
   <label>Scene<select id="arSketch"><optgroup label="Road situations">${catalogue(false)}</optgroup><optgroup label="Concepts">${catalogue(true)}</optgroup></select></label>
   <div class="arPair"><button data-prev>Previous</button><button data-next>Next</button></div>
   <label>Display field<select id="arField">${options(sizes,s=>s.label)}</select></label>
-  <label>Example fault<select id="arExampleFault">${options(faults)}</select></label>
+  <label>Simulated fault<select id="arExampleFault">${options(faults)}</select></label>
   <label>Information density<select id="arAmount">${options(amounts)}</select></label>
-  <small>Only sketches with target markers illustrate registration faults. Field outlines and scores are illustrative.</small>
+  <small>Only scenes with markers can show placement errors. Display boundaries and scores are illustrative.</small>
   </aside></div>`
  const find=s=>box.querySelector(s),[scene,size,fault,amount]=box.querySelectorAll('select')
  const slider=find('input'),play=find('[data-play]')
@@ -24,7 +24,7 @@ export function gallery(box){
  function paint(){
   const v=render(find('canvas'),scene.value,+slider.value,size.value,fault.value,amount.value)
   find('output').textContent=Math.round(+slider.value*100)+'%'
-  find('.arDetail').textContent=(scenes[scene.value].future?'Concept · ':'Sketch · ')+scenes[scene.value].title+'  /  '+outcomes[v.outcome]
+  find('.arDetail').textContent=(scenes[scene.value].future?'Concept · ':'Sketch · ')+scenes[scene.value].title+' · '+outcomes[v.outcome]
  }
  function pause(){cancelAnimationFrame(frame);frame=0;play.textContent='Play'}
  function load(){pause();slider.value=scenes[scene.value].at;paint()}

@@ -23,7 +23,7 @@ try{
  await page.keyboard.press('Enter')
  assert.equal(await q('#arRoadB').isVisible(),true)
  assert.equal(await q('#arStart').isVisible(),false)
- assert.equal(await q('#arFirst').textContent(),'Line and one marker')
+ assert.equal(await q('#arFirst').textContent(),'Line + one marker')
  assert.equal(await q('#arAlt').inputValue(),'none')
  const capture=async (canvas,slot,read=false)=>page.evaluate(({canvas,slot,read})=>{
   const c=document.querySelector(canvas),data=c.toDataURL()

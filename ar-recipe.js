@@ -5,19 +5,20 @@ const fail=m=>{throw Error(m)}
 const flags=['road','car','driver']
 export const answers={line:'Tap on the line',list:'Choose from a list'}
 export const maxStops=6
-// The demonstration keeps its first name, so its older links still open. The study drives are new.
-const scriptOf=variant=>variant?'study-60':'town-60'
+// A variant number only has meaning within its script. Older town-60
+// variants 1–3 are offsets, whereas study-60 variants 1–4 are new roads.
 
 export function makeRecipe(setup,stops,answer='list'){
- const opt=settings(setup.opt)
- return readRecipe({opt,version:1,drive:scriptOf(opt.variant),style:setup.style,focus:setup.focus,rest:setup.rest,answer,stops,
+ const opt=settings(setup.opt),drive=opt.variant?'study-60':'town-60'
+ if(!opt.variant&&setup.legacyVariant)opt.variant=setup.legacyVariant
+ return readRecipe({opt,version:1,drive,style:setup.style,focus:setup.focus,rest:setup.rest,answer,stops,
   items:Object.fromEntries(Object.entries(setup.items).map(([id,s])=>[id,{road:s.road,car:s.car,driver:s.car&&s.driver}]))})
 }
 // Check everything, then return a clean copy with its parts in a fixed order.
 export function readRecipe(r){
  if(!r||typeof r!=='object')fail('This is not a setup.')
  const opt=settings(r.opt)
- if(r.version!==1||r.drive!==scriptOf(opt.variant))fail('This setup comes from another version.')
+ if(r.version!==1||!(r.drive==='town-60'&&opt.variant<=3||r.drive==='study-60'&&opt.variant>=1))fail('This setup comes from another version.')
  if(typeof r.style!=='string'||!Object.hasOwn(styles,r.style))fail('Unknown display.')
  if(typeof r.answer!=='string'||!Object.hasOwn(answers,r.answer))fail('Unknown way of answering.')
  if(!['gone','unshown'].includes(r.rest))fail('Unknown choice for the other items.')
@@ -39,7 +40,8 @@ export function readRecipe(r){
 }
 export function setupFrom(recipe){
  const r=readRecipe(recipe),off={road:false,car:false,driver:false}
- return {...fresh(),opt:r.opt,style:r.style,focus:r.focus,rest:r.rest,items:Object.fromEntries(Object.keys(items).map(id=>[id,{...(r.items[id]??off)}]))}
+ const legacy=r.drive==='town-60'&&r.opt.variant?{legacyVariant:r.opt.variant}:{}
+ return {...fresh(),...legacy,opt:{...r.opt,variant:legacy.legacyVariant?0:r.opt.variant},style:r.style,focus:r.focus,rest:r.rest,items:Object.fromEntries(Object.keys(items).map(id=>[id,{...(r.items[id]??off)}]))}
 }
 // A short name for one exact setup. Any change gives a different name.
 export function recipeID(recipe){
