@@ -12,7 +12,9 @@ try{
  const el=(s,o)=>page.locator(s,o),click=s=>el(s).click(),button=(name,exact=true)=>page.getByRole('button',{name,exact}),shot=n=>page.screenshot({path:dir+n+'.png'})
  const go=async q=>{await page.goto(new URL(q,root).href,{timeout:90000});await el('body[data-ready=yes]').waitFor({timeout:90000})}
  await go('?time=2')
- await click('#toolsButton');await click('#group-interaction');await el('#tool-ar').waitFor();await shot('menu');await click('#tool-ar');await el('#arLab').waitFor()
+ await click('#toolsButton');await click('#group-interaction');await el('#tool-ar').waitFor();await shot('menu');await click('#tool-ar');await click('#arStudy');await el('#arLab').waitFor()
+ assert.ok(await el('#arLab [data-page=drive]').isVisible(),'Drive action available beside the study controls')
+ assert.equal(await el('#arLab [data-page=build]').getAttribute('aria-pressed'),'true')
  const id=await el('#arID').innerText()
  await el('#arTime').fill('26');await shot('build')
  const row=el('.arRow',{hasText:'Person crossing'});await row.getByRole('button',{name:'Detected'}).click()

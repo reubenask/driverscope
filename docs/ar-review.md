@@ -1,6 +1,34 @@
 # AR windscreen | Research simulator
 
-Open **Illustration → Tools → Interaction & HMI → AR windscreen**. This 60-second simulated drive lets you compare four displays under matched conditions.
+## Explore from the driver's seat
+
+Choose **Illustration → Tools → Interaction & HMI → AR windscreen** or **View → Camera views → AR windscreen**. This changes the camera on the home driver. Select a scene, press Play and drag to look around. In the 38-second illustration, selecting an encounter seeks to an example moment. City drive keeps your current time. Continuous drives, imported replays and emergency interventions retain their clocks. Their events can fall at different times or outside the recording.
+
+- **Route** places guidance on the street. **Map** substitutes a small navigation display, which yields to hazard alerts. **Off** hides the windscreen graphics. The physical dashboard and mirrors remain.
+- **Expand drive** gives the road more space. Tap the road to hide or restore the controls. The weather icon beside the scene switches the fixed preview. A trace or timed drive manages its own weather. Exit the expanded view to change lighting or edit that drive.
+- For a reproducible view append `?view=ar&scene=left&weather=day&condition=rain&expand=1` to the local app address. An explicit `time` in seconds overrides the example moment. The identifiers and times are in [ar-scenes.js](../ar-scenes.js).
+
+### Reference walkthrough
+
+| Illustration | What to inspect |
+| --- | --- |
+| City drive, Lakeside highway, Station approach | Follow the front car, compare distance bars with the speed and posted limit, then locate the destination pin. |
+| Left lane preview, Right lane preview, Rear mirror | Watch the moving traffic in the physical mirrors. In the standard drive, look left at 9.40 s and right at 13.37 s. The suggested path disappears when the adjacent vehicle approaches. An amber triangle appears in that mirror. |
+| Right turn preview, Lane closure, Overtaking car | Look for the curved path under the bridge, the barrier and cross over the closed lane, and a vehicle moving past on the left. |
+| Pedestrian, Cyclist, Busy crossing, Deer crossing, Ambulance, Closing gap | Check the bounds of each marker and the changing gap. In Busy crossing the two actors are separate objects. |
+| Speed & media, Trip & driver mode, Incoming call | Compare the prominence of routine information. Clock, station, range and caller are fictional examples. The speed and selected mode follow the player. |
+| Early alert, Hidden crossing, Possible path | Test a report before an ambulance enters, an obstructed pedestrian, and an uncertain bicycle path. These are speculative cues. A missing marker says nothing about whether the road is clear. |
+| Lane beacons, Call deferral, Tracking loss | Try edge cues with Fog. Compare the same pedestrian at 6.17 s with Incoming call and Call deferral. In Tracking loss the lead car continues while its marker and range disappear. |
+
+The virtual camera follows the head pose. The script includes an eye-closure exercise, but the camera remains open like a mounted recorder. Mirror images are crops from one simulated rear camera. Guidance previews deliberately leave the original vehicle trajectory and steering unchanged, including at the indicated turn. Rain, snow and fog are rendered appearances. The illustration uses simulated geometry even when showing recorded commands. It does not record participant responses, measure gaze or model visibility from a real optical display.
+
+### Verification
+
+After both builds, serve the repository locally. Run `node tools/check-benchmark.mjs windscreen windscreen-weather` with `PREVIEW_URL` pointing to the server. These checks cover entry and exit, preserving the simulation clock, hiding graphics, matched actor paths, mirror timing and rewind, switching fixed weather, responsive controls and 144 scene and weather pairs. A rendered frame check alone cannot establish readability, human performance or safety.
+
+## Separate study
+
+Choose **Study setup** from the unexpanded AR view. The 60-second study uses its own controlled illustrations, four displays, questions and results. Its exports are specific to those trials. The Drive button returns to the 3D illustration.
 
 [Set up a trial](https://reubenask.github.io/driverscope/?lab=ar) · [Compare displays](https://reubenask.github.io/driverscope/?lab=ar&compare=displays) · [Analytical Workbench](https://reubenask.github.io/driverscope/workbench.html) · [Evidence and pilot plan](ar-evidence.md)
 

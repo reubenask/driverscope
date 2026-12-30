@@ -1,0 +1,126 @@
+/* AR is a camera on the home player. All controls move with its full screen. */
+#windscreenBar{display:none}
+body[data-view=ar]:not(.phone-pair,.show) #windscreenBar{
+ display:flex;align-items:center;gap:6px;max-width:calc(100% - var(--panelOffset) - 24px);
+ position:absolute;height:fit-content;bottom:15px;left:calc((100% - var(--panelOffset))/2);
+ transform:translateX(-50%);padding:5px;border-radius:16px;z-index:1;
+ background:#10212ef5;border:1px solid #ffffff36;color:#f6fafb;
+ font-size:13px;font-weight:510;box-shadow:0 6px 24px #020f1e40;
+}
+body[data-view=ar].solo main>#windscreenBar,
+body[data-view=ar] #focusControls #windscreenBar{left:50%;max-width:calc(100% - 12px)}
+#windscreenBar>div{display:flex;align-items:center;background:#020f1877;gap:2px;border-radius:11px;padding:2px}
+#windscreenBar label{min-width:0;display:flex;align-items:center;position:relative}
+#windscreenBar label i{position:absolute;pointer-events:none}
+#windscreenBar label i:first-child{left:9px;color:#91f3e5}
+#windscreenBar label i:last-child{right:7px}
+#windscreenBar svg{width:17px;height:17px}
+#windscreenBar select{
+ appearance:none;cursor:pointer;font:inherit;min-width:0;color:inherit;height:38px;
+ background:none;padding:0 29px 0 34px;border:none;border-radius:10px;text-overflow:ellipsis
+}
+#windscreenBar select option{background:#122631;color:white}
+main #windscreenBar button{padding:0 12px;border-radius:9px;height:36px;font:inherit;color:inherit;transition:none}
+main #windscreenBar #arExpand{padding:0;width:38px}
+main #windscreenBar :is(button,select):hover{background-color:#ffffff21}
+main #windscreenBar :focus-visible{outline:2px solid #69fff1;outline-offset:1px}
+main #windscreenBar button[aria-pressed=true]{color:#102f36;background:#abf2e7}
+body[data-view=ar] main>:is(.parts,.orbit-tools,.legend,.drag-hint),
+body[data-view=ar] footer .legend,
+body[data-view=ar]:not(.phone-pair) #focusControls :is(#spin,#linesBox,#arStudy,#arExpand),
+body[data-view=ar] #expandDriver{display:none!important}
+body[data-view=ar] #webgl{background:#172633}
+body[data-view=ar] #viewButton{color:#00695e;background:#e6fcf6}
+body[data-view=ar] #viewButton span{font-size:0}
+body[data-view=ar] #viewButton span:after{content:'AR drive';font-size:12px}
+#toolbar #viewMenu #openSplitView{grid-column:span 1}
+#toolbar #viewMenu [data-view=ar]{color:#00675e;background:#e6f7f4}
+#labStudio #arLab .labActions [data-page=drive]{color:#fff;background:#006e66}
+#labStudio #arLab .labActions [data-page=drive]:hover{background:#005750}
+body[data-view=ar] #toolbar{pointer-events:none}
+body[data-view=ar] #toolbar>*{pointer-events:auto}
+body[data-view=ar] main:has(#viewMenu:not([hidden]))>#windscreenBar,
+body[data-view=ar] #focusControls:has(#bodyMenu:not([hidden]),#supportMenu:not([hidden]),#gripMenu:not([hidden]),#alertMenu:not([hidden])) #windscreenBar{visibility:hidden}
+#focusControls #bodyMenu [data-body=ar]{color:#00675e}
+@media(min-width:1140px) and (orientation:landscape){
+ body[data-view=ar].solo main>#windscreenBar{top:12px;bottom:auto;left:45%;height:50px}
+}
+@media(min-width:940px) and (max-width:1139px) and (orientation:landscape){
+ body[data-view=ar].solo main>#windscreenBar{top:12px;bottom:auto;left:41%;max-width:40%;height:45px;padding:3px}
+ main #windscreenBar #arStudy span{display:none}
+}
+@media(max-width:939px),(max-height:520px){
+ #labStudio #arLab .labActions{grid-template-columns:1fr 1fr 1.15fr 1.7fr 1fr}
+ #labStudio #arLab .labActions svg{display:none}
+ #labStudio #arLab .labActions button{padding-inline:4px}
+ body[data-view=ar]:not(.phone-pair) #windscreenBar{font-size:12px;bottom:8px;gap:4px;padding:3px}
+ main #windscreenBar button{padding-inline:9px;height:34px}
+ #windscreenBar select{padding-inline:29px 24px}
+ #windscreenBar label i:first-child{left:6px}
+ #windscreenBar label i:last-child{right:4px}
+ #windscreenBar #arStudy span{display:none}
+}
+@media(min-width:770px) and (max-width:939px) and (max-height:580px){
+ body[data-view=ar].solo main>#windscreenBar{top:3px;bottom:auto;left:51%;height:36px;border:0;padding:0}
+ body[data-view=ar] main>#windscreenBar :is(button,select){height:31px}
+}
+@media(orientation:portrait){
+ body[data-view=ar]:not(.phone-focus) main>#windscreenBar{top:55px;bottom:auto}
+ body[data-view=ar].solo main #showSignals{top:116px}
+}
+@media(max-width:769px) and (orientation:landscape){
+ body[data-view=ar].solo main>#windscreenBar{top:48px;bottom:auto;left:50%;height:35px}
+ body[data-view=ar] main>#windscreenBar :is(button,select){height:30px}
+}
+@media(min-width:1040px){
+ body.phone-focus[data-view=ar] #focusControls #windscreenBar{top:0;bottom:auto;height:45px;left:44%}
+}
+@media(max-width:1039px){
+ body.phone-focus[data-view=ar] #focusControls #windscreenBar{top:auto;bottom:0;left:auto;right:0;transform:none;width:min(34%,212px);flex-direction:column;align-items:stretch}
+ #focusControls #windscreenBar>div{justify-content:space-evenly}
+ #focusControls #windscreenBar select{width:100%;height:32px}
+ #focusControls #windscreenBar button{flex:1;padding-inline:5px;height:34px}
+}
+@media(max-width:730px){
+ main #windscreenBar button{padding-inline:7px}
+ main #windscreenBar #arStudy{width:34px;padding:0}
+ #windscreenBar select{padding-left:6px}
+ #windscreenBar label i:first-child{display:none}
+ #focusControls #windscreenBar button{min-width:34px}
+ #labStudio #arLab .labActions button{font-size:11.5px}
+}
+@media(max-width:540px){
+ body.phone-focus[data-view=ar] #focusControls #windscreenBar{top:59px;bottom:auto;right:50%;transform:translateX(50%);flex-direction:row;width:96%}
+ #focusControls #windscreenBar label{flex:1}
+ #labStudio #arLab .labActions button{padding-inline:1px}
+ #labStudio #arLab .labActions{gap:0;grid-template-columns:.87fr .9fr 1.21fr 1.65fr 1fr}
+}
+@media(max-width:365px){
+ #labStudio #arLab .labActions button{font-size:11px;letter-spacing:-.03em}
+ main #windscreenBar button{font-size:11px;padding-inline:5px}
+ main #windscreenBar #arExpand{width:32px}
+ .phone-focus #focusControls #bodyButton{width:63px;font-size:11px}
+ .phone-focus #focusControls #bodyButton i:first-child{display:none}
+ .phone-focus #focusControls #bodyLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(orientation:landscape) and (max-height:456px) {
+ .phone-focus #focusControls #bodyMenu{grid-template-columns:repeat(3,minmax(0,1fr));width:min(340px,50vw)}
+}
+
+@media(orientation:landscape) and (max-width:665px) and (max-height:456px) {
+ .phone-focus #focusControls #bodyMenu button{font-size:11.5px;gap:3px;padding-inline:4px}
+ .phone-focus #focusControls #bodyMenu button svg{width:13px}
+}
+
+#windscreenBar #glassClimate{display:none}
+#focusControls #windscreenBar #glassClimate{display:flex;flex:none;width:37px;justify-content:center}
+#focusControls #windscreenBar #glassClimate i{display:flex;left:auto;right:auto}
+#focusControls #arWeather{width:37px;color:transparent;overflow:hidden;padding:0;cursor:pointer}
+#focusControls #arWeather:disabled{opacity:.6;cursor:default}
+@media(min-width:541px) and (max-width:1039px){
+ body.phone-focus[data-view=ar] #focusControls #windscreenBar{display:grid;grid-template-columns:1fr 37px;width:min(37%,244px)}
+ #focusControls #windscreenBar>div{grid-column:span 2}
+}
+@media(max-width:769px) and (orientation:landscape){
+ body[data-view=ar].solo main>#windscreenBar{top:auto;bottom:2px;left:auto;right:5px;transform:none}
+}

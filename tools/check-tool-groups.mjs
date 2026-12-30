@@ -39,7 +39,9 @@ try{
    await click('#group-'+group);
    assert.doesNotMatch(await el('#toolsMenu').innerText(),/\b(Labs|Experimental|Twin signals|Placement sketch)\b/i);
    assert.equal(await el('#toolsMenu .toolGroup[aria-expanded=true]').count(),1);
-   await click(selector(name));await el(target).waitFor();
+   await click(selector(name));
+   if(name==='ar')await click('#arStudy');
+   await el(target).waitFor();
    assert.ok(await el('#toolsMenu').isHidden());
    for(const header of await el('#experiments[open] .exTop:visible,#labStudio[open] .labBar:visible').all()){
     assert.doesNotMatch(await header.innerText(),/\b(Labs|Experimental)\b/i);

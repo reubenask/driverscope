@@ -10,10 +10,11 @@ export function eyeCamera(camera,controls){
  const original={};
  for(const k of ['minDistance','maxDistance','enablePan','rotateSpeed'])original[k]=controls[k];
  const near=camera.near;
- function enter(){
+ function enter(ar=false){
+  const pitch=ar?degToRad(-10):homePitch;
   Object.assign(controls,{minDistance:.52,maxDistance:1.55,enablePan:false,rotateSpeed:-.46});
   camera.position.set(0,1.115,-.02);
-  controls.target.set(0,Math.sin(homePitch),Math.cos(homePitch)).add(camera.position);
+  controls.target.set(0,Math.sin(pitch),Math.cos(pitch)).add(camera.position);
   camera.userData.lastLook=[0,0];
   camera.lookAt(controls.target);
  }
@@ -22,7 +23,7 @@ export function eyeCamera(camera,controls){
   camera.near=near;
   delete camera.userData.lastLook;
  }
- function align(pose,height=0){
+ function align(pose,height=0,ar=false){
   const look=controls.target.clone().sub(camera.position);
   const distance=look.length();
   const [yaw,pitch]=camera.userData.lastLook;
@@ -38,7 +39,8 @@ export function eyeCamera(camera,controls){
   // Clip the wearer's own nose, eyebrows and hair. This is a framing choice.
   // Sightline tests use both real eye positions and no clip plane.
   camera.near=.122;
-  camera.fov=2*Math.atan(Math.max(.75,.49/camera.aspect)*distance)*180/Math.PI;
+  const lens=ar?Math.max(.63,.48/camera.aspect):Math.max(.75,.49/camera.aspect);
+  camera.fov=2*Math.atan(lens*distance)*180/Math.PI;
   camera.updateProjectionMatrix();camera.lookAt(controls.target);camera.updateMatrixWorld();
  }
  return {enter,leave,align};

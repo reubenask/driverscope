@@ -90,7 +90,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
   controls.hidden=!on;
   if(on){
    refreshLines();
-   for(const id of ['play','spin','supportBox','gripBox']){
+   for(const id of ['play','spin','supportBox','gripBox','windscreenBar']){
     const node=get(id),slot=document.createComment(id);
     node.before(slot);
     moved.push({node,slot});
@@ -132,7 +132,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
  }
  full.onclick=async()=>{
   if(native()===root)return leaveNative();
-  const focus=landscape.matches&&eligible();
+  const focus=(landscape.matches||document.body.dataset.view==='ar')&&eligible();
   if(focus)layout(true);
   // Keep the edge-to-edge in-page layout if the host browser declines
   // native full screen. A request still needs this original tap.
@@ -149,6 +149,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
  document.addEventListener('webkitfullscreenchange',changed);
  landscape.addEventListener('change',()=>{if(!landscape.matches)exit()});
  return {
+  open(){layout(true)},
   openSplit(){layout(true);setSplit(true)},
   get active(){return active},
   get layers(){return layers},

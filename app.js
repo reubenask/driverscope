@@ -1,3 +1,4 @@
+import {scenes,moments} from './ar-scenes.js';
 import {observerReplay} from './belief-observer.js';
 import {presenter,frame,eyes,follow} from './presentation.js';
 import {drawAerial} from './aerial.js';
@@ -31,7 +32,7 @@ homeUrl.search=homeUrl.hash='';
 $('brandHome').href=homeUrl.href;
 const layers={gaze:true,head:true,face:true,arms:true,legs:true,hands:true,labels:true,belt:true,camera:true,seat:true};
 const layerNames=['Gaze ray','Head direction','Eye markers','Arm tracking','Leg tracking','Wheel contact','Target label','Seat belt','Dashboard camera','Driver seat'];
-const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','overhead'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye'],aerial:['Aerial','aerial']};
+const views={orbit:['Orbit view','cube'],front:['Front','wheel'],side:['Side','right'],top:['Overhead','overhead'],face:['Face close-up','focus'],sensor:['Dash camera','camera'],torso:['Upper body','torso'],pedals:['Footwell','pedal'],eyes:['Eyes','eye'],arms:['Arms','arms'],hands:['Hands','hand'],legs:['Lower body','legs'],cockpit:['Driver’s eye','eye'],aerial:['Aerial','aerial'],ar:['AR windscreen','road']};
 const parts=[
  ['orbit','Whole driver','body'],['face','Head','head'],['eyes','Eyes','eye'],['torso','Upper body','torso'],
  ['arms','Arms','arms'],['hands','Hands','hand'],['legs','Lower body','legs'],['pedals','Feet & pedals','pedal']
@@ -97,7 +98,7 @@ function coverageMode(on){
  if(!stage||on===!!coverage)return;
  closeMenus();
  if(on){
-  if(currentView==='aerial')view('orbit');
+  if(currentView==='aerial'||currentView==='ar')view('orbit');
   direct(false);handPreview=false;
   lab??=createCoverage(stage,()=>{dirty=true},()=>{spin(false);direct(false);stage.zoom(1)},()=>{doResize=true});
   coverage=lab;coverage.invalidate();
@@ -125,7 +126,7 @@ function direct(on){
  $('autoCamera').setAttribute('aria-pressed',String(on));
  dirty=true;
 }
-$('autoCamera').onclick=()=>{if(currentView==='cockpit'||currentView==='aerial')view('orbit');direct(!automatic)};
+$('autoCamera').onclick=()=>{if(currentView==='cockpit'||currentView==='aerial'||currentView==='ar')view('orbit');direct(!automatic)};
 const output=presenter($('projector'),$('webgl'));
 function presentation(enabled){
  if(!stage||enabled===showing)return;
@@ -154,6 +155,7 @@ $('snapshot').onclick=()=>{
   output.compose(lastState,layers,currentView,coverage);
  }finally{
   resize(true);
+  stage.windscreen.mode=twin?'Replay':support.mode;
   weather.render(lastPose,eyeBox,coverage,lastState);
  }
  $('projector').toBlob(blob=>{
@@ -201,7 +203,7 @@ function toggle(){
 function braking(){
  if(weather?.session.active)return;
  if(journal.plan)resetJournal();
- singleStop=true;if(!automatic&&!coverage&&currentView!=='aerial')view('pedals');setTime(30);playing=true;syncPlay();
+ singleStop=true;if(!automatic&&!coverage&&currentView!=='aerial'&&currentView!=='ar')view('pedals');setTime(30);playing=true;syncPlay();
 }
 $('replay').onclick=braking;
 $('inspect').onclick=()=>view(currentView==='pedals'?'orbit':'pedals');
@@ -308,7 +310,7 @@ function foldChapters(hidden){
 }
 const phoneView=matchMedia('(max-width:700px) and (orientation:portrait), (max-width:1100px) and (max-height:580px) and (orientation:landscape)');
 const focusPlayer=phoneFocus({
- eligible:()=>stage&&phoneView.matches&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
+ eligible:()=>stage&&(phoneView.matches||currentView==='ar')&&!coverage&&!showing&&!experiments?.active&&!suite?.active,
  // Resizing clears WebGL pixels. Apply the new bounds on the draw frame,
  // so entering phone full screen keeps the lit wheel visible throughout.
  closeMenus,resize:()=>{doResize=true},updateBody,menuOpen:()=>openFocusMenu(),
@@ -347,6 +349,7 @@ const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
 const menuIds=['tools','view','layer','weather',...focusMenus];
 installHomeTools({closeMenus,openTool(params){
  if(twin||!suite||!experiments)return;
+ if(params.get('lab')==='ar'){openWindscreen();return}
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else experiments.open(params.get('experiment'),null,params.get('study'),params);
 }});
@@ -515,23 +518,63 @@ function spin(on){
 }
 $('spin').onclick=()=>{
  if(!stage)return;
- if(currentView==='cockpit'||currentView==='aerial')view('orbit');
+ if(currentView==='cockpit'||currentView==='aerial'||currentView==='ar')view('orbit');
  if(stage.controls.autoRotate){spin(false);return}
  direct(false);handPreview=false;manualAngle=true;
  spin(true);
 };
 function view(id,keepRotation=false){
  if(!stage)return;
- if(id==='aerial'&&coverage)coverageMode(false);
+ if((id==='aerial'||id==='ar')&&coverage)coverageMode(false);
  focusPlayer.single();
  handPreview=false;
  direct(false);
- if((!focusPlayer.active&&!keepRotation)||id==='cockpit'||id==='aerial')spin(false);
+ if((!focusPlayer.active&&!keepRotation)||id==='cockpit'||id==='aerial'||id==='ar')spin(false);
  manualAngle=id!=='orbit';
  stage.setup(id,matchMedia('(prefers-reduced-motion: reduce)').matches);
  syncView(id);
  if($('viewMenu').hidden&&$('bodyMenu').hidden)closeMenus();
  dirty=true;
+}
+function openWindscreen(){
+ closeMenus();
+ view('ar');
+ $('viewer').focus({preventScroll:true});
+}
+$('arExpand').onclick=()=>{
+ if(document.fullscreenElement||document.webkitFullscreenElement)focusPlayer.open();
+ else $('full').click();
+};
+$('arStudy').onclick=()=>{
+ closeMenus();
+ suite.open('ar');
+};
+for(const [title,entries] of scenes){
+ const group=document.createElement('optgroup');
+ group.label=title;
+ for(const [id,label] of entries)group.append(new Option(label,id));
+ $('arExperience').append(group);
+}
+function setScene(name){
+ if(!Object.hasOwn(moments,name))return;
+ stage.windscreen.scene=$('arExperience').value=name;
+ dirty=true;
+}
+$('arExperience').onchange=e=>{
+ const scene=e.target.value;
+ setScene(scene);
+ // Only a deliberate scene jump can seek the standard illustration.
+ // Imported drives, longer runs and safety interventions keep their clocks.
+ if(!twin&&!weather.session.active&&!journal.plan&&!alerts.stop&&scene!=='city'){
+  singleStop=false;setTime(moments[scene]);syncPlay();
+ }
+};
+for(const button of $('windscreenBar').querySelectorAll('[data-glass]')){
+ button.onclick=()=>{
+  stage.windscreen.display=button.dataset.glass;
+  for(const b of $('windscreenBar').querySelectorAll('[data-glass]'))b.setAttribute('aria-pressed',b===button);
+  dirty=true;
+ };
 }
 const legend=document.querySelector('.legend');
 const legendButtons=legend.querySelectorAll('button[data-track]');
@@ -577,7 +620,7 @@ for(const button of legendButtons){
 const viewerLabel=$('viewer').getAttribute('aria-label');
 function updateBody(){
  const id=focusPlayer.split?'split':currentView;
- const hint=id==='aerial'?'Fixed aerial view. Both measurements use the outer tyres and lane marking centers.':
+ const hint=id==='ar'?'Simulated AR windscreen. Drag to look around. The scene and cues are illustrative.':id==='aerial'?'Fixed aerial view. Both measurements use the outer tyres and lane marking centers.':
   id==='split'?'Split view. Drag each driver view to rotate it independently.':
   focusPlayer.active?'Full-screen driver. Drag to rotate, pinch to zoom.':viewerLabel;
  $('viewer').setAttribute('aria-label',hint+(focusPlayer.active?' Tap to hide or show controls.':''));
@@ -590,6 +633,7 @@ function updateBody(){
 }
 function syncView(id){
  if(id!==currentView&&phoneView.matches&&!showing)doResize=true;
+ if(currentView==='ar'||id==='ar')doResize=true;
  currentView=id;
  document.body.dataset.view=id;
  syncLegend();
@@ -623,7 +667,7 @@ function viewChoice(group,id,[name,key]=views[id]){
  if(i<8)b.dataset.key=i+1;
  $(group).append(b);
 }
-for(const id of ['aerial','orbit','cockpit','front','side','top','sensor'])viewChoice('viewCameras',id);
+for(const id of ['ar','aerial','orbit','cockpit','front','side','top','sensor'])viewChoice('viewCameras',id);
 for(const [id,name,key] of parts)viewChoice('viewParts',id,id==='face'?views.face:[name,key]);
 // Split uses three linked views. Keep the previous single-camera choice
 // intact so exiting restores the exact angle the viewer was inspecting.
@@ -641,9 +685,9 @@ for(const [id,name,key] of parts){
  $('partList').append(b);
 }
 // Use the Inspect cameras so a switch changes only the framing, never the clock.
-const shortParts={orbit:'Full body',legs:'Legs',pedals:'Pedals'};
+const shortParts={ar:'AR drive',orbit:'Full body',legs:'Legs',pedals:'Pedals'};
 const bodyViews=new Map();
-for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals','cockpit','aerial']){
+for(const id of ['orbit','torso','face','eyes','arms','hands','legs','pedals','cockpit','ar','aerial']){
  const [,name,key]=parts.find(part=>part[0]===id)??[id,...views[id]];
  const label=shortParts[id]??name;
  bodyViews.set(id,[label,key]);
@@ -753,7 +797,7 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat)toggle();
   return;
  }
- if(e.key!=='Escape'&&e.target.closest('#weatherBox input,#weatherBox select,#alertMenu select,#driveBar button'))return;
+ if(e.key!=='Escape'&&e.target.closest('#weatherBox input,#weatherBox select,#alertMenu select,#driveBar button,#windscreenBar'))return;
  if(twin&&['e','c','h'].includes(e.key.toLowerCase()))return;
  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();$('experimental').click();return}
  if(e.key==='Escape'){
@@ -837,7 +881,7 @@ function ui(s){
  dot.setAttribute('fill',s.brake?pedalColors.brake:s.throttle?pedalColors.throttle:'#354c61');
  trace.setAttribute('aria-valuetext',time.toFixed(1)+' seconds, accelerator '+$('gas').textContent+', brake '+$('brake').textContent);
  if(!twin)alerts.paint(s);
- const liveLabel=alerts.label;
+ const liveLabel=alerts.label||(currentView==='ar'&&!twin&&!drive?(s.eyeState==='Closed'?'Eyes closed':s.zone):null);
  if(drive){
   text('drivePhase',s.phase);
   text('driveSpeed',speed);
@@ -874,7 +918,7 @@ function resize(capture=false){
   const phone=focusPlayer.active||(phoneView.matches&&!coverage&&!showing);
   // The tighter full-body framing already fills the height on phones.
   const expanded=focusPlayer.active||(!coverage&&expandedDriver);
-  stage.camera.zoom=expanded?(phone&&currentView==='orbit'?1.035:1.13):1;
+  stage.camera.zoom=currentView==='ar'?1:expanded?(phone&&currentView==='orbit'?1.035:1.13):1;
   stage.resize({scale:liveScale,top:v.offsetTop,left:v.offsetLeft,capture,phone});
   measureEye();
  }
@@ -985,6 +1029,7 @@ function tick(now){
   const clear=obstructs?centerline.clone().cross(sightline).length():1;
   const visibility=Math.max(0,Math.min(1,(clear-.105)/.085,(centerline.length()-.09)/.12));
   stage.camModel.setVisibility(!coverage&&layers.camera?visibility*visibility*(3-2*visibility):0);
+  stage.windscreen.mode=twin?'Replay':support.mode;
   weather.render(lastPose,eyeBox,coverage,lastState);
   if(coverage)coverage.annotate(stage.camera,lastPose,lastState,liveScale,null,weather.occluder);
   else if(shot==='aerial')paintAerial(exporting?output.layers:null);
@@ -1039,6 +1084,7 @@ async function run(){
    choose(chapters.findIndex(c=>c[2]==='hand'));
   stage.setup('hands',true);selectGrip(preset,true);
  }
+ if(params.has('scene'))setScene(params.get('scene'));
  if(Object.hasOwn(views,focus)){
   view(focus);stage.setup(focus,true);
  }
@@ -1050,7 +1096,7 @@ async function run(){
  }
  // Apply the shared script clock after presets, which can select a chapter.
  // Labs and experiments own their own clocks. Continuous drives use elapsed.
- const start=params.get('time')?.trim();
+ const start=params.get('time')?.trim()??(focus==='ar'&&Object.hasOwn(moments,params.get('scene'))?String(moments[params.get('scene')]):'');
  if(start&&Number.isFinite(+start)&&!params.has('experiment')&&!params.has('lab')&&!weather.session.active)setTime(+start);
  setSupport(modes.includes(params.get('mode'))&&!params.has('experiment')?params.get('mode'):modes[0],true,false);
  // Keep prior demonstration links at their original event times.
@@ -1071,7 +1117,7 @@ async function run(){
  $('experimental').disabled=false;
  $('experimental').onclick=()=>experiments.open('posture');
  suite=createLabs({
-  stage,environment,interaction,warningPrefs,
+  stage,environment,interaction,warningPrefs,openWindscreen,
   openExample(id,at){experiments.open(id,at)},
   openReplay(data,name){
    if(data)replayUI.load(data,name,false);
@@ -1137,6 +1183,7 @@ async function run(){
   else if(params.get('replay')==='one-hand')replayUI.example(false,Number.isFinite(+start)?+start:0,'one-hand');
   else if(params.get('replay')==='import')replayUI.show();
  }
+ if(focus==='ar'&&params.get('expand')==='1'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.open();
  if(focus==='split'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.openSplit();
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
  if(params.has('lab'))suite.open(params.get('lab'),params);
@@ -1153,7 +1200,7 @@ run().catch(err=>{
 function installPicking(viewer){
  let tap,hover,nextCheck=0;
  const hit=(x,y)=>{
-  if(currentView==='aerial')return null;
+  if(currentView==='aerial'||currentView==='ar')return null;
   const r=viewer.getBoundingClientRect(),u=(x-r.left)/r.width,v=(y-r.top)/r.height;
   if(u<0||u>1||v<0||v>1)return null;
   return pickPart(stage,u,v);

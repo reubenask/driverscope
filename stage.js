@@ -1,3 +1,4 @@
+import {createStreet} from './ar-street.js';
 import {handContacts} from './hand-finish.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -137,13 +138,16 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  controls.enableDamping=true;controls.dampingFactor=.13;controls.zoomSpeed=.9;controls.rotateSpeed=.7;
  controls.autoRotateSpeed=-2.5;
  const eyeView=eyeCamera(camera,controls);
+ const windscreen={scene:'city',display:'route'};
+ const eyeMode=()=>view==='cockpit'||view==='ar';
+ let street;
  const full=V(0,.57,.745);
  const views={
    orbit:[[-.955,.187,.55],full,2.05],
    // Wider pivot for the shared hazard preview only. A live intervention
    // never moves the user's camera, including on a phone.
    corner:[[-.68,.17,1],V(.074,.59,.902),1.99],
-   cockpit:true,
+   cockpit:true,ar:true,
    front:[[0,.013,1],V(0,.843,.03),1.114],
    side:[[-1,.005,0],V(0,.589,.779),1.90],
    aerial:[[0,1,.008],V(0,.77,.38),1.85],
@@ -171,16 +175,16 @@ export async function buildStage(canvas,viewer,report=()=>{}){
  }
  function setup(id,instant=false){
   transition=null;
-  if(view==='cockpit'){
+  if(eyeMode()){
    eyeView.leave();
    instant=true;
   }
   view=id;
   controls.enabled=id!=='aerial';
   if(id==='aerial')instant=true;
-  if(id==='cockpit'){
+  if(eyeMode()){
    controls.enableDamping=false;controls.update();controls.enableDamping=true;
-   eyeView.enter();
+   eyeView.enter(id==='ar');
    return;
   }
   const [dir,pivot,h]=views[id];
@@ -220,7 +224,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    renderer.setDrawingBufferSize(surfaceWidth,surfaceHeight,ratio);
   camera.aspect=width/height;camera.updateProjectionMatrix();
   if(!oldFit)setup(view,true);
-  else if(!frame?.capture&&view!=='sensor'&&view!=='cockpit'){
+  else if(!frame?.capture&&view!=='sensor'&&!eyeMode()){
    const factor=oldFit/fit(view,width,height);
    const repivot=phone!==wasPhone&&view==='orbit';
    if(repivot||Math.abs(factor-1)>.0001){
@@ -325,7 +329,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    renderer.setScissorTest(false);renderer.clear();return;
   }
   updateSeat(pose.fit);
-  if(view==='cockpit')eyeView.align(pose,weather?.eyeHeight);
+  if(eyeMode())eyeView.align(pose,weather?.eyeHeight,view==='ar');
   const span=camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)*2/camera.zoom;
   cabin.focus(span,controls.target.y);
   cabin.roadAppearance(weather,view==='cockpit');
@@ -345,6 +349,19 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    // The lane drawing sits behind this transparent surface. Keep only the
    // eye camera in the signal panel and in full-resolution captures.
    shadowPose=null;
+  }else if(view==='ar'&&!coverage&&weather?.state){
+   // First draw the simulated street. Reuse this exact camera and the
+   // already posed driver, wheel and lamps for the near (cabin) pass.
+   street??=createStreet(scene.environment);
+   street.render(renderer,camera,weather.state,weather.distance,weather.settings,windscreen);
+   const visible=cabin.group.visible,monitor=camModel.visible;
+   cabin.group.visible=camModel.visible=false;
+   scene.add(street.dashboard);
+   try{renderer.render(scene,camera)}
+   finally{
+    scene.remove(street.dashboard);
+    cabin.group.visible=visible;camModel.visible=monitor;
+   }
   }else if(weather?.group){
    // Extend only the main frustum under the floating UI. Keep the original
    // subject scale, projection for picking, and the independent inset feeds.
@@ -402,5 +419,5 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
+ return {windscreen,get ar(){return view==='ar'},scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
 }

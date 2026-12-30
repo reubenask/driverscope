@@ -62,7 +62,7 @@ export function installHomeTools({closeMenus,openTool}){
    const action=document.createElement('button');
    action.id='tool-'+key;action.textContent=label;
    action.dataset.tool=query;
-   action.setAttribute('aria-haspopup','dialog');
+   if(key!=='ar')action.setAttribute('aria-haspopup','dialog');
    action.onclick=()=>openTool(new URLSearchParams(query));
    panel.append(action);
   }

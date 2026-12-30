@@ -6,7 +6,7 @@ const v=(...p)=>new T.Vector3(...p);
 const footViews=new Set(['legs','pedals']);
 // A view can offer a line even while the user has switched it off.
 export function trackingForView(view){
- if(view==='aerial')return {};
+ if(view==='aerial'||view==='ar')return {};
  if(view==='cockpit')return {gaze:false,head:false,arms:false,legs:false,hands:true};
  const feet=footViews.has(view),hands=view==='hands',portrait=view==='face'||view==='eyes';
  return {
@@ -140,6 +140,7 @@ function tag(c,pt,label,col,w,h,output,anchored=false){
 export function draw(scene,pose,sample,layers,view,output,liveScale){
  if(view==='aerial')return drawIrises(scene,pose,layers,output,liveScale);
  const [ctx,w,h]=size(output?.graphics||document.querySelector('#graphics'),output,output?.scale||liveScale),camera=scene.camera;
+ if(view==='ar')return drawIrises(scene,pose,layers,output,liveScale);
  const P=pt=>project(pt,camera,w,h);
  const dist=camera.position.distanceTo(scene.controls.target),close=dist<1;
  const visible=(pt,margin=10)=>pt[2]<1&&pt[2]>-1&&pt[0]>margin&&pt[0]<w-margin&&pt[1]>margin&&pt[1]<h-margin;

@@ -19,7 +19,7 @@ function diagram(id){
 const page=`<section id="arLab">
  <div class="labIntro"><div><h1>AR windscreen</h1><p id="arSubtitle"></p></div>
   <div class="labActions" role="group" aria-label="AR windscreen views">
-   <button data-page="build">${icon('tune')}Setup</button><button data-page="compare">${icon('split')}Compare</button><button data-page="library">${icon('road')}Scene library</button><button data-page="results">${icon('compareData')}Results</button>
+   <button data-page="drive" title="Return to the 3D home simulation">${icon('wheel')}Drive</button><button data-page="build">${icon('tune')}Setup</button><button data-page="compare">${icon('split')}Compare</button><button data-page="library">${icon('road')}Scene library</button><button data-page="results">${icon('compareData')}Results</button>
   </div></div>
  <p id="arNote" role="status"></p>
  <div id="arBuild">
@@ -97,7 +97,7 @@ const page=`<section id="arLab">
  </div>
  <div id="arLibrary" hidden></div><div id="arResults" hidden></div></section>`
 
-export function mountAR(host,{params,memory,download}){
+export function mountAR(host,{params,memory,download,openWindscreen}){
  host.innerHTML=page
  const $=id=>host.querySelector('#ar'+id),dialog=host.closest('dialog')
  const state=memory.ar??={setup:{...fresh(),opt:settings()},stops:[26,39],answer:'list',remember:false,practice:true,t:26,person:'',session:'S01',condition:'',seed:171,slot:1}
@@ -471,13 +471,18 @@ export function mountAR(host,{params,memory,download}){
    if(alternate.value===style)alternate.value=style==='none'?'quiet':'none'
   }
   for(const key of ['Build','Results','Library'])$(key).hidden=(comparing?'build':name)!==key.toLowerCase()
-  for(const b of host.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
+  for(const b of host.querySelectorAll('[data-page]:not([data-page=drive])'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
   if(name==='results')showResults($('Results'),runs,download,say,r=>{load(r);turn('build')},()=>{for(const r of runs)exported.set(r.id,r.stops.length)},example)
   else if(name==='library')library.load()
   else change()
   host.scrollTop=0
  }
- for(const b of host.querySelectorAll('[data-page]'))b.onclick=()=>{say('');turn(b.dataset.page)}
+ for(const b of host.querySelectorAll('[data-page]'))b.onclick=()=>{
+  if(b.dataset.page==='drive'){
+   dialog.close();openWindscreen();return
+  }
+  say('');turn(b.dataset.page)
+ }
  if(params?.get('review')==='example')turn('results',true)
  else turn(params?.get('compare')==='displays'?'compare':'build')
  return {close(){closed=true;switcher.remove();pause();library.pause();live?.close();live=null}}

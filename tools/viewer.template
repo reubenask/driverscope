@@ -35,6 +35,18 @@
  <div id="viewer" tabindex="0" role="region" aria-label="3D view. Select a body part to inspect it. Drag to orbit, scroll or pinch to zoom.">
   <canvas id="graphics"></canvas>
  </div>
+ <div id="windscreenBar" role="group" aria-label="AR windscreen simulation">
+  <label><i data-icon="road"></i><select id="arExperience" title="Choose a scene. In the 38-second illustration this jumps to its event." aria-label="Simulated road scene">
+  </select><i data-icon="down"></i></label>
+  <label id="glassClimate" title="Change the weather"><i data-icon="weather"></i><select id="arWeather" aria-label="Weather in full screen"></select></label>
+  <div role="group" aria-label="Windscreen graphics">
+   <button data-glass="route" aria-pressed="true" title="Place directions on the road">Route</button>
+   <button data-glass="map" aria-pressed="false" title="Show the navigation map">Map</button>
+   <button data-glass="off" aria-pressed="false" title="Hide windscreen graphics">Off</button>
+  </div>
+  <button id="arStudy" aria-label="Study setup" title="Open the separate 60-second study and results" aria-haspopup="dialog"><i data-icon="tune"></i><span>Study setup</span></button>
+  <button id="arExpand" data-icon="expand" aria-label="Expand drive" title="Expand drive"></button>
+ </div>
  <div id="phoneSplit" role="group" aria-label="Synchronized driver's view, upper body and pedals" hidden>
   <div id="phoneRoadStrip">
    <div id="phoneCockpit" role="img" aria-label="Driver’s eye · head movement, steering wheel and road"></div>
@@ -364,6 +376,7 @@
  <details><summary>Views and tracking lines</summary>
   <p>Choose <b>View → Camera views → Aerial</b> to see the whole sedan. The dotted center guide stays fixed while the driver drifts. The numbers above the bonnet measure each outer tyre to its line. “Over” means a tyre crossed. The lower reading gives distance from lane center and any added steering. Choose <b>Overhead</b> for the driver alone.</p>
   <p>Open <b>View → Body close-ups</b> to switch between body parts as the simulation plays. Select <b>Whole driver</b> to zoom back out. Tap the section name again to fold it, or use <b>View</b>, the × button or <kbd>Esc</kbd> to close the panel.</p>
+  <p>Choose <b>View → Camera views → AR windscreen</b> to see the city through the driver’s eyes. Select a scene and press Play. Left and right lane previews use the original mirror checks. The route graphic is a suggestion. The car follows the same drive. Switch between Route, Map and Off. Pause to compare weather at one instant. Expand and tap the road to hide the controls. Open Study setup for the separate 60-second comparison.</p>
   <p>Choose <b>View → Camera views → Driver’s eye</b> for a wide, downward-tilted view from between the eyes. It follows the head. Drag to look around, pinch to zoom or select the same view to recenter. Choose Day in Weather to see the road.</p>
   <p>Open <b>Tools → Cameras &amp; visibility → Driver visibility</b> to compare wheel light sightlines with different eye heights, hand positions and postures. Try a 55° wheel angle with hands on the rim, then on the lap. This tests geometric paths only.</p>
   <p>Turn your phone sideways and tap the full-screen icon at the top right. Tap <b>Full body</b> beside the exit button to switch views while the simulation plays. This button shows your current view.</p>

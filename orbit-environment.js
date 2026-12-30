@@ -40,6 +40,16 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
  const get=id=>document.getElementById(id);
  const main=get('weatherButton'),menu=get('weatherMenu');
  menu.innerHTML=layout();
+ // The compact AR selector edits the same fixed preview as the Weather
+ // menu. A timed study owns its clock and weather until explicitly ended.
+ const climate=get('arWeather')
+ for(const option of ['Studio',...conditions,'Custom','Follow drive'])climate.append(new Option(option,option))
+ for(const key of ['Custom','Follow drive'])climate.querySelector('[value="'+key+'"]').disabled=true
+ climate.onchange=()=>{
+  if(session.active||mode==='Trace')return
+  if(climate.value==='Studio')select('Studio')
+  else if(conditions.includes(climate.value))applyCondition(climate.value)
+ }
  const controls=ranges.map(([key])=>[key,get(inputName(key))]);
  const buttons=[...menu.querySelectorAll('button[data-weather]')];
  const light=cabinPreview(stage);
@@ -54,6 +64,13 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
  });
  function sync(settings){
   const period=settings?.period??'Studio',frame=captureFrame(clock());
+  if(shown!==settings||shownMode!==mode){
+   const linked=mode==='Session'||mode==='Trace'
+   climate.disabled=linked
+   climate.value=linked?'Follow drive':settings?conditionLabel(settings):'Studio'
+   climate.parentElement.title=linked?'Following the active drive weather':'Weather · '+climate.value
+   climate.previousElementSibling.innerHTML=icon(conditions.includes(climate.value)?'wx'+climate.value:'weather')
+  }
   if(mode==='Session'){
    if(shownMode!==mode){
     main.dataset.mode=shownMode=mode;main.dataset.period=period;
@@ -137,6 +154,10 @@ export function createOrbitEnvironment(stage,data,{clock,invalidate,compare,clos
   // Both presentations use the same integrated distance and cloud drift.
   const drift=session.active?session.drift:time*(settings?.wind??0);
   const distance=state.distance??distanceAt(time*FPS);
+  if(!details&&!coverage&&stage.ar){
+   const draw=()=>stage.render(pose,box,null,{settings,distance,hazardsOn,state});
+   return settings?light.draw(settings,draw):draw();
+  }
   if(!details&&!coverage&&stage.aerial){
    const eyes=()=>stage.render(pose,box,null,{settings,distance,hazardsOn});
    return settings&&box?.width?light.draw(settings,eyes):eyes();

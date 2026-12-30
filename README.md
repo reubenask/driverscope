@@ -26,7 +26,7 @@ The original **Placement sketch** is inside **Compare cameras**. Find **Twin sig
 
 ### AR windscreen
 
-Open **Tools → Interaction & HMI → [AR windscreen](https://reubenask.github.io/driverscope/?lab=ar)** in Illustration. Compare two displays at the same instant, then run a supervised simulation with the selected study display. [Pilot walkthrough and verification](docs/ar-review.md) · [Research notes](docs/ar-evidence.md).
+Open **Illustration → Tools → Interaction & HMI → AR windscreen**. Select a scene, set the weather and press Play. Switch between **Route**, **Map** and **Off**. **Study setup** opens the separate 60-second comparison and participant tasks. [Pilot walkthrough and verification](docs/ar-review.md) · [Research notes](docs/ar-evidence.md).
 
 ## Run locally
 
