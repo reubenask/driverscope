@@ -137,7 +137,7 @@ export function runDrive(dialog,recipe,{save,done,practice=false,task={},capture
   const chips=make('div','arSaid'),input=make('div'),kindRow=make('div','arChoice arKinds')
   const status=make('div','arRecallStatus')
   status.setAttribute('role','status')
-  const galleryStudy=main.scene?.seconds||main.scene?.caseId||main.scene?.sequence||main.scene?.event
+  const galleryStudy=main.scene?.journey||main.scene?.seconds||main.scene?.caseId||main.scene?.sequence||main.scene?.event
   kindRow.setAttribute('role','group');kindRow.setAttribute('aria-label','Object type')
   let x=null,began,draw,placeButton
   const reset=()=>{x=null;list();placeButton?.focus({preventScroll:true})}
@@ -259,10 +259,11 @@ export function runDrive(dialog,recipe,{save,done,practice=false,task={},capture
  // Everyone reads the same words, whichever display they are about to see.
  const guide=make('ol','arDirections')
  for(const [heading,details] of [
-  ['Watch the simulation','Watch a '+length+'-second drive with pauses for questions. Your answers do not control the car.'],
+  ['Watch the simulation','Watch a '+length+'-second drive'+(recipe.stops.length?' with pauses for questions':' without question pauses')+'. Your answers do not control the car.'],
   ['How the display works','Some displays use a ring to highlight an object. A line may rise to show its direction. The middle represents the road ahead. The ends represent the sides and rear.'],
   ['Answer from memory','When the drive pauses, report what you saw. Detection questions refer to the car’s own sensors. A roadside message can be displayed even when the car misses something.']
  ]){
+  if(heading==='Answer from memory'&&!recipe.stops.length&&!practice)continue
   const row=make('li');row.append(make('strong','',heading),make('p','',details));guide.append(row)
  }
  if(practice){

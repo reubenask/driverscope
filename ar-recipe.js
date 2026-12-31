@@ -1,4 +1,5 @@
 import {trafficItems} from './ar-traffic.js'
+import {cardById} from './ar-catalogue.js'
 import {handback,conceptKey} from './ar-concepts.js'
 import {encounters,extraItems} from './ar-encounters.js'
 import {readScene} from './ar-scene-config.js'
@@ -9,6 +10,35 @@ const fail=m=>{throw Error(m)}
 const flags=['road','car','driver']
 export const answers={line:'Tap on the line',list:'Choose from a list'}
 export const maxStops=6
+
+// A continuous drive contains ordinary gallery recipes. Enforce a single
+// level, even for untrusted imported setup files, before parsing children.
+function readJourney(scene){
+ const {journey,...base}=scene
+ const clean=readScene(base)
+ if(clean.works||clean.seconds||clean.caseId||clean.event||clean.sequence||!journey)fail('Invalid route.')
+ const {clips,gaps}=journey
+ if(!Array.isArray(clips)||![2,3].includes(clips.length)||!Array.isArray(gaps)||gaps.length!==clips.length-1||
+  gaps.some(g=>!Number.isInteger(g)||g<30||g>500))fail('Choose two or three scenarios with 30–500 metres between them.')
+ const seen=new Set()
+ const checked=clips.map(clip=>{
+  const child=clip?.recipe?.scene,id=clip?.scene
+  if(typeof id!=='string'||!Object.hasOwn(cardById,id)||seen.has(id)||!child||Object.hasOwn(child,'journey')||child.seconds!==30)fail('Choose distinct 30-second gallery scenarios.')
+  const recipe=readRecipe(clip.recipe),card=cardById[id]
+  if(card.caseId?card.caseId!==child.caseId:id==='construction'?!child.works:id!==child.event?.kind)fail('Mismatched gallery scenario.')
+  seen.add(id)
+  return {scene:id,recipe}
+ })
+ return {...clean,journey:{clips:checked,gaps:[...gaps]}}
+}
+export function linkRecipe(clips,gaps,answer='list'){
+ const first=clips[0].recipe,{route,weather,light,cockpit}=first.scene
+ const scene=readJourney({route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps}})
+ const setup={...fresh(),scene,style:first.style,opt:first.opt}
+ const drive=driveOf(setup)
+ for(const id of Object.keys(drive.items))setup.items[id]={road:true,car:true,driver:true}
+ return makeRecipe(setup,drive.legs.map(l=>l.start+l.drive.preview),answer)
+}
 // A variant number only has meaning within its script. Older town-60
 // variants 1–3 are offsets, whereas study-60 variants 1–4 are new roads.
 
@@ -27,13 +57,15 @@ export function readRecipe(r){
  if(typeof r.answer!=='string'||!Object.hasOwn(answers,r.answer))fail('Unknown way of answering.')
  if(!['gone','unshown'].includes(r.rest))fail('Unknown choice for the other items.')
  if(r.focus!==null&&(typeof r.focus!=='string'||!Object.hasOwn(items,r.focus)))fail('Unknown item to test alone.')
- if(!Array.isArray(r.stops)||r.stops.length>maxStops||r.stops.some(t=>!Number.isFinite(t)||t<1||t>length-1))fail('Question times must be between 1 and '+(length-1)+' seconds.')
+ const scene=r.version===2?(r.scene.journey?readJourney(r.scene):readScene(r.scene)):null
+ const last=(scene?.journey?driveOf({scene}).duration:length)-1
+ if(!Array.isArray(r.stops)||r.stops.length>maxStops||r.stops.some(t=>!Number.isFinite(t)||t<1||t>last))fail('Question times must be between 1 and '+last+' seconds.')
  const stops=[...new Set(r.stops.map(t=>Math.round(t*10)/10))].sort((a,b)=>a-b)
  if(!r.items||typeof r.items!=='object')fail('The setup has no items.')
  for(const id of Object.keys(r.items))if(!Object.hasOwn(items,id))fail('Unknown item: '+id.slice(0,30))
- const scene=r.version===2?readScene(r.scene):null
  if(handback[conceptKey(scene?.caseId)]&&opt.authority!=='steering')fail('This scenario requires the scheduled change from steering support to driver control.')
- const script=(scene?.caseId||scene?.sequence||scene?.seconds)&&driveOf({scene})
+ const script=(scene?.journey||scene?.caseId||scene?.sequence||scene?.seconds)&&driveOf({scene})
+ if(scene?.journey&&r.focus!==null)fail('Edit the items on each individual leg.')
  if(script&&(opt.variant||r.drive!=='town-60'||!script.items[opt.target]||r.focus&&!script.items[r.focus]||
    Object.keys(script.items).some(id=>!r.items[id])||stops.some(t=>t>(script.duration??length)-1)))fail('The events and question times do not match this route.')
  const target=scene?.event&&encounters[scene.event.kind].target
@@ -64,6 +96,6 @@ export function recipeID(recipe){
 export const toCode=recipe=>btoa(JSON.stringify(readRecipe(recipe))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
 export function fromCode(code){
  let value
- try{if(code.length>6000)throw 0;value=JSON.parse(atob(code.replaceAll('-','+').replaceAll('_','/')))}catch{fail('This link is damaged.')}
+ try{if(code.length>32000)throw 0;value=JSON.parse(atob(code.replaceAll('-','+').replaceAll('_','/')))}catch{fail('This link is damaged.')}
  return readRecipe(value)
 }

@@ -1,6 +1,6 @@
 // Reconstruct the geometric opportunity to see a target, separately from
 // detection and the HUD. These are pilot choices, not perceptual cutoffs.
-import {around} from './ar-drive.js'
+import {around,driveOf} from './ar-drive.js'
 import {eye,focal} from './ar-design.js'
 import {zoom,rise} from './ar-draw.js'
 import {width} from './ar-presentation.js'
@@ -101,6 +101,9 @@ export function exposureFrame(frame,id,three=true){
  const o=frame.list.find(q=>q.id===id)
  if(!o||o.road===false)return unavailable('absent','Absent from road')
  if(o.road!==true)return unavailable('unknown','Presence unknown')
+ // Portal geometry is not in the actor visibility model. The drive
+ // marks only the transition and its nearby entrance and exit frames.
+ if(frame.link)return unavailable('unknown','Connector visibility not modeled')
  const shape=envelope(o,three),box=shape&&targetBox(o,shape)
  if(!box||!finite(box.x,box.z,box.w,box.base,box.h))return unavailable('unknown',o.site?'Distributed work zone':'Unsupported geometry')
  const {x,z,w,base,h}=box,mirror=z<0
@@ -150,8 +153,12 @@ export function probeExposure(frame,setup){
    priorExposureMs:0,unknownMs:0,continuous:now.eligible})
  }
  if(![...records.values()].some(r=>r.view!=='absent'))return records
- for(let ms=stepMs;ms<=historyMs&&ms<=frame.t*1000+1e-6;ms+=stepMs){
+ // A pedestrian in an earlier scenario is not exposure to this one.
+ const history=Math.min(historyMs,(frame.section?.localTime??frame.t)*1000+1e-6)
+ const journey=frame.section&&driveOf(setup)
+ for(let ms=stepMs;ms<=history;ms+=stepMs){
   const t=Math.max(0,(frame.t*1000-ms)/1000),s={list:around(t,setup),driverView:frame.driverView}
+  if(journey)s.link=journey.locate(t).link
   for(const [id,r] of records){
    const earlier=s.list.find(o=>o.id===id&&o.road)
    if(!earlier||isDoor(earlier)!==r.door||r.view==='absent'){r.continuous=false;continue}

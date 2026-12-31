@@ -1,7 +1,7 @@
 // Compares three things at each stop: what was in the road, what the car noticed, and what the person said.
-import {driveOf,durationOf,items,plan,switches} from './ar-drive.js'
+import {driveOf,durationOf,items,plan,switches,journeySetup} from './ar-drive.js'
 import {exposureRule,probeExposure} from './ar-exposure.js'
-import {captureFields} from './ar-response.js'
+import {captureFields,journeyTimeline} from './ar-response.js'
 import {lineX,presentation,width} from './ar-presentation.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
 export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',door:'Open car door',siren:'Ambulance',limit:'Speed sign',dog:'Dog',deer:'Deer',queue:'Queue',van:'Van',debris:'Debris',barrier:'Barricade',signal:'Traffic light',other:'Something else'}
@@ -40,6 +40,14 @@ export function verdict(r,a){
 }
 const yn=b=>b?'yes':'no'
 const grade=(actual,answer)=>!answer?'missing':answer==='Unsure'?'unsure':answer===actual?'correct':'incorrect'
+// The local script clock restarts on each road. Recovery, exposure and cue
+// timing use the continuous frame clock. A connector has no scoring target.
+export function sectionFields({section:q,distance}){
+ if(!q)return {}
+ return {section_kind:q.kind,section_number:q.number,section_start_s:q.start,section_time_s:q.localTime,
+  journey_leg:q.kind==='scenario'?q.number:null,journey_scenario:q.id,gap_m:q.gap,distance_m:distance,
+  target:q.target,authority_case:q.authority,route:q.scene.route,lighting:q.scene.light,weather:q.scene.weather}
+}
 export function probes(run,withExposure=false){
  const setup=setupFrom(run.recipe),steps=plan(setup)
  return run.stops.map((stop,i)=>{
@@ -51,7 +59,7 @@ export function probes(run,withExposure=false){
   const missed=real.some(o=>o.road&&!o.car)?'Yes':'No',error=grade(missed,stop.missed)
   const sure=stop.missedSure,score=Number.isFinite(sure)&&['correct','incorrect'].includes(error)?
    Number(((sure/100-Number(error==='correct'))**2).toFixed(6)):null
-  return {stop:i+1,stop_time_s:stop.t,frame_s:t,scene_s:s.sceneTime,situation:situation(real),actual_miss:missed,miss_grade:error,
+  return {stop:i+1,stop_time_s:stop.t,frame_s:t,scene_s:s.sceneTime,...sectionFields(s),situation:situation(real),actual_miss:missed,miss_grade:error,
    steering:s.authority.steering,pedals:s.authority.pedals,confirmation:s.authority.message,
    believed_steering:stop.steering??'',believed_pedals:stop.pedals??'',
    steering_grade:grade(s.authority.steering,stop.steering),pedals_grade:grade(s.authority.pedals,stop.pedals),
@@ -60,30 +68,39 @@ export function probes(run,withExposure=false){
    freeze_browser_ms:stop.freezeMs??'',submitted_browser_ms:stop.submittedMs??'',judgement_ms:stop.beliefMs??'',total_ms:stop.totalMs??'',pairs:pair(real,stop.said)}
  })
 }
+function sceneFields(scene,timing){
+ const site=scene?.works
+ return {encounter:scene?.caseId??scene?.event?.kind??(site&&scene.seconds?'construction':''),bend:scene?.event?.turn??scene?.approach??'',event_side:scene?.event?.side??'',triangle_gap_m:scene?.event?.distance??'',
+  ...timing,work_zone_side:site?.side??'',taper_start_m:site?.start??'',taper_length_m:site?15:'',work_zone_length_m:site?.length??'',
+  equipment:site?.equipment??'',barrier:site?.barrier??''}
+}
 export function runRows(run){
  const setup=setupFrom(run.recipe),opt=setup.opt
- const {scene}=setup,site=scene?.works
+ const {scene}=setup,drive=driveOf(setup)
  const meta={participant:run.participant,session:run.session??'',condition:run.condition??'',run_id:run.id,started:run.started,
   finished:yn(run.finished),end_reason:run.reason??'',end_time_s:run.elapsed??'',setup_id:recipeID(run.recipe),
   display:run.recipe.style,camera_view:scene?.cockpit??(scene?'road':'classic'),tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
   seed:run.assignment?.seed??'',roster_position:run.assignment?.slot??'',period:run.assignment?.period??'',
   ...(run.assignment?.protocol==='gallery-series/1'?{series_id:run.assignment.seriesId,series_size:run.assignment.total,series_scene:run.assignment.scene}:{}),
   practice:run.practice??'',script:run.recipe.drive,variant:!scene?.seconds&&!scene?.caseId&&!scene?.sequence&&!scene?.event&&run.recipe.drive==='town-60'?'ABCD'[setup.legacyVariant??0]:'',
-  drive:driveOf(setup).name,target:opt.target,registration:opt.registration,marker_field:opt.field,
+  drive:drive.name,target:opt.target,registration:opt.registration,marker_field:opt.field,
   fault:opt.fault,latency_ms:opt.latency,detector_confidence_pct:opt.confidence,
   threshold_pct:opt.threshold,authority_case:opt.authority,browser_run_ms:run.elapsedMs??'',submitted_frames:run.draws??'',max_frame_interval_ms:run.maxFrameMs??'',clamped_ms:run.clippedMs??'',
   road_view:scene?'3D':'Original illustration',route:scene?.route??'',lighting:scene?.light??'',weather:scene?.weather??'',
-  encounter:scene?.caseId??scene?.event?.kind??(site&&scene.seconds?'construction':''),bend:scene?.event?.turn??scene?.approach??'',event_side:scene?.event?.side??'',triangle_gap_m:scene?.event?.distance??'',
-  planned_duration_s:durationOf(setup),script_offset_s:driveOf(setup).offset??0,ordered_events:scene?.sequence?JSON.stringify(driveOf(setup).events):'',
-  work_zone_side:site?.side??'',taper_start_m:site?.start??'',taper_length_m:site?15:'',work_zone_length_m:site?.length??'',
-  equipment:site?.equipment??'',barrier:site?.barrier??'',
+  ...sceneFields(scene,{planned_duration_s:durationOf(setup),script_offset_s:drive.offset??0,ordered_events:scene?.sequence?JSON.stringify(drive.events):''}),
   world_source:'SIMULATED',answer_source:run.stops.length?(run.synthetic?'SIMULATED':'Browser response'):'',
   ...captureFields(run),pilot_family:run.assignment?.protocol??'',pilot_stratum:run.assignment?.stratum??'',
   cue_policy:opt.labs?.policy??'',cockpit:opt.labs?.cockpit??'',relay:opt.labs?.relay??''}
+ if(drive.journey)Object.assign(meta,{script:'continuous',variant:'',target:null,authority_case:null,script_offset_s:null,
+  route:null,lighting:null,weather:null,ordered_events:JSON.stringify(journeyTimeline(drive))})
  const stops=probes(run,true)
  // Keep every attempt, including interruptions before an answer and empty probes.
  // Counts repeat on each item row. Group by run and pause before adding.
  return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>{
+  const leg=p.journey_leg&&drive.legs[p.journey_leg-1]
+  const local=leg?journeySetup(setup,leg):setup
+  if(leg)Object.assign(p,sceneFields(local.scene),{script_offset_s:leg.drive.offset??0,tested_alone:local.focus??''})
+  const target=drive.journey?p.target:opt.target
   const world=pairs.filter(([r])=>r?.road),exposed=world.filter(([r])=>r.exposure.eligible)
   const recalled=set=>set.filter(([r,a])=>r.kind===a?.kind).length
   const counts={world_n:world.length,world_recalled:recalled(world),exposed_n:exposed.length,
@@ -92,14 +109,14 @@ export function runRows(run){
   return (pairs.length?pairs:[[null,null]]).map(([r,a])=>{
   const same=r&&a&&r.kind===a.kind
   const road=r?.road,e=road?r.exposure:null
-  const primary=run.assignment?.stratum==='comparison'&&run.finished&&e?.eligible&&r.id!==opt.target&&r.id!=='limit'
+  const primary=run.assignment?.stratum==='comparison'&&run.finished&&e?.eligible&&r.id!==target&&r.id!=='limit'
   // An absent object at display time may have been real at capture.
   // A delayed false detection remains a false cue even after it expires.
   const absentCue=r&&!road&&r.shown!=='nothing'
-  const afterExit=!!(absentCue&&r.stale&&switches(r.id,setup).road)
+  const afterExit=!!(absentCue&&r.stale&&switches(r.id,local).road)
   return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',cue_planned:r?yn(r.driver):'',
    ...(r?.illustration?{concept_graphic:r.illustration.key,concept_phase_s:r.illustration.phase}:{}),
-   shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?r.id===opt.target?'target':r.id==='limit'?'sign':'other':'',
+   shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?r.id===target?'target':r.id==='limit'?'sign':'other':'',
    scene_kind:r?.kind??'',door_open_fraction:road&&r.id==='door'?r.progress:'',view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',
    cue_reason:r?.reason??'',cue_source_s:r?.cueTime??'',cue_x:r?.cueX??'',cue_y:r?.cueY??'',
    cue_confidence:r?.cueConfidence??'',cue_text:r?.cueText??'',delayed:r?yn(r.stale):'',locked_to:r?.lockedTo??'',

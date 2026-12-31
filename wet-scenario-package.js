@@ -46,7 +46,7 @@ function illustration(recipe){
  const scene=r.scene,id=scene?.caseId;
  // Restrict to known straight layouts. Never flatten an unsupported bend or
  // replace a grade-separated junction with a straight road.
- const supported=scene?.route==='alpine'&&(!scene.sequence&&!scene.event)&&
+ const supported=!script.journey&&scene?.route==='alpine'&&(!scene.sequence&&!scene.event)&&
    (scene.works||['01','13','16','17','18','doors','backlog','mist','hiddenqueue','leftwalk','unlit'].includes(id));
  const segments=[],warnings=[...losses];
  let road=null;
@@ -65,10 +65,15 @@ function illustration(recipe){
   }
  }
  if(!road)warnings.push('Layout outside the supported straight-road subset. Keep this setup in JSON.');
- const events=Object.entries(script.items).filter(([,o])=>o.from<=o.to&&o.to>=0&&o.from<=duration)
+ const events=script.journey?script.intervals.map(({id,leg,scenario,from_s,to_s,road,car,driver})=>
+  ({key:id,leg,scenario,from_s,through_s:to_s,switches:{road,car,driver}})):
+  Object.entries(script.items).filter(([,o])=>o.from<=o.to&&o.to>=0&&o.from<=duration)
   .map(([key,o])=>({key,from_s:Math.max(0,o.from),through_s:Math.min(duration,o.to),switches:switches(key,setup)}));
  return {kind:'recipe',source:'SIMULATED',clock:'clip_seconds',id:recipeID(r),segments,road,basis,warnings,total:road?duration*10+1:0,
-  script:{duration_s:duration,clip_offset_s:script.offset??0,events}};
+  script:{duration_s:duration,clip_offset_s:script.offset??0,events,...(script.journey?{
+   legs:script.legs.map(({index,id,start,end,metres,length})=>({leg:index+1,scenario:id,start_s:start,end_s:end,start_m:metres,length_m:length})),
+   gaps:script.gaps.map(({index,start,end,metres,length})=>({after_leg:index+1,start_s:start,end_s:end,start_m:metres,length_m:length}))
+  }:{})}};
 }
 
 // Regenerate the mapping when opening a package. Unknown extensions and

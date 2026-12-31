@@ -1,11 +1,11 @@
 // One AR run per Workbench file. This module is part of Illustration and has
 // no dependency on the Workbench parsers, renderer or spreadsheet libraries.
-import {durationOf,plan,styles} from './ar-drive.js'
+import {driveOf,durationOf,plan,styles} from './ar-drive.js'
 import {readRecipe,recipeID,setupFrom} from './ar-recipe.js'
 import {presentation} from './ar-presentation.js'
-import {probes,placeOf,runRows} from './ar-study.js'
+import {probes,placeOf,runRows,sectionFields} from './ar-study.js'
 import {exposureRule} from './ar-exposure.js'
-import {responseStats} from './ar-response.js'
+import {journeyTimeline,responseStats} from './ar-response.js'
 import {policyLog} from './ar-policy-log.js'
 
 const hz=10
@@ -17,18 +17,25 @@ const objectSignals=[
  label('view_channel'),label('shown'),label('cue_reason'),['cue_source_s','s'],['cue_x','normalized'],['cue_y','normalized'],
  ['cue_confidence','normalized'],['delayed','state'],label('locked_to'),label('cue_text'),['cue_planned','state']
 ]
-const signals=(objectIds,concepts)=>[
+const journeySignals=[
+ label('section_kind'),['section_number','count'],['section_start_s','s'],['section_time_s','s'],
+ ['journey_leg','count'],label('journey_scenario'),['gap_m','m'],['distance_m','m'],
+ label('target'),label('authority_case'),label('route'),label('lighting'),label('weather')
+]
+const signals=(objectIds,concepts,journey)=>[
  ['speed','km/h'],label('lateral_authority'),label('longitudinal_authority'),label('mode'),
  ['road_count','count'],['detection_count','count'],['cue_count','count'],label('confirmation'),
  ['scene_s','s'],['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
  ...objectIds.flatMap(id=>objectSignals.map(([name,...rest])=>[channel(id)+'_'+name,...rest])),
  ...(objectIds.includes('door')?[['door_open_fraction','normalized']]:[]),
- ...(concepts?[label('concept_graphic'),['concept_phase_s','s']]:[])
+ ...(concepts?[label('concept_graphic'),['concept_phase_s','s']]:[]),
+ ...(journey?journeySignals:[])
 ]
 function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
  const s=presentation(t,setup,steps),{steering,pedals,message}=s.authority
  const mode=steering==='System'?(pedals==='System'?'combined':'steering'):(pedals==='System'?'pedal':'manual')
  const objects=new Map(s.list.map(o=>[o.id,o]))
+ const section=s.section&&sectionFields(s)
  return [t,s.speed,axis(steering),axis(pedals),mode,s.list.filter(o=>o.road).length,s.list.filter(o=>o.car).length,
   s.told.length,message||null,s.sceneTime,s.limit,setupID,condition,setup.style,
   ...objectIds.flatMap(id=>{
@@ -38,7 +45,8 @@ function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
     o?.cueTime==null?null:Number(o.stale),o?.lockedTo,o?.cueText,o?.driver?1:0]
   }),
   ...(objectIds.includes('door')?[objects.get('door')?.road?objects.get('door').progress:null]:[]),
-  ...(concepts?[s.main?.illustration?.key??null,s.main?.illustration?.phase??null]:[])
+  ...(concepts?[s.main?.illustration?.key??null,s.main?.illustration?.phase??null]:[]),
+  ...(section?journeySignals.map(([key])=>section[key]):[])
  ]
 }
 
@@ -80,10 +88,13 @@ export function arWorkbench(run){
    channels:fields.map(([key,unit,type='scalar'],i)=>({key,unit,type,column:i+1,validityIndex:null})),
    rows:rows.map(row=>row.map(cell=>cell??null))})
  }
- const concepts=recipe.scene?.caseId?.startsWith('concept-')||recipe.scene?.sequence?.some(e=>e.kind.startsWith('concept-'))
- const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts)
+ const drive=driveOf(setup),journey=drive.journey?journeyTimeline(drive):null
+ const concepts=recipe.scene?.caseId?.startsWith('concept-')||recipe.scene?.sequence?.some(e=>e.kind.startsWith('concept-'))||
+  journey?.some(e=>e.scenario?.startsWith('concept-'))
+ const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts,journey)
  const frame=t=>worldRow(t,setup,steps,setupID,condition,objectIds,concepts)
- const seconds='Scripted clip seconds, excluding probe pauses. Authored states, no measured controls or frame rate.'
+ const seconds=journey?'Continuous drive seconds excluding pauses. Section time starts at zero on each road or connector. Scene time follows the local source. Cue times use the continuous clock. All road states are scripted.':
+  'Scripted clip seconds, excluding probe pauses. Authored states, no measured controls or frame rate.'
  // Workbench holds a sampled value for one period. Emit only complete
  // deciseconds, with an instantaneous final frame for interrupted runs.
  const bins=Math.floor(end*hz)
@@ -118,6 +129,15 @@ export function arWorkbench(run){
   add('ar_exposure','AR · exposure and recall','Derived per submitted freeze from simulated geometry and answers. No eye measurement.',null,fields,rows)
   sources.at(-1).provenance='ESTIMATED'
  }
+ // The plan is retained in full. Only reached sections belong on a run's
+ // timeline, and an interrupted section ends on the last submitted frame.
+ if(journey)for(const section of journey){
+  if(section.start_s>=end)break
+  const {kind,number,scenario}=section
+  annotations.push({id:'journey_'+kind+'_'+number,type:'state',start:section.start_s,end:Math.min(section.end_s,end),rater:'DriverScope',
+   label:scenario?'Drive '+number+' · '+scenario:'Connector '+number+' · '+section.length_m+' m',
+   notes:'Simulated road. Planned distance '+section.length_m.toFixed(1)+' m.'+(end<section.end_s?' Section incomplete.':'')})
+ }
  for(const [i,t] of recipe.stops.entries()){
   if(t>end)break
   const p=summary[i]
@@ -141,7 +161,7 @@ export function arWorkbench(run){
   conditions.push({id:'segment_'+(conditions.length+1),label:condition+' · '+styles[setup.style]+' · '+mode,mode,start:row[0],end})
  }
  const ar={id,participant,session,condition,started,finished,reason,phase,practice:run.practice??null,assignment:run.assignment??null,
-  recipe,setupID,shownTime:run.shownTime,elapsed:run.elapsed??null,exportedThrough:end,
+  recipe,setupID,...(journey?{journey}:{}),shownTime:run.shownTime,elapsed:run.elapsed??null,exportedThrough:end,
   stimulusClock:seconds,responseClock:'Browser durations from question onset. Frame time identifies the stimulus only.',
   coordinates:'Road x right, z forward in metres. Cue x/y are screen fractions from top left. Report x is a position on the response line.',
   manualInput:'UNKNOWN',hardwareAlignment:'UNKNOWN',browserTiming:{origin:'Begin · monotonic milliseconds including pauses',elapsedMs:run.elapsedMs??null,submittedFrames:run.draws??null,maxIntervalMs:run.maxFrameMs??null,clampedMs:run.clippedMs??null}}

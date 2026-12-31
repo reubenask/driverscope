@@ -1,4 +1,6 @@
 import {clipped,workZone} from './ar-window.js'
+import {journeyDrive,journeySetup} from './ar-journey.js'
+export {journeySetup}
 import {handback,conceptKey} from './ar-concepts.js'
 import {trafficItems,trafficDrive} from './ar-traffic.js'
 import {sequenceDrive,curvePosition} from './ar-sequence.js'
@@ -75,6 +77,7 @@ const legacyDrives=[null,...[[1.6,-.7],[-1.3,.8],[.8,-1.4]].map(([a,b],i)=>{
 })]
 export function driveOf(setup){
  const scene=setup?.scene
+ if(scene?.journey)return journeyDrive(scene.journey,driveOf)
  if(scene?.caseId)return clipped(trafficDrive(scene.caseId,items),scene)
  if(scene?.works&&scene.seconds)return clipped(workZone(scene),scene)
  if(scene?.sequence)return sequenceDrive(scene.sequence)
@@ -94,6 +97,10 @@ export function switches(id,setup){
 }
 export const outcome=s=>s.road?(!s.car?'Car misses it':!s.driver?'Car knows, driver is not told':'Works'):s.car?(s.driver?'False alarm':'Hidden false alarm'):'Not in this drive'
 export function around(t,setup){
+ if(setup.scene?.journey){
+  const {gap,leg,localTime}=driveOf(setup).locate(t)
+  return gap?[]:around(localTime,journeySetup(setup,leg))
+ }
  const drive=driveOf(setup),{items,speedAt}=drive.clockAt?drives[0]:drive
  t=drive.clockAt?.(t)??t
  const v=speedAt(t)
@@ -117,6 +124,7 @@ export function around(t,setup){
 // One thing gets the marker and the words. A tie does not make it flicker: it holds for 1.5 seconds.
 export const hold=1.5
 export function plan(setup){
+ if(setup.scene?.journey)return {legs:driveOf(setup).legs.map(leg=>plan(journeySetup(setup,leg)))}
  const steps=[];let now=null,since=0
  for(let i=0;i<=length*10;i++){
   const t=i/10,told=around(t,setup).filter(o=>o.driver&&o.level>1).sort((a,b)=>b.level-a.level||b.weight-a.weight),best=told[0],kept=told.find(o=>o.id===now)
@@ -126,6 +134,11 @@ export function plan(setup){
  return steps
 }
 export function moment(t,setup,steps=plan(setup)){
+ if(setup.scene?.journey){
+  const {gap,leg,localTime,distance,speed}=driveOf(setup).locate(t)
+  const frame=moment(localTime,journeySetup(setup,leg),steps.legs[leg.index])
+  return {...frame,t,distance,speed:Math.round(speed),...(gap?{list:[],told:[],main:null}:{})}
+ }
  const list=around(t,setup),told=list.filter(o=>o.driver),main=told.find(o=>o.id===steps[Math.min(length*10,Math.floor(t*10+1e-6))])??null
  // The limit beside the speed is always on. Testing another item alone must not make it wrong.
  const limit=setup.items.limit,sign=limit.road?limit.car&&limit.driver:false
@@ -137,6 +150,11 @@ export function moment(t,setup,steps=plan(setup)){
 // These are scenario roles. No pedal, wheel, or human control was measured.
 export const controlCases={manual:'Driver on both axes',steering:'Steering support',pedal:'Pedal support',combined:'Combined support',accepted:'Assist accepted at 24 s',declined:'Assist declined at 24 s'}
 export function authorityAt(t,setup){
+ if(setup.scene?.journey){
+  const {leg,localTime,gap}=driveOf(setup).locate(t)
+  const axes=authorityAt(localTime,journeySetup(setup,leg))
+  return gap?{...axes,message:''}:axes
+ }
  const key=conceptKey(setup.scene?.caseId)
  if(handback[key]){
   const elapsed=t+(driveOf(setup).offset??0)-handback[key]

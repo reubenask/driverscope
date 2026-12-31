@@ -1,6 +1,11 @@
-/* Study series and continuous road construction have separate controls. */
-#labStudio #arGallerySeries{height:39px;color:#00675e;border-color:#90bcb7}
+/* Both study formats use the same gallery selection and order. */
+#arGalleryHint{display:none}
+#labStudio #arGalleryBuild{margin-left:auto}
+#labStudio #arGallery #arGalleryBuild:hover{color:#005c56;background:#e0f4ef}
+#labStudio :is(#arGallerySeries,#arGalleryContinuous){height:39px}
+#labStudio #arGallerySeries{color:#00675e;border-color:#90bcb7}
 #labStudio #arGallerySeries[aria-expanded=true],#labStudio #arSeriesReview{color:#005c56;background:#e0f4ef}
+#labStudio #arGalleryContinuous[aria-expanded=true]{background:#054e48;border-color:#054e48}
 #labStudio #arAddToSeries{align-self:flex-end;padding:0 5px;min-height:30px;color:#00675e;background:transparent;border:0}
 #labStudio.arExpanded #arSeriesPanel,#arLab.comparing #arSeriesPanel,#arLab .arHasSeries .arMode[aria-label="Run format"]{display:none}
 #arLab :is(#arSeriesBox,#arSeriesPanel){margin:12px 0;padding:14px 16px;display:grid;gap:10px;min-width:0;scroll-margin-top:8px}
@@ -11,9 +16,15 @@
 #arLab .seriesActions small{flex:1 1 280px}
 #arSeriesOrder{padding:0;margin:0;display:grid;gap:5px;list-style:none}
 #arSeriesOrder:empty{display:none}
-#arSeriesOrder li{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:550;color:#173244;border-top:1px solid #dbe5ea;padding:5px 0 0}
-#arSeriesOrder li span{flex:1}
+#arSeriesOrder li{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);align-items:center;gap:6px;font-size:14px;font-weight:550;color:#173244;border-top:1px solid #dbe5ea;padding:5px 0 0}
+#arSeriesOrder li>span{overflow-wrap:anywhere}
 #arSeriesOrder small{font-size:12px;color:#526a79;font-weight:400;display:block;margin-top:3px}
+#arLab #arSeriesOrder .arLinkGap{display:flex;align-items:center;gap:8px;grid-column:1/-1;color:#005f58;font-size:13px;padding:3px 10px;background:#edf7f5;border-radius:8px}
+#labStudio #arSeriesOrder .arLinkGap input{height:34px;width:82px;padding:0 6px;text-align:center;background:white;border:1px solid #86aaa8;color:#173244;font:550 16px Roboto,sans-serif;font-variant-numeric:tabular-nums}
+#labStudio #arSeriesOrder .arLinkGap input:invalid{border-color:#ab361e}
+#arLab #arSeriesSetupHint{font-size:13px;line-height:1.45;color:#415e70}
+#arLab #arSeriesError{font-size:13px;color:#8f3618}
+#arSeriesError:empty,#arSeriesStatus:empty{display:none}
 #labStudio #arSeriesOrder li button{font-size:17px;width:34px;height:34px;padding:0}
 #labStudio #arSeriesSteps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 #labStudio #arSeriesSteps button{height:auto;min-height:38px;white-space:normal;text-align:left;justify-content:flex-start;padding:7px 10px}
@@ -23,16 +34,26 @@
 #arGallery.arPicking [aria-pressed=true] .agTitle::after{content:'✓'}
 #labStudio #arGalleryGrid button[data-period]{position:relative;border-color:#00746c;box-shadow:0 0 0 2px #00746c;background:#e4f5f1}
 #arGalleryGrid button[data-period]::after{position:absolute;content:attr(data-period);top:8px;left:8px;background:#00675e;color:#fff;width:30px;height:30px;border-radius:50%;border:2px solid #fff;font-size:15px;font-weight:650;display:grid;place-items:center}
-@container(max-width:820px){
- #arGalleryHint{display:none}
- #arGallery #arGallerySeries{margin-left:auto}
-}
 @container(max-width:680px){
- #labStudio #arGallerySeries{grid-row:2;grid-column:2;width:100%;height:35px;padding:0 6px}
- #labStudio #arGallerySketches{grid-column:1;white-space:normal;text-align:left}
+ #labStudio #arGallery .agHeading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #labStudio #arGallery #arGallerySketches{grid-row:1;grid-column:2/-1;justify-self:end;padding:0}
+ #labStudio #arGallery :is(#arGalleryBuild,#arGallerySeries,#arGalleryContinuous){grid-row:2;width:100%;height:41px;padding:0 4px;white-space:normal;line-height:1.15}
  #arGallery.arPicking .agFilters{grid-template-columns:minmax(0,1fr) auto}
  #labStudio #arSeriesBox{padding:12px}
  #labStudio #arGallery .seriesActions button{padding-inline:8px}
+ #labStudio #arGalleryCompatible{padding-inline:6px}
+}
+@container(max-width:338px){
+ #labStudio #arGallery #arGalleryCompatible svg{display:none}
+ #labStudio #arGallery #arGalleryCategory{font-size:12px;padding-left:6px}
+ #labStudio #arGallery #arGalleryCount{font-size:15px}
+}
+@media(pointer:coarse){
+ #labStudio #arSeriesOrder li button,#labStudio #arSeriesOrder .arLinkGap input,#labStudio #arSeriesBox .seriesActions button{min-height:40px}
+}
+@media(max-width:719px) and (min-height:600px){
+ #arGallery.arPicking .agFilters{position:sticky;top:0;z-index:2}
+ #arGallery.arPicking #arGalleryGrid button{scroll-margin-top:100px}
 }
 @media(max-width:680px){
  #labStudio #arSeriesSteps{grid-auto-flow:row}

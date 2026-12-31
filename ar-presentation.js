@@ -1,6 +1,6 @@
 // Canonical 16:9 scene coordinates. The renderer and freeze probes use this
 // same pure function. In particular, delayed graphics never move the world.
-import {authorityAt,driveOf,items,moment,plan} from './ar-drive.js'
+import {authorityAt,driveOf,items,moment,plan,journeySetup} from './ar-drive.js'
 import {clipBox,G,toScreen,zoom,rise} from './ar-draw.js'
 import {driverGlass,throughCabin} from './ar-cockpit-layout.js'
 import {focal} from './ar-design.js'
@@ -96,7 +96,34 @@ function markerBounds(driver,band){
  if(band)return {...fieldOfView,y:driver?driverGlass.band-6:69}
  return driver?{...fieldOfView,y:fieldOfView.y+driverGlass.horizon-rise}:fieldOfView
 }
+function journeyFrame(t,setup,steps){
+ const trip=driveOf(setup)
+ const {leg,gap,link,localTime,distance,speed,shift=0}=trip.locate(t)
+ const local=journeySetup(setup,leg)
+ if(link){
+  const i=link.index
+  link.fromLight=trip.legs[i].recipe.scene.light
+  link.toLight=trip.legs[i+1].recipe.scene.light
+ }
+ const child=presentation(localTime,local,steps.legs[leg.index])
+ const section={kind:gap?'connector':'scenario',number:(gap??leg).index+1,id:gap?null:leg.id,
+  localTime:gap?t-gap.start:localTime,start:(gap??leg).start,
+  gap:gap?.length??trip.gaps[leg.index-1]?.length??0,
+  target:gap?null:local.opt.target,scene:local.scene,authority:local.opt.authority}
+ if(gap){
+  child.list=[];child.told=[];child.main=null
+  child.authority={...child.authority,message:''}
+  child.policy=null
+  if(child.ego){
+   const {h=0,x,s}=child.ego
+   child.ego={...child.ego,x:x+shift*Math.sin(h),s:s+shift*Math.cos(h)}
+  }
+ }else for(const o of child.list)if(o.cueTime!=null)o.cueTime+=leg.start
+ return {...child,t,distance,speed:Math.round(speed),section,roadTime:localTime,roadDistance:child.distance+shift*Math.cos(child.ego?.h??0),
+  ...(link?{link:{...link,globalMetres:distance,seconds:t}}:{})}
+}
 export function presentation(t,setup,steps=plan(setup)){
+ if(setup.scene?.journey)return journeyFrame(t,setup,steps)
  const driver=setup.scene?.cockpit==='driver'
  const {opt={},style}=setup,latency=(opt.latency??0)/1000,confidence=(opt.confidence??95)/100
  const s=moment(t,setup,steps),time=t-latency

@@ -233,7 +233,7 @@ function quietLine(c,w,s,style,Y){
 }
 export function drawDrive(canvas,t,setup,steps){
  const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.sceneTime
- const world=setup.scene&&studyWorld(s,setup.scene)
+ const world=setup.scene&&(s.section?studyWorld({...s,t:s.roadTime,distance:s.roadDistance},s.section.scene):studyWorld(s,setup.scene))
  const driver=s.driverView,Y=driver?driverGlass.line:lineY
  canvas.dataset.cockpit=driver&&world?'driver':'road'
  canvas.dataset.roadView=world?'3d':setup.scene?'unavailable':'classic'

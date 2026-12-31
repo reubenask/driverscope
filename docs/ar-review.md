@@ -58,9 +58,23 @@ The simulation scripts the vehicle and its steering handbacks. The auxiliary gra
 
 The ar-concept-motion, ar-concept-study, ar-gallery, ar-series and ar-concept-sequence checks cover scripted geometry and timing, export and import, gallery playback, study order and compatible events. Use synthetic pilot answers to check the flow before collecting data.
 
-### Build a drive
+### Continuous drive
 
-Open **Build a drive** or use **One road** to find starting events. Choose up to three distinct events on one lakeside route. Seven new pedestrian variants are available here. They share the continuous route and its weather. A drive can contain up to two distinct pedestrian crossings. The builder supports pedestrian, bicycle, dog and deer crossings, a stopped car, a door opening, construction and an interchange. Reusing an event takes its type and side into a new route. For example, the door from the queue is a single parked car in the builder. The builder does not concatenate recordings.
+[Open the builder](https://reubenask.github.io/driverscope/?lab=ar&scene=gallery&continuous=1) or select **Scenarios → Continuous drive**. Select any two or three different gallery cards. Use the arrows to change their order. The gaps stay with the positions. Enter each distance in whole metres from 30 to 500. **Set up drive** shows the full timeline. Press Play to watch from the start. Select a scenario or tunnel on the timeline to inspect it. **Edit order & gaps** returns to the builder.
+
+[Try the three-scenario example](https://reubenask.github.io/driverscope/?lab=ar&scene=journey&scenes=walker,construction,doors&gaps=30,30). Each scenario lasts 30 seconds. The additional distance runs from the end of one 30-second scene to the start of the next. The distance between the hazards themselves also includes the first scene’s departure and the next scene’s approach. **Build by event** is the alternative for spacing compatible individual events along a single lakeside road.
+
+Each transition uses a simulated tunnel to join separately authored environments. Speed changes smoothly between the two endpoint speeds. Total trip distance integrates scripted speed. Road coordinates, traffic and weather are local to each scene. A tunnel conceals the map change. This is a visual simulation, with no georeferenced route or validated vehicle dynamics. The transition can obscure nearby objects. Exposure around the portals is marked unknown. Keep research questions away from those transitions.
+
+**Scenario settings** lets you adjust lighting, weather and detection separately. Choose one camera and windscreen treatment for the drive. Scripted steering and pedal control follow each scenario. Preview playback has no question stops. Study runs start once with a default question per scenario. Use **Skip all question pauses** for an uninterrupted run. If enabled, the active report task asks for the first qualifying occurrence of one target across the entire drive. The optional effort question appears once at the end.
+
+**Save setup** retains the route, gaps, settings and question times. The results use one run ID. The manifest includes each section’s time and distance, while the CSV identifies the scenario at each question. The Workbench package retains both the continuous timeline and each section’s local clock. The portable JSON setup supports replay. Conversion to a single OpenDRIVE road is unavailable.
+
+The ar-journey check compiles all ordered pairs and triples and samples every scenario in each position. The ar-continuous-ui check exercises the browser with synthetic replies, including a single start, transitions, questions, finish and export.
+
+### Build by event
+
+Open **Build by event** or use **Event builder** to find starting events. Choose up to three distinct events on one lakeside route. Seven new pedestrian variants are available here. They share the continuous route and its weather. A drive can contain up to two distinct pedestrian crossings. The builder supports pedestrian, bicycle, dog and deer crossings, a stopped car, a door opening, construction and an interchange. Reusing an event takes its type and side into a new route. For example, the door from the queue is a single parked car in the builder. The builder does not concatenate recordings.
 
 The first distance starts at the beginning of the drive. Later gaps start at the end of the preceding event. A crossing takes one point along the road. Construction includes a 15 m taper and a 35 m work area. A door takes 5 m, a breakdown 17 m and an interchange 42 m. First crossings can have a curved approach. Select an event to change its position, type or side. The preview time, scripted speed envelope, stops and question pauses update with each route change. Set custom questions after arranging events. Shorten gaps if the calculated drive exceeds 60 seconds.
 

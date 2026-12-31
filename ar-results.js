@@ -221,7 +221,8 @@ export function showResults(box,runs,download,say,load,exported,example=false,se
   if(run.assignment)tags.push('Period '+run.assignment.period)
   const road=run.recipe.scene
   if(road)tags.push(road.cockpit==='driver'?'Driver’s eye':'Road only')
-  if(road)tags.push(road.route==='alpine'?'Lakeside highway':'City',road.weather,road.light,...(road.works?['Construction · '+road.works.side+' lane']:[]))
+  if(road?.journey)tags.push('Continuous drive',road.journey.gaps.map(m=>m+' m').join(' → ')+' between scenes')
+  else if(road)tags.push(road.route==='alpine'?'Lakeside highway':'City',road.weather,road.light,...(road.works?['Construction · '+road.works.side+' lane']:[]))
   if(road?.event)tags.push(...[road.event.turn&&road.event.turn+' bend',road.event.side&&road.event.side+' side',road.event.distance&&road.event.distance+' m triangle gap'].filter(Boolean))
   if(road?.sequence)tags.push(road.sequence.map(e=>e.kind).join(' → '))
   tags.push('Setup '+recipeID(run.recipe))
@@ -243,7 +244,7 @@ export function showResults(box,runs,download,say,load,exported,example=false,se
   if(replay)out.append(replay.card,recallChart(run,false,download,say,rows))
   const chart=el('section','labCard arStats')
   chart.setAttribute('aria-label','Run summary')
-  const target=itemName(rows[0].target)
+  const target=road?.journey?'Scenario targets':itemName(rows[0].target)
   for(const [key,v,context] of [
    ['Pauses answered',fraction([run.stops.length,run.recipe.stops.length]),'of scheduled pauses'],
    [target+' recalled',fraction(stats.target),'Forward exposure '+fraction(stats.exposedTarget)],

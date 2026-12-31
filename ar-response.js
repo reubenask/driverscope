@@ -12,18 +12,32 @@ function immutable(x){
  if(x&&typeof x==='object'){for(const value of Object.values(x))immutable(value);Object.freeze(x)}
  return x
 }
+// Preserve the intended order and exact distances independently of how far
+// the participant reached. Times here all share the continuous drive clock.
+export function journeyTimeline(drive){
+ const sections=[]
+ for(const leg of drive.legs){
+  const gap=drive.gaps[leg.index]
+  sections.push({kind:'scenario',number:leg.index+1,scenario:leg.id,target:leg.recipe.opt.target,
+   start_s:leg.start,end_s:leg.end,start_m:leg.metres,length_m:leg.length,script_offset_s:leg.drive.offset??0})
+  if(gap)sections.push({kind:'connector',number:leg.index+1,scenario:null,target:null,
+   start_s:gap.start,end_s:gap.end,start_m:gap.metres,length_m:gap.length,script_offset_s:null})
+ }
+ return sections
+}
 export function freezeExperiment(run,task,display,build){
  const {id,participant,session,condition,started,assignment,recipe,practice}=run
  const setup=setupFrom(recipe),drive=driveOf(setup)
- const intervals=Object.entries(drive.items).map(([id,item])=>({id,from_s:item.from,to_s:item.to,...switches(id,setup)}))
+ const intervals=drive.journey?drive.intervals:Object.entries(drive.items).map(([id,item])=>({id,from_s:item.from,to_s:item.to,...switches(id,setup)}))
  return immutable(structuredClone({schema:'driverscope.ar.experiment/1',id,participant,session,condition,created:started,
   pilot:true,practice,allocation:assignment??null,plannedSeries:run.series??null,recipe,setupId:recipeID(recipe),display,build:build??null,
-  script:{name:drive.name,offset_s:drive.offset??0,intervals,meaning:'Authored object intervals and switches. Visibility, motion onset and messages may differ.'},
+  script:{name:drive.name,offset_s:drive.offset??0,intervals,...(drive.journey?{journey:journeyTimeline(drive),duration_s:drive.duration}:{}),
+   meaning:'Authored object intervals and switches. Visibility, motion onset and messages may differ.'},
   provenance:{world:'SIMULATED',detection:'SIMULATED',control:'SCRIPTED',answers:'Browser entries if submitted',
    gaze:'UNKNOWN',physicalDelivery:'UNKNOWN',vehicleInput:'NOT RECORDED'},
   exposure:exposureRule,task:{active:task.active,workload:task.workload,
    target:task.active?recipe.opt.target:null,input:task.active?'F key or Report button':null,
-   definition:'First submitted forward frame meeting instantaneous geometry criteria. Door starts at 5% opening. No persistence requirement. A freeze ends the response window.',
+   definition:(drive.journey?'One report across the entire continuous drive. ':'')+'First submitted forward frame meeting instantaneous geometry criteria. Door starts at 5% opening. No persistence requirement. A freeze ends the response window.',
    responseWindowMs:limitMs,window:'[onset, onset + 2000 ms)',workloadScale:'Optional single item, 0 to 10 mental effort. No composite score.'},
   clocks:{script:'Clip seconds, clamped to 100 ms per frame, excludes pauses',
    browser:'Monotonic ms from Begin including pauses, excluding practice. Frame submission is a timing proxy.',
@@ -41,11 +55,14 @@ export function newCapture(){
 }
 const lastEntries=new WeakMap()
 function recordDecisions(log,scene,frame,submitted){
- if(!scene.policy)return
+ // A connector has no cues. Close the preceding decisions even when
+ // the next road uses the same object IDs and display settings.
+ if(!scene.policy&&!(scene.section?.kind==='connector'&&lastEntries.get(log)?.size))return
  const last=lastEntries.get(log)??new Map()
  lastEntries.set(log,last)
  const removed=new Set(last.keys())
- const stamp={frame,scene_s:scene.t,submitted_ms:round(submitted)}
+ const stamp={frame,scene_s:scene.t,submitted_ms:round(submitted),
+  ...(scene.section?{section_kind:scene.section.kind,section_number:scene.section.number,scenario:scene.section.id}:{})}
  for(const o of scene.list){
   removed.delete(o.id)
   const d=o.decision
@@ -73,7 +90,7 @@ export function observeFrame(log,task,scene,is3D,{raf,submitted,delta,focused}){
  if(!task.active)return
  const id=task.target,o=scene.list.find(o=>o.id===id&&o.road&&(id!=='door'||o.progress>=.05))
  if(!o)return
- const mark={frame,scene_s,submitted_ms:round(submitted)}
+ const mark={frame,scene_s,submitted_ms:round(submitted),...(scene.section?{leg:scene.section.number,scenario:scene.section.id}:{})}
  log.world??=mark
  if(log.onset)return
  const f=exposureFrame(scene,id,is3D)
@@ -109,8 +126,10 @@ export function responseStats(run){
  if(log.frames.some(row=>row[6]>0))flags.push('motion clamped')
  if(log.unknown)flags.push('uncertain visibility')
  if(!run.finished)flags.push('partial run')
+ const intervals=run.manifest.script?.intervals.filter(i=>i.id===task.target)
+ const absent=intervals?.length&&intervals.every(i=>!i.road)
  return {status,rt_ms:hit?.latency_ms??null,unmatched:task.active?log.inputs.filter(q=>q.result==='before onset'||q.result==='outside window').length:null,
-  false_inputs:task.active&&run.finished&&run.manifest.script?.intervals.some(i=>i.id===task.target&&!i.road)&&log.frames.length&&!log.world&&!flags.includes('focus loss')?log.inputs.length:null,
+  false_inputs:task.active&&run.finished&&absent&&log.frames.length&&!log.world&&!flags.includes('focus loss')?log.inputs.length:null,
   repeats:log.inputs.filter(q=>q.result==='repeat').length,flags,workload:log.workload}
 }
 export function captureFields(run){
@@ -118,6 +137,7 @@ export function captureFields(run){
  if(!a)return {}
  const {capture:c,manifest:m}=run
  return {manifest_version:m.schema,build_sha256:m.build?.build,active_task:a.status,active_target:m.task.target,
+  ...(m.script?.journey?{active_onset_leg:c.onset?.leg,active_onset_scenario:c.onset?.scenario}:{}),
   first_world_frame_s:c.world?.scene_s,first_eligible_frame_s:c.onset?.scene_s,first_eligible_frame:c.onset?.frame,
   eligible_submission_ms:c.onset?.submitted_ms,active_rt_ms:a.rt_ms,unmatched_inputs:a.unmatched,absent_target_inputs:a.false_inputs,
   repeated_inputs:a.repeats,mental_effort_0_10:a.workload,late_intervals:c.lateIntervals,

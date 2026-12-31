@@ -29,6 +29,7 @@ import {sample} from './motion.js'
 import {cockpitSteer,handAngle} from './ar-cockpit-pose.js'
 import {driverGlass} from './ar-cockpit-layout.js'
 import {sketchActors} from './ar-sketch-props.js'
+import {makeLinkRoad} from './ar-link-road.js'
 
 const ego=5.75
 export function studyRoadLayout(id,pose){
@@ -97,14 +98,14 @@ function makeCockpit(environment){
  const neutral=sample(0)
  const fixedEye=new T.Vector3()
  withRig(room,{...neutral,t:0,yaw:0,pitch:0,steer:0,leftRelease:0,rightRelease:0},pose=>fixedEye.copy(pose.center))
- return (renderer,s,scene)=>{
+ return (renderer,s,scene,cover=0)=>{
   // The five-second concepts only approach a turn. Do not borrow a
   // completed manoeuvre (or an unobserved pedal input) from a study.
-  const steer=scene.sketch?0:cockpitSteer(s,scene)
-  const night=scene.light==='night',light=night?.2:scene.light==='dusk'?.6:1
+  const steer=scene.sketch||cover===1?0:cockpitSteer(s,scene)*(1-cover)
+  const night=scene.light==='night',light=T.MathUtils.lerp(night?.2:scene.light==='dusk'?.6:1,.48,cover)
   sky.intensity=.94*light;key.intensity=2*light;fill.intensity=.62*light
   room.environmentIntensity=.33*light
-  dash.userData.update(s.speed,null,night,false,false,0,'',s)
+  dash.userData.update(s.speed,null,night||cover>.8,false,false,0,'',s)
   const state={...neutral,t:s.sceneTime,yaw:0,pitch:0,blink:0,leftRelease:0,rightRelease:0,steer,handSteer:handAngle(s,steer)}
   withRig(room,state,()=>{
    eyeCam.position.copy(fixedEye)
@@ -125,7 +126,7 @@ function createWorld(){
  const renderer=new T.WebGLRenderer({canvas,context,antialias:true})
  renderer.setSize(1600,900,false)
  const world=new T.Scene(),camera=studyCamera(),driverCam=studyCamera(true),rear=new T.PerspectiveCamera(20,4,.1,480)
- let cockpit
+ let cockpit,linkRoad
  rear.rotation.set(-.024,Math.PI,0,'YXZ')
  rear.position.set(ego,1.45,.25)
  const room=new RoomEnvironment(),env=new T.PMREMGenerator(renderer)
@@ -199,9 +200,15 @@ function createWorld(){
   const objects=s.list.filter(o=>o.road)
   const driver=scene.cockpit==='driver'
   if(driver&&!withRig)return null
-  const key=JSON.stringify([scene,s.sceneTime,s.distance,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
+  const key=JSON.stringify([scene,s.sceneTime,s.distance,s.link,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
   if(key===lastFrame)return frame
   const config={...conditionPatch(scene.weather),altitude:lightLevels[scene.light]}
+  const connector=s.link&&(linkRoad??=makeLinkRoad(ego))
+  const cover=connector?connector.place(s.link,scene.light,scene.caseId==='concept-parking'&&s.link.position<=0):0
+  if(cover){
+   config.rain*=1-cover
+   config.snow*=1-cover
+  }
   const id=scene.caseId,kind=({ '07':'merge','08':'merge','10':'exit','concept-exit':'exit'})[id]??scene.event?.kind
   const curve=scene.approach&&curvePosition(scene,s.distance)
   const turn=id==='15'||id==='concept-bend'?'right':scene.event?.turn??scene.approach,slip=kind==='merge'||kind==='exit'
@@ -290,14 +297,17 @@ function createWorld(){
   }
   rain(ego,0,s.sceneTime,config.rain)
   weather({t:s.sceneTime,speed:s.speed},config)
-  renderer.setViewport(0,0,1600,900);renderer.render(world,driver?driverCam:camera)
+  const front=driver?driverCam:camera
+  renderer.setViewport(0,0,1600,900);renderer.render(world,front)
+  connector?.render(renderer,front)
   if(driver){
    cockpit??=makeCockpit(world.environment)
-   cockpit(renderer,s,scene)
+   cockpit(renderer,s,scene,cover)
   }
   ctx.drawImage(canvas,0,0)
   // Mirror the rear camera horizontally so vehicle left stays on screen left.
   renderer.setViewport(0,0,512,128);renderer.render(world,rear)
+  connector?.render(renderer,rear)
   ctx.save()
   if(driver)ctx.translate(driverGlass.mirrorShift*9,0)
   ctx.shadowColor='#030c18bb';ctx.shadowBlur=14;ctx.shadowOffsetY=6
