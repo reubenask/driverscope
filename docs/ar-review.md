@@ -164,7 +164,7 @@ The home dashboard and windscreen share the same turn, mirror check and hazard s
 | `ar-clearance`, `ar-sequence` | Changing rail openings, cached layouts, interchange supports, construction lifetime and custom sequence geometry. |
 | `ar-presentation`, `drive` | Stable fixed cue positions, separate caption rows, display faults, detection switches and original study assignments. A false alarm has no physical footprint. The operator can still deliberately simulate a misplaced or missed cue. |
 
-The five-second sketches are separate from 3D drives. Their turn and exit previews end on approach. A detected conflict suppresses a turn arrow. Use the 30-second 3D junction studies to see the vehicle complete the manoeuvre.
+The 28 five-second concept sketches use the gallery’s 3D cockpit by default. They remain outside participant runs, results and exports. Use **Scenarios → Concept sketches** to play or expand a loop. Switch to **Original sketch** to compare the same time point and display settings. The 3D version anchors roadside objects to the pavement and adjusts the approach speed or distances where the diagram compresses them. Only steering authority is scripted. The hands and steering display illustrate the concept and provide no evidence of participant actions or pedal authority. The `ar-sketch-frame` and `ar-sketch-cockpit` checks cover timing, scene geometry, controls and isolation from study state. Their turn and exit previews end on approach. A detected conflict suppresses a turn arrow. Use the 30-second 3D junction studies to see the vehicle complete the manoeuvre.
 
 ## Validation still required
 

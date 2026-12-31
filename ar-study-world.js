@@ -28,6 +28,7 @@ import {createDashboard} from './ar-dashboard.js'
 import {sample} from './motion.js'
 import {cockpitSteer,handAngle} from './ar-cockpit-pose.js'
 import {driverGlass} from './ar-cockpit-layout.js'
+import {sketchActors} from './ar-sketch-props.js'
 
 const ego=5.75
 export function studyRoadLayout(id,pose){
@@ -95,7 +96,9 @@ function makeCockpit(environment){
  const fixedEye=new T.Vector3()
  withRig(room,{...neutral,t:0,yaw:0,pitch:0,steer:0,leftRelease:0,rightRelease:0},pose=>fixedEye.copy(pose.center))
  return (renderer,s,scene)=>{
-  const steer=cockpitSteer(s,scene)
+  // The five-second concepts only approach a turn. Do not borrow a
+  // completed manoeuvre (or an unobserved pedal input) from a study.
+  const steer=scene.sketch?0:cockpitSteer(s,scene)
   const night=scene.light==='night',light=night?.2:scene.light==='dusk'?.6:1
   sky.intensity=.94*light;key.intensity=2*light;fill.intensity=.62*light
   room.environmentIntensity=.33*light
@@ -203,6 +206,12 @@ function createWorld(){
   const events=scene.sequence?sequenceDrive(scene.sequence).events:[]
   const works=events.find(e=>e.kind==='works'),stack=events.find(e=>e.kind==='stack')
   const layout={turn,slip,...studyRoadLayout(id,s.ego)}
+  if(scene.sketch){
+   layout.pose={x:scene.cameraX,h:0}
+   layout.unsignalled=scene.sketch==='redlight'||scene.sketch==='siren'||scene.sketch==='sudden'
+   layout.faded=scene.faded
+   config.fog=scene.fog
+  }
   if(scene.route==='alpine')layout.openings=crossingStations(scene,events)
   lamps.visible=id==='headlights'
   red.visible=id==='05'
@@ -213,12 +222,17 @@ function createWorld(){
   const surfaces=showRoad(scene.route==='alpine',curve?.station??s.distance,layout)
   for(const g of structures.values())g.visible=false
   if(slip||kind==='stack'||stack)structure(stack?'stack':kind,stack?.start??join,s.distance,surfaces,s.ego)
+  if(scene.sketch&&slip)structures.get(kind).position.x+=ego-scene.cameraX
   if(stack&&curve){
    const group=structures.get('stack'),p=curve.place(-ego,stack.start-s.distance)
    group.position.set(ego+p.x,0,-p.z)
    group.rotation.y=p.yaw
   }
   lighting(config,surfaces)
+  if(scene.sketch&&scene.fog){
+   world.fog.near=3
+   world.fog.far=scene.sketch==='bend'?28:100-.65*scene.fog
+  }
   for(const mat of surfaces.keys())mat.userData.wetness?.set(config.rain/100,config.snow/100)
   receiver.material.opacity=.32*Math.min(1,sun.intensity/2)
   renderer.shadowMap.needsUpdate=true
@@ -236,8 +250,8 @@ function createWorld(){
   for(const m of Object.values(models))m.visible=false
   for(const o of objects){
    if(o.site)continue
-   if(!models[o.id]&&Object.hasOwn(trafficItems,o.id)){
-    models[o.id]=makeTrafficProp(o.id)
+   if(!models[o.id]&&(Object.hasOwn(trafficItems,o.id)||Object.hasOwn(sketchActors,o.id))){
+    models[o.id]=sketchActors[o.id]?.()??makeTrafficProp(o.id)
     models[o.id].traverse(shade)
     world.add(models[o.id])
    }
@@ -246,6 +260,13 @@ function createWorld(){
    m.position.set(ego+o.x,o.elevation??0,-o.z)
    const travel=s.distance+o.z
    m.rotation.y=o.yaw??0
+   if(o.id==='ambulance'||o.id==='person')m.scale.setScalar(o.scale??1)
+   if(scene.sketch){
+    if(['person','otherWalker','cyclist','ambulance'].includes(o.id))m.userData.move(s.sceneTime,o.metres)
+    else if(o.id==='responseCar')m.userData.move(o.metres,s.sceneTime)
+    else m.userData.move?.(o.metres)
+    continue
+   }
    if(o.id==='door')m.scale.x=o.flip?-1:1
    if(o.id==='door'&&!s.ego)m.userData.at(o.progress??0)
    else if(s.ego){

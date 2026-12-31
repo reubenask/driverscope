@@ -16,7 +16,7 @@ function texture(canvas){
 
 // Baked aggregate, worn wheel paths, repairs, crosswalks and thermoplastic
 // markings share one mipmapped surface so their edges recede together.
-function streetMap(random,highway,twoLane){
+function streetMap(random,highway,twoLane,faded){
  const canvas=document.createElement('canvas'),w=canvas.width=1024,h=canvas.height=3072
  const g=canvas.getContext('2d',{alpha:false})
  function patch(x,y,width,height,fill){
@@ -90,7 +90,7 @@ function streetMap(random,highway,twoLane){
   if(highway){
    patch(.098,0,.116,110,'#e9b65de5')
    patch(11.075,0,.15,110,paint)
-   for(const x of [3.95,7.55])for(let i=0;i<11;i++)patch(x-.073,2+i*10,.146,4,paint)
+   if(!faded)for(const x of [3.95,7.55])for(let i=0;i<11;i++)patch(x-.073,2+i*10,.146,4,paint)
    g.restore()
    continue
   }
@@ -303,9 +303,9 @@ function signal(b,lights,side,z){
  }
 }
 
-export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false){
+export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false,faded=false){
  const length=period*blocks
- const map=streetMap(random,highway,twoLane)
+ const map=streetMap(random,highway,twoLane,faded)
  map.repeat.y=blocks
  const road=new T.Mesh(new T.PlaneGeometry(half*2,length,1,bent?605:1),new T.MeshBasicMaterial({map}))
  road.rotation.x=-Math.PI/2;road.position.z=9-length*.5;road.name=twoLane?'Two-lane carriageway':'Six-lane carriageway'

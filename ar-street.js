@@ -316,7 +316,7 @@ export function landscape(city,home=false){
  }
  function showRoad(alpine,distance,layout={}){
   const {turn,pose,unsignalled,twoLane}=layout
-  const key=twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
+  const key=layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
   if(!routes.has(key)){
    const block=new T.Group(),surfaces=new Map(),route=new T.Group()
    let horizon
@@ -324,7 +324,7 @@ export function landscape(city,home=false){
     horizon=addAlpine(block,seeded(407),{turn,slip:layout.slip?join:0})
     route.add(horizon)
    }else {addCity(block,seeded(527),.15,home);addTrees(block,seeded(327))}
-   addRoad(block,seeded(173),alpine,turn,unsignalled,twoLane)
+   addRoad(block,seeded(173),alpine,turn,unsignalled,twoLane,layout.faded)
    if(turn)shapeBend(block,turn)
    const repeats=turn?null:block.clone()
    route.add(block)

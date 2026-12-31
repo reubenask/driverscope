@@ -1,6 +1,8 @@
 import {drawRoad} from './environment-road.js'
 import {preset} from './environment-study.js'
 import {project,view,sizes,horizon,focal,speed} from './ar-design.js'
+import {clipCabin,driverGlass} from './ar-cockpit-layout.js'
+import {conceptAt,exitGuide} from './ar-sketch-frame.js'
 // Narrower than the app's 95 degree picture, so distant things are readable.
 const zoom=1.75,rise=46,layers=new WeakMap()
 const toScreen=(p,w)=>({x:w/2+(p.x-w/2)*zoom,y:rise+(p.y-horizon)*zoom})
@@ -214,7 +216,11 @@ function thickFog(c,w){
 // If the car misses the bend, it draws the road as straight.
 function bendEdges(c,w,s,fault){
  const off=fault==='shifted'?1.6:0
- for(const q of [-1.8,1.8])strip(c,w,Array.from({length:46},(_,i)=>{const z=6.5+i*.6,t=Math.max(0,z-s.bend);return [q+off+(fault==='missed'?0:t*t*.045),z]}),.11,col.guide)
+ for(const q of [-1.8,1.8])strip(c,w,Array.from({length:46},(_,i)=>{
+  const z=6.5+i*.6,t=Math.max(0,z-s.bend)
+  const radius=104-q,bend=s.driver?radius-Math.sqrt(radius**2-t**2):t*t*.045
+  return [q+off+(fault==='missed'?0:bend),z]
+ }),.11,col.guide)
  if(fault!=='missed'){const p=G(4.6+off,s.bend+10,w);for(let i=0;i<3;i++){const x=p.x+i*4.6,y=p.y-6;c.strokeStyle=col.caution;c.lineWidth=1.1;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(x,y-2);c.lineTo(x+2,y);c.lineTo(x,y+2);c.stroke()}}
 }
 function siren(c,w,o,dir,u){ // dir 1 drives right (ambulance), -1 drives left (police car)
@@ -291,7 +297,7 @@ function ar(c,w,s,size,fault,dist,echo=1){
  if(s.bay){const z=s.bay,x=2-s.offset+.2;poly(c,[G(x,z,w),G(x,z+6,w),G(x+2.4,z+6,w),G(x+2.4,z,w)],col.guide+'70',col.guide,.6);const p=project({x:x+1.2,y:0,z:z+2.4},w);text(c,'P',p.x,p.y,.8*p.k,'#fff')}
  if(s.bend)bendEdges(c,w,s,fault)
  if(s.shownLimit)roadLimit(c,w,s.shownLimit)
- if(s.exit){const a=sketchExit(s.exit).path.slice(0,16);bigArrow(c,w,[...straight(6.5,s.exit-.5),...a],col.guide)}
+ if(s.exit){const a=s.driver?exitGuide(s.exit):sketchExit(s.exit).path.slice(0,16);bigArrow(c,w,[...straight(6.5,s.exit-.5),...a],col.guide)}
  if(s.steer==='car'&&!s.route){const end=s.hazard?s.hazard.z-4:42;if(end>7)for(const x of [-1.15,1.15])strip(c,w,straight(7,end).map(p=>[p[0]+x,p[1]]),.07,col.car)}
  if(s.score!=null){const e=s.score>50?42:Math.max(9,s.hazard.z-3),q=s.score>50?col.car:col.caution;poly(c,[G(-1.7,6,w),G(-1.7,e,w),G(1.7,e,w),G(1.7,6,w)],q+'55',q,.35)}
  if(s.crossing)for(const [a,b] of [[-.9,-.55],[3.95,4.4]]){const z=s.crossing;poly(c,[G(-5.2,z+a-.7,w),G(5.4,z+a-.7,w),G(5.4,z+b+.5,w),G(-5.2,z+b+.5,w)],col.caution+'55');poly(c,[G(-5.2,z+a,w),G(5.4,z+a,w),G(5.4,z+b,w),G(-5.2,z+b,w)],col.caution)}
@@ -385,14 +391,79 @@ function busy(c,w,s,fault,dist){
  c.save();c.globalAlpha=fault==='washed'?.1:.85
  c.save();enter(c,w);for(let i=0;i<9;i++){const z=9+i*3.2,x=5.2-s.offset,q=(y,d)=>project({x,y,z:z+d},w);poly(c,[q(.35,0),q(.8,.9),q(1.25,0),q(1.25,1),q(.8,1.9),q(.35,1)],'#41e6b0c8')}
  for(const x of [-1.8,1.8])strip(c,w,straight(6,45).map(p=>[p[0]+x,p[1]]),.08,'#ff9f3f');c.restore()
+ if(s.driver){c.translate(15,23);c.scale(.83,.79)}
  rr(c,14,13,37,36,1.5,'#0f6b5b99','#41e6b0',.3);text(c,'City Centre · 12 km',16,17.5,3,'#fff','left');['Right 850 m','Left 700 m','Left 560 m','Right 340 m'].forEach((q,i)=>text(c,q,16,24+i*6,2.7,'#e4fff7','left',500))
+ if(s.driver){
+  text(c,'2 new messages',81,12,3,'#fff')
+  text(c,'21°C · NE',w-18,23,3,'#fff')
+  text(c,'City Centre   ↱  850 m',w-20,29,3,col.guide)
+  c.restore();return
+ }
  rr(c,w-49,54,28,25,1.5,'#0f6b5b99','#41e6b0',.3);c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();c.moveTo(w-39,77);c.bezierCurveTo(w-39,66,w-31,68,w-28,57);c.stroke()
  c.fillStyle='#fff';c.beginPath();c.arc(40,73,4.6,0,7);c.fill();c.strokeStyle='#d6362e';c.lineWidth=1;c.stroke();text(c,'50',40,73.2,3.8,'#111')
  text(c,'Song: Morning Drive',w/2,9,3,'#fff');text(c,'2 new messages',w/2,14,3,'#fff');text(c,'21°C · NE',w-34,16,3,'#fff')
  c.restore()
 }
-export function render(canvas,id,u,size='full',fault='none',amount='needed'){
- const s=view(id,u,size,fault),c=canvas.getContext('2d'),w=canvas.width/canvas.height*100
+// The gallery already supplies the road, mirror and cockpit. Project the
+// existing sketch cues once, using the same focal length and new horizon.
+function driverProjection(c,w,s,u,size,fault,amount){
+ if(fault==='off')return
+ const shift=driverGlass.horizon-rise
+ if(fault==='washed'){
+  c.save();clipCabin(c,w)
+  const g=c.createRadialGradient(w/2,25,0,w/2,25,78)
+  g.addColorStop(0,'#fffbe8cb');g.addColorStop(1,'#fff6d800')
+  c.fillStyle=g;c.fillRect(0,0,w,60);c.restore()
+ }
+ function draw(echo){
+  c.save()
+  if(echo<1)c.translate(1.3,-1.7)
+  c.save();clipCabin(c,w);c.translate(0,shift)
+  ar(c,w,s,size,fault,u*30,echo)
+  if(size!=='full'){
+   const b=clipBox(w,size)
+   c.setLineDash([1.2,1]);rr(c,b.x,b.y,b.w,b.h,.6,null,'#ffffffcc',.3);c.setLineDash([])
+  }
+  if(s.film)filmPanel(c,w,u)
+  if(amount==='busy')busy(c,w,s,fault)
+  c.restore()
+  // Only this explicitly speculative overlay may appear on the pillar.
+  if(s.pillar&&s.outcome!=='outside'&&fault!=='missed'){
+   c.save();c.translate(0,shift);enter(c,w)
+   c.globalAlpha=(fault==='washed'?.1:.8)*echo
+   person(c,w,{...s.hazard,x:s.hazard.x+(fault==='shifted'?3:0)},u*30,[col.caution,col.caution,col.caution]);c.restore()
+  }
+  c.globalAlpha=(fault==='washed'?.1:.96)*echo
+  if(s.main){
+   const {text:words,level}=s.main,urgent=level==='act'
+   const label=words+(s.steer==='handover'?' · '+s.seconds+' s':''),fs=urgent?4.4:4
+   c.font='650 '+fs+'px system-ui, sans-serif'
+   const W=c.measureText(label).width+7,x=s.stop?w/2-34:Math.min(w/2,w/2+driverGlass.mirrorShift-28-W/2)
+   rr(c,x-W/2,6,W,7.8,3.9,urgent?'#ac2c25':'#112433ed',null)
+   text(c,label,x,10,fs,urgent?'#fff':col[level])
+   if(s.siren&&s.hazard.x<-9)text(c,'❮  ❮  ❮',19,20,6,col.act)
+  }
+  if(s.score!=null){
+   rr(c,12,7,27,11,2,'#0c2236df')
+   text(c,'Mock score',25.5,10,2.6,'#ffffff')
+   text(c,String(s.score),25.5,15,4,s.score>50?col.car:col.caution)
+  }
+  c.restore()
+ }
+ if(fault==='double')draw(.48)
+ draw(1)
+}
+export function render(canvas,id,u,size='full',fault='none',amount='needed',world=null){
+ const s=view(id,u,size,fault,world?conceptAt(id,u):undefined),c=canvas.getContext('2d'),w=canvas.width/canvas.height*100
+ canvas.dataset.cockpit=world?'driver':'sketch'
+ canvas.dataset.roadView=world?'3d':'illustration'
+ if(world){
+  c.save();c.scale(canvas.height/100,canvas.height/100)
+  c.drawImage(world,0,0,w,100)
+  driverProjection(c,w,{...s,driver:true},u,size,fault,amount)
+  c.restore()
+  return s
+ }
  const sky={...preset(s.period),fog:s.fog,glare:fault==='washed'?100:25}
  if(s.faded)sky.snow=85
  if(fault==='washed'&&s.period==='Day')Object.assign(sky,{altitude:9,azimuth:0,cloud:5})

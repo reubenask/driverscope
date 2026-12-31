@@ -137,6 +137,11 @@ function instruments(){
  let previous=''
  function studyAxes({steering,pedals}){
   c.fillStyle='#0c1927';c.fillRect(0,0,w,h)
+  if(pedals===null){
+   text('STEERING',w/2,102,40,'#b9d4e2',500)
+   text(steering,w/2,184,74,steering==='System'?'#84f6e7':steering==='Take over'?'#ffd583':'#ffffff',550)
+   return
+  }
   line(w/2,36,w/2,h-36,2,'#355266')
   for(const [label,value,x] of [['STEERING',steering,w/4],['PEDALS',pedals,w*.75]]){
    text(label,x,102,40,'#b9d4e2',500)

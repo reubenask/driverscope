@@ -104,8 +104,8 @@ export const scenes={
  limits:{title:'What the car cannot see',future:true,at:.45,make:u=>({steer:'car',van:{x:3.5,z:mix(22,10,u)},blind:true,messages:[{level:'caution',text:'Cannot see behind van',reason:'It cannot see behind the van.'}]})}
 }
 export const amounts={needed:'Only what is needed',busy:'Everything at once'}
-export function view(id,u,size='full',fault='none'){
- const s={id,offset:0,period:'Day',fog:0,...scenes[id].make(u)},outcome=fate(s.hazard,size,fault)
+export function view(id,u,size='full',fault='none',source=scenes[id].make(u)){
+ const s={id,offset:0,period:'Day',fog:0,...source},outcome=fate(s.hazard,size,fault)
  // A missed hazard must also remove its words, or the display would reveal it.
  const known=s.messages.filter(m=>!(fault==='missed'&&m.hazard))
  const main=fault==='off'?null:mainMessage(known)

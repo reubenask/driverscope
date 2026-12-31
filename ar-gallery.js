@@ -45,6 +45,7 @@ export function mountGallery(box,choose){
  root.id='arGallery'
  root.innerHTML=`<div class="agHeading">
    <h2 id="arGalleryCount" aria-live="polite" aria-atomic="true"></h2>
+   <button id="arGallerySketches" type="button" aria-controls="arSketches">Concept sketches ${icon('down')}</button>
    <small id="arGalleryHint">Combine up to three compatible events.</small>
    <button id="arGalleryBuild" type="button" class="primary" aria-describedby="arGalleryHint">${icon('plus')}Build a drive</button>
   </div>

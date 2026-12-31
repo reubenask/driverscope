@@ -127,7 +127,7 @@ const page=`<section id="arLab">
  <div id="arLibrary" hidden><div id="arGallery"></div>
  <h2>Home drives</h2><p class="arAbout">Open a 38-second illustration with the driver and vehicle.</p>
  <div id="arHomeLinks">${homeScenes.map(([section,group])=>`<section><h3>${section}</h3>${group.map(([id,n])=>`<a href="?view=ar&amp;scene=${id}&amp;expand=1" target="_blank" rel="noopener">${n} ↗</a>`).join('')}</section>`).join('')}</div>
- <h2>Concept sketches</h2><div id="arSketches"></div></div><div id="arResults" hidden></div></section>`
+ <div id="arSketchHeader"><h2 tabindex="-1">Concept sketches</h2><button id="arBackToGallery" type="button">Back to gallery ↑</button></div><div id="arSketches"></div></div><div id="arResults" hidden></div></section>`
 
 export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  bindStudyRig(stage.withStudyRig)
@@ -158,7 +158,19 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    if(runs.some(r=>!r.local&&(r.stops.length||r.capture?.inputs.length)&&exported.get(r.id)!==r.stops.length)){e.preventDefault();e.returnValue=''}
   })
  }
- const library=gallery($('Sketches'))
+ const requestedSketch=params?.get('sketch')
+ const at=params?.get('sketchAt')
+ let firstPosition=requestedSketch&&at?.trim()&&+at>=0&&+at<=100?+at/100:undefined
+ const library=gallery($('Sketches'),requestedSketch,expand)
+ function showSketch(){
+  $('SketchHeader').querySelector('h2').focus({preventScroll:true})
+  $('SketchHeader').scrollIntoView({block:'start'})
+ }
+ $('BackToGallery').onclick=()=>{
+  library.pause()
+  host.scrollTop=0
+  $('GallerySketches').focus({preventScroll:true})
+ }
  let refreshGallery
  let galleryTop=0
  function openGallery(){
@@ -168,7 +180,9 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    $('StudyExpand').focus({preventScroll:true})
   })
   refreshGallery()
-  library.load()
+  $('GallerySketches').onclick=showSketch
+  library.load(firstPosition)
+  firstPosition=undefined
  }
  let length=standardLength,steps,atPreview=false,playing=false,last=0,frame=0,live=null,closed=false,stamp='',comparing=false
  const say=text=>{$('Note').textContent=text}
@@ -227,17 +241,20 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
   pause();load(makeRecipe(setup,pauses(route),state.answer));state.t=route.events[0].preview
   change();$('SeqAdd').focus()
  }
- function expand(on){
+ function expand(on,control=$('StudyExpand')){
   dialog.classList.toggle('arExpanded',on)
-  const label=on?'Exit expanded drive':'Expand this drive'
-  $('StudyExpand').setAttribute('aria-pressed',String(on))
-  $('StudyExpand').setAttribute('aria-label',label)
-  $('StudyExpand').title=label
-  $('StudyExpand').innerHTML=icon(on?'close':'full')
-  $('StudyExpand').focus({preventScroll:true})
+  const sketch=control===$('SketchExpand')
+  dialog.classList.toggle('arSketchExpanded',on&&sketch)
+  const label=on?'Exit expanded view':sketch?'Expand this preview':'Expand this drive'
+  control.setAttribute('aria-pressed',String(on))
+  control.setAttribute('aria-label',label)
+  control.title=label
+  control.innerHTML=icon(on?'close':'full')
+  control.focus({preventScroll:true})
+  if(!on&&sketch)$('Sketches').scrollIntoView({block:'nearest'})
  }
  $('StudyExpand').onclick=()=>expand(!dialog.classList.contains('arExpanded'))
- const contract=e=>{if(dialog.classList.contains('arExpanded')){e.preventDefault();expand(false)}}
+ const contract=e=>{if(dialog.classList.contains('arExpanded')){e.preventDefault();expand(false,dialog.classList.contains('arSketchExpanded')?$('SketchExpand'):$('StudyExpand'))}}
  dialog.addEventListener('cancel',contract)
  alternate.onchange=()=>paint()
  $('Exposure').ontoggle=()=>{if($('Exposure').open)paint()}
@@ -691,12 +708,17 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  if(!code&&requested==='blindcycle')selectScene(requested,true)
  if(!code&&(Object.hasOwn(cardById,requested)||requested==='works'||requested==='sequence'||requested==='bend-works-door'))selectScene(requested,true)
  if(params?.get('review')==='example')turn('results',true)
- else if(!code&&requested==='gallery')turn('library')
+ else if(!code&&requested==='gallery'){
+  turn('library')
+  if(requestedSketch){
+   requestAnimationFrame(()=>{if(!closed&&!$('Library').hidden)showSketch()})
+  }
+ }
  else turn(params?.get('compare')==='displays'?'compare':'build')
  if(params?.get('study')==='exposure'&&!code){
   $('Pilot').open=true
   if(!state.pilot){$('Active').checked=state.Active=true;$('Effort').checked=state.Effort=true;matched.select(1)}
   $('Pilot').scrollIntoView({block:'nearest'})
  }
- return {close(){closed=true;dialog.classList.remove('arExpanded');dialog.removeEventListener('cancel',contract);switcher.remove();pause();library.pause();live?.close();live=null}}
+ return {close(){closed=true;dialog.classList.remove('arExpanded','arSketchExpanded');dialog.removeEventListener('cancel',contract);switcher.remove();pause();library.pause();live?.close();live=null}}
 }

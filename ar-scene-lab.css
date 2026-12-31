@@ -9,8 +9,12 @@
 #arLab #arSite button{font-size:12px}
 #arLab #arConflict{color:#8f361a;display:grid;gap:6px;background:#fff3e7;padding:9px;font-size:12px;line-height:1.45;border-radius:8px}
 #arLab #arApproach{background:#006b64;color:white;border:0}
-#labStudio #arStudyExpand{width:34px;height:34px;flex:none;padding:0;display:grid;place-items:center}
-#labStudio #arStudyExpand svg{width:17px;height:17px}
+#labStudio :is(#arStudyExpand,#arSketchExpand){width:34px;height:34px;flex:none;padding:0;display:grid;place-items:center}
+#labStudio :is(#arStudyExpand,#arSketchExpand) svg{width:17px;height:17px}
+#labStudio.arSketchExpanded #arLibrary>:not(#arSketches),#labStudio.arSketchExpanded .arDetail{display:none!important}
+#labStudio.arSketchExpanded :is(#arSketches,#arLibrary){margin:0;padding:0}
+#arSketches [data-play]{min-width:65px}
+#labStudio #arSketchHeader{margin-bottom:8px}
 #labStudio.arExpanded[open]{margin:0;padding:0;inset:0;max-width:none;max-height:none;width:100vw;height:100dvh;border:0;border-radius:0;background:#08121b}
 #labStudio.arExpanded :is(.labBar,.labIntro,#arNote,.arSide,.arPauses,.arItems,#arNow,.arMethod,#arCompareFoot){display:none!important}
 #labStudio.arExpanded #labBody{padding:0;background:transparent;overflow:hidden;height:100dvh;width:100%;margin:0;max-width:none}
