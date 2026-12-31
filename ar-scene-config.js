@@ -1,4 +1,5 @@
 import {caseInfo,trafficIds,relayCase} from './ar-traffic.js'
+import {conceptKey} from './ar-concepts.js'
 import {canBend,readSequence,sequenceDrive} from './ar-sequence.js'
 import {newEvent,encounters} from './ar-encounters.js'
 // Fixed road layout and illumination belong to the stimulus, independent of AR.
@@ -32,7 +33,7 @@ export function readScene(scene){
   throw Error('Invalid 3D road or weather.')
  const {route,light,weather,works}=scene
  if(caseId){
-  if((caseId!==relayCase&&!trafficIds.includes(caseId))||works!==null||caseInfo(caseId).route!==route)throw Error('Invalid traffic case.')
+  if((caseId!==relayCase&&!trafficIds.includes(caseId)&&!conceptKey(caseId))||works!==null||caseInfo(caseId).route!==route)throw Error('Invalid traffic case.')
   return {route,light,weather,works,caseId}
  }
  if(sequence){

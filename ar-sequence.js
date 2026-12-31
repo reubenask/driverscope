@@ -1,10 +1,11 @@
 // One continuous, scripted trajectory in road metres. Only the event list
 // determines the clock. Detector settings, display and weather cannot change it.
 import {encounters,relative,crossing} from './ar-encounters.js'
+import {conceptKey,crossingConcepts} from './ar-concepts.js'
 
 // Keep the first crossing on the exit tangent. Every later event retains
 // its exact metre spacing, including extended construction equipment.
-export const canBend=rows=>['pedestrian','dog','deer','bicycle'].includes(rows[0]?.kind)
+export const canBend=rows=>['pedestrian','dog','deer','bicycle',...crossingConcepts].includes(rows[0]?.kind)
 export function curvePosition(scene,distance){
  const station=distance+crossing+65-scene.sequence[0].gap
  return {station,place:(x,z)=>relative(scene.approach,station,x,station+z)}
@@ -18,7 +19,8 @@ export function crossingStations(scene,events){
 }
 
 export const newSequence=()=>[{kind:'works',gap:54,side:'right'},{kind:'pedestrian',gap:28,side:'left'}]
-const extent={works:50,breakdown:17,door:5,pedestrian:0,dog:0,deer:0,bicycle:0,stack:42}
+const extent={works:50,breakdown:17,door:5,pedestrian:0,dog:0,deer:0,bicycle:0,stack:42,...Object.fromEntries(crossingConcepts.map(key=>[key,0]))}
+const isPerson=k=>k==='pedestrian'||crossingConcepts.includes(k)
 export function readSequence(rows){
  if(!Array.isArray(rows)||rows.length<1||rows.length>3)throw Error('Choose one to three events.')
  const seen=new Set(),out=[]
@@ -30,6 +32,7 @@ export function readSequence(rows){
   if(seen.has(kind))throw Error('Choose a different event for each stop along the road.')
   if(!Number.isInteger(gap)||gap<5||gap>200)throw Error('Enter a whole number from 5 to 200 metres for each gap.')
   if(!['left','right'].includes(side))throw Error('Choose the left or right side.')
+  if(isPerson(kind)&&out.filter(e=>isPerson(e.kind)).length>=2)throw Error('Use a study series for three pedestrian crossings.')
   out.push({kind,gap,side})
   seen.add(kind)
  }
@@ -49,7 +52,7 @@ function clock(events){
   }else if(extent[kind]===0||kind==='door'){
    if(start<14)throw Error('Leave at least 14 m before the first '+(kind==='door'?'parked car':'crossing')+' so the vehicle has room to stop.')
    speed[start-9]=0
-   dwell[start-9]=kind==='pedestrian'?3.5:2.6
+   dwell[start-9]=isPerson(kind)?3.5:2.6
   }
  }
  for(let x=1;x<=last;x++)speed[x]=Math.min(speed[x],Math.sqrt(speed[x-1]**2+2*1.8))
@@ -77,19 +80,25 @@ const users={
  deer:['Deer','deer',1.82],cyclist:['Cyclist','bike',1.84]
 }
 function crossingItem({kind,side,start},time,{duration,distanceAt}){
- const {target,rate}=encounters[kind],[label,icon,w]=users[target]
+ const concept=conceptKey(kind)
+ const {target,rate}=encounters[concept?'pedestrian':kind],[label,icon,w]=users[target]
  const dir=side==='right'?1:-1,near=dir>0?6.9:18.4,far=25.3-near
  return {name:label+' crossing',icon,w,weight:6,from:Math.max(0,Math.floor(time-near/rate)-3),to:Math.min(duration,Math.ceil(time+far/rate)),
   at:t=>{
    // Rounding the animation end up to a whole second must not propel a
    // fast crossing actor beyond the opposite shoulder and down the bank.
    const walked=Math.min(near+far,Math.max(0,near+(t-time)*rate)),offset=(near-walked)*dir
-   return {x:offset,z:start-distanceAt(t),walked,offset,flip:dir<0,crossing:true}
+   return {x:offset,z:start-distanceAt(t),walked,offset,flip:dir<0,crossing:true,
+    ...(concept?{concept,phase:t-time+30}:{})}
   },
   judge:(p,v)=>{
    const remaining=p.offset*dir
    if(remaining< -3.2||p.z>68)return [1]
    if(remaining>5.6)return [2,label+' on the '+side]
+   if(concept&&remaining>0){
+    const warning={gaze:'Look '+side,next:'Person may cross',unsure:'Possible pedestrian',film:'Person on your '+side}
+    if(warning[concept])return [2,warning[concept]]
+   }
    return [v>4?3:2,label+' crossing']
   }}
 }
@@ -129,8 +138,8 @@ export function sequenceDrive(rows){
  for(const e of events){
   const {kind,start,side,gap}=e,dir=side==='right'?1:-1
   if(!extent[kind]){
-   const {target,rate}=encounters[kind],time=arrival[start-9]
-   items[target]=crossingItem(e,time,trajectory)
+   const {target,rate}=encounters[isPerson(kind)?'pedestrian':kind],time=arrival[start-9]
+   items[target==='person'&&items.person?'otherWalker':target]=crossingItem(e,time,trajectory)
    e.preview=time-1.1/rate
   }else if(kind==='works'){
    items.roadworks={name:'Lane barricade',icon:'barrier',w:2.6,weight:3,

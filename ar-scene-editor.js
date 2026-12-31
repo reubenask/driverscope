@@ -1,4 +1,5 @@
 import {caseInfo} from './ar-traffic.js'
+import {conceptKey,crossingConcepts} from './ar-concepts.js'
 import {encounters} from './ar-encounters.js'
 import {sequenceEditor} from './ar-sequence-editor.js'
 import {newScene,newWorks,atDistance,routes,lightLevels,siteConflicts} from './ar-scene-config.js'
@@ -128,7 +129,9 @@ export function mountEditor($,state,change,pause,paint){
   $('DurationField').hidden=!scene?.seconds
   $('Duration').value=scene?.seconds||60
   $('AddSequence').textContent=scene?.caseId==='doors'?'Use the door alone in a sequence':'Use event in a sequence'
-  $('AddSequence').hidden=!(scene?.seconds&&(site||['pedestrian','dog','deer','bicycle','stack','breakdown'].includes(e?.kind)||['13','doors'].includes(traffic)))
+  const variant=crossingConcepts.includes(traffic)
+  if(variant)$('AddSequence').textContent='Use crossing on a continuous road'
+  $('AddSequence').hidden=!(scene?.seconds&&(site||['pedestrian','dog','deer','bicycle','stack','breakdown'].includes(e?.kind)||['13','doors'].includes(traffic)||variant))
   $('Route').parentElement.hidden=special&&e?.kind!=='breakdown'
   $('Route').querySelector('[value=classic]').disabled=special||!!scene?.seconds
   $('Construction').hidden=!scene||special||!!scene?.seconds
@@ -136,6 +139,7 @@ export function mountEditor($,state,change,pause,paint){
   if(traffic){
    $('EventSides').hidden=$('Triangle').hidden=true
    $('EventHelp').textContent=/^\d/.test(traffic)?'CARLA '+traffic+' · Scripted illustration. Vehicle motion is fixed across display conditions.':'Scripted demonstration. Weather changes the image only.'
+   if(conceptKey(traffic))$('EventHelp').textContent=caseInfo(traffic).detail.replace(/(\d+) seconds/,(_,t)=>(+t+15-drive().offset)+' seconds')
   }
   if(e){
    $('Bend').parentElement.hidden=!e.turn

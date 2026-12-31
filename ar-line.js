@@ -1,4 +1,5 @@
 import {studyWorld} from './ar-study-world.js'
+import {drawConcept} from './ar-concept-cues.js'
 import {driverGlass,clipCabin} from './ar-cockpit-layout.js'
 // The quiet line: one line that stands for the whole space around the car.
 // Its middle is ahead, and its two ends are behind. It rises under whatever matters.
@@ -22,6 +23,7 @@ function icon(c,kind,x,y,color,s=1){
  if(kind==='car'){rr(c,-1.9,-.3,3.8,1.5,.4,color);L([-1.2,-.4],[-.8,-1.3],[.8,-1.3],[1.2,-.4])}
  if(kind==='siren'){L([0,-1.4],[0,1.4]);L([-1.4,0],[1.4,0]);O(0,0,2)}
  if(kind==='limit')O(0,0,1.5)
+ if(kind==='signal'){rr(c,-1,-2,2,4,.35,'#182b39',color,.28);for(const y of [-1.15,0,1.15])O(0,y,.39,1)}
  c.restore()
 }
 function moto(c,w,o){
@@ -213,7 +215,7 @@ function caption(c,w,o,primary,driver){
  const urgent=o.cueLevel===3,color=ink[o.cueLevel]
  c.font=weight+' '+size+'px system-ui, sans-serif'
  const W=c.measureText(o.cueText).width+6
- const track=primary?w/2:o.marker.fixed?w/2+(o.marker.x-w/2)*5:o.marker.x
+ const track=o.id==='overhead'?w/2-35:primary?w/2:o.marker.fixed?w/2+(o.marker.x-w/2)*5:o.marker.x
  const right=driver&&o.captionY<21?w/2+driverGlass.mirrorShift-27:w-8
  const x=Math.min(right-W/2,Math.max(8+W/2,track))
  const y=o.captionY
@@ -278,6 +280,7 @@ export function drawDrive(canvas,t,setup,steps){
   }
   if(screen==='band')rr(c,5,driver?driverGlass.band-6:69,w-10,12,2,'#081d2cd9','#c1d7e42c',.3)
   c.globalAlpha=s.contrast
+  if(s.main?.illustration)drawConcept(c,w,s.main.illustration,driver)
   for(const o of s.told){
    if(!o.marker&&!o.stripe)continue
    c.save()

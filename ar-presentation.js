@@ -4,6 +4,7 @@ import {authorityAt,driveOf,items,moment,plan} from './ar-drive.js'
 import {clipBox,G,toScreen,zoom,rise} from './ar-draw.js'
 import {driverGlass,throughCabin} from './ar-cockpit-layout.js'
 import {focal} from './ar-design.js'
+import {conceptKey} from './ar-concepts.js'
 import {labLabels,preparePolicy,parallax} from './ar-policies.js'
 
 export const width=1600/9,lineY=77
@@ -55,6 +56,7 @@ function locateMarker(source,snapshot,slots,opt,labs,ambient=false,driver=false)
   else {anchor=next;lockedTo=next.id;reason='Wrong lock · '+items[next.id].name}
  }
  const foot=G(anchor.markX??anchor.x,anchor.markZ??anchor.z,width),p=toScreen(foot,width)
+ if(anchor.id==='overhead')p.y-=3.7*foot.k*zoom
  if(driver)p.y+=driverGlass.horizon-rise
  if(fixed){
   const dx=slots?.[source.id]??0
@@ -143,7 +145,13 @@ export function presentation(t,setup,steps=plan(setup)){
   const reason=[latency?'Delayed '+opt.latency+' ms':'',via==='external'?'Relay':via==='fused'?'Local + relay':'',result.reason,opt.fault==='glare'?'low contrast':''].filter(Boolean).join(' · ')
   if(policy)Object.assign(row.decision,result.shift,{action:'show',reason})
   const point=marker??result.stripe
-  return {...row,...result,reason,shown:marker?'marker':'line',stale:latency>0,
+  // The authored auxiliary graphics use the same delayed observation as
+  // the primary cue. Do not leak a second target or bypass display faults.
+  const key=a.concept??conceptKey(setup.scene?.caseId)
+  const illustrated=key&&main&&label&&!matched&&opt.field==='full'&&opt.registration==='world'&&
+   !['wrong','drift','double'].includes(opt.fault)&&(marker||['pillar','siren','change','lost'].includes(key))
+  const illustration=illustrated?{key,actor:a,ego:sample.ego,phase:a.phase??sample.sceneTime}:null
+  return {...row,...result,...(illustration?{illustration}:{}),reason,shown:marker?'marker':'line',stale:latency>0,
    cueTime:time,cueX:(point?.x??x)/width,cueY:(point?.y??(driver?driverGlass.line:lineY))/100,cueLevel:a.level,cueText:label,captionY:label?captionRow(slots,a)-(driver?14:0):null,
    cueConfidence:row.decision?.cueConfidence??confidence,lineX:x,lineDistance:Math.abs(a.z)}
  })

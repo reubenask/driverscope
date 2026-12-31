@@ -14,14 +14,15 @@ export function gallery(box,requested,expand){
    <button id="arSketchExpand" aria-pressed="false" aria-label="Expand this preview" title="Expand this preview">${icon('full')}</button></div>
   <p class="arDetail"></p></section>
   <aside class="labCard arSide arPanel">
-  <h2>Scene preview</h2><p>Five-second loops for exploring display ideas. Excluded from study runs and exports.</p>
+  <h2>Scene preview</h2><p>Explore a five-second loop here. Open the full scenario to run a study or add it to a series.</p>
   <label>Scene<select id="arSketch"><optgroup label="Road situations">${catalogue(false)}</optgroup><optgroup label="Concepts">${catalogue(true)}</optgroup></select></label>
   <div class="arPair"><button data-prev>Previous</button><button data-next>Next</button></div>
+  <button type="button" id="arSketchStudy" class="primary">Open 30-second scenario ${icon('right')}</button>
   <label>View<select id="arSketchView"><option value="driver">Driver’s eye</option><option value="sketch">Original sketch</option></select></label>
   <label>Display field<select id="arField">${options(sizes,s=>s.label)}</select></label>
   <label>Simulated fault<select id="arExampleFault">${options(faults)}</select></label>
   <label>Information density<select id="arAmount">${options(amounts)}</select></label>
-  <small>Turn and exit previews end before the manoeuvre. Choose a junction scenario above for a full turn. Marker faults apply to tracked objects. Scores are illustrative.</small>
+  <small>Preview settings stay here. Set the display, faults and questions in the full scenario. Scores are illustrative.</small>
   </aside></div>`
  const find=s=>box.querySelector(s),scene=find('#arSketch'),size=find('#arField'),fault=find('#arExampleFault'),amount=find('#arAmount'),view=find('#arSketchView')
  const slider=find('input'),play=find('[data-play]')

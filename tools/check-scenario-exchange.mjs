@@ -4,6 +4,8 @@ import {carlaFixture,carlaSource} from '../wet-carla.js';
 import {driveOf,fresh} from '../ar-drive.js';
 import {makeRecipe,setupFrom,recipeID} from '../ar-recipe.js';
 import {caseInfo,trafficIds} from '../ar-traffic.js';
+import {catalogue} from '../ar-catalogue.js';
+import {conceptKey,defaultConcept} from '../ar-concepts.js';
 import {prepareSource,snapshot} from '../wet-time.js';
 
 const stamp='2026-01-01T12:00:00.000Z';
@@ -42,11 +44,14 @@ const demo=makeRecipe(fresh(),[10]);
 assert.deepEqual(exchange(demo).pack.payload,demo);
 assert.throws(()=>exchange({...demo,raw:'ignored'}));
 let roads=0;
-for(const caseId of trafficIds){
+const caseIds=catalogue.filter(c=>c.caseId).map(c=>c.caseId);
+assert.equal(caseIds.length,trafficIds.length+28);
+for(const caseId of caseIds){
  const setup={...fresh(),scene:{route:caseInfo(caseId).route,caseId,seconds:30,works:null,light:'day',weather:'Clear'}};
  const ids=Object.keys(driveOf(setup).items);
  for(const id of ids)setup.items[id]={road:true,car:true,driver:true};
  setup.opt={target:ids[0]};
+ if(conceptKey(caseId))defaultConcept(setup,conceptKey(caseId));
  const recipe=makeRecipe(setup,[10]),pkg=exchange(recipe,stamp).pack;
  assert.equal(pkg.setup_id,recipeID(recipe));assert.deepEqual(exchange(copy(pkg)).pack,pkg);
  assert.deepEqual(makeRecipe(setupFrom(pkg.payload),[10]),recipe);
@@ -59,4 +64,4 @@ for(const caseId of trafficIds){
  assert.equal(pkg.mapping.road.length_m,driveOf(setup).distanceAt(30)-driveOf(setup).distanceAt(0));
 }
 assert.ok(roads>0);
-console.log('PASS',trafficIds.length,'traffic setup round trips,',roads,'straight road XML mappings, clip timing, source order, native timestamps, unknowns, gap splits, deterministic export and rejection.');
+console.log('PASS',caseIds.length,'traffic setup round trips,',roads,'straight road XML mappings, clip timing, source order, native timestamps, unknowns, gap splits, deterministic export and rejection.');

@@ -2,6 +2,7 @@
 import {encounters} from './ar-encounters.js'
 import {trafficIds,caseInfo} from './ar-traffic.js'
 import {timeWindow} from './ar-window.js'
+import {conceptIds,crossingConcepts} from './ar-concepts.js'
 
 const cards=[]
 function add(id,name,category,detail,preview,extra={}){
@@ -13,13 +14,13 @@ for(const [id,spec] of Object.entries(encounters)){
   {composable:!['urban','merge','exit','walker'].includes(id)})
 }
 add('construction','Road construction','Construction','Change the work zone, lane, barriers and equipment.',8.6,{composable:true})
-for(const caseId of trafficIds){
+for(const caseId of [...trafficIds,...conceptIds]){
  const {name,detail,category,preview}=caseInfo(caseId)
  const carla=/^\d/.test(caseId)
  const id=carla?'carla-'+caseId:caseId
  const weather=caseInfo(caseId).weather??(caseId==='mist'?'Fog':'Clear')
  const light=caseInfo(caseId).light??(caseId==='unlit'?'night':'day')
- add(id,name,category,detail,preview,{caseId,weather,light,composable:['13','doors'].includes(caseId),source:carla?'CARLA '+caseId:''})
+ add(id,name,category,detail,preview,{caseId,weather,light,composable:['13','doors'].includes(caseId)||crossingConcepts.includes(caseId),source:carla?'CARLA '+caseId:''})
 }
 // Vary road, weather and task in the first two rows. Number consistently
 // across gallery filters while retaining stable case IDs for saved setups.

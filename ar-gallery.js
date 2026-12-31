@@ -22,7 +22,7 @@ function card(scene){
   </span>
   <span class="agCaption">
    <span class="agMeta"><span class="agIndex"></span><span class="agCategory"></span>
-    ${composable?`<span class="agTag">${combineIcon}Can combine</span>`:''}
+    ${composable?`<span class="agTag" title="Can be combined on a continuous road">${combineIcon}One road</span>`:''}
    </span>
    <span class="agTitle"><strong></strong>${icon('right')}</span>
   </span>`
@@ -46,13 +46,13 @@ export function mountGallery(box,choose){
  root.innerHTML=`<div class="agHeading">
    <h2 id="arGalleryCount" aria-live="polite" aria-atomic="true"></h2>
    <button id="arGallerySketches" type="button" aria-controls="arSketches">Concept sketches ${icon('down')}</button>
-   <small id="arGalleryHint">Combine up to three compatible events.</small>
+   <small id="arGalleryHint">One road or separate trials</small>
    <button id="arGalleryBuild" type="button" class="primary" aria-describedby="arGalleryHint">${icon('plus')}Build a drive</button>
   </div>
   <div class="agFilters" role="search" aria-label="Driving scenes">
    <label>${searchIcon}<input id="arGallerySearch" type="search" autocomplete="off" placeholder="Search scenes" aria-label="Search scenes"></label>
-   <select id="arGalleryCategory" aria-label="Scene category"><option value="">All categories</option></select>
-   <button type="button" id="arGalleryCompatible" aria-pressed="false" title="Show only events you can combine in one drive">${combineIcon}Can combine</button>
+   <select id="arGalleryCategory" aria-label="Scene category"><option value="">All categories</option><option value="concepts">All 28 concept studies</option></select>
+   <button type="button" id="arGalleryCompatible" aria-pressed="false" title="Show only events you can combine on one continuous road">${combineIcon}One road</button>
   </div>
   <div id="arGalleryGrid" role="group" aria-labelledby="arGalleryCount"></div>
   <div id="arGalleryEmpty" hidden><p>Try another search or category.</p><button type="button">Clear filters</button></div>`
@@ -67,7 +67,8 @@ export function mountGallery(box,choose){
   let n=0
   for(const entry of entries){
    const {scene,button}=entry
-   button.hidden=!!(filter&&filter!==scene.category||onlyCompatible&&!scene.composable||!terms.every(term=>entry.search.includes(term)))
+   const outside=filter==='concepts'?!scene.id.startsWith('concept-'):filter&&filter!==scene.category
+   button.hidden=!!(outside||onlyCompatible&&!scene.composable||!terms.every(term=>entry.search.includes(term)))
    if(!button.hidden)n++
   }
   get('Count').textContent=n+(n===1?' scene':' scenes')

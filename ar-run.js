@@ -145,7 +145,7 @@ export function runDrive(dialog,recipe,{save,done,practice=false,task={},capture
   const nothing=galleryStudy?'I saw none of these':'I saw no road users or signs'
   const forward=press(nothing,()=>{mark();beliefs(a,began)})
   forward.className='arForward'
-  const options=Object.entries(kinds).filter(([id])=>galleryStudy||!['door','queue','van','barrier','debris','dog','deer'].includes(id))
+  const options=Object.entries(kinds).filter(([id])=>galleryStudy||!['door','queue','van','barrier','debris','dog','deer','signal'].includes(id))
   for(const [id,name] of options)kindRow.append(press(name,()=>{
    if(x===null)return
    a.said.push({kind:id,x});reset()

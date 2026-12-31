@@ -4,7 +4,7 @@ import {exposureRule,probeExposure} from './ar-exposure.js'
 import {captureFields} from './ar-response.js'
 import {lineX,presentation,width} from './ar-presentation.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
-export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',door:'Open car door',siren:'Ambulance',limit:'Speed sign',dog:'Dog',deer:'Deer',queue:'Queue',van:'Van',debris:'Debris',barrier:'Barricade',other:'Something else'}
+export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',door:'Open car door',siren:'Ambulance',limit:'Speed sign',dog:'Dog',deer:'Deer',queue:'Queue',van:'Van',debris:'Debris',barrier:'Barricade',signal:'Traffic light',other:'Something else'}
 export const places=[['back-left','Beside or behind, left',.09],['left','Ahead, left',.33],['ahead','Straight ahead',.5],['right','Ahead, right',.67],['back-right','Beside or behind, right',.91]]
 export const next=['Keep going','Slow down','Brake now','Move over','Not sure']
 export const yesNo=['Yes','No','Unsure']
@@ -67,6 +67,7 @@ export function runRows(run){
   finished:yn(run.finished),end_reason:run.reason??'',end_time_s:run.elapsed??'',setup_id:recipeID(run.recipe),
   display:run.recipe.style,camera_view:scene?.cockpit??(scene?'road':'classic'),tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
   seed:run.assignment?.seed??'',roster_position:run.assignment?.slot??'',period:run.assignment?.period??'',
+  ...(run.assignment?.protocol==='gallery-series/1'?{series_id:run.assignment.seriesId,series_size:run.assignment.total,series_scene:run.assignment.scene}:{}),
   practice:run.practice??'',script:run.recipe.drive,variant:!scene?.seconds&&!scene?.caseId&&!scene?.sequence&&!scene?.event&&run.recipe.drive==='town-60'?'ABCD'[setup.legacyVariant??0]:'',
   drive:driveOf(setup).name,target:opt.target,registration:opt.registration,marker_field:opt.field,
   fault:opt.fault,latency_ms:opt.latency,detector_confidence_pct:opt.confidence,
@@ -97,6 +98,7 @@ export function runRows(run){
   const absentCue=r&&!road&&r.shown!=='nothing'
   const afterExit=!!(absentCue&&r.stale&&switches(r.id,setup).road)
   return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',cue_planned:r?yn(r.driver):'',
+   ...(r?.illustration?{concept_graphic:r.illustration.key,concept_phase_s:r.illustration.phase}:{}),
    shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?r.id===opt.target?'target':r.id==='limit'?'sign':'other':'',
    scene_kind:r?.kind??'',door_open_fraction:road&&r.id==='door'?r.progress:'',view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',
    cue_reason:r?.reason??'',cue_source_s:r?.cueTime??'',cue_x:r?.cueX??'',cue_y:r?.cueY??'',

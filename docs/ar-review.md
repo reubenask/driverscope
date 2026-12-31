@@ -31,11 +31,11 @@ After both builds, serve the repository locally. Run `node tools/check-benchmark
 
 ## Separate study
 
-Select **Gallery** beside the scene picker in either normal or expanded AR view. **Study setup → Scenarios** also opens it. The searchable gallery opens at `?lab=ar&scene=gallery`. Each of the 50 tiles shows a frame from one independent 3D study. Other sections retain the 24 home illustrations and 28 concept sketches. Each study has its own clock, fixed camera, scripted road users, four display options, questions and results. The expand button beside the timeline enlarges the current study. **Drive** returns to the home simulation.
+Select **Gallery** beside the scene picker in either normal or expanded AR view. **Study setup → Scenarios** also opens it. The searchable gallery opens at `?lab=ar&scene=gallery`. Each of the 78 tiles shows a frame from one independent 3D study. Other sections retain the 24 home illustrations and 28 concept sketches. Each study has its own clock, fixed camera, scripted road users, four display options, questions and results. The expand button beside the timeline enlarges the current study. **Drive** returns to the home simulation.
 
 ### One scenario
 
-- **View → Driver’s eye** is the default for all 50 gallery cards. The fixed forward camera uses the home driver, steering wheel and dashboard. Steering follows the scripted vehicle path. Hands follow the wheel during manual steering and rest on the rim during steering support. These are illustrative poses. Only explicit participant inputs and answers can be interpreted as responses.
+- **View → Driver’s eye** is the default for all 78 gallery cards. The fixed forward camera uses the home driver, steering wheel and dashboard. Steering follows the scripted vehicle path. Hands follow the wheel during manual steering and rest on the rim during steering support. These are illustrative poses. Only explicit participant inputs and answers can be interpreted as responses.
 - **View → Road only** restores the earlier camera without changing time, actors or weather. Compare, unscored practice, the participant run and replay follow the chosen view. A saved driver-view setup includes `scene.cockpit = "driver"`. Earlier recipes omit it and keep the original camera and setup ID. Results identify the view, and CSV records `camera_view`.
 - The cockpit shifts the road horizon and rear mirror. The exposure grid approximates the dashboard, mirror and left pillar. A close target’s ground marker can reach the lower edge of the windscreen. In that case it preserves horizontal position and the display reason includes “lower edge”. Compare recall within the same view. Geometric exposure does not establish what someone saw.
 
@@ -46,9 +46,21 @@ Select **Gallery** beside the scene picker in either normal or expanded AR view.
 
 - In **Turning across a cycle path**, the cyclist is present from the sidewalk on one side of the street to the opposite sidewalk. The scheduled passage is bounded at 15.5 m either side of the avenue centreline to keep the actor clear of the buildings. The default 30-second clip includes the complete turn. The shorter 15-second window can end during the manoeuvre.
 
+### From a concept to a study
+
+Open the [28 concept studies](https://reubenask.github.io/driverscope/?lab=ar&scene=gallery&collection=concepts) or choose **Open 30-second scenario** under a five-second sketch. A new setup starts at the authored question point. Play from the beginning to see the approach, encounter and resolution. The short preview keeps its own controls. Check the study display, weather, detection and questions before starting. Old links to sketches still open the short preview.
+
+Use **Study series** to choose any two or three distinct cards across the gallery. Reorder them, select **Set up series**, and review each drive. Each clip lasts 30 seconds, excluding questions and breaks. **Save series** exports the order, setups and task choices as JSON. Use **Open series** to reuse that plan. It contains no answers. The order is researcher-selected. Balance it across participants when the study design requires it.
+
+Start each trial separately, keeping the same participant and session codes. After the first start, keep the planned settings or restore the drive. An interruption leaves the same trial next. Review incomplete runs before analysis. Each result has its own clip clock and setup ID. Group the CSV rows by series_id and period, retaining the run ID for retries. The Workbench package carries the assignment under ar.assignment.
+
+The simulation scripts the vehicle and its steering handbacks. The auxiliary graphics, including the mock score and the directional attention cue, are experimental display treatments. They provide no measurement of driving performance or gaze. The optional concept_graphic and concept_phase_s fields describe the scripted overlay. Geometric exposure estimates cover modeled road objects and standard cues. They cannot verify that a supplementary graphic was seen.
+
+The ar-concept-motion, ar-concept-study, ar-gallery, ar-series and ar-concept-sequence checks cover scripted geometry and timing, export and import, gallery playback, study order and compatible events. Use synthetic pilot answers to check the flow before collecting data.
+
 ### Build a drive
 
-Open **Build a drive** or use **Can combine** to find starting events. Choose up to three distinct events on one lakeside route. The builder supports pedestrian, bicycle, dog and deer crossings, a stopped car, a door opening, construction and an interchange. Reusing an event takes its type and side into a new route. For example, the door from the queue is a single parked car in the builder. The builder does not concatenate recordings.
+Open **Build a drive** or use **One road** to find starting events. Choose up to three distinct events on one lakeside route. Seven new pedestrian variants are available here. They share the continuous route and its weather. A drive can contain up to two distinct pedestrian crossings. The builder supports pedestrian, bicycle, dog and deer crossings, a stopped car, a door opening, construction and an interchange. Reusing an event takes its type and side into a new route. For example, the door from the queue is a single parked car in the builder. The builder does not concatenate recordings.
 
 The first distance starts at the beginning of the drive. Later gaps start at the end of the preceding event. A crossing takes one point along the road. Construction includes a 15 m taper and a 35 m work area. A door takes 5 m, a breakdown 17 m and an interchange 42 m. First crossings can have a curved approach. Select an event to change its position, type or side. The preview time, scripted speed envelope, stops and question pauses update with each route change. Set custom questions after arranging events. Shorten gaps if the calculated drive exceeds 60 seconds.
 

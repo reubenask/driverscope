@@ -1,4 +1,5 @@
 import {clipped,workZone} from './ar-window.js'
+import {handback,conceptKey} from './ar-concepts.js'
 import {trafficItems,trafficDrive} from './ar-traffic.js'
 import {sequenceDrive,curvePosition} from './ar-sequence.js'
 import {encounterDrive,extraItems} from './ar-encounters.js'
@@ -136,6 +137,12 @@ export function moment(t,setup,steps=plan(setup)){
 // These are scenario roles. No pedal, wheel, or human control was measured.
 export const controlCases={manual:'Driver on both axes',steering:'Steering support',pedal:'Pedal support',combined:'Combined support',accepted:'Assist accepted at 24 s',declined:'Assist declined at 24 s'}
 export function authorityAt(t,setup){
+ const key=conceptKey(setup.scene?.caseId)
+ if(handback[key]){
+  const elapsed=t+(driveOf(setup).offset??0)-handback[key]
+  return {steering:elapsed<0?'System':'Driver',pedals:'Driver',
+   message:elapsed>=0&&elapsed<3?'Driver steering':key==='takeover'&&elapsed<0&&elapsed>=-7?'Take over · '+Math.ceil(-elapsed)+' s':''}
+ }
  const mode=setup.opt?.authority??'manual',clock=driveOf(setup).clockAt?.(t)??t
  const request=mode==='accepted'||mode==='declined'
  const on=mode==='accepted'&&clock>=24

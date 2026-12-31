@@ -3,9 +3,15 @@
 import {additional,extraTraffic,vanBlocks} from './ar-extra-traffic.js'
 import {junction} from './ar-junction.js'
 import {manoeuvre,previewTimes} from './ar-manoeuvres.js'
-import {bendPoint,lane} from './ar-encounters.js'
+import {localPoint} from './ar-traffic-geometry.js'
+export {localPoint}
+import {lane} from './ar-encounters.js'
+import {conceptKey,conceptInfo} from './ar-concepts.js'
+import {conceptDrive,conceptRoute} from './ar-concept-drive.js'
 
 export const trafficItems={
+ otherWalker:{name:'Second pedestrian',icon:'person',w:.65},responseCar:{name:'Emergency car',icon:'car',w:1.95},
+ overhead:{name:'Traffic light',icon:'signal',w:.56},
  brake:{name:'Braking car',icon:'car',w:1.9},door:{name:'Car door',icon:'car',w:2},
  parked:{name:'Parked car',icon:'car',w:1.9},queue:{name:'Stopped traffic',icon:'queue',w:2},
  roadworks:{name:'Lane barricade',icon:'barrier',w:3},debris:{name:'Road debris',icon:'debris',w:1.7},
@@ -48,6 +54,8 @@ export const relayCase='blindcycle'
 const isCity=id=>cityCases.includes(id)
 const titles={'01':'Control loss','02':'Junctions','03':'Junctions','04':'Junctions','05':'Junctions','06':'Junctions','07':'Highway','08':'Highway','09':'Highway','10':'Highway','11':'Emergency','12':'Obstacles','12a':'Obstacles','13':'Obstacles','14':'Obstacles','14a':'Obstacles','15':'Obstacles','16':'Braking','17':'Braking','18':'Crossings','19':'Crossings','19a':'Braking','20':'Parking','21':'Parking',doors:'Obstacles',mist:'Visibility',backlog:'Construction',unlit:'Visibility'}
 export function caseInfo(id){
+ const key=conceptKey(id)
+ if(key)return {...conceptInfo(key),route:conceptRoute(key)}
  if(id===relayCase)return {name:'Cyclist behind a van',detail:'Cyclist crossing',route:'alpine',preview:26.2}
  if(Object.hasOwn(extraTraffic,id))return {...extraTraffic[id],route:'alpine'}
  const [name,detail]=names[id]
@@ -83,15 +91,15 @@ function path(id,t){
  }
  return manoeuvre(id,t)
 }
-export function localPoint(ego,a,turn){
- const point=p=>turn?bendPoint(turn,p.s,p.x-lane):{x:p.x,z:p.s,h:0}
- const base=point(ego),b=point(a),dx=b.x-base.x,dz=b.z-base.z
- const angle=base.h+ego.h,c=Math.cos(angle),v=Math.sin(angle)
- return {x:c*dx-v*dz,z:v*dx+c*dz,yaw:angle-b.h-a.h,walked:a.walked,progress:a.progress}
-}
 const cache=new Map()
 export function trafficDrive(id,registry){
  if(cache.has(id))return cache.get(id)
+ const key=conceptKey(id)
+ if(key){
+  const drive=conceptDrive(key,registry)
+  cache.set(id,drive)
+  return drive
+ }
  const {name,detail,preview}=caseInfo(id),turn=id==='15'?'right':null
  const items={}
  const at=t=>path(id,t)

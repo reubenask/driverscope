@@ -27,9 +27,14 @@ function overhead(){
  box(frame,metal,4,6.18,0,8.3,.14,.14)
  box(frame,metal,0,5.85,0,.075,.72,.075)
  box(frame,0x202328,0,4.95,0,.56,1.48,.32)
+ const lamps=[]
  for(let i=0;i<3;i++){
   const lamp=new T.Mesh(new T.CircleGeometry(.158,24),new T.MeshBasicMaterial({color:i?0x343431:0xff2914}))
-  lamp.position.set(0,5.398-.448*i,.165);frame.add(lamp)
+  lamp.position.set(0,5.398-.448*i,.165);frame.add(lamp);lamps.push(lamp)
+ }
+ frame.userData.at=green=>{
+  lamps[0].material.color.setHex(green?0x343431:0xff2914)
+  lamps[2].material.color.setHex(green?0x2aff97:0x343431)
  }
  return frame
 }

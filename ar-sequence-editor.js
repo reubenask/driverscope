@@ -1,9 +1,11 @@
 import {sequenceDrive,canBend} from './ar-sequence.js'
+import {crossingConcepts,conceptInfo,conceptKey} from './ar-concepts.js'
 import {icon} from './icons.js'
 
 const labels={
  works:'Construction',door:'Opening car door',breakdown:'Stopped car',pedestrian:'Pedestrian',dog:'Dog',deer:'Deer',
- bicycle:'Cyclist',stack:'Interchange'
+ bicycle:'Cyclist',stack:'Interchange',
+ ...Object.fromEntries(crossingConcepts.map(id=>[id,conceptInfo(conceptKey(id)).name]))
 }
 const kinds=Object.entries(labels).map(([k,name])=>`<option value="${k}">${name}</option>`).join('')
 const orderButton=(id,label,symbol)=>`<button type="button" id="arSeq${id}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
@@ -126,12 +128,17 @@ export function mountSequence($,state,applySequence,jump){
   add.disabled=events.length===3
   add.options[0].textContent=add.disabled?'3 of 3 events':'+ Add event'
   add.value=''
-  for(const option of add.options)if(option.value)option.disabled=events.some(e=>e.kind===option.value)
+  const pedestrian=kind=>kind==='pedestrian'||crossingConcepts.includes(kind)
+  const taken=(kind,omit=-1)=>{
+   const others=events.filter((_,i)=>i!==omit)
+   return others.some(e=>e.kind===kind)||pedestrian(kind)&&others.filter(e=>pedestrian(e.kind)).length>=2
+  }
+  for(const option of add.options)if(option.value)option.disabled=taken(option.value)
   $('SeqTitle').textContent='Edit event '+(selected+1)
   $('SeqUp').disabled=selected===0
   $('SeqDown').disabled=selected===events.length-1
   $('SeqRemove').disabled=events.length===1
-  for(const option of $('SeqKind').options)option.disabled=option.value!==kind&&events.some(e=>e.kind===option.value)
+  for(const option of $('SeqKind').options)option.disabled=taken(option.value,selected)
   $('SeqKind').value=kind
   $('SeqGapLabel').textContent=selected?'Gap (m)':'From start (m)'
   gap.value=events[selected].gap
@@ -141,6 +148,7 @@ export function mountSequence($,state,applySequence,jump){
   $('SeqBendField').hidden=selected!==0||!canBend(events)
   $('SeqBend').value=state.setup.scene.approach||''
   $('SeqHelp').textContent=selected?'Leave 5–200 m after event '+selected+'.':'Set the distance from the start in metres.'
+  if(conceptKey(kind))$('SeqHelp').textContent+=' Crossing variant. Weather and lighting apply to the whole drive.'
   if($('Sequence').contains(document.activeElement)&&document.activeElement.disabled)
    list.children[selected].focus({preventScroll:true})
  }

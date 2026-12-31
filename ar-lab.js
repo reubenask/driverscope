@@ -1,5 +1,7 @@
 import {catalogue,cardById} from './ar-catalogue.js'
+import {conceptKey,defaultConcept,crossingConcepts,handback} from './ar-concepts.js'
 import {mountGallery} from './ar-gallery.js'
+import {mountSeries} from './ar-series.js'
 import {caseInfo} from './ar-traffic.js'
 import {scenes as homeScenes} from './ar-scenes.js'
 import {encounters,newEvent} from './ar-encounters.js'
@@ -66,7 +68,7 @@ const page=`<section id="arLab">
      <div class="arMode" role="group" aria-label="Run format">
       <button id="arSingle">Single drive</button><button id="arNext">4-drive study</button>
      </div>
-     <label class="arTry" id="arExample">Scenario<select id="arPreset"><option value="" disabled>Custom setup</option><option value="normal">All objects detected</option><option value="sequence">Build a drive</option><option value="construction">Road construction</option><option value="works">Construction with traffic</option><optgroup label="Road encounters">${options(Object.fromEntries(Object.entries(encounters).map(([id,e])=>[id,e.name])))}</optgroup><optgroup label="Traffic situations">${options(Object.fromEntries(catalogue.filter(c=>c.caseId).map(c=>[c.id,c.name])))}</optgroup><optgroup label="Detection &amp; display"><option value="unmarked">Unmarked motorbike</option><option value="miss">Missed pedestrian</option><option value="false">False alarm</option><option value="wrong">Misplaced marker</option><option value="request">Assist request declined</option></optgroup></select></label>
+     <label class="arTry" id="arExample">Scenario<select id="arPreset"><option value="" disabled>Custom setup</option><option value="normal">All objects detected</option><option value="sequence">Build a drive</option><option value="construction">Road construction</option><option value="works">Construction with traffic</option><optgroup label="Road encounters">${options(Object.fromEntries(Object.entries(encounters).map(([id,e])=>[id,e.name])))}</optgroup><optgroup label="Traffic situations">${options(Object.fromEntries(catalogue.filter(c=>c.caseId&&!conceptKey(c.id)).map(c=>[c.id,c.name])))}</optgroup><optgroup label="Concept studies">${options(Object.fromEntries(catalogue.filter(c=>conceptKey(c.id)).map(c=>[c.id,c.name])))}</optgroup><optgroup label="Detection &amp; display"><option value="unmarked">Unmarked motorbike</option><option value="miss">Missed pedestrian</option><option value="false">False alarm</option><option value="wrong">Misplaced marker</option><option value="request">Assist request declined</option></optgroup></select></label>
      <div class="arProgress" hidden id="arProgress"><span id="arDrive"></span><div id="arPeriods" role="group" aria-label="Select study period"></div></div>
      <small id="arAssign" role="status"></small>
      <label id="arCockpitField" class="arTry">View<select id="arCockpit"><option value="driver">Driver’s eye</option><option value="road">Road only</option></select></label>
@@ -162,6 +164,13 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  const at=params?.get('sketchAt')
  let firstPosition=requestedSketch&&at?.trim()&&+at>=0&&+at<=100?+at/100:undefined
  const library=gallery($('Sketches'),requestedSketch,expand)
+ $('SketchStudy').onclick=()=>{
+  const id='concept-'+$('Sketch').value
+  galleryTop=host.scrollTop
+  selectScene(id,true)
+  turn('build')
+  $('StudyExpand').focus({preventScroll:true})
+ }
  function showSketch(){
   $('SketchHeader').querySelector('h2').focus({preventScroll:true})
   $('SketchHeader').scrollIntoView({block:'start'})
@@ -175,11 +184,13 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  let galleryTop=0
  function openGallery(){
   if(!refreshGallery)refreshGallery=mountGallery($('Gallery'),id=>{
+   if(series.pick(id))return
    galleryTop=host.scrollTop
    selectScene(id,true);turn('build')
    $('StudyExpand').focus({preventScroll:true})
   })
   refreshGallery()
+  series.attach()
   $('GallerySketches').onclick=showSketch
   library.load(firstPosition)
   firstPosition=undefined
@@ -190,6 +201,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  const code=params?.get('recipe')
  function load(r){
   state.pilot=null
+  state.series=null
   atPreview=false
   $('Editor').open=!!(r.scene?.event||r.scene?.caseId||r.scene?.works||r.scene?.sequence)
   Object.assign(state,{setup:setupFrom(r),stops:r.stops,answer:r.answer,assignment:null,pending:null,resumePeriod:1,single:null,t:r.stops[0]??26,condition:''})
@@ -226,15 +238,18 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  const syncEditor=mountEditor($,state,change,pause,paint)
  const policyPanel=mountPolicies(host,state,change,paint,r=>{pause();load(r);change()})
  const matched=attachPilot($,state,r=>{pause();load(r)},download,change)
+ const series=mountSeries({$,state,example,recipe,load:r=>{pause();load(r);atPreview=true},turn,download,change})
  for(const id of ['Active','Effort']){
   $(id).checked=!!state[id]
   $(id).onchange=()=>{state[id]=$(id).checked;showAllocation()}
  }
  $('AddSequence').onclick=()=>{
-  const {scene}=state.setup,kind=scene.works?'works':scene.caseId?'door':scene.event.kind
+  const {scene}=state.setup,kind=crossingConcepts.includes(scene.caseId)?scene.caseId:scene.works?'works':scene.caseId?'door':scene.event.kind
   const side=scene.works?.side||scene.event?.side||'right'
   const setup=arrange(example('sequence'),[{kind,side,gap:54}])
+  if(scene.cockpit)setup.scene.cockpit=scene.cockpit
   setup.scene.light=scene.light;setup.scene.weather=scene.weather
+  if(crossingConcepts.includes(kind))setup.opt.authority=state.setup.opt.authority
   if(scene.event?.turn)setup.scene.approach=scene.event.turn
   setup.style=state.setup.style
   const route=driveOf(setup)
@@ -346,6 +361,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  }
  function assign(period){
   state.pilot=null
+  state.series=null
   const {seed,slot,setup}=state,q=allocation(seed,slot)[period-1]
   state.pending=null;state.assignment={seed,slot,period};state.resumePeriod=period;state.stops=q.stops;state.t=q.stops[0];state.condition=''
   delete setup.legacyVariant
@@ -402,7 +418,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
   const targetName=items[state.setup.opt.target]?.name
   $('TaskStatus').textContent=[$('Active').checked,$('Effort').checked].filter(Boolean).length===2?'Both on':$('Active').checked?'Report on':$('Effort').checked?'Effort on':''
   $('ReportName').textContent='Target · '+targetName+'. The two-second window starts on the first submitted frame with a clear centre, ≥50% of the modeled object and ≥0.5° of projected size. Recall additionally requires 250 ms of exposure.'
-  const issue=matched.issue($('ID').textContent)||(!schedule?'Check the seed and roster slot in Questions & study order.':
+  const issue=series.sync()||matched.issue($('ID').textContent)||(!schedule?'Check the seed and roster slot in Questions & study order.':
    state.pending==='order'?'The order changed. Select a period to load the new assignment.':
    state.pending?'Your edits changed the study drive. Restore the assigned period or use these settings for a single drive.':
    siteIssue?siteIssue:
@@ -447,6 +463,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    const ids=Object.keys(driveOf(setup).items)
    for(const key of ids)setup.items[key]={road:true,car:true,driver:true}
    setup.opt.target=ids[0]
+   if(conceptKey(caseId))defaultConcept(setup,conceptKey(caseId))
   }
   if(Object.hasOwn(encounters,id)){
    const {target,city}=encounters[id]
@@ -493,10 +510,13 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
   const target=host.querySelector('[data-ar="target"]')
   for(const opt of target.options)opt.disabled=!script[opt.value]
   const mode=host.querySelector('[data-ar="authority"]')
+  const transition=handback[conceptKey(setup.scene?.caseId)]
+  mode.disabled=!!transition
   for(const opt of mode.options){
    const later=['accepted','declined'].includes(opt.value)&&length<=24
    opt.disabled=later
    opt.textContent=opt.value==='manual'?'Manual · driver controls both':labels.authority[opt.value].replace(' at 24 s',setup.legacyVariant?'':later?' · needs over 24 s':' at 24 s')
+   if(transition&&opt.value==='steering')opt.textContent='Driver takes over at '+(transition-driveOf(setup).offset)+' s'
   }
   const faults=Object.keys(defaults).filter(k=>!['target','authority','variant'].includes(k)&&setup.opt[k]!==defaults[k])
   $('FaultCount').textContent=faults.length?faults.length+' changed':''
@@ -642,6 +662,8 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    started:new Date().toISOString(),finished:false,reason:'in-progress',practice:$('Practice').checked?'yes':'no',local:$('Remember').checked,recipe:recipe(),stops:[]}
   if(state.pilot)run.series=matchedPlan(state.pilot.seed,state.pilot.slot)
   else if(state.assignment)run.series=allocation(state.assignment.seed,state.assignment.slot)
+  const seriesIssue=series.prepare(run)
+  if(seriesIssue){$('Issue').textContent=seriesIssue;return}
   run.manifest=freezeExperiment(run,{active:$('Active').checked,workload:$('Effort').checked},displayInfo(),arBuild)
   run.capture=newCapture()
   const keep=()=>{try{persist(run)}catch{run.local=false;state.remember=$('Remember').checked=false;storageLabel();try{localStorage.removeItem('driverscope.ar.pilot.2.'+run.id)}catch{}say('Save failed. Export this run before reloading.')}}
@@ -651,7 +673,8 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
     // A finished period moves on by itself. A stopped one stays loaded, ready to repeat.
     const q=run.assignment
     let next=null
-    if(!q)state.person=''
+    if(q?.protocol==='gallery-series/1')next=series.advance(complete)
+    else if(!q)state.person=''
     else if(q.protocol){
      if(complete&&q.period<5){next=q.period+1;matched.select(next)}
      else if(complete){state.person='';state.pilot=null;state.condition=''}
@@ -663,15 +686,19 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
     }
     if(closed)return
     $('Person').value=state.person;$('Seed').value=state.seed;$('Slot').value=state.slot
-    handoff(next)
+    handoff(next,q?.protocol==='gallery-series/1'&&q,complete)
    }})
  }
- function handoff(next){
+ function handoff(next,period,complete){
   const shield=document.createElement('section'),panel=document.createElement('div')
   shield.className='arRun';panel.className='arAsk'
   const behind=[...dialog.children].filter(n=>!n.inert)
   for(const n of behind)n.inert=true
   panel.innerHTML='<div class="arStep">Participant run</div><h2 tabindex="-1">Run finished</h2><p>Please return the device to the researcher.</p><button data-to="results">Researcher · Review results</button>'+(next?'<button data-to="build">Researcher · Set up period '+next+'</button>':'')
+  if(period){
+   if(!complete)panel.querySelector('h2').textContent='Drive stopped'
+   if(next)panel.querySelector('[data-to=build]').textContent='Researcher · '+(complete?'Next drive':'Retry drive')+' ('+next+' of '+period.total+')'
+  }
   shield.append(panel);dialog.append(shield);panel.querySelector('h2').focus()
   const back=()=>{
    for(const n of behind)n.inert=false
@@ -710,6 +737,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  if(params?.get('review')==='example')turn('results',true)
  else if(!code&&requested==='gallery'){
   turn('library')
+  if(params?.get('collection')==='concepts'){$('GalleryCategory').value='concepts';refreshGallery()}
   if(requestedSketch){
    requestAnimationFrame(()=>{if(!closed&&!$('Library').hidden)showSketch()})
   }

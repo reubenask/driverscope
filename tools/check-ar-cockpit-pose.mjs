@@ -30,8 +30,10 @@ for(const [x,y,clear] of [[89,37,true],[88,62,false],[23,42,false],[4,42,true],[
 }
 const hz=60,full=new Map()
 let count=0,stopped=0,maxStep=0,maxDifference=0
-assert.equal(catalogue.length,50)
+assert.equal(catalogue.length,78)
+const steeringConcepts=new Set(['left','right','redlight','exit','change','lost','drift','bend','ghost','takeover','parking'])
 for(const card of catalogue){
+ if(card.id.startsWith('concept-')&&!steeringConcepts.has(card.id.slice(8)))straight.add(card.id)
  for(const seconds of [60,30,15]){
   const scene=galleryScene(card,seconds),frame=fixture(scene)
   const angles=new Float64Array(seconds*hz+1)
@@ -59,7 +61,7 @@ for(const card of catalogue){
  assert.equal(full.get(card.id).some(a=>Math.abs(a)>.01),!straight.has(card.id),card.id+' path')
 }
 assert.ok(stopped>0&&maxStep<.06)
-console.log('PASS 50 scenes × 15/30/60 s at 60 Hz,',count,'poses,',stopped,'stationary,',straight.size,'straight paths')
+console.log('PASS',catalogue.length,'scenes × 15/30/60 s at 60 Hz,',count,'poses,',stopped,'stationary,',straight.size,'straight paths')
 console.log('PASS reverse seek and clip boundaries, peak difference',maxDifference,'rad, peak frame step',maxStep,'rad')
 
 const at=(id,t)=>full.get(id)[Math.round(t*hz)]

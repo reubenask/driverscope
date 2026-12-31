@@ -17,7 +17,7 @@ export const exposureRule=Object.freeze({
 const dims={
  car:[1.48,4.9],queue:[1.48,4.9],van:[2.57,5.54],siren:[2.68,6.3],
  bike:[1.75,1.84],moto:[1.8,2.1],person:[1.72,.5],deer:[1.6,.65],dog:[.76,.48],
- limit:[.9,.08],barrier:[1.16,.6],debris:[.62,1]
+ limit:[.9,.08],barrier:[1.16,.6],debris:[.62,1],signal:[1.48,.32]
 }
 const deg=180/Math.PI,scale=width*focal*zoom
 const finite=(...args)=>args.every(Number.isFinite)
@@ -25,9 +25,9 @@ const rounded=x=>Number(x.toFixed(6))
 function envelope(o,three){
  const d=dims[o.icon]
  if(!d||!finite(o.x,o.z,o.w,o.yaw??0,o.elevation??0)||o.w<=0||o.site)return null
- const base=(o.elevation??0)+(o.icon==='limit'?1.7:0),yaw=o.yaw??0
+ const base=(o.elevation??0)+(o.icon==='limit'?1.7:o.icon==='signal'?4.21:0),yaw=o.yaw??0
  const c=Math.cos(yaw),s=Math.sin(yaw)
- const w=o.icon==='van'?2:o.w,h=d[0],length=three?d[1]:0
+ const w=o.icon==='van'?2:o.w,h=d[0]*(o.scale??1),length=three?d[1]:0
  return {x:o.x,z:o.z,w,h,base,length,c,s,id:o.id}
 }
 // The moving panel has its own onset. Seeing the parked vehicle before

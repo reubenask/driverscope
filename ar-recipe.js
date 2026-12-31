@@ -1,4 +1,5 @@
 import {trafficItems} from './ar-traffic.js'
+import {handback,conceptKey} from './ar-concepts.js'
 import {encounters,extraItems} from './ar-encounters.js'
 import {readScene} from './ar-scene-config.js'
 import {settings} from './ar-schedule.js'
@@ -31,6 +32,7 @@ export function readRecipe(r){
  if(!r.items||typeof r.items!=='object')fail('The setup has no items.')
  for(const id of Object.keys(r.items))if(!Object.hasOwn(items,id))fail('Unknown item: '+id.slice(0,30))
  const scene=r.version===2?readScene(r.scene):null
+ if(handback[conceptKey(scene?.caseId)]&&opt.authority!=='steering')fail('This scenario requires the scheduled change from steering support to driver control.')
  const script=(scene?.caseId||scene?.sequence||scene?.seconds)&&driveOf({scene})
  if(script&&(opt.variant||r.drive!=='town-60'||!script.items[opt.target]||r.focus&&!script.items[r.focus]||
    Object.keys(script.items).some(id=>!r.items[id])||stops.some(t=>t>(script.duration??length)-1)))fail('The events and question times do not match this route.')

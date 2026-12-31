@@ -10,20 +10,22 @@ import {policyLog} from './ar-policy-log.js'
 
 const hz=10
 const label=key=>[key,'label','categorical']
+const channel=id=>id.replace(/[A-Z]/g,c=>'_'+c.toLowerCase())
 const axis=owner=>owner==='Driver'?'human':owner==='System'?'machine':null
 const objectSignals=[
  ['road','state'],['detected','state'],['confidence','normalized'],['x_m','m'],['z_m','m'],
  label('view_channel'),label('shown'),label('cue_reason'),['cue_source_s','s'],['cue_x','normalized'],['cue_y','normalized'],
  ['cue_confidence','normalized'],['delayed','state'],label('locked_to'),label('cue_text'),['cue_planned','state']
 ]
-const signals=objectIds=>[
+const signals=(objectIds,concepts)=>[
  ['speed','km/h'],label('lateral_authority'),label('longitudinal_authority'),label('mode'),
  ['road_count','count'],['detection_count','count'],['cue_count','count'],label('confirmation'),
  ['scene_s','s'],['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
- ...objectIds.flatMap(id=>objectSignals.map(([name,...rest])=>[id+'_'+name,...rest])),
- ...(objectIds.includes('door')?[['door_open_fraction','normalized']]:[])
+ ...objectIds.flatMap(id=>objectSignals.map(([name,...rest])=>[channel(id)+'_'+name,...rest])),
+ ...(objectIds.includes('door')?[['door_open_fraction','normalized']]:[]),
+ ...(concepts?[label('concept_graphic'),['concept_phase_s','s']]:[])
 ]
-function worldRow(t,setup,steps,setupID,condition,objectIds){
+function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
  const s=presentation(t,setup,steps),{steering,pedals,message}=s.authority
  const mode=steering==='System'?(pedals==='System'?'combined':'steering'):(pedals==='System'?'pedal':'manual')
  const objects=new Map(s.list.map(o=>[o.id,o]))
@@ -35,7 +37,8 @@ function worldRow(t,setup,steps,setupID,condition,objectIds){
     o?.viewChannel??'absent',o?.shown??'nothing',o?.reason,o?.cueTime,o?.cueX,o?.cueY,o?.cueConfidence,
     o?.cueTime==null?null:Number(o.stale),o?.lockedTo,o?.cueText,o?.driver?1:0]
   }),
-  ...(objectIds.includes('door')?[objects.get('door')?.road?objects.get('door').progress:null]:[])
+  ...(objectIds.includes('door')?[objects.get('door')?.road?objects.get('door').progress:null]:[]),
+  ...(concepts?[s.main?.illustration?.key??null,s.main?.illustration?.phase??null]:[])
  ]
 }
 
@@ -77,8 +80,9 @@ export function arWorkbench(run){
    channels:fields.map(([key,unit,type='scalar'],i)=>({key,unit,type,column:i+1,validityIndex:null})),
    rows:rows.map(row=>row.map(cell=>cell??null))})
  }
- const objectIds=Object.keys(setup.items),stimulus=signals(objectIds)
- const frame=t=>worldRow(t,setup,steps,setupID,condition,objectIds)
+ const concepts=recipe.scene?.caseId?.startsWith('concept-')||recipe.scene?.sequence?.some(e=>e.kind.startsWith('concept-'))
+ const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts)
+ const frame=t=>worldRow(t,setup,steps,setupID,condition,objectIds,concepts)
  const seconds='Scripted clip seconds, excluding probe pauses. Authored states, no measured controls or frame rate.'
  // Workbench holds a sampled value for one period. Emit only complete
  // deciseconds, with an instantaneous final frame for interrupted runs.
@@ -103,7 +107,7 @@ export function arWorkbench(run){
  if(run.manifest&&evidence.length){
   const totals=['world_n','world_recalled','exposed_n','exposed_recalled','exposure_unknown_n']
   const ids=objectIds.filter(id=>evidence.some(row=>row.item===id))
-  const fields=[...totals.map(k=>[k,'count']),...ids.flatMap(id=>objectFields.map(([k,...rest])=>[id+'_'+k,...rest]))]
+  const fields=[...totals.map(k=>[k,'count']),...ids.flatMap(id=>objectFields.map(([k,...rest])=>[channel(id)+'_'+k,...rest]))]
   const rows=summary.map(p=>{
    const set=evidence.filter(r=>r.stop===p.stop)
    return [p.frame_s,...totals.map(key=>set[0]?.[key]),...ids.flatMap(id=>{

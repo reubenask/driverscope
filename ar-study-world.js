@@ -32,6 +32,8 @@ import {sketchActors} from './ar-sketch-props.js'
 
 const ego=5.75
 export function studyRoadLayout(id,pose){
+ if(id?.startsWith('concept-'))return {pose,junction:['concept-left','concept-right','concept-redlight'].includes(id),
+  unsignalled:['concept-redlight','concept-sudden','concept-siren'].includes(id)}
  return {pose,junction:id==='02'||id==='03'||id==='06',unsignalled:id==='04'||id==='03',twoLane:id==='12a'||id==='14a'}
 }
 function sign(){
@@ -200,12 +202,13 @@ function createWorld(){
   const key=JSON.stringify([scene,s.sceneTime,s.distance,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
   if(key===lastFrame)return frame
   const config={...conditionPatch(scene.weather),altitude:lightLevels[scene.light]}
-  const id=scene.caseId,kind=({ '07':'merge','08':'merge','10':'exit'})[id]??scene.event?.kind
+  const id=scene.caseId,kind=({ '07':'merge','08':'merge','10':'exit','concept-exit':'exit'})[id]??scene.event?.kind
   const curve=scene.approach&&curvePosition(scene,s.distance)
-  const turn=id==='15'?'right':scene.event?.turn??scene.approach,slip=kind==='merge'||kind==='exit'
+  const turn=id==='15'||id==='concept-bend'?'right':scene.event?.turn??scene.approach,slip=kind==='merge'||kind==='exit'
   const events=scene.sequence?sequenceDrive(scene.sequence).events:[]
   const works=events.find(e=>e.kind==='works'),stack=events.find(e=>e.kind==='stack')
   const layout={turn,slip,...studyRoadLayout(id,s.ego)}
+  if(id==='concept-lost')layout.faded=s.sceneTime>=26
   if(scene.sketch){
    layout.pose={x:scene.cameraX,h:0}
    layout.unsignalled=scene.sketch==='redlight'||scene.sketch==='siren'||scene.sketch==='sudden'
@@ -262,6 +265,7 @@ function createWorld(){
    m.rotation.y=o.yaw??0
    if(o.id==='ambulance'||o.id==='person')m.scale.setScalar(o.scale??1)
    if(scene.sketch){
+    if(o.id==='overhead')m.userData.at(0)
     if(['person','otherWalker','cyclist','ambulance'].includes(o.id))m.userData.move(s.sceneTime,o.metres)
     else if(o.id==='responseCar')m.userData.move(o.metres,s.sceneTime)
     else m.userData.move?.(o.metres)
@@ -270,9 +274,11 @@ function createWorld(){
    if(o.id==='door')m.scale.x=o.flip?-1:1
    if(o.id==='door'&&!s.ego)m.userData.at(o.progress??0)
    else if(s.ego){
-    if(o.id==='person'||o.id==='cyclist')m.rotation.y-=Math.PI/2
+    const walking=['person','otherWalker','cyclist'].includes(o.id)
+    if(walking)m.rotation.y-=Math.PI/2
     m.userData.at?.(o.progress??0)
-    if(o.id==='person'||o.id==='cyclist'||o.id==='ambulance')m.userData.move(s.sceneTime,o.walked??travel)
+    if(walking||o.id==='ambulance')m.userData.move(s.sceneTime,o.walked??travel)
+    else if(o.id==='responseCar')m.userData.move(travel,s.sceneTime)
     else m.userData.move?.(travel)
    }else if(o.id==='breakdown')m.userData.update(s.sceneTime,scene.event?.distance??12)
    else if(o.id==='person'||o.crossing){

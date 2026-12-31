@@ -495,4 +495,4 @@ export function render(canvas,id,u,size='full',fault='none',amount='needed',worl
   if(['shown','misplaced','doubled'].includes(s.outcome)){c.save();enter(c,w);c.globalAlpha=.85;person(c,w,{...s.hazard,x:s.hazard.x+(fault==='shifted'?3:0)},u*30,[col.caution,col.caution,col.caution]);c.restore()}}
  echoes(()=>near(c,w,s,fault,.4));near(c,w,s,fault);c.restore();return s
 }
-export {toScreen,G,car,person,bike,rr,poly,siren,limitSign,wheelIcon,cabin,text,zoom,rise}
+export {toScreen,G,car,person,bike,rr,poly,siren,limitSign,wheelIcon,cabin,text,zoom,rise,strip,filmPanel,roadLimit,chevrons}

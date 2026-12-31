@@ -156,7 +156,7 @@ try{
    await draw();await shot('entry-'+w+'-'+expanded)
    await q('#arOpenGallery').tap()
    await q('#arGalleryBuild').waitFor()
-   assert.equal(await q('#arGalleryGrid [data-scene-id]').count(),50)
+   assert.equal(await q('#arGalleryGrid [data-scene-id]').count(),78)
    await q('#labClose').tap()
    await q('#arOpenGallery').waitFor()
    assert.equal(await q('#time').inputValue(),time)

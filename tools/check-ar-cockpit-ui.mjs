@@ -64,7 +64,7 @@ try{
  await shot('home')
  await click('#arOpenGallery')
  await q('#arGalleryBuild').waitFor()
- assert.equal(catalogue.length,50)
+ assert.equal(catalogue.length,78)
  assert.deepEqual(await q('#arGalleryGrid [data-scene-id]').evaluateAll(nodes=>nodes.map(b=>b.dataset.sceneId)),catalogue.map(c=>c.id))
  const ids=new Set()
  for(const [index,card] of catalogue.entries()){
@@ -83,7 +83,7 @@ try{
   if(['doors','walker','construction','mist','unlit','carla-18'].includes(card.id))await shot(card.id,road)
   if((index+1)%10===0)console.log('Checked',index+1,'gallery setups')
  }
- assert.equal(ids.size,50)
+ assert.equal(ids.size,catalogue.length)
  // Select by name, then change the stimulus and seek before changing the viewpoint.
  const target=catalogue.find(c=>c.id==='carla-03')
  await scenario.selectOption({label:target.name})
@@ -116,7 +116,7 @@ try{
  assert.equal(await q('#arID').textContent(),id)
  assert.deepEqual(await setup(),original)
  assert.ok((await lower()).every((v,i)=>delta(driver[i],v)<=1),'Driver image changed on returning to the same instant')
- console.log('PASS 50 named gallery setups, both comparison canvases and restored driver image')
+ console.log('PASS',ids.size,'named gallery setups, both comparison canvases and restored driver image')
  for(const [width,height] of [[1440,940],[390,844],[844,390]]){
   await page.setViewportSize({width,height})
   await mode.scrollIntoViewIfNeeded()

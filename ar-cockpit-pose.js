@@ -16,7 +16,7 @@ export function handAngle(s,steer){
 // for the rig, independent of detection, cue placement and control authority.
 export function cockpitSteer(s,scene){
  if(!scene||!s.speed)return 0
- const turn=scene.caseId==='15'?'right':scene.event?.turn??scene.approach
+ const turn=['15','concept-bend'].includes(scene.caseId)?'right':scene.event?.turn??scene.approach
  // In the standalone merge/exit the lead car takes the ramp. Only the
  // observer's trajectory (including cases 07 and 10) can move this wheel.
  if(!turn&&!scene.caseId)return 0

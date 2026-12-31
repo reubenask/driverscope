@@ -14,6 +14,8 @@
 #labStudio.arSketchExpanded #arLibrary>:not(#arSketches),#labStudio.arSketchExpanded .arDetail{display:none!important}
 #labStudio.arSketchExpanded :is(#arSketches,#arLibrary){margin:0;padding:0}
 #arSketches [data-play]{min-width:65px}
+#labStudio #arSketchStudy{width:100%;justify-content:center;gap:8px;min-height:40px}
+#arSketchStudy svg{width:16px;height:16px}
 #labStudio #arSketchHeader{margin-bottom:8px}
 #labStudio.arExpanded[open]{margin:0;padding:0;inset:0;max-width:none;max-height:none;width:100vw;height:100dvh;border:0;border-radius:0;background:#08121b}
 #labStudio.arExpanded :is(.labBar,.labIntro,#arNote,.arSide,.arPauses,.arItems,#arNow,.arMethod,#arCompareFoot){display:none!important}
