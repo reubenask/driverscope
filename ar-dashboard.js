@@ -47,7 +47,7 @@ function instruments(){
  function line(x1,y1,x2,y2,width,color){
   c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()
  }
- function cluster(speed){
+ function cluster(speed,limit=50){
   // Digital speed and a matching graduated ring, with quiet flanking ticks.
   const cx=320,cy=143
   c.lineCap='round'
@@ -76,10 +76,10 @@ function instruments(){
    c.fillStyle=glow;c.fillRect(x-110,24,220,218)
    for(let i=0;i<5;i++)line(x-56,125+i*10,x+56,125+i*10,3,'#5394af4f')
   }
-  // The simulated street uses the same fixed 50 km/h limit as the HUD.
+  // The home street uses 50 km/h. Study drives can pass a new limit.
   c.beginPath();c.arc(129,127,37,0,Math.PI*2);c.fillStyle='#f7f9fa';c.fill()
   c.lineWidth=8;c.strokeStyle='#ed5c51';c.stroke()
-  text('50',129,140,38,'#142433',700)
+  text(String(limit),129,140,38,'#142433',700)
   c.beginPath();c.moveTo(472,184);c.lineTo(500,82);c.lineTo(529,82);c.lineTo(558,184);c.fillStyle='#244e68';c.fill()
   for(const d of [-1,1])line(515+d*46,184,515+d*16,82,3,'#beddf3')
   for(let i=0;i<3;i++)line(515,93+i*30,515,105+i*30,3,'#cbf0fa')
@@ -135,16 +135,25 @@ function instruments(){
   }
  }
  let previous=''
- function update(kmh,remaining,night,turn=false,deferred=false,move=0,status=''){
+ function studyAxes({steering,pedals}){
+  c.fillStyle='#0c1927';c.fillRect(0,0,w,h)
+  line(w/2,36,w/2,h-36,2,'#355266')
+  for(const [label,value,x] of [['STEERING',steering,w/4],['PEDALS',pedals,w*.75]]){
+   text(label,x,102,40,'#b9d4e2',500)
+   text(value,x,184,74,value==='System'?'#84f6e7':'#ffffff',550)
+  }
+ }
+ function update(kmh,remaining,night,turn=false,deferred=false,move=0,status='',study){
   const speed=Number.isFinite(kmh)?Math.round(kmh):'—'
   const metres=Number.isFinite(remaining)?Math.round(remaining):'—'
-  const key=[speed,metres,night,turn,deferred,move,status].join()
+  const key=[speed,metres,night,turn,deferred,move,status,study?.limit,study?.authority.steering,study?.authority.pedals].join()
   if(key===previous)return
   previous=key
   for(const second of [false,true]){
    c.save();c.translate(second?w:0,0);c.beginPath();c.rect(0,0,w,h);c.clip()
-   if(second)navigation(metres,turn,deferred,move,status)
-   else cluster(speed)
+   if(second&&study)studyAxes(study.authority)
+   else if(second)navigation(metres,turn,deferred,move,status)
+   else cluster(speed,study?.limit)
    const light=c.createLinearGradient(0,0,w*.5,h)
    light.addColorStop(0,'#bee9f525');light.addColorStop(.6,'#a7c7d416');light.addColorStop(.61,'#bfecff09');light.addColorStop(1,'#0a142013')
    c.fillStyle=light;c.fillRect(0,0,w,h)

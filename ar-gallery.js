@@ -36,7 +36,7 @@ function card(scene){
   text.textContent='Preview unavailable'
   image.replaceWith(text)
  }
- image.src=embeddedThumbnails?.[id]||'./assets/ar-scenes/'+id+'.webp'
+ image.src=embeddedThumbnails?.[id]||'./assets/ar-scenes/'+id+'.webp?v=cockpit1'
  return {button,scene,search:normalize([id,number,name,category,detail,scene.source||''].join(' '))}
 }
 

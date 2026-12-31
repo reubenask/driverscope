@@ -11,6 +11,12 @@ export const newScene=()=>({route:'city',light:'day',weather:'Clear',works:null}
 export const newWorks=()=>({side:'right',start:120,length:45,equipment:'excavator',barrier:'concrete'})
 const keys=(obj,template)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).length===Object.keys(template).length&&Object.keys(template).every(k=>Object.hasOwn(obj,k))
 export function readScene(scene){
+ // Absence preserves the exact recipe and projection of earlier road-only trials.
+ if(scene&&Object.hasOwn(scene,'cockpit')){
+  const {cockpit,...spec}=scene
+  if(cockpit!=='driver')throw Error('Unknown 3D camera view.')
+  return {...readScene(spec),cockpit}
+ }
  if(scene&&Object.hasOwn(scene,'approach')){
   const {approach,...spec}=scene
   if(!['left','right'].includes(approach)||!spec.sequence||!canBend(spec.sequence))throw Error('Choose a crossing first to use a bend.')

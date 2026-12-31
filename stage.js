@@ -133,6 +133,20 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   updateGroom=addGroom(driver,scene);groundShadow(scene);
  }
  const updateHandShadows=handContacts(driver,wheel);
+ // The modal lab suspends the home render loop. Borrow the posed meshes
+ // for a single near pass and return them before the next view can draw.
+ function withStudyRig(cockpit,state,draw){
+  const shown=wheel.visible
+  const pose=driver.pose(state)
+  wheel.visible=true;wheel.setSteer(pose.steer)
+  updateHandShadows()
+  cockpit.add(model,wheel)
+  try{draw(pose)}
+  finally{
+   scene.add(model);exterior.add(wheel);wheel.visible=shown
+   shadowPose=null
+  }
+ }
  const controls=new OrbitControls(camera,viewer);
  controls.minDistance=.17;controls.maxDistance=13.8;controls.minPolarAngle=.007;controls.maxPolarAngle=Math.PI-.02;
  controls.enableDamping=true;controls.dampingFactor=.13;controls.zoomSpeed=.9;controls.rotateSpeed=.7;
@@ -419,5 +433,5 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {windscreen,get ar(){return view==='ar'},scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
+ return {withStudyRig,windscreen,get ar(){return view==='ar'},scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
 }

@@ -267,7 +267,9 @@ export function runDrive(dialog,recipe,{save,done,practice=false,task={},capture
  }
  if(practice){
   practising=true
-  script({...main,...fresh(),scene:main.scene?{route:main.scene.route,light:main.scene.light,weather:main.scene.weather,works:null}:undefined,style:main.style,opt:{...settings(),registration,field,variant:practiceDrive,...(main.opt.labs?{labs:{...main.opt.labs,relay:'off'}}:{})}},[practiceStop])
+  const scene=main.scene?{route:main.scene.route,light:main.scene.light,weather:main.scene.weather,works:null,
+   ...(main.scene.cockpit?{cockpit:main.scene.cockpit}:{})}:undefined
+  script({...main,...fresh(),scene,style:main.style,opt:{...settings(),registration,field,variant:practiceDrive,...(main.opt.labs?{labs:{...main.opt.labs,relay:'off'}}:{})}},[practiceStop])
  }
  if(task.active){
   const row=make('li'),target=items[task.target].name

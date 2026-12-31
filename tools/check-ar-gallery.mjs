@@ -83,6 +83,8 @@ try{
    assert.deepEqual(makeRecipe(setup,r.stops,r.answer),r)
    assert.equal(durationOf(setup),card.duration)
    const frame=presentation(card.preview,setup,steps)
+   assert.equal(r.scene.cockpit,'driver',card.id)
+   assert.equal(frame.driverView,true,card.id)
    if(card.caseId){
     assert.ok(trafficIds.includes(card.caseId))
     assert.equal(r.scene.caseId,card.caseId)
@@ -95,7 +97,7 @@ try{
     assert.ok(item.from<=card.preview&&item.to>=card.preview)
    }
    const run={recipe:r,stops:r.stops.map(t=>({t,shownTime:t,said:[],missed:'Unsure',pedals:'Unsure',steering:'Unsure',action:'Not sure'})),id:'TEST',participant:'SYN',session:'S01',started:'2026-03-05T12:00:00Z',reason:'complete',finished:true,condition:'SIM',elapsed:card.duration,shownTime:card.duration,phase:'end'}
-   assert.ok(runRows(run).every(row=>row.planned_duration_s===card.duration&&row.world_source==='SIMULATED'))
+   assert.ok(runRows(run).every(row=>row.planned_duration_s===card.duration&&row.world_source==='SIMULATED'&&row.camera_view==='driver'))
    assert.equal(validateStudy(arWorkbench(run)).sources[0].rows.length,card.duration*10)
    if(['18','leftwalk','hiddenqueue'].includes(card.caseId)){
     const early=({18:26,leftwalk:26.2,hiddenqueue:24.8})[card.caseId]-driveOf(setup).offset

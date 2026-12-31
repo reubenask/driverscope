@@ -65,7 +65,7 @@ export function runRows(run){
  const {scene}=setup,site=scene?.works
  const meta={participant:run.participant,session:run.session??'',condition:run.condition??'',run_id:run.id,started:run.started,
   finished:yn(run.finished),end_reason:run.reason??'',end_time_s:run.elapsed??'',setup_id:recipeID(run.recipe),
-  display:run.recipe.style,tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
+  display:run.recipe.style,camera_view:scene?.cockpit??(scene?'road':'classic'),tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
   seed:run.assignment?.seed??'',roster_position:run.assignment?.slot??'',period:run.assignment?.period??'',
   practice:run.practice??'',script:run.recipe.drive,variant:!scene?.seconds&&!scene?.caseId&&!scene?.sequence&&!scene?.event&&run.recipe.drive==='town-60'?'ABCD'[setup.legacyVariant??0]:'',
   drive:driveOf(setup).name,target:opt.target,registration:opt.registration,marker_field:opt.field,

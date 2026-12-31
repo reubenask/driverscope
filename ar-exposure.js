@@ -4,6 +4,7 @@ import {around} from './ar-drive.js'
 import {eye,focal} from './ar-design.js'
 import {zoom,rise} from './ar-draw.js'
 import {width} from './ar-presentation.js'
+import {driverGlass,throughCabin} from './ar-cockpit-layout.js'
 
 export const exposureRule=Object.freeze({
  version:'forward-grid/1',basis:'SIMULATED · reconstructed clip geometry',view:'forward',clearCenter:true,
@@ -70,8 +71,9 @@ function project(x,y,z,mirror,three){
  const k=6/Math.tan(10/deg)/(c*d-s*dy)
  return [width/2+k*x,96/9-k*(c*dy+s*d)]
 }
-function inFrame(x,y,mirror,three){
+function inFrame(x,y,mirror,three,driver){
  if(mirror)return Math.abs(x-width/2)<24&&Math.abs(y-(three?96/9:11))<6
+ if(driver)return throughCabin(x,y,width)
  // Approximate the pillars and headliner. The dash follows the cabin
  // quadratic. The central rear-view mirror occludes the forward image.
  const u=x/width,edge=Math.max(0,10-y*.185)
@@ -115,8 +117,9 @@ export function exposureFrame(frame,id,three=true){
  let inside=0,clear=0,overlap=0,center=false,blocker=null
  for(let i=-5;i<=5;i++)for(let j=-3;j<=3;j++){
   const u=x+w*i/11,v=base+h*(.5+j/7)
-  const [a,b]=project(u,v,z,mirror,three)
-  if(!inFrame(a,b,mirror,three))continue
+  const [a,raw]=project(u,v,z,mirror,three)
+  const b=frame.driverView&&!mirror?raw+driverGlass.horizon-rise:raw
+  if(!inFrame(a,b,mirror,three,frame.driverView))continue
   inside++
   const blocked=blockers.find(q=>intersects(q,u,v,z,eyeY,eyeZ))
   if(!i&&!j){
@@ -125,7 +128,7 @@ export function exposureFrame(frame,id,three=true){
   }
   if(blocked)continue
   clear++
-  if(marked(a,b,frame))overlap++
+  if(marked(mirror&&frame.driverView?a+driverGlass.mirrorShift:a,b,frame))overlap++
  }
  const view=!inside?'outside':mirror?'mirror':'forward',fraction=clear/77
  const reason=!inside?'Outside displayed view':mirror?'Rear mirror only':!center?'Centre outside frame':
@@ -148,7 +151,7 @@ export function probeExposure(frame,setup){
  }
  if(![...records.values()].some(r=>r.view!=='absent'))return records
  for(let ms=stepMs;ms<=historyMs&&ms<=frame.t*1000+1e-6;ms+=stepMs){
-  const t=Math.max(0,(frame.t*1000-ms)/1000),s={list:around(t,setup)}
+  const t=Math.max(0,(frame.t*1000-ms)/1000),s={list:around(t,setup),driverView:frame.driverView}
   for(const [id,r] of records){
    const earlier=s.list.find(o=>o.id===id&&o.road)
    if(!earlier||isDoor(earlier)!==r.door||r.view==='absent'){r.continuous=false;continue}

@@ -1,10 +1,11 @@
 import {studyWorld} from './ar-study-world.js'
+import {driverGlass,clipCabin} from './ar-cockpit-layout.js'
 // The quiet line: one line that stands for the whole space around the car.
 // Its middle is ahead, and its two ends are behind. It rises under whatever matters.
 import {drawRoad} from './environment-road.js'
 import {preset} from './environment-study.js'
 import {G,car,bike,person,rr,poly,limitSign,wheelIcon,cabin,text,zoom,rise} from './ar-draw.js'
-import {lineY as Y,presentation,width} from './ar-presentation.js'
+import {lineY,presentation,width} from './ar-presentation.js'
 export {lineX,onGlass} from './ar-presentation.js'
 const ink=['#eefaff','#eefaff','#ffc247','#ff5a52'],layers=new WeakMap()
 function icon(c,kind,x,y,color,s=1){
@@ -179,7 +180,7 @@ function mirror(c,w,list,clock,d){
  c.restore()
  rr(c,x,y,W,H,2.2,null,'#ffffff3b',.16)
 }
-function mark(c,o,color){
+function mark(c,o,color,Y){
  const {x,y,radius:r,fixed}=o.marker??o.stripe
  if(o.stripe){
   rr(c,x-3.2,y-.5,6.4,1,.5,color,'#0e202f',.24)
@@ -205,7 +206,7 @@ function mark(c,o,color){
   c.strokeStyle=g;c.lineWidth=.32;c.beginPath();c.moveTo(x,top);c.lineTo(x,Y);c.stroke()
  }
 }
-function caption(c,w,o,primary){
+function caption(c,w,o,primary,driver){
  // A stable sky-level caption leaves space for the ground contact cue
  // and the traveller's silhouette to move without a label jumping across it.
  const size=primary?4.1:3.1,weight=primary?650:600,h=primary?7.4:5.7
@@ -213,12 +214,13 @@ function caption(c,w,o,primary){
  c.font=weight+' '+size+'px system-ui, sans-serif'
  const W=c.measureText(o.cueText).width+6
  const track=primary?w/2:o.marker.fixed?w/2+(o.marker.x-w/2)*5:o.marker.x
- const x=Math.min(w-8-W/2,Math.max(8+W/2,track))
+ const right=driver&&o.captionY<21?w/2+driverGlass.mirrorShift-27:w-8
+ const x=Math.min(right-W/2,Math.max(8+W/2,track))
  const y=o.captionY
  rr(c,x-W/2,y-h/2,W,h,h/2,urgent?'#ac2c25':'#112433ed',primary?null:color,.28)
  text(c,o.cueText,x,y+.05,size,urgent?'#fff':color,'center',weight)
 }
-function quietLine(c,w,s,style){
+function quietLine(c,w,s,style,Y){
  const swell=s.told.map(o=>{const main=style!=='line'&&s.main?.id===o.id,far=o.lineDistance;return {x:o.lineX,h:(main?4.4:style==='line'&&o.cueLevel>1?3.4:1.5)*Math.max(.55,1-far/90),wide:main?6:4,color:style==='quiet'&&!main?ink[1]:ink[o.cueLevel],o,main}})
  const at=x=>swell.reduce((q,b)=>q+b.h*Math.exp(-(((x-b.x)/b.wide)**2)),0),x0=8,x1=w-8
  const g=c.createLinearGradient(x0,0,x1,0);const base=a=>'rgba(238,250,255,'+a+')';g.addColorStop(0,base(0));g.addColorStop(.06,base(.75));g.addColorStop(.94,base(.75));g.addColorStop(1,base(0))
@@ -230,6 +232,8 @@ function quietLine(c,w,s,style){
 export function drawDrive(canvas,t,setup,steps){
  const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.sceneTime
  const world=setup.scene&&studyWorld(s,setup.scene)
+ const driver=s.driverView,Y=driver?driverGlass.line:lineY
+ canvas.dataset.cockpit=driver&&world?'driver':'road'
  canvas.dataset.roadView=world?'3d':setup.scene?'unavailable':'classic'
  c.save();c.scale(canvas.width/w,canvas.height/100);c.clearRect(0,0,w,100)
  if(setup.scene&&!world){
@@ -241,14 +245,16 @@ export function drawDrive(canvas,t,setup,steps){
  if(world){
   c.drawImage(world,0,0,w,100)
   // Soft transmission loss and a graduated tint at the upper edge of the glass.
-  const glass=c.createLinearGradient(0,0,0,88)
+  const glass=c.createLinearGradient(0,0,0,driver?61:88)
   glass.addColorStop(0,'#1c374ebb');glass.addColorStop(.22,'#1c394b38')
-  glass.addColorStop(.62,'#61819721');glass.addColorStop(1,'#21394942')
-  c.fillStyle=glass;c.fillRect(0,0,w,88)
+  glass.addColorStop(.62,'#61819721');glass.addColorStop(1,driver?'#21394900':'#21394942')
+  c.fillStyle=glass;c.fillRect(0,0,w,driver?61:88)
+  if(!driver){
   const shade=c.createLinearGradient(0,68,0,86)
   shade.addColorStop(0,'#0c182200');shade.addColorStop(1,'#0816248c')
   c.fillStyle=shade;c.fillRect(0,68,w,32)
   cabin(c,w)
+  }
  }else{
   let road=layers.get(canvas);if(!road){road=document.createElement('canvas');road.width=Math.round(canvas.width*zoom);road.height=Math.round(canvas.height*zoom);layers.set(canvas,road)}
   drawRoad(road,{...preset('Day'),fog:0,glare:25},clock,s.distance,0,{offset:0,heading:0})
@@ -268,26 +274,28 @@ export function drawDrive(canvas,t,setup,steps){
   const screen=s.policy?.cockpit??'original'
   if(s.policy&&s.policy.background!=='normal'){
    c.fillStyle=s.policy.background==='bright'?'#fffbdf47':'#00112055'
-   c.fillRect(0,0,w,88)
+   c.fillRect(0,0,w,driver?61:88)
   }
-  if(screen==='band')rr(c,5,69,w-10,12,2,'#081d2cd9','#c1d7e42c',.3)
+  if(screen==='band')rr(c,5,driver?driverGlass.band-6:69,w-10,12,2,'#081d2cd9','#c1d7e42c',.3)
   c.globalAlpha=s.contrast
   for(const o of s.told){
    if(!o.marker&&!o.stripe)continue
    c.save()
+   if(driver&&(screen==='spatial'||!(o.marker??o.stripe).fixed))clipCabin(c,w)
    const b=s.markerField
    if(b){c.beginPath();c.rect(b.x,b.y,b.w,b.h);c.clip()}
-   mark(c,o,ink[o.cueLevel])
+   mark(c,o,ink[o.cueLevel],Y)
    if((o.marker??o.stripe).echo){
-    c.globalAlpha*=.5;c.translate(1.7,-1);mark(c,o,ink[o.cueLevel])
+    c.globalAlpha*=.5;c.translate(1.7,-1);mark(c,o,ink[o.cueLevel],Y)
    }
    c.restore()
   }
-  if(screen==='original')quietLine(c,w,s,setup.style)
-  for(const o of s.told)if(o.cueText)caption(c,w,o,setup.style==='quiet')
+  if(screen==='original')quietLine(c,w,s,setup.style,Y)
+  for(const o of s.told)if(o.cueText)caption(c,w,o,setup.style==='quiet',driver)
   c.restore()
  }
- dashboard(c,w,s)
+ if(!driver)dashboard(c,w,s)
+ else if(s.authority.message)assistMessage(c,w/2,s.authority.message)
  c.restore();return s
 }
 
@@ -308,6 +316,9 @@ function dashboard(c,w,s){
  c.fillStyle='#fff';c.beginPath();c.arc(mid+15,94,3.4,0,7);c.fill()
  c.strokeStyle='#d6362e';c.lineWidth=.86;c.stroke()
  text(c,String(s.limit),mid+15,94.1,3.5,'#111','center',650)
+ assistMessage(c,mid,message)
+}
+function assistMessage(c,mid,message){
  if(message){
   c.font='600 3.35px system-ui, sans-serif'
   const W=c.measureText(message).width+6

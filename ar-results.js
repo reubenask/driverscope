@@ -220,6 +220,7 @@ export function showResults(box,runs,download,say,load,exported,example=false,se
   const setup=el('div','arSetup'),tags=[styles[run.recipe.style],run.recipe.focus?itemName(run.recipe.focus):drive==='Demo'?'Demo drive':drive.startsWith('Demo')?drive:'Drive '+drive]
   if(run.assignment)tags.push('Period '+run.assignment.period)
   const road=run.recipe.scene
+  if(road)tags.push(road.cockpit==='driver'?'Driver’s eye':'Road only')
   if(road)tags.push(road.route==='alpine'?'Lakeside highway':'City',road.weather,road.light,...(road.works?['Construction · '+road.works.side+' lane']:[]))
   if(road?.event)tags.push(...[road.event.turn&&road.event.turn+' bend',road.event.side&&road.event.side+' side',road.event.distance&&road.event.distance+' m triangle gap'].filter(Boolean))
   if(road?.sequence)tags.push(road.sequence.map(e=>e.kind).join(' → '))

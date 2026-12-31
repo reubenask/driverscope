@@ -1,7 +1,8 @@
 // Canonical 16:9 scene coordinates. The renderer and freeze probes use this
 // same pure function. In particular, delayed graphics never move the world.
 import {authorityAt,driveOf,items,moment,plan} from './ar-drive.js'
-import {clipBox,G,toScreen,zoom} from './ar-draw.js'
+import {clipBox,G,toScreen,zoom,rise} from './ar-draw.js'
+import {driverGlass,throughCabin} from './ar-cockpit-layout.js'
 import {focal} from './ar-design.js'
 import {labLabels,preparePolicy,parallax} from './ar-policies.js'
 
@@ -41,7 +42,7 @@ function captionRow(slots,source){
  return 28+7*Math.sign(slots[source.id])
 }
 
-function locateMarker(source,snapshot,slots,opt,labs,ambient=false){
+function locateMarker(source,snapshot,slots,opt,labs,ambient=false,driver=false){
  const cockpit=labs?.cockpit??'original',matched=cockpit!=='original',cluster=cockpit==='cluster',band=cockpit==='band'
  const fixed=matched?cockpit!=='spatial':opt.registration==='fixed'
  let anchor=source,reason=fixed?'Fixed cue':'Road marker',lockedTo=null
@@ -54,24 +55,30 @@ function locateMarker(source,snapshot,slots,opt,labs,ambient=false){
   else {anchor=next;lockedTo=next.id;reason='Wrong lock · '+items[next.id].name}
  }
  const foot=G(anchor.markX??anchor.x,anchor.markZ??anchor.z,width),p=toScreen(foot,width)
+ if(driver)p.y+=driverGlass.horizon-rise
  if(fixed){
   const dx=slots?.[source.id]??0
   p.x=width/2+dx*(band?5:1)-(cluster?24:0)
-  p.y=cluster?94:band?75:52
+  p.y=cluster?(driver?82:94):band?(driver?driverGlass.band:75):(driver?driverGlass.fixed:52)
  }
  if(matched)reason=labLabels.cockpit[cockpit]+(lockedTo?' · '+reason:'')
  const shift=labs&&!cluster?parallax(p,fixed?Infinity:anchor.markZ??anchor.z,width,labs):{offsetX:0,offsetY:0}
  if(!cluster&&opt.fault==='drift'){shift.offsetX+=drift;reason+=' · 3° right'}
  p.x+=shift.offsetX;p.y+=shift.offsetY
  if(!cluster&&opt.field==='outside')return {reason:'Outside eye box',shift}
- const b=opt.field==='narrow'&&!cluster?(band?{...fieldOfView,y:69}:fieldOfView):{x:1,y:0,w:width-2,h:100}
+ // At short range ground contact can be below the dash. Keep the bearing
+ // and record an edge cue instead of drawing a target on the instruments.
+ const edge=driver&&!fixed&&p.y>53.5
+ if(edge){p.y=53.5;reason+=' · lower edge'}
+ if(driver&&!fixed&&!throughCabin(p.x,p.y,width))return {reason:'Outside windscreen',shift}
+ const b=opt.field==='narrow'&&!cluster?markerBounds(driver,band):{x:1,y:0,w:width-2,h:100}
  if(p.x<b.x||p.x>b.x+b.w||p.y<b.y||p.y>b.y+b.h||
-   (matched&&(p.x<4||p.x>width-4||p.y<4||(!cluster&&p.y>79))))
+   (matched&&(p.x<4||p.x>width-4||p.y<4||(!cluster&&p.y>(driver?58:79)))))
    return {reason:'Outside marker field',shift}
  const echo=!cluster&&opt.fault==='double'
  if(echo)reason+=' · double image'
  const marker={...p,fixed:matched||fixed,echo,radius:clamp((anchor.markX!=null?.52:anchor.w*.5+.32)*foot.k*zoom,1.7,14),scale:foot.k*zoom}
- if(matched)marker.registered=!fixed
+ if(matched)marker.registered=!fixed&&!edge
  return {reason,lockedTo,marker,...(labs?{shift}:{})}
 }
 
@@ -83,7 +90,12 @@ export function viewChannel(o){
  if(o.z>3.2&&Math.abs(o.x/o.z)<.62)return 'forward candidate'
  return 'outside or edge'
 }
+function markerBounds(driver,band){
+ if(band)return {...fieldOfView,y:driver?driverGlass.band-6:69}
+ return driver?{...fieldOfView,y:fieldOfView.y+driverGlass.horizon-rise}:fieldOfView
+}
 export function presentation(t,setup,steps=plan(setup)){
+ const driver=setup.scene?.cockpit==='driver'
  const {opt={},style}=setup,latency=(opt.latency??0)/1000,confidence=(opt.confidence??95)/100
  const s=moment(t,setup,steps),time=t-latency
  const captured=!latency?s:time<0?{list:[],told:[],main:null}:moment(time,setup,steps)
@@ -114,7 +126,7 @@ export function presentation(t,setup,steps=plan(setup)){
   const ambient=style==='line'||(style==='quiet'&&!main)
   if(matched){
    const spatial=policy.labs.cockpit==='spatial'
-   result=spatial&&!onGlass(a)?{reason:'Outside forward view'}:locateMarker(a,sample,slots,opt,policy.labs,ambient)
+   result=spatial&&!onGlass(a)?{reason:'Outside forward view'}:locateMarker(a,sample,slots,opt,policy.labs,ambient,driver)
    if(!result.marker){
     Object.assign(row.decision,result.shift,{reason:result.reason})
     return {...row,reason:result.reason}
@@ -124,7 +136,7 @@ export function presentation(t,setup,steps=plan(setup)){
   else if(style==='line')result={reason:'Line only'}
   else if(style==='quiet'&&!main)result={reason:'Ambient cue'}
   else if(!onGlass(a))result={reason:'Peripheral cue'}
-  else result=locateMarker(a,sample,slots,opt,policy?.labs)
+  else result=locateMarker(a,sample,slots,opt,policy?.labs,false,driver)
   const {marker}=result
   const label=matched?null:style==='quiet'&&main?a.words:style==='all'&&marker?a.words??items[a.id].name:null
   const via=row.decision?.source
@@ -132,13 +144,13 @@ export function presentation(t,setup,steps=plan(setup)){
   if(policy)Object.assign(row.decision,result.shift,{action:'show',reason})
   const point=marker??result.stripe
   return {...row,...result,reason,shown:marker?'marker':'line',stale:latency>0,
-   cueTime:time,cueX:(point?.x??x)/width,cueY:(point?.y??lineY)/100,cueLevel:a.level,cueText:label,captionY:label?captionRow(slots,a):null,
+   cueTime:time,cueX:(point?.x??x)/width,cueY:(point?.y??(driver?driverGlass.line:lineY))/100,cueLevel:a.level,cueText:label,captionY:label?captionRow(slots,a)-(driver?14:0):null,
    cueConfidence:row.decision?.cueConfidence??confidence,lineX:x,lineDistance:Math.abs(a.z)}
  })
  const told=rows.filter(q=>q.shown!=='nothing')
- return {...s,authority:authorityAt(t,setup),list:rows,told,
+ return {...s,...(driver?{driverView:true,assistTransfer:opt.authority==='accepted'}:{}),authority:authorityAt(t,setup),list:rows,told,
   main:told.find(q=>q.id===sample.main?.id)??null,
   ...(policy?{policy:policy.state}:{}),
-  markerField:opt.field==='narrow'&&policy?.labs.cockpit!=='cluster'?(policy?.labs.cockpit==='band'?{...fieldOfView,y:69}:fieldOfView):null,
+  markerField:opt.field==='narrow'&&policy?.labs.cockpit!=='cluster'?markerBounds(driver,policy?.labs.cockpit==='band'):null,
   contrast:policy?.state.opacity??(opt.fault==='glare'?.24:1)}
 }

@@ -24,6 +24,10 @@ import {lightLevels} from './ar-scene-config.js'
 import {eye,focal} from './ar-design.js'
 import {rise,zoom} from './ar-draw.js'
 import {width} from './ar-presentation.js'
+import {createDashboard} from './ar-dashboard.js'
+import {sample} from './motion.js'
+import {cockpitSteer,handAngle} from './ar-cockpit-pose.js'
+import {driverGlass} from './ar-cockpit-layout.js'
 
 const ego=5.75
 export function studyRoadLayout(id,pose){
@@ -47,10 +51,10 @@ function sign(){
  return group
 }
 
-export function studyCamera(){
+export function studyCamera(driver=false){
  const camera=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(50/(width*focal*zoom))),width/100,.06,480)
  camera.position.set(ego,eye,0)
- camera.setViewOffset(width,100,0,50-rise,width,100)
+ camera.setViewOffset(width,100,0,50-(driver?driverGlass.horizon:rise),width,100)
  camera.updateMatrixWorld()
  return camera
 }
@@ -72,12 +76,51 @@ function frontLamps(car){
  car.add(pair)
  return pair
 }
+let withRig
+export function bindStudyRig(draw){withRig=draw}
+
+// Use the same dashboard, hand solver, wheel and driver's eye point as home.
+// Keep the gaze forward in studies so cue comparisons have a stable camera.
+function makeCockpit(environment){
+ const room=new T.Scene(),dash=createDashboard()
+ room.environment=environment
+ const eyeCam=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(.63)),16/9,.122,4)
+ const sky=new T.HemisphereLight(0xf6fbff,0xe6d8cd,1)
+ const key=new T.DirectionalLight(0xfff9f5,2)
+ key.position.set(-2.38,3.28,2.45)
+ const fill=new T.DirectionalLight(0xe2efff,.7)
+ fill.position.set(1.9,1.7,2.5)
+ room.add(sky,key,fill,dash)
+ const neutral=sample(0)
+ const fixedEye=new T.Vector3()
+ withRig(room,{...neutral,t:0,yaw:0,pitch:0,steer:0,leftRelease:0,rightRelease:0},pose=>fixedEye.copy(pose.center))
+ return (renderer,s,scene)=>{
+  const steer=cockpitSteer(s,scene)
+  const night=scene.light==='night',light=night?.2:scene.light==='dusk'?.6:1
+  sky.intensity=.94*light;key.intensity=2*light;fill.intensity=.62*light
+  room.environmentIntensity=.33*light
+  dash.userData.update(s.speed,null,night,false,false,0,'',s)
+  const state={...neutral,t:s.sceneTime,yaw:0,pitch:0,blink:0,leftRelease:0,rightRelease:0,steer,handSteer:handAngle(s,steer)}
+  withRig(room,state,()=>{
+   eyeCam.position.copy(fixedEye)
+   eyeCam.lookAt(fixedEye.x,fixedEye.y-(50-driverGlass.horizon)*.0126,fixedEye.z+1)
+   const tone=renderer.toneMapping,clear=renderer.autoClear
+   try{
+    renderer.toneMapping=T.NeutralToneMapping
+    renderer.autoClear=false
+    renderer.clearDepth()
+    renderer.render(room,eyeCam)
+   }finally{renderer.autoClear=clear;renderer.toneMapping=tone}
+  })
+ }
+}
 function createWorld(){
  const canvas=document.createElement('canvas'),context=canvas.getContext('webgl2',{antialias:true})
  if(!context)return null
  const renderer=new T.WebGLRenderer({canvas,context,antialias:true})
  renderer.setSize(1600,900,false)
- const world=new T.Scene(),camera=studyCamera(),rear=new T.PerspectiveCamera(20,4,.1,480)
+ const world=new T.Scene(),camera=studyCamera(),driverCam=studyCamera(true),rear=new T.PerspectiveCamera(20,4,.1,480)
+ let cockpit
  rear.rotation.set(-.024,Math.PI,0,'YXZ')
  rear.position.set(ego,1.45,.25)
  const room=new RoomEnvironment(),env=new T.PMREMGenerator(renderer)
@@ -149,7 +192,9 @@ function createWorld(){
  function render(s,scene){
   if(context.isContextLost())return null
   const objects=s.list.filter(o=>o.road)
-  const key=JSON.stringify([scene,s.sceneTime,s.distance,objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
+  const driver=scene.cockpit==='driver'
+  if(driver&&!withRig)return null
+  const key=JSON.stringify([scene,s.sceneTime,s.distance,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
   if(key===lastFrame)return frame
   const config={...conditionPatch(scene.weather),altitude:lightLevels[scene.light]}
   const id=scene.caseId,kind=({ '07':'merge','08':'merge','10':'exit'})[id]??scene.event?.kind
@@ -218,11 +263,16 @@ function createWorld(){
   }
   rain(ego,0,s.sceneTime,config.rain)
   weather({t:s.sceneTime,speed:s.speed},config)
-  renderer.setViewport(0,0,1600,900);renderer.render(world,camera)
+  renderer.setViewport(0,0,1600,900);renderer.render(world,driver?driverCam:camera)
+  if(driver){
+   cockpit??=makeCockpit(world.environment)
+   cockpit(renderer,s,scene)
+  }
   ctx.drawImage(canvas,0,0)
   // Mirror the rear camera horizontally so vehicle left stays on screen left.
   renderer.setViewport(0,0,512,128);renderer.render(world,rear)
   ctx.save()
+  if(driver)ctx.translate(driverGlass.mirrorShift*9,0)
   ctx.shadowColor='#030c18bb';ctx.shadowBlur=14;ctx.shadowOffsetY=6
   ctx.fillStyle='#101922';ctx.fillRect(782,0,36,52)
   ctx.beginPath();ctx.roundRect(575,34,450,125,23);ctx.fill()

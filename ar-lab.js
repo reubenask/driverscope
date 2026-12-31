@@ -9,6 +9,7 @@ import {sceneEditor,mountEditor} from './ar-scene-editor.js'
 import {newScene,newWorks,atDistance} from './ar-scene-config.js'
 import {items,styles,fresh,plan,durationOf,length as standardLength,switches,drives,driveOf} from './ar-drive.js'
 import {drawDrive} from './ar-line.js'
+import {bindStudyRig} from './ar-study-world.js'
 import {answers,makeRecipe,readRecipe,recipeID,setupFrom,toCode,fromCode,maxStops} from './ar-recipe.js'
 import {settings,labels,allocation,defaults} from './ar-schedule.js'
 import {runDrive} from './ar-run.js'
@@ -68,6 +69,7 @@ const page=`<section id="arLab">
      <label class="arTry" id="arExample">Scenario<select id="arPreset"><option value="" disabled>Custom setup</option><option value="normal">All objects detected</option><option value="sequence">Build a drive</option><option value="construction">Road construction</option><option value="works">Construction with traffic</option><optgroup label="Road encounters">${options(Object.fromEntries(Object.entries(encounters).map(([id,e])=>[id,e.name])))}</optgroup><optgroup label="Traffic situations">${options(Object.fromEntries(catalogue.filter(c=>c.caseId).map(c=>[c.id,c.name])))}</optgroup><optgroup label="Detection &amp; display"><option value="unmarked">Unmarked motorbike</option><option value="miss">Missed pedestrian</option><option value="false">False alarm</option><option value="wrong">Misplaced marker</option><option value="request">Assist request declined</option></optgroup></select></label>
      <div class="arProgress" hidden id="arProgress"><span id="arDrive"></span><div id="arPeriods" role="group" aria-label="Select study period"></div></div>
      <small id="arAssign" role="status"></small>
+     <label id="arCockpitField" class="arTry">View<select id="arCockpit"><option value="driver">Driver’s eye</option><option value="road">Road only</option></select></label>
      ${sceneEditor}
      <h2 id="arDisplayTitle">Windscreen display</h2><div id="arStyles" role="group" aria-labelledby="arDisplayTitle">${Object.entries(styles).map(([id,n])=>`<button data-style="${id}">${diagram(id)}${n}</button>`).join('')}</div>
      <details id="arAdjust"><summary>Display &amp; detection<span id="arFaultCount"></span></summary>
@@ -127,7 +129,8 @@ const page=`<section id="arLab">
  <div id="arHomeLinks">${homeScenes.map(([section,group])=>`<section><h3>${section}</h3>${group.map(([id,n])=>`<a href="?view=ar&amp;scene=${id}&amp;expand=1" target="_blank" rel="noopener">${n} ↗</a>`).join('')}</section>`).join('')}</div>
  <h2>Concept sketches</h2><div id="arSketches"></div></div><div id="arResults" hidden></div></section>`
 
-export function mountAR(host,{params,memory,download,openWindscreen}){
+export function mountAR(host,{stage,params,memory,download,openWindscreen}){
+ bindStudyRig(stage.withStudyRig)
  host.innerHTML=page
  const $=id=>host.querySelector('#ar'+id),dialog=host.closest('dialog')
  const state=memory.ar??={setup:{...fresh(),opt:settings(),scene:newScene()},stops:[26,39],answer:'list',remember:false,practice:true,t:26,person:'',session:'S01',condition:'',seed:171,slot:1}
@@ -397,7 +400,7 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
  function arrange(setup,rows){
   const script=sequenceDrive(rows)
   const approach=setup.scene.approach
-  setup.scene={...newScene(),light:setup.scene.light,weather:setup.scene.weather,route:'alpine',sequence:rows}
+  setup.scene={...newScene(),light:setup.scene.light,weather:setup.scene.weather,route:'alpine',sequence:rows,...(setup.scene.cockpit?{cockpit:'driver'}:{})}
   if(approach&&canBend(rows))setup.scene.approach=approach
   const keys=Object.keys(script.items)
   if(!keys.includes(setup.opt.target))setup.opt.target=keys[0]
@@ -435,6 +438,7 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
    setup.items[target]={road:true,car:true,driver:true}
   }
   if(id==='works')setup.scene.works=newWorks()
+  if(card)setup.scene.cockpit='driver'
   if(id==='unmarked')setup.items.motorbike.driver=false
   if(id==='miss')setup.items.person.car=false
   if(id==='false')setup.items.person.road=false
@@ -467,6 +471,8 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
    }
   }
   order()
+  $('CockpitField').hidden=!setup.scene||!!state.assignment||!!state.pending
+  $('Cockpit').value=setup.scene?.cockpit??'road'
   const target=host.querySelector('[data-ar="target"]')
   for(const opt of target.options)opt.disabled=!script[opt.value]
   const mode=host.querySelector('[data-ar="authority"]')
@@ -579,6 +585,12 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   say('')
  }
  $('Preset').onchange=e=>{selectScene(e.target.value);change();host.scrollTop=0}
+ $('Cockpit').onchange=()=>{
+  if(!state.setup.scene)return
+  if($('Cockpit').value==='driver')state.setup.scene.cockpit='driver'
+  else delete state.setup.scene.cockpit
+  change()
+ }
  function storageLabel(){
   $('Retention').textContent=state.remember?'Save in browser':'This tab only'
  }
