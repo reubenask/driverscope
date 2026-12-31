@@ -1,15 +1,17 @@
 // Compares three things at each stop: what was in the road, what the car noticed, and what the person said.
-import {driveOf,items,plan} from './ar-drive.js'
+import {driveOf,durationOf,items,plan,switches} from './ar-drive.js'
+import {exposureRule,probeExposure} from './ar-exposure.js'
+import {captureFields} from './ar-response.js'
 import {lineX,presentation,width} from './ar-presentation.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
-export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',siren:'Ambulance',limit:'Speed sign',other:'Something else'}
+export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',door:'Open car door',siren:'Ambulance',limit:'Speed sign',dog:'Dog',deer:'Deer',queue:'Queue',van:'Van',debris:'Debris',barrier:'Barricade',other:'Something else'}
 export const places=[['back-left','Beside or behind, left',.09],['left','Ahead, left',.33],['ahead','Straight ahead',.5],['right','Ahead, right',.67],['back-right','Beside or behind, right',.91]]
 export const next=['Keep going','Slow down','Brake now','Move over','Not sure']
 export const yesNo=['Yes','No','Unsure']
 export const placeOf=x=>!Number.isFinite(x)||x<0||x>1?'':x<.135?'back-left':x<.46?'left':x<=.54?'ahead':x<=.865?'right':'back-right'
 
 // What was really there when the drive stopped.
-const asTruth=s=>s.list.map(o=>({...o,kind:o.icon,worldX:o.x,x:Math.round(lineX(o,width)/width*1000)/1000}))
+const asTruth=s=>s.list.map(o=>({...o,kind:o.id==='door'&&o.progress>=.05?'door':o.icon,worldX:o.x,x:Math.round(lineX(o,width)/width*1000)/1000}))
 export function truth(recipe,t){
  return asTruth(presentation(t,setupFrom(recipe)))
 }
@@ -38,10 +40,14 @@ export function verdict(r,a){
 }
 const yn=b=>b?'yes':'no'
 const grade=(actual,answer)=>!answer?'missing':answer==='Unsure'?'unsure':answer===actual?'correct':'incorrect'
-export function probes(run){
+export function probes(run,withExposure=false){
  const setup=setupFrom(run.recipe),steps=plan(setup)
  return run.stops.map((stop,i)=>{
   const t=stop.shownTime??stop.t,s=presentation(t,setup,steps),real=asTruth(s)
+  if(withExposure){
+   const estimates=probeExposure(s,setup)
+   for(const r of real)r.exposure=estimates.get(r.id)
+  }
   const missed=real.some(o=>o.road&&!o.car)?'Yes':'No',error=grade(missed,stop.missed)
   const sure=stop.missedSure,score=Number.isFinite(sure)&&['correct','incorrect'].includes(error)?
    Number(((sure/100-Number(error==='correct'))**2).toFixed(6)):null
@@ -56,39 +62,73 @@ export function probes(run){
 }
 export function runRows(run){
  const setup=setupFrom(run.recipe),opt=setup.opt
+ const {scene}=setup,site=scene?.works
  const meta={participant:run.participant,session:run.session??'',condition:run.condition??'',run_id:run.id,started:run.started,
   finished:yn(run.finished),end_reason:run.reason??'',end_time_s:run.elapsed??'',setup_id:recipeID(run.recipe),
   display:run.recipe.style,tested_alone:run.recipe.focus??'',answer_format:run.recipe.answer,
   seed:run.assignment?.seed??'',roster_position:run.assignment?.slot??'',period:run.assignment?.period??'',
-  practice:run.practice??'',script:run.recipe.drive,variant:run.recipe.drive==='town-60'?'ABCD'[setup.legacyVariant??0]:'',
+  practice:run.practice??'',script:run.recipe.drive,variant:!scene?.seconds&&!scene?.caseId&&!scene?.sequence&&!scene?.event&&run.recipe.drive==='town-60'?'ABCD'[setup.legacyVariant??0]:'',
   drive:driveOf(setup).name,target:opt.target,registration:opt.registration,marker_field:opt.field,
   fault:opt.fault,latency_ms:opt.latency,detector_confidence_pct:opt.confidence,
   threshold_pct:opt.threshold,authority_case:opt.authority,browser_run_ms:run.elapsedMs??'',submitted_frames:run.draws??'',max_frame_interval_ms:run.maxFrameMs??'',clamped_ms:run.clippedMs??'',
-  world_source:'SIMULATED',answer_source:run.stops.length?(run.synthetic?'SIMULATED':'Browser response'):''}
- const stops=probes(run)
+  road_view:scene?'3D':'Original illustration',route:scene?.route??'',lighting:scene?.light??'',weather:scene?.weather??'',
+  encounter:scene?.caseId??scene?.event?.kind??(site&&scene.seconds?'construction':''),bend:scene?.event?.turn??scene?.approach??'',event_side:scene?.event?.side??'',triangle_gap_m:scene?.event?.distance??'',
+  planned_duration_s:durationOf(setup),script_offset_s:driveOf(setup).offset??0,ordered_events:scene?.sequence?JSON.stringify(driveOf(setup).events):'',
+  work_zone_side:site?.side??'',taper_start_m:site?.start??'',taper_length_m:site?15:'',work_zone_length_m:site?.length??'',
+  equipment:site?.equipment??'',barrier:site?.barrier??'',
+  world_source:'SIMULATED',answer_source:run.stops.length?(run.synthetic?'SIMULATED':'Browser response'):'',
+  ...captureFields(run),pilot_family:run.assignment?.protocol??'',pilot_stratum:run.assignment?.stratum??'',
+  cue_policy:opt.labs?.policy??'',cockpit:opt.labs?.cockpit??'',relay:opt.labs?.relay??''}
+ const stops=probes(run,true)
  // Keep every attempt, including interruptions before an answer and empty probes.
- return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>(pairs.length?pairs:[[null,null]]).map(([r,a])=>{
+ // Counts repeat on each item row. Group by run and pause before adding.
+ return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>{
+  const world=pairs.filter(([r])=>r?.road),exposed=world.filter(([r])=>r.exposure.eligible)
+  const recalled=set=>set.filter(([r,a])=>r.kind===a?.kind).length
+  const counts={world_n:world.length,world_recalled:recalled(world),exposed_n:exposed.length,
+   exposed_recalled:recalled(exposed),exposure_unknown_n:world.filter(([r])=>r.exposure.eligible===null).length}
+  if(!stops.length)for(const k of Object.keys(counts))counts[k]=''
+  return (pairs.length?pairs:[[null,null]]).map(([r,a])=>{
   const same=r&&a&&r.kind===a.kind
-  const road=r?.road
+  const road=r?.road,e=road?r.exposure:null
+  const primary=run.assignment?.stratum==='comparison'&&run.finished&&e?.eligible&&r.id!==opt.target&&r.id!=='limit'
+  // An absent object at display time may have been real at capture.
+  // A delayed false detection remains a false cue even after it expires.
+  const absentCue=r&&!road&&r.shown!=='nothing'
+  const afterExit=!!(absentCue&&r.stale&&switches(r.id,setup).road)
   return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',cue_planned:r?yn(r.driver):'',
    shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?r.id===opt.target?'target':r.id==='limit'?'sign':'other':'',
-   view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',
+   scene_kind:r?.kind??'',door_open_fraction:road&&r.id==='door'?r.progress:'',view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',
    cue_reason:r?.reason??'',cue_source_s:r?.cueTime??'',cue_x:r?.cueX??'',cue_y:r?.cueY??'',
    cue_confidence:r?.cueConfidence??'',cue_text:r?.cueText??'',delayed:r?yn(r.stale):'',locked_to:r?.lockedTo??'',
-   display_false_alarm:r?yn(!road&&r.car&&r.shown!=='nothing'):'',
+   display_false_alarm:r?yn(absentCue&&!afterExit):'',
    reported:stops.length?yn(!!a):'',reported_kind:a?.kind??'',reported_place:a?placeOf(a.x):'',reported_x:a?.x??'',true_x:road?r.x:'',
    kind_match:road?yn(same):'',zone_match:road&&same&&placeOf(a.x)?yn(placeOf(a.x)===placeOf(r.x)):'',
-   thinks_car_noticed:a?.noticed??'',result:stops.length?verdict(r,a):'No submitted probe'}
- }))
+   thinks_car_noticed:a?.noticed??'',result:stops.length?verdict(r,a):'No submitted probe',
+   false_detection:r?yn(!road&&r.car):'',display_stale_after_exit:r?yn(afterExit):'',
+   secondary_type_and_zone:primary?(!same?0:placeOf(a.x)?Number(placeOf(a.x)===placeOf(r.x)):''):'',
+   exposure_rule:exposureRule.version,exposure_basis:exposureRule.basis,exposure_min_fraction:exposureRule.minFraction,
+   exposure_min_deg:exposureRule.minDegrees,exposure_min_ms:exposureRule.minMs,exposure_window_ms:exposureRule.historyMs,
+   exposure_step_ms:exposureRule.stepMs,exposure_view:r?.exposure.view??'',
+   policy_action:r?.decision?.action??'',policy_reason:r?.decision?.reason??'',evidence_source:r?.decision?.source??'',
+   fusion:r?.decision?.fusion??'',message_age_ms:r?.decision?.messageAgeMs??'',message_id:r?.decision?.messageId??'',
+   exposure_eligible:e?e.eligible===null?'unknown':yn(e.eligible):'',exposure_reason:r?.exposure.reason??'',
+   visible_fraction:e?.visibleFraction??'',angular_size_deg:e?.angularSizeDeg??'',
+   centre_blocked:e?.centerBlocked==null?'':yn(e.centerBlocked),centre_blocker:e?.blocker??'',
+   exposure_ms:e?.exposureMs??'',prior_exposure_ms:e?.priorExposureMs??'',history_unknown_ms:e?.unknownMs??'',
+   cue_overlap_fraction:e?.cueOverlapFraction??'',...counts}
+  })
+ })
 }
-export function summarize(run){
- const rows=runRows(run),results=probes(run)
- const recall=role=>{
-  const eligible=rows.filter(r=>r.in_road==='yes'&&r.role===role)
+export function summarize(run,rows=runRows(run)){
+ const results=probes(run)
+ const recall=(role,exposed=false)=>{
+  const eligible=rows.filter(r=>r.in_road==='yes'&&r.role===role&&(!exposed||r.exposure_eligible==='yes'))
   return [eligible.filter(r=>r.kind_match==='yes').length,eligible.length]
  }
  const scores=results.filter(p=>p.confidence_squared_error!=='')
  return {target:recall('target'),other:recall('other'),
+  exposedTarget:recall('target',true),exposedOther:recall('other',true),
   falseCues:results.length?rows.filter(r=>r.display_false_alarm==='yes').length:null,
   extra:results.length?rows.filter(r=>r.reported==='yes'&&r.kind_match!=='yes').length:null,
   n:scores.length,mse:scores.length?scores.reduce((a,p)=>a+p.confidence_squared_error,0)/scores.length:null,

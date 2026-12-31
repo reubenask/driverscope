@@ -85,4 +85,25 @@ try{
  },examples)
  for(const [i,row] of results.entries())assert.deepEqual(row,[true,true,true,i>=3,true],'rendered fixture '+i)
  console.log('PASS 24 pixel matches including missed pedestrian, false crossing, mirror, dashboard, wrong marker, old timing and delayed cue')
+ const setup={...fresh(),opt:{target:'person'},scene:{caseId:'18',seconds:30,route:'alpine',weather:'Clear',works:null,light:'day'}}
+ setup.items.van={road:true,car:true,driver:true}
+ const blocked=fixture(setup,[10.8])
+ blocked.stops[0].shownTime=10.75
+ assert.deepEqual(ids(replayFrame(blocked,0,'detection')),['van'])
+ const check=await page.evaluate(run=>{
+  const canvas=document.createElement('canvas')
+  canvas.width=1600;canvas.height=900
+  const {drawDrive,setupFrom,drawReplayFrame}=replayTest
+  const setup=setupFrom(run.recipe)
+  setup.items.person={road:false,car:false,driver:false}
+  setup.style='none'
+  drawDrive(canvas,10.75,setup)
+  const vanOnly=canvas.toDataURL()
+  drawReplayFrame(canvas,run,0,'scene')
+  const full=canvas.toDataURL()
+  drawReplayFrame(canvas,run,0,'detection')
+  return [canvas.dataset.roadView,vanOnly!==full,canvas.toDataURL()===vanOnly]
+ },blocked)
+ assert.deepEqual(check,['3d',true,true],'The detector picture must omit the partly obscured person.')
+ console.log('PASS 3D detector image matches van alone while the simulated road includes a partially visible pedestrian')
 }finally{await browser.close()}

@@ -1,4 +1,5 @@
 import {styles,items,controlCases,fresh} from './ar-drive.js'
+import {readLabs} from './ar-policies.js'
 
 export const labels={
  registration:{world:'On the road',fixed:'Fixed on screen'},
@@ -9,7 +10,7 @@ export const labels={
 }
 export const defaults={registration:'world',field:'full',fault:'none',latency:0,confidence:95,threshold:0,authority:'manual',target:'cyclist',variant:0}
 export function settings(input={}){
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!Object.hasOwn(defaults,k)))throw Error('Unknown display setting.')
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='labs'&&!Object.hasOwn(defaults,k)))throw Error('Unknown display setting.')
  const opt={...defaults}
  for(const k of Object.keys(opt)){
   if(!Object.hasOwn(input,k))continue
@@ -17,6 +18,8 @@ export function settings(input={}){
   if(labels[k]?typeof v!=='string'||!Object.hasOwn(labels[k],v):!Number.isInteger(v)||v<0||v>({variant:4,latency:1500}[k]??100))throw Error('Invalid setting for '+k+'.')
   opt[k]=v
  }
+ // Preserve IDs and exported bytes of every pre-experiment recipe.
+ if(Object.hasOwn(input,'labs'))opt.labs=readLabs(input.labs)
  return opt
 }
 // Four moments per study drive. Two road users where only one gets a cue, one the car

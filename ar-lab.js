@@ -1,12 +1,27 @@
-import {items,styles,fresh,plan,length,switches,drives,driveOf} from './ar-drive.js'
+import {catalogue,cardById} from './ar-catalogue.js'
+import {mountGallery} from './ar-gallery.js'
+import {caseInfo} from './ar-traffic.js'
+import {scenes as homeScenes} from './ar-scenes.js'
+import {encounters,newEvent} from './ar-encounters.js'
+import {canBend,newSequence,sequenceDrive} from './ar-sequence.js'
+import {mountSequence} from './ar-sequence-editor.js'
+import {sceneEditor,mountEditor} from './ar-scene-editor.js'
+import {newScene,newWorks,atDistance} from './ar-scene-config.js'
+import {items,styles,fresh,plan,durationOf,length as standardLength,switches,drives,driveOf} from './ar-drive.js'
 import {drawDrive} from './ar-line.js'
 import {answers,makeRecipe,readRecipe,recipeID,setupFrom,toCode,fromCode,maxStops} from './ar-recipe.js'
 import {settings,labels,allocation,defaults} from './ar-schedule.js'
 import {runDrive} from './ar-run.js'
+import {newCapture,freezeExperiment,displayInfo} from './ar-response.js'
+import {inspectFrame} from './ar-observation.js'
+import {matchedHTML,matchedPlan,attachPilot} from './ar-matched.js'
+import {policyControls,mountPolicies,relayExample} from './ar-policy-panel.js'
 import {showResults,persist,recover} from './ar-results.js'
 import {gallery} from './ar-library.js'
 import {validCode} from './research-codes.js'
 import {icon} from './icons.js'
+// The stage releases the large model buffers once initialized. Retain only the build metadata.
+const arBuild=globalThis.BIN?.arBuild
 const options=o=>Object.entries(o).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')
 const menu=(key,title)=>`<label>${title}<select data-ar="${key}">${options(labels[key])}</select></label>`
 function diagram(id){
@@ -19,13 +34,13 @@ function diagram(id){
 const page=`<section id="arLab">
  <div class="labIntro"><div><h1>AR windscreen</h1><p id="arSubtitle"></p></div>
   <div class="labActions" role="group" aria-label="AR windscreen views">
-   <button data-page="drive" title="Return to the 3D home simulation">${icon('wheel')}Drive</button><button data-page="build">${icon('tune')}Setup</button><button data-page="compare">${icon('split')}Compare</button><button data-page="library">${icon('road')}Scene library</button><button data-page="results">${icon('compareData')}Results</button>
+   <button data-page="drive" title="Return to the 3D home simulation">${icon('wheel')}Drive</button><button data-page="build">${icon('tune')}Setup</button><button data-page="compare">${icon('split')}Compare</button><button data-page="library">${icon('road')}Scenarios</button><button data-page="results">${icon('compareData')}Results</button>
   </div></div>
  <p id="arNote" role="status"></p>
  <div id="arBuild">
   <div class="arTop">
    <div class="labCard arView">
-    <div class="arWindscreens">
+    <div class="arLive"><div class="arWindscreens">
      <div><div class="arLens"><b>A</b><strong id="arFirst"></strong><small>Study setup</small></div>
      <canvas id="arRoad" width="1600" height="900" role="img" aria-label="Driver’s view with a simulated windscreen"></canvas></div>
      <div id="arSecond" hidden><label class="arLens"><b>B</b><select aria-label="Comparison display" id="arAlt">${options(styles)}</select><small>Preview only</small></label>
@@ -33,13 +48,16 @@ const page=`<section id="arLab">
     </div>
     <div class="arPlayer">
      <button id="arPlay" aria-label="Play">${icon('play')}</button>
-     <div class="arSeek"><input id="arTime" type="range" min="0" max="${length}" step=".1" aria-label="Time in the drive"><div id="arTicks"></div></div>
-     <output id="arClock"></output><span> / 60 s</span>
+     <div class="arSeek"><input id="arTime" type="range" min="0" max="${standardLength}" step=".1" aria-label="Time in the drive"><div id="arTicks"></div></div>
+     <output id="arClock"></output><span id="arLength"> / 60 s</span>
+     <button id="arStudyExpand" aria-pressed="false" aria-label="Expand this drive" title="Expand this drive">${icon('full')}</button>
+    </div>
     </div>
     <div class="arPauses">
      <h2>Question pauses</h2><div class="arChoice" id="arStops"></div><button id="arAdd"></button>
     </div>
     <div id="arNow" role="table" aria-label="Current scene and simulated detections"></div>
+    <details id="arExposure"><summary>Check visual exposure</summary><div></div></details>
     <div id="arCompareFoot" hidden><span>Both views follow the same drive. Only display A is used in the run.</span><div id="arJumps" role="group" aria-label="Jump to a question"></div></div>
    </div>
    <aside class="arSide" aria-label="Researcher controls">
@@ -47,9 +65,10 @@ const page=`<section id="arLab">
      <div class="arMode" role="group" aria-label="Run format">
       <button id="arSingle">Single drive</button><button id="arNext">4-drive study</button>
      </div>
-     <label class="arTry" id="arExample">Scenario<select id="arPreset"><option value="" disabled>Custom setup</option><option value="normal">All objects detected</option><option value="unmarked">Unmarked motorbike</option><option value="miss">Missed pedestrian</option><option value="false">False alarm</option><option value="wrong">Misplaced marker</option><option value="request">Assist request declined</option></select></label>
+     <label class="arTry" id="arExample">Scenario<select id="arPreset"><option value="" disabled>Custom setup</option><option value="normal">All objects detected</option><option value="sequence">Build a drive</option><option value="construction">Road construction</option><option value="works">Construction with traffic</option><optgroup label="Road encounters">${options(Object.fromEntries(Object.entries(encounters).map(([id,e])=>[id,e.name])))}</optgroup><optgroup label="Traffic situations">${options(Object.fromEntries(catalogue.filter(c=>c.caseId).map(c=>[c.id,c.name])))}</optgroup><optgroup label="Detection &amp; display"><option value="unmarked">Unmarked motorbike</option><option value="miss">Missed pedestrian</option><option value="false">False alarm</option><option value="wrong">Misplaced marker</option><option value="request">Assist request declined</option></optgroup></select></label>
      <div class="arProgress" hidden id="arProgress"><span id="arDrive"></span><div id="arPeriods" role="group" aria-label="Select study period"></div></div>
      <small id="arAssign" role="status"></small>
+     ${sceneEditor}
      <h2 id="arDisplayTitle">Windscreen display</h2><div id="arStyles" role="group" aria-labelledby="arDisplayTitle">${Object.entries(styles).map(([id,n])=>`<button data-style="${id}">${diagram(id)}${n}</button>`).join('')}</div>
      <details id="arAdjust"><summary>Display &amp; detection<span id="arFaultCount"></span></summary>
       <div class="arPair">${menu('registration','Marker position')}${menu('field','Display area')}</div>
@@ -59,6 +78,7 @@ const page=`<section id="arLab">
       <small>All detections share this confidence. Below the minimum, no AR cues appear. The display area limits markers only. Glare reduces opacity to 24%. A wrong lock requires two objects ahead and a road marker.</small>
       <button id="arResetFaults">Restore display defaults</button>
      </details>
+     ${policyControls}
      <details id="arProtocol"><summary>Questions &amp; study order</summary>
       <label>How participants recall objects<select id="arAnswer">${options(answers)}</select></label>
       ${menu('target','Scoring target')}${menu('authority','Steering and pedal control')}
@@ -70,7 +90,14 @@ const page=`<section id="arLab">
      </details>
     </section>
     <section class="labCard arPanel arParticipant">
-     <div class="arRunHead"><h2>Participant run</h2><small id="arRetention"></small></div>
+     <div class="arRunHead"><h2>Run study</h2><small id="arRetention"></small></div>
+     ${matchedHTML}
+     <details id="arTask"><summary>Event report &amp; mental effort<span id="arTaskStatus"></span></summary>
+      <label class="arRemember"><input type="checkbox" id="arActive">Press F or tap to report the target</label>
+      <small id="arReportName"></small>
+      <label class="arRemember"><input type="checkbox" id="arEffort">Ask about effort after the drive</label>
+      <small>Use a desktop for pilots. Phone playback is illustrative. The reporting task names the target and can influence recall. Presses do not operate the vehicle.</small>
+     </details>
      <label class="arTry">Participant code<input id="arPerson" autocomplete="off" maxlength="32" placeholder="e.g. P01"></label>
      <label class="arRemember"><input type="checkbox" id="arPractice">Start with unscored practice</label>
      <details id="arCodes"><summary>Session, condition &amp; storage</summary>
@@ -84,7 +111,7 @@ const page=`<section id="arLab">
      <button id="arStart" class="primary">${icon('play')}Start participant run</button>
     </section>
     <div class="arFiles"><button id="arLink">Copy setup link</button><button id="arFile">Save setup</button><button id="arOpen">Open setup</button><input id="arLoad" hidden type="file" accept=".json"></div>
-    <small class="arSetupHash">Setup <b id="arID"></b> · Drive settings only</small>
+    <small class="arSetupHash">Setup <b id="arID"></b> · Drive settings only<br>For exchange, open this setup in Workbench → CARLA.</small>
    </aside></div>
   <section class="labCard arItems">
    <div class="arHead"><h2>Scene events</h2><span id="arHint">Choose an object to view it alone.</span>
@@ -95,12 +122,15 @@ const page=`<section id="arLab">
   </section>
   <details class="arMethod"><summary>How to read this simulation</summary><p class="labNote">The ends of the white line represent the sides and rear. Amber signals caution and red signals urgency. Hazards can appear without a cue. All speeds, detection scores, roles and faults are simulated. Participants watch a scripted drive and report what they recall. Their answers cannot establish how they would drive. Pilot the questions before collecting responses. Use participant codes only.</p></details>
  </div>
- <div id="arLibrary" hidden></div><div id="arResults" hidden></div></section>`
+ <div id="arLibrary" hidden><div id="arGallery"></div>
+ <h2>Home drives</h2><p class="arAbout">Open a 38-second illustration with the driver and vehicle.</p>
+ <div id="arHomeLinks">${homeScenes.map(([section,group])=>`<section><h3>${section}</h3>${group.map(([id,n])=>`<a href="?view=ar&amp;scene=${id}&amp;expand=1" target="_blank" rel="noopener">${n} ↗</a>`).join('')}</section>`).join('')}</div>
+ <h2>Concept sketches</h2><div id="arSketches"></div></div><div id="arResults" hidden></div></section>`
 
 export function mountAR(host,{params,memory,download,openWindscreen}){
  host.innerHTML=page
  const $=id=>host.querySelector('#ar'+id),dialog=host.closest('dialog')
- const state=memory.ar??={setup:{...fresh(),opt:settings()},stops:[26,39],answer:'list',remember:false,practice:true,t:26,person:'',session:'S01',condition:'',seed:171,slot:1}
+ const state=memory.ar??={setup:{...fresh(),opt:settings(),scene:newScene()},stops:[26,39],answer:'list',remember:false,practice:true,t:26,person:'',session:'S01',condition:'',seed:171,slot:1}
  // Compact tool switcher is local to this research surface.
  const switcher=document.createElement('div')
  switcher.className='arSwitchTool'
@@ -122,15 +152,29 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
  if(!memory.arGuard){
   memory.arGuard=true
   addEventListener('beforeunload',e=>{
-   if(runs.some(r=>!r.local&&r.stops.length&&exported.get(r.id)!==r.stops.length)){e.preventDefault();e.returnValue=''}
+   if(runs.some(r=>!r.local&&(r.stops.length||r.capture?.inputs.length)&&exported.get(r.id)!==r.stops.length)){e.preventDefault();e.returnValue=''}
   })
  }
- const library=gallery($('Library'))
- let steps,playing=false,last=0,frame=0,live=null,closed=false,stamp='',comparing=false
+ const library=gallery($('Sketches'))
+ let refreshGallery
+ let galleryTop=0
+ function openGallery(){
+  if(!refreshGallery)refreshGallery=mountGallery($('Gallery'),id=>{
+   galleryTop=host.scrollTop
+   selectScene(id,true);turn('build')
+   $('StudyExpand').focus({preventScroll:true})
+  })
+  refreshGallery()
+  library.load()
+ }
+ let length=standardLength,steps,atPreview=false,playing=false,last=0,frame=0,live=null,closed=false,stamp='',comparing=false
  const say=text=>{$('Note').textContent=text}
  if(invalid)say('Some local runs could not be recovered. Check your backup.')
  const code=params?.get('recipe')
  function load(r){
+  state.pilot=null
+  atPreview=false
+  $('Editor').open=!!(r.scene?.event||r.scene?.caseId||r.scene?.works||r.scene?.sequence)
   Object.assign(state,{setup:setupFrom(r),stops:r.stops,answer:r.answer,assignment:null,pending:null,resumePeriod:1,single:null,t:r.stops[0]??26,condition:''})
  }
  if(code&&memory.arCode!==code){
@@ -138,6 +182,8 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   try{load(fromCode(code));say('Setup loaded from the link.')}catch(e){say(e.message+' Setup unchanged.')}
  }
  const recipe=()=>makeRecipe(state.setup,state.stops,state.answer)
+ const relayLabel=new Option('Cyclist behind a van','blindcycle')
+ $('Preset').append(relayLabel)
  const rows={}
  const fields={road:'Present',car:'Detected',driver:'Allow cue'}
  for(const [id,o] of Object.entries(items)){
@@ -152,10 +198,54 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   $('Rows').append(row);rows[id]=row
  }
  const alternate=$('Alt')
+ let siteIssue=''
+ const syncSequence=mountSequence($,state,(rows,index)=>{
+  const drive=sequenceDrive(rows),setup=state.setup
+  const next=arrange({...setup,scene:{...setup.scene},items:{...setup.items},opt:{...setup.opt}},rows)
+  pause();state.setup=next;state.stops=pauses(drive)
+  state.t=drive.events[index].preview
+  change()
+ },(t,play)=>{pause();state.t=t;paint();if(play)$('Play').click()})
+ const syncEditor=mountEditor($,state,change,pause,paint)
+ const policyPanel=mountPolicies(host,state,change,paint,r=>{pause();load(r);change()})
+ const matched=attachPilot($,state,r=>{pause();load(r)},download,change)
+ for(const id of ['Active','Effort']){
+  $(id).checked=!!state[id]
+  $(id).onchange=()=>{state[id]=$(id).checked;showAllocation()}
+ }
+ $('AddSequence').onclick=()=>{
+  const {scene}=state.setup,kind=scene.works?'works':scene.caseId?'door':scene.event.kind
+  const side=scene.works?.side||scene.event?.side||'right'
+  const setup=arrange(example('sequence'),[{kind,side,gap:54}])
+  setup.scene.light=scene.light;setup.scene.weather=scene.weather
+  if(scene.event?.turn)setup.scene.approach=scene.event.turn
+  setup.style=state.setup.style
+  const route=driveOf(setup)
+  pause();load(makeRecipe(setup,pauses(route),state.answer));state.t=route.events[0].preview
+  change();$('SeqAdd').focus()
+ }
+ function expand(on){
+  dialog.classList.toggle('arExpanded',on)
+  const label=on?'Exit expanded drive':'Expand this drive'
+  $('StudyExpand').setAttribute('aria-pressed',String(on))
+  $('StudyExpand').setAttribute('aria-label',label)
+  $('StudyExpand').title=label
+  $('StudyExpand').innerHTML=icon(on?'close':'full')
+  $('StudyExpand').focus({preventScroll:true})
+ }
+ $('StudyExpand').onclick=()=>expand(!dialog.classList.contains('arExpanded'))
+ const contract=e=>{if(dialog.classList.contains('arExpanded')){e.preventDefault();expand(false)}}
+ dialog.addEventListener('cancel',contract)
  alternate.onchange=()=>paint()
+ $('Exposure').ontoggle=()=>{if($('Exposure').open)paint()}
  function paint(){
+  const previous=$('Road').dataset.roadView
   const s=drawDrive($('Road'),state.t,state.setup,steps)
-  const second=comparing?drawDrive($('RoadB'),state.t,{...state.setup,style:alternate.value},steps):null
+  if(previous!==$('Road').dataset.roadView)showAllocation()
+  policyPanel.paint(s)
+  inspectFrame($('Exposure'),s,state.setup)
+  const second=comparing?drawDrive($('RoadB'),state.t,policyPanel.compare({...state.setup,style:alternate.value}),steps):null
+  $('Play').title=playing?'Pause':atPreview?'Play from the start':'Play'
   $('Time').value=state.t;$('Clock').textContent=state.t.toFixed(1)+' s'
   for(const r of Object.values(rows))r.querySelector('.arTrack b').style.left=state.t/length*100+'%'
   // The comparison may still be showing a delayed cue after the object
@@ -172,21 +262,21 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   const summary=roadItems.map(o=>[
    o.id==='motorbike'?'Motorbike':o.id==='ambulance'?'Ambulance':items[o.id].name,
    o.road?(o.z<0?'Behind':'Ahead'):'Absent',
-   o.car?'Detected · '+Math.round(o.confidence*100)+'%':o.road?'Missed':'No detection',
+   o.car?'Detected · '+Math.round(o.confidence*100)+'%':o.vanBlocked?'Centre hidden':o.road?'Missed':'No detection',
    shown(s.list.find(a=>a.id===o.id)),
    ...(second?[shown(second.list.find(b=>b.id===o.id))]:[])
   ])
   const sig=JSON.stringify([comparing,summary])
   if(stamp!==sig){
    stamp=sig;$('Now').replaceChildren()
-   const headers=['Object','Position','Detection',...(second?['A · Study display','B · Comparison']:['Windscreen cue'])]
+   const headers=['Object','Position','Local detection',...(second?['A · Study display','B · Comparison']:['Display cue'])]
    for(const [i,values] of [headers,...summary].entries()){
     const row=document.createElement('div')
     row.setAttribute('role','row')
     values.forEach((v,j)=>{
      const el=document.createElement('span');el.setAttribute('role',i?'cell':'columnheader')
      el.textContent=v
-     if(i&&['Absent','Missed','No detection'].includes(v))el.className='arException'
+     if(i&&['Absent','Missed','No detection','Centre hidden'].includes(v))el.className='arException'
      row.append(el)
     })
     $('Now').append(row)
@@ -197,7 +287,7 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   }
   const time=Math.round(state.t*10)/10,here=state.stops.indexOf(time),full=state.stops.length>=maxStops
   for(const [i,stop] of [...$('Stops').children].entries())stop.classList.toggle('atTime',i===here)
-  $('Add').textContent=here>=0?'Move slider to add':full?'6 pauses set':time<1||time>length-1?'Choose 1–59 s':'+ Add at '+time.toFixed(1)+' s'
+  $('Add').textContent=here>=0?'Move slider to add':full?'6 pauses set':time<1||time>length-1?'Choose 1–'+(length-1)+' s':'+ Add at '+time.toFixed(1)+' s'
   $('Add').disabled=full||time<1||time>length-1||here>=0
   $('Add').title=here>=0?'Move the timeline to add another question pause':''
  }
@@ -235,9 +325,11 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   assign(period);change()
  }
  function assign(period){
+  state.pilot=null
   const {seed,slot,setup}=state,q=allocation(seed,slot)[period-1]
   state.pending=null;state.assignment={seed,slot,period};state.resumePeriod=period;state.stops=q.stops;state.t=q.stops[0];state.condition=''
   delete setup.legacyVariant
+  setup.scene=newScene()
   Object.assign(setup,{style:q.style,items:q.items,focus:null,rest:'gone'})
   setup.opt.variant=q.variant;setup.opt.target=q.target
  }
@@ -255,7 +347,7 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
  $('Single').onclick=()=>{
   if(!state.assignment&&!state.pending)return
   pause()
-  Object.assign(state,state.single??{setup:{...fresh(),opt:settings()},stops:[26,39],t:26,condition:''},{assignment:null,single:null,pending:null})
+  Object.assign(state,state.single??{setup:{...fresh(),opt:settings(),scene:newScene()},stops:[26,39],t:26,condition:''},{assignment:null,single:null,pending:null})
   change()
  }
  $('Seed').value=state.seed;$('Slot').value=state.slot
@@ -269,6 +361,7 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   order();showAllocation()
  }
  function showAllocation(){
+  matched.update()
   const q=state.assignment,drive=driveOf(state.setup),study=!!(q||state.pending)
   $('Single').setAttribute('aria-pressed',String(!study));$('Next').setAttribute('aria-pressed',String(study))
   $('Progress').hidden=!study;$('Example').hidden=study
@@ -286,16 +379,62 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   $('Resolve').hidden=!state.pending||!schedule
   $('Restore').textContent=state.pending==='order'?'Load period 1':'Restore period '+state.resumePeriod
   $('Custom').hidden=state.pending==='order'
-  const issue=!schedule?'Check the seed and roster slot in Questions & study order.':
+  const targetName=items[state.setup.opt.target]?.name
+  $('TaskStatus').textContent=[$('Active').checked,$('Effort').checked].filter(Boolean).length===2?'Both on':$('Active').checked?'Report on':$('Effort').checked?'Effort on':''
+  $('ReportName').textContent='Target · '+targetName+'. The two-second window starts on the first submitted frame with a clear centre, ≥50% of the modeled object and ≥0.5° of projected size. Recall additionally requires 250 ms of exposure.'
+  const issue=matched.issue($('ID').textContent)||(!schedule?'Check the seed and roster slot in Questions & study order.':
    state.pending==='order'?'The order changed. Select a period to load the new assignment.':
    state.pending?'Your edits changed the study drive. Restore the assigned period or use these settings for a single drive.':
-   !state.stops.length?'Add a question pause on the timeline before starting.':
-   !drive.items[state.setup.opt.target]?'Choose a scoring target in this drive under Questions & study order.':''
+   siteIssue?siteIssue:
+   $('Road').dataset.roadView==='unavailable'?'3D is unavailable. Choose Original illustration in Build your scene.':
+   $('Active').checked&&drive.items[state.setup.opt.target]?.at(0)?.site?'Choose an individual object for reporting. The full work zone has no single exposure point.':
+   !state.stops.length&&!$('Active').checked?'Add a question pause on the timeline before starting.':
+   !drive.items[state.setup.opt.target]?'Choose a scoring target in this drive under Questions & study order.':'')
   $('Issue').textContent=issue
   $('Start').disabled=!!issue
  }
+ const pauses=drive=>[...new Set(drive.events.map(e=>Math.max(1,Math.min(drive.duration-1,e.preview))))]
+ function arrange(setup,rows){
+  const script=sequenceDrive(rows)
+  const approach=setup.scene.approach
+  setup.scene={...newScene(),light:setup.scene.light,weather:setup.scene.weather,route:'alpine',sequence:rows}
+  if(approach&&canBend(rows))setup.scene.approach=approach
+  const keys=Object.keys(script.items)
+  if(!keys.includes(setup.opt.target))setup.opt.target=keys[0]
+  setup.focus=null
+  const all={...fresh().items,...Object.fromEntries(keys.map(id=>[id,{road:true,car:true,driver:true}]))}
+  setup.items=Object.fromEntries(Object.entries(all).map(([id,flags])=>[id,setup.items[id]??flags]))
+  return setup
+ }
  function example(id){
-  const setup={...fresh(),opt:settings()}
+  if(id==='blindcycle')return setupFrom(relayExample())
+  const setup={...fresh(),opt:settings(),scene:newScene()}
+  if(id==='sequence')return arrange(setup,newSequence())
+  if(id==='bend-works-door'){
+   setup.scene.approach='right'
+   return arrange(setup,[{kind:'pedestrian',gap:54,side:'right'},{kind:'works',gap:30,side:'right'},{kind:'door',gap:30,side:'right'}])
+  }
+  const card=cardById[id]
+  if(card)setup.scene.seconds=30
+  if(id==='construction'){
+   setup.scene.works=newWorks()
+   setup.items.roadworks={road:true,car:true,driver:true}
+   setup.opt.target='roadworks'
+  }
+  if(card?.caseId){
+   const {caseId}=card
+   setup.scene={...newScene(),seconds:30,route:caseInfo(caseId).route,caseId,light:card.light,weather:card.weather}
+   const ids=Object.keys(driveOf(setup).items)
+   for(const key of ids)setup.items[key]={road:true,car:true,driver:true}
+   setup.opt.target=ids[0]
+  }
+  if(Object.hasOwn(encounters,id)){
+   const {target,city}=encounters[id]
+   setup.scene={...setup.scene,route:city?'city':'alpine',event:newEvent(id)}
+   setup.opt.target=target
+   setup.items[target]={road:true,car:true,driver:true}
+  }
+  if(id==='works')setup.scene.works=newWorks()
   if(id==='unmarked')setup.items.motorbike.driver=false
   if(id==='miss')setup.items.person.car=false
   if(id==='false')setup.items.person.road=false
@@ -305,7 +444,7 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   return setup
  }
  // The road scenario is independent of the display style and question schedule.
- const scenarioKey=setup=>JSON.stringify(makeRecipe({...setup,style:'quiet',rest:'gone'},[]))
+ const scenarioKey=setup=>setup.scene?.seconds&&setup.scene?.works?'construction':setup.scene?.caseId?'case-'+setup.scene.caseId:setup.scene?.sequence?'sequence':setup.scene?.event?.kind??JSON.stringify(makeRecipe({...setup,scene:setup.scene?{...newScene(),works:setup.scene.works?newWorks():null}:undefined,style:'quiet',rest:'gone'},[]))
  const presets=[...$('Preset').options].filter(o=>o.value).map(o=>[o.value,scenarioKey(example(o.value))])
  function eventStatus(s,setup){
   if(!s.car)return s.road?'Missed detection':'Absent'
@@ -316,6 +455,9 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
  }
  function change(){
   const {setup}=state,script=driveOf(setup).items
+  length=durationOf(setup)
+  $('Time').max=length;$('Length').textContent=' / '+length+' s'
+  if(!comparing)$('Subtitle').textContent=length+'-second simulation · Hazards can appear without a cue.'
   if(setup.focus&&!script[setup.focus])setup.focus=null
   steps=plan(setup)
   if(state.assignment){
@@ -328,7 +470,11 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   const target=host.querySelector('[data-ar="target"]')
   for(const opt of target.options)opt.disabled=!script[opt.value]
   const mode=host.querySelector('[data-ar="authority"]')
-  for(const opt of mode.options)opt.textContent=opt.value==='manual'?'Manual · driver controls both':labels.authority[opt.value].replace(' at 24 s',setup.legacyVariant?'':' at 24 s')
+  for(const opt of mode.options){
+   const later=['accepted','declined'].includes(opt.value)&&length<=24
+   opt.disabled=later
+   opt.textContent=opt.value==='manual'?'Manual · driver controls both':labels.authority[opt.value].replace(' at 24 s',setup.legacyVariant?'':later?' · needs over 24 s':' at 24 s')
+  }
   const faults=Object.keys(defaults).filter(k=>!['target','authority','variant'].includes(k)&&setup.opt[k]!==defaults[k])
   $('FaultCount').textContent=faults.length?faults.length+' changed':''
   for(const b of $('Styles').children)b.setAttribute('aria-pressed',String(b.dataset.style===setup.style))
@@ -350,6 +496,14 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
    return jump
   }))
   $('Ticks').replaceChildren()
+  if(setup.scene?.works){
+   const {start,length:extent}=setup.scene.works,route=driveOf(setup)
+   const from=atDistance(route,start),to=Math.min(length,atDistance(route,start+15+extent))
+   const band=document.createElement('span')
+   band.className='arClosure';band.style.left=from/length*100+'%';band.style.width=(to-from)/length*100+'%'
+   band.title='Construction · '+from+'–'+to+' s'
+   $('Ticks').append(band)
+  }
   $('Stops').replaceChildren(...state.stops.map(t=>{
    const tick=document.createElement('i');tick.style.left=t/length*100+'%';$('Ticks').append(tick)
    const wrap=document.createElement('div'),jump=document.createElement('button'),remove=document.createElement('button')
@@ -361,13 +515,27 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   const current=scenarioKey(setup)
   $('Preset').value=presets.find(([,value])=>value===current)?.[0]??''
   $('ID').textContent=id;$('Condition').value=state.condition||'AR_'+id
+  siteIssue=syncEditor();syncSequence()
+  policyPanel.sync()
   showAllocation()
   paint()
  }
- function pause(){playing=false;cancelAnimationFrame(frame);$('Play').innerHTML=icon('play');$('Play').setAttribute('aria-label','Play')}
- function tick(now){if(!playing)return;state.t=(state.t+Math.min(.1,Math.max(0,(now-last)/1000)))%length;last=now;paint();frame=requestAnimationFrame(tick)}
- $('Play').onclick=()=>{if(playing)return pause();playing=true;$('Play').innerHTML=icon('pause');$('Play').setAttribute('aria-label','Pause');last=performance.now();frame=requestAnimationFrame(tick)}
- $('Time').oninput=e=>{pause();state.t=+e.target.value;paint()}
+ function pause(){playing=false;$('Play').title=atPreview?'Play from the start':'Play';cancelAnimationFrame(frame);$('Play').innerHTML=icon('play');$('Play').setAttribute('aria-label','Play')}
+ function tick(now){
+  if(!playing)return
+  const next=state.t+Math.min(.1,Math.max(0,(now-last)/1000))
+  const stop=next>=length&&(state.setup.scene?.seconds||state.setup.scene?.sequence)
+  state.t=stop?length:next%length
+  last=now
+  if(stop)pause()
+  paint()
+  if(playing)frame=requestAnimationFrame(tick)
+ }
+ $('Play').onclick=()=>{if(playing)return pause()
+  if((atPreview&&Math.abs(state.t-driveOf(state.setup).preview)<.05)||state.t>=length){state.t=0;paint()}
+  atPreview=false
+  playing=true;$('Play').innerHTML=icon('pause');$('Play').setAttribute('aria-label','Pause');last=performance.now();frame=requestAnimationFrame(tick)}
+ $('Time').oninput=e=>{pause();atPreview=false;state.t=+e.target.value;paint()}
  $('Styles').onclick=e=>{const b=e.target.closest('[data-style]');if(b){state.setup.style=b.dataset.style;change()}}
  $('Every').onclick=()=>{state.setup.focus=null;change()}
  $('Rest').onchange=e=>{state.setup.rest=e.target.value;change()}
@@ -379,19 +547,38 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   catch(e){say(e.message+' Previous value restored.')}
   change()
  }
- $('ResetFaults').onclick=()=>{const {variant,target,authority}=state.setup.opt;state.setup.opt=settings({variant,target,authority});change()}
- $('Preset').onchange=e=>{
-  const id=e.target.value;if(!id)return
+ $('ResetFaults').onclick=()=>{const {variant,target,authority,labs}=state.setup.opt;state.setup.opt=settings({variant,target,authority,...(labs?{labs}:{})});change()}
+ function selectScene(id,initial=false){
+  if(!id)return
   pause()
-  // Question times belong to a particular script. The demo has different
-  // events from the four study drives and the old, time-shifted links.
-  const sameDrive=driveOf(state.setup)===drives[0],setup=example(id)
-  if(sameDrive)setup.style=state.setup.style
-  load(makeRecipe(setup,sameDrive?state.stops:[26,39],state.answer))
-  state.t=setup.opt.target==='person'?39:26
-  change();host.scrollTop=0
-  say(sameDrive?'':'Demo loaded with its own display and question pauses at 26 and 39 seconds.')
+  if(id==='blindcycle'){
+   load(relayExample());$('Editor').open=false;$('Experiments').open=$('Connected').open=true
+   atPreview=true
+   return
+  }
+  const previous=state.setup,setup=example(id)
+  const sameDrive=driveOf(previous)===drives[0]&&driveOf(setup)===drives[0]
+  if(!initial&&!previous.opt.variant&&!previous.legacyVariant){
+   setup.style=previous.style
+   if(previous.scene){
+    if(!cardById[id]?.light||cardById[id].light==='day')setup.scene.light=previous.scene.light
+    if(!cardById[id]?.weather||cardById[id].weather==='Clear')setup.scene.weather=previous.scene.weather
+    if(!setup.scene.sequence&&!setup.scene.event&&!setup.scene.caseId){
+     setup.scene.route=previous.scene.route
+     if(id==='works'&&previous.scene.works)setup.scene.works=previous.scene.works
+    }
+   }
+  }
+  const card=cardById[id]
+  const route=driveOf(setup),spec=card
+  const stops=route.events?pauses(route):spec?[route.preview]:initial&&id==='works'?[8.6,26,39]:sameDrive?state.stops:[26,39]
+  load(makeRecipe(setup,stops,state.answer))
+  state.t=route.events?.[0].preview??route.preview??(id==='works'?atDistance(route,setup.scene.works.start):setup.opt.target==='person'?39:26)
+  atPreview=!!card
+  $('Editor').open=!!(spec||id==='works'||route.events)
+  say('')
  }
+ $('Preset').onchange=e=>{selectScene(e.target.value);change();host.scrollTop=0}
  function storageLabel(){
   $('Retention').textContent=state.remember?'Save in browser':'This tab only'
  }
@@ -422,17 +609,24 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   }
   pause();say('')
   state.person=$('Person').value.trim();state.session=$('Session').value.trim()
-  const run={id:crypto.randomUUID().replaceAll('-',''),participant:state.person,session:state.session,condition:$('Condition').value.trim(),assignment:state.assignment,
+  const run={id:crypto.randomUUID().replaceAll('-',''),participant:state.person,session:state.session,condition:$('Condition').value.trim(),assignment:state.pilot??state.assignment,
    started:new Date().toISOString(),finished:false,reason:'in-progress',practice:$('Practice').checked?'yes':'no',local:$('Remember').checked,recipe:recipe(),stops:[]}
+  if(state.pilot)run.series=matchedPlan(state.pilot.seed,state.pilot.slot)
+  else if(state.assignment)run.series=allocation(state.assignment.seed,state.assignment.slot)
+  run.manifest=freezeExperiment(run,{active:$('Active').checked,workload:$('Effort').checked},displayInfo(),arBuild)
+  run.capture=newCapture()
   const keep=()=>{try{persist(run)}catch{run.local=false;state.remember=$('Remember').checked=false;storageLabel();try{localStorage.removeItem('driverscope.ar.pilot.2.'+run.id)}catch{}say('Save failed. Export this run before reloading.')}}
   runs.push(run);keep()
-  live=runDrive(dialog,run.recipe,{practice:$('Practice').checked,save(answer){run.stops.push(answer);run.shownTime=run.elapsed=answer.shownTime;keep()},
+  live=runDrive(dialog,run.manifest.recipe,{capture:run.capture,task:run.manifest.task,practice:$('Practice').checked,save(answer){run.stops.push(answer);run.shownTime=run.elapsed=answer.shownTime;keep()},
    done(complete,reason,detail){live=null;Object.assign(run,detail,{finished:complete,reason});keep()
     // A finished period moves on by itself. A stopped one stays loaded, ready to repeat.
     const q=run.assignment
     let next=null
     if(!q)state.person=''
-    else if(complete){
+    else if(q.protocol){
+     if(complete&&q.period<5){next=q.period+1;matched.select(next)}
+     else if(complete){state.person='';state.pilot=null;state.condition=''}
+    }else if(complete){
      if(q.period<4)next=q.period+1
      else{state.person='';state.slot=Math.min(99999,q.slot+1)}
      state.seed=q.seed
@@ -461,21 +655,19 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   pause();library.pause()
   comparing=name==='compare'
   $('Lab').classList.toggle('comparing',comparing)
-  $('Subtitle').textContent=({build:'60-second simulation · Hazards can appear without a cue.',compare:'Compare two displays at the same moment in the drive.',library:'Explore visual concepts separately from participant runs.',results:'Review what appeared on the road and what participants reported.'})[name]
-  switcher.lastChild.textContent=({build:'Researcher setup',compare:'Researcher comparison',library:'Scene library',results:'Researcher review'})[name]
+  $('Subtitle').textContent=({build:'60-second simulation · Hazards can appear without a cue.',compare:'Compare two displays at the same moment in the drive.',library:'Each scenario opens as a separate 30-second drive.',results:'Review what appeared on the road and what participants reported.'})[name]
+  switcher.lastChild.textContent=({build:'Explore · Researcher setup',compare:'Researcher comparison',library:'Scene gallery',results:'Researcher review'})[name]
   $('Second').hidden=$('CompareFoot').hidden=!comparing
   if(comparing){
-   const style=state.setup.style
-   $('First').textContent=styles[style]
-   for(const opt of alternate.options)opt.disabled=opt.value===style
-   if(alternate.value===style)alternate.value=style==='none'?'quiet':'none'
+   $('First').textContent=styles[state.setup.style]
+   policyPanel.syncCompare()
   }
   for(const key of ['Build','Results','Library'])$(key).hidden=(comparing?'build':name)!==key.toLowerCase()
   for(const b of host.querySelectorAll('[data-page]:not([data-page=drive])'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
   if(name==='results')showResults($('Results'),runs,download,say,r=>{load(r);turn('build')},()=>{for(const r of runs)exported.set(r.id,r.stops.length)},example)
-  else if(name==='library')library.load()
+  else if(name==='library')openGallery()
   else change()
-  host.scrollTop=0
+  host.scrollTop=name==='library'?galleryTop:0
  }
  for(const b of host.querySelectorAll('[data-page]'))b.onclick=()=>{
   if(b.dataset.page==='drive'){
@@ -483,7 +675,16 @@ export function mountAR(host,{params,memory,download,openWindscreen}){
   }
   say('');turn(b.dataset.page)
  }
+ const requested=params?.get('scene')
+ if(!code&&requested==='blindcycle')selectScene(requested,true)
+ if(!code&&(Object.hasOwn(cardById,requested)||requested==='works'||requested==='sequence'||requested==='bend-works-door'))selectScene(requested,true)
  if(params?.get('review')==='example')turn('results',true)
+ else if(!code&&requested==='gallery')turn('library')
  else turn(params?.get('compare')==='displays'?'compare':'build')
- return {close(){closed=true;switcher.remove();pause();library.pause();live?.close();live=null}}
+ if(params?.get('study')==='exposure'&&!code){
+  $('Pilot').open=true
+  if(!state.pilot){$('Active').checked=state.Active=true;$('Effort').checked=state.Effort=true;matched.select(1)}
+  $('Pilot').scrollIntoView({block:'nearest'})
+ }
+ return {close(){closed=true;dialog.classList.remove('arExpanded');dialog.removeEventListener('cancel',contract);switcher.remove();pause();library.pause();live?.close();live=null}}
 }

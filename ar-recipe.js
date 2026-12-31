@@ -1,6 +1,9 @@
+import {trafficItems} from './ar-traffic.js'
+import {encounters,extraItems} from './ar-encounters.js'
+import {readScene} from './ar-scene-config.js'
 import {settings} from './ar-schedule.js'
 // A recipe is everything needed to show the same drive again. No drawing and no page code here.
-import {items,styles,fresh,length} from './ar-drive.js'
+import {driveOf,items,styles,fresh,length} from './ar-drive.js'
 const fail=m=>{throw Error(m)}
 const flags=['road','car','driver']
 export const answers={line:'Tap on the line',list:'Choose from a list'}
@@ -11,14 +14,14 @@ export const maxStops=6
 export function makeRecipe(setup,stops,answer='list'){
  const opt=settings(setup.opt),drive=opt.variant?'study-60':'town-60'
  if(!opt.variant&&setup.legacyVariant)opt.variant=setup.legacyVariant
- return readRecipe({opt,version:1,drive,style:setup.style,focus:setup.focus,rest:setup.rest,answer,stops,
+ return readRecipe({opt,version:setup.scene?2:1,...(setup.scene?{scene:setup.scene}:{}),drive,style:setup.style,focus:setup.focus,rest:setup.rest,answer,stops,
   items:Object.fromEntries(Object.entries(setup.items).map(([id,s])=>[id,{road:s.road,car:s.car,driver:s.car&&s.driver}]))})
 }
 // Check everything, then return a clean copy with its parts in a fixed order.
 export function readRecipe(r){
  if(!r||typeof r!=='object')fail('This is not a setup.')
  const opt=settings(r.opt)
- if(r.version!==1||!(r.drive==='town-60'&&opt.variant<=3||r.drive==='study-60'&&opt.variant>=1))fail('This setup comes from another version.')
+ if(!((r.version===1&&!Object.hasOwn(r,'scene'))||(r.version===2&&r.scene))||!(r.drive==='town-60'&&opt.variant<=3||r.drive==='study-60'&&opt.variant>=1))fail('This setup comes from another version.')
  if(typeof r.style!=='string'||!Object.hasOwn(styles,r.style))fail('Unknown display.')
  if(typeof r.answer!=='string'||!Object.hasOwn(answers,r.answer))fail('Unknown way of answering.')
  if(!['gone','unshown'].includes(r.rest))fail('Unknown choice for the other items.')
@@ -27,6 +30,13 @@ export function readRecipe(r){
  const stops=[...new Set(r.stops.map(t=>Math.round(t*10)/10))].sort((a,b)=>a-b)
  if(!r.items||typeof r.items!=='object')fail('The setup has no items.')
  for(const id of Object.keys(r.items))if(!Object.hasOwn(items,id))fail('Unknown item: '+id.slice(0,30))
+ const scene=r.version===2?readScene(r.scene):null
+ const script=(scene?.caseId||scene?.sequence||scene?.seconds)&&driveOf({scene})
+ if(script&&(opt.variant||r.drive!=='town-60'||!script.items[opt.target]||r.focus&&!script.items[r.focus]||
+   Object.keys(script.items).some(id=>!r.items[id])||stops.some(t=>t>(script.duration??length)-1)))fail('The events and question times do not match this route.')
+ const target=scene?.event&&encounters[scene.event.kind].target
+ if(target&&(opt.variant||r.drive!=='town-60'||!r.items[target]||opt.target!==target||r.focus&&r.focus!==target))fail('Mismatched event and drive.')
+ for(const id of Object.keys({...extraItems,...trafficItems}))if(!script?.items[id]&&id!==target&&(Object.hasOwn(r.items,id)||opt.target===id||r.focus===id))fail('Unexpected event target.')
  const out={}
  for(const id of Object.keys(items)){
   const s=r.items[id]
@@ -36,12 +46,12 @@ export function readRecipe(r){
   if(s.driver&&!s.car)fail('The driver cannot be told about something the car did not notice.')
   out[id]={road:s.road,car:s.car,driver:s.driver}
  }
- return {version:1,drive:r.drive,opt,style:r.style,focus:r.focus,rest:r.rest,answer:r.answer,stops,items:out}
+ return {version:r.version,drive:r.drive,opt,style:r.style,focus:r.focus,rest:r.rest,answer:r.answer,stops,items:out,...(scene?{scene}:{})}
 }
 export function setupFrom(recipe){
  const r=readRecipe(recipe),off={road:false,car:false,driver:false}
  const legacy=r.drive==='town-60'&&r.opt.variant?{legacyVariant:r.opt.variant}:{}
- return {...fresh(),...legacy,opt:{...r.opt,variant:legacy.legacyVariant?0:r.opt.variant},style:r.style,focus:r.focus,rest:r.rest,items:Object.fromEntries(Object.keys(items).map(id=>[id,{...(r.items[id]??off)}]))}
+ return {...fresh(),...legacy,...(r.scene?{scene:r.scene}:{}),opt:{...r.opt,variant:legacy.legacyVariant?0:r.opt.variant},style:r.style,focus:r.focus,rest:r.rest,items:Object.fromEntries(Object.keys(items).filter(id=>(!Object.hasOwn(extraItems,id)&&!Object.hasOwn(trafficItems,id))||r.items[id]).map(id=>[id,{...(r.items[id]??off)}]))}
 }
 // A short name for one exact setup. Any change gives a different name.
 export function recipeID(recipe){

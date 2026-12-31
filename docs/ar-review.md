@@ -1,5 +1,7 @@
 # AR windscreen | Research simulator
 
+Start with the [AR research pilot and verification](ar-pilot-research.md). It covers visual exposure, matched clips, the optional reporting task, timing evidence and device alignment. The classic 60-second demonstration remains available.
+
 ## Explore from the driver's seat
 
 Choose **Illustration → Tools → Interaction & HMI → AR windscreen** or **View → Camera views → AR windscreen**. This changes the camera on the home driver. Select a scene, press Play and drag to look around. In the 38-second illustration, selecting an encounter seeks to an example moment. City drive keeps your current time. Continuous drives, imported replays and emergency interventions retain their clocks. Their events can fall at different times or outside the recording.
@@ -13,26 +15,58 @@ Choose **Illustration → Tools → Interaction & HMI → AR windscreen** or **V
 | Illustration | What to inspect |
 | --- | --- |
 | City drive, Lakeside highway, Station approach | Follow the front car, compare distance bars with the speed and posted limit, then locate the destination pin. |
-| Left lane preview, Right lane preview, Rear mirror | Watch the moving traffic in the physical mirrors. In the standard drive, look left at 9.40 s and right at 13.37 s. The suggested path disappears when the adjacent vehicle approaches. An amber triangle appears in that mirror. |
-| Right turn preview, Lane closure, Overtaking car | Look for the curved path under the bridge, the barrier and cross over the closed lane, and a vehicle moving past on the left. |
+| Left lane preview, Right lane preview, Rear mirror | Watch the mirrors at 9.40 s on the left or 13.37 s on the right. The highlight identifies the lane to check. It disappears when the adjacent car comes within 16 m from behind. The display reads **Wait** until the rear of that car clears the entire 27.2 m preview. The camera car stays in its lane. |
+| Right turn | The illustration opens in the right-turn lane at 6.1 s. The car slows and follows the bend from about 8.9 to 12.0 s. The countdown measures distance to the start of steering. The side street opens between the flyover supports. Test the same turn in Route, Map and Off. |
+| Lane closure, Overtaking car | Look for the barrier and cross over the closed lane, and a vehicle moving past on the left. |
 | Pedestrian, Cyclist, Busy crossing, Deer crossing, Ambulance, Closing gap | Check the bounds of each marker and the changing gap. In Busy crossing the two actors are separate objects. |
 | Speed & media, Trip & driver mode, Incoming call | Compare the prominence of routine information. Clock, station, range and caller are fictional examples. The speed and selected mode follow the player. |
 | Early alert, Hidden crossing, Possible path | Test a report before an ambulance enters, an obstructed pedestrian, and an uncertain bicycle path. These are speculative cues. A missing marker says nothing about whether the road is clear. |
 | Lane beacons, Call deferral, Tracking loss | Try edge cues with Fog. Compare the same pedestrian at 6.17 s with Incoming call and Call deferral. In Tracking loss the lead car continues while its marker and range disappear. |
 
-The virtual camera follows the head pose. The script includes an eye-closure exercise, but the camera remains open like a mounted recorder. Mirror images are crops from one simulated rear camera. Guidance previews deliberately leave the original vehicle trajectory and steering unchanged, including at the indicated turn. Rain, snow and fog are rendered appearances. The illustration uses simulated geometry even when showing recorded commands. It does not record participant responses, measure gaze or model visibility from a real optical display.
+The virtual camera follows the head pose. The script includes an eye-closure exercise, but the camera remains open like a mounted recorder. Mirror images are crops from one simulated rear camera. The left and right lane previews illustrate a check for approaching traffic and keep the vehicle in its lane. Right turn uses one scripted curve for the road movement, mirrors and ribbon. The turn changes the simulated speed, steering and look direction in this illustration only. The underlying run journal and pedal script stay unchanged. Imported replay retains its recorded speed and commands on a fictional street. Rain, snow and fog are rendered appearances. The illustration uses simulated geometry even when showing recorded commands. It does not record participant responses, measure gaze or model visibility from a real optical display.
 
 ### Verification
 
-After both builds, serve the repository locally. Run `node tools/check-benchmark.mjs windscreen windscreen-weather` with `PREVIEW_URL` pointing to the server. These checks cover entry and exit, preserving the simulation clock, hiding graphics, matched actor paths, mirror timing and rewind, switching fixed weather, responsive controls and 144 scene and weather pairs. A rendered frame check alone cannot establish readability, human performance or safety.
+After both builds, serve the repository locally. Run `node tools/check-benchmark.mjs ar-turn windscreen windscreen-weather` with `PREVIEW_URL` pointing to the server. These checks cover entry and exit, preserving the simulation clock, hiding graphics, matched actor paths, mirror timing and rewind, switching fixed weather, responsive controls and 144 scene and weather pairs. The right-turn check samples the approach, bend and exit every 5 cm of input travel. At 25 cm intervals it compares the rendered ribbon centre with the scripted path and casts upward rays against the flyover mesh. It checks a 4.8 × 2 m footprint against the curb lines throughout the manoeuvre. It also checks the five gallery junctions every 10 ms and the lane-closure cone clearance in all four driving modes. A rendered frame check alone cannot establish readability, human performance or safety.
 
 ## Separate study
 
-Choose **Study setup** from the unexpanded AR view. The 60-second study uses its own controlled illustrations, four displays, questions and results. Its exports are specific to those trials. The Drive button returns to the 3D illustration.
+Select **Gallery** beside the scene picker in either normal or expanded AR view. **Study setup → Scenarios** also opens it. The searchable gallery opens at `?lab=ar&scene=gallery`. Each of the 50 tiles shows a frame from one independent 3D study. Other sections retain the 24 home illustrations and 28 concept sketches. Each study has its own clock, fixed camera, scripted road users, four display options, questions and results. The expand button beside the timeline enlarges the current study. **Drive** returns to the home simulation.
+
+### One scenario
+
+- Choose a card to preview the encounter. Play starts the 30-second clip from the beginning. Scrub to a specific time to resume there. **Replay approach** jumps to the lead-in. Under **Build your scene**, change lighting, weather or study duration. The 15-, 30- and 60-second options take different windows of the same script at the same speeds. Pauses inside the new window retain their script times. Pauses outside it are removed. Check the schedule after editing. CSV includes the clip duration and source offset.
+- **Compare** holds the road, clock and actor positions constant while changing the display. Under **Scene events**, change presence, simulated detection and cue permission separately. **Start participant run** begins the masked study from the beginning. The original demonstration and four-period study retain their 60-second designs.
+- Try **A door opens in a queue** at `?lab=ar&scene=doors`. The AR ring follows the opening edge. During recall, **Open car door** is distinct from **Car** when the scripted opening reaches 5% of its travel. This is a coding convention. The continuous opening fraction travels with the record. A queue counts as one group.
+- In the three van-reveal cases, a plan-view segment from the camera to the primary target centre tests the van's rectangular footprint. While blocked, the target remains in the world and the simulated detection is off. Removing the van removes that obstruction. This simplified test ignores height and partial visibility. A scheduled object may be hidden or outside the view. Review those pauses separately before interpreting recall. Weather changes rendered appearance only.
+
+- In **Turning across a cycle path**, the cyclist is present from the sidewalk on one side of the street to the opposite sidewalk. The scheduled passage is bounded at 15.5 m either side of the avenue centreline to keep the actor clear of the buildings. The default 30-second clip includes the complete turn. The shorter 15-second window can end during the manoeuvre.
+
+### Build a drive
+
+Open **Build a drive** or use **Can combine** to find starting events. Choose up to three distinct events on one lakeside route. The builder supports pedestrian, bicycle, dog and deer crossings, a stopped car, a door opening, construction and an interchange. Reusing an event takes its type and side into a new route. For example, the door from the queue is a single parked car in the builder. The builder does not concatenate recordings.
+
+The first distance starts at the beginning of the drive. Later gaps start at the end of the preceding event. A crossing takes one point along the road. Construction includes a 15 m taper and a 35 m work area. A door takes 5 m, a breakdown 17 m and an interchange 42 m. First crossings can have a curved approach. Select an event to change its position, type or side. The preview time, scripted speed envelope, stops and question pauses update with each route change. Set custom questions after arranging events. Shorten gaps if the calculated drive exceeds 60 seconds.
+
+Use `?lab=ar&scene=bend-works-door` for the worked example. A pedestrian crosses at 54 m at the end of a right bend. Construction starts at 84 m and ends at 134 m. A driver opens a door at the parked car beginning at 164 m. The resulting drive lasts 41 simulated seconds. **Play drive** runs it from zero. The vehicle waits for the crossing and the door. Its response is scripted and independent of display settings.
+
+### Construction options
+
+**Road construction** is an independent study. Choose the city or lakeside road, light, weather, closed lane, first cone distance, work area length, boundary and equipment. The striped interval on the timeline shows when the vehicle passes the site. **Replay approach** begins about 38 m before the first cone. Construction counts as a single lane barricade in the standalone study and sequence builder.
+
+**Construction with traffic** adds scenery to the original 60-second traffic exercise. Here the site is excluded from recall scoring. The editor checks nominal actor positions every 50 ms against the closed lane and blocks a participant run on a potential overlap. **Find a clear stretch** changes the site position while keeping the actors. This is a conservative layout check, without traffic physics or engineering validation. The assigned four-drive study keeps its fixed scene. Practice omits construction.
+
+### Origins and checks
+
+The catalogue includes 24 independent interpretations of the [CARLA Leaderboard descriptions](https://leaderboard.carla.org/scenarios/), including the three lettered variants. The implementation uses original Three.js scenes. It has no CARLA dependency or claim of matching CARLA routes, scoring or physics. Background references for categories and parameterized scenarios include [ScenarioRunner](https://scenario-runner.readthedocs.io/en/latest/list_of_scenarios/), [AdaptIVe](https://www.adaptive-ip.eu/index.php/highway_scenarios.html) and [AutoSceneGen](https://github.com/Ezharjan/AutoSceneGen). Slow traffic in fog, a work-zone queue and a night crossing illustrate themes from the [Calhoun](https://www.ntsb.gov/investigations/Pages/DCA91MH001.aspx), [Cranbury](https://www.ntsb.gov/investigations/AccidentReports/Reports/HAR1502.pdf) and [Tempe](https://www.ntsb.gov/investigations/Pages/HWY18MH010.aspx) investigations. All movements, speeds and cues are invented examples. None recreate a crash, estimate crash risk or measure sensor performance.
+
+Run `node tools/check-benchmark.mjs ar-gallery ar-encounters ar-sequence ar-builder ar-door-recall` after rebuilding. To refresh the images, first build and serve the Pages version, run `node tools/check-ar-gallery.mjs --capture` against that preview with PREVIEW_URL set, then rebuild the offline file. Gallery images load on demand on the web.
+
+**Save setup** preserves the road in a version 2 setup file. The same settings travel with the setup link, Results replay and Workbench export. CSV records the placement in metres. Opening a version 1 file retains the original illustration and setup identifier. A browser without an available WebGL 2 context cannot run a 3D trial. Use **Original illustration** in a single drive for the older view. Run `node tools/check-ar-builder.mjs` after building to exercise the editor.
 
 [Set up a trial](https://reubenask.github.io/driverscope/?lab=ar) · [Compare displays](https://reubenask.github.io/driverscope/?lab=ar&compare=displays) · [Analytical Workbench](https://reubenask.github.io/driverscope/workbench.html) · [Evidence and pilot plan](ar-evidence.md)
 
-## A two-minute review
+## A two-minute review of the original 60-second study
 
 1. Open **Compare** at 26 seconds. A highlights a cyclist and shows a low cue for a motorbike. B starts with no AR. Change B to **Line + all markers** and scrub or play. The controls and road scene stay synchronized. A alone defines the participant display.
 2. In **Setup**, select **Single drive → Scenario → Missed pedestrian**. At 39 seconds a person is crossing even though there is no corresponding cue. Compare with **False alarm**. The road item is now absent, yet the display shows a cue. A missing cue does not mean the road is clear.
@@ -43,7 +77,7 @@ Choose **Study setup** from the unexpanded AR view. The 60-second study uses its
 
 ## Review what someone reported
 
-Open **Results → Explore an example**, or use the [local example](http://127.0.0.1:5247/?lab=ar&review=example) while the preview is running. The four responses are fictional. They stay outside the run list and study backups. Choose **Exit example** to return to the selected study run.
+Open **Results → Explore an example**, or use the [example](https://reubenask.github.io/driverscope/?lab=ar&review=example). The four responses are fictional. They stay outside the run list and study backups. Choose **Exit example** to return to the selected study run.
 
 - At **26 s**, compare **Road scene** with **AR display**. Both a motorbike and a cyclist are present. Switch to **Detections**. The car detected both, withheld the motorbike cue and marked the cyclist. The example participant reported only the cyclist.
 - At **39 s** the participant reported a person the car did not detect. At **54 s** the participant reported an ambulance that was absent. **Pause details** opens the item records. **Replay** returns to the matching pause.
@@ -66,17 +100,17 @@ Choose **4-drive study** and open **Questions & study order**. Set a study seed 
 - **Compare one change at a time.** The four display conditions are No AR, Line only, Line + one marker, and Line + all markers. Both preview canvases use the same time and setup apart from display style. A marker can be fixed or projected onto a road object. The first-person scene is a stylized browser rendering.
 - **Keep the road independent of the display.** The car, speed sign, motorcycle, bicycle, pedestrian and ambulance each have separate presence, detection and display-permission switches. A modeled confidence threshold can suppress a detected cue. A stale cue can outlive an object. Narrow field and eye-box settings limit markers only. The dashboard speed limit follows the sign rule even while isolating a different item. No AR, isolation and low contrast do not change who controls the two axes.
 - **Keep uncertainty visible.** Confidence is a chosen illustrative detector setting shared across detections. Participants give separate confidence about the missed-item answer. Unsure responses carry no confidence score. Unreported items have unknown beliefs. A visual region indicates where the drawing may appear. It cannot establish visibility, attention or gaze.
-- **Separate recall from belief.** Match by kind first, using the nearest horizontal location for ties. A remaining report within 0.1 of a remaining item's normalized location can be paired as a wrong kind. Score location separately. Recall denominators count present items in submitted probes, including items outside the forward view. The nominated target is independent of the item isolated for inspection. Select it deliberately. Other road users exclude speed signs. Count false cues and extra reports separately. No eligible observation is a dash.
+- **Separate recall from belief.** Match by kind first, using the nearest horizontal location for ties. A remaining report within 0.1 of a remaining item's normalized location can be paired as a wrong kind. Score location separately. **All present** includes items outside the forward view. **Forward exposure** uses the [pilot geometry criteria](ar-exposure.md). Select the nominated target independently from the item isolated for inspection. Other road users exclude speed signs. Count false cues and extra reports separately. A dash means no eligible observation.
 - **Counterbalance without promising learning control.** The seed and roster position generate four periods. Blocks of four balance display position and immediately preceding display. Blocks of sixteen balance display and drive pairs. Study drives A to D differ in order, sides and pause times. Each has four pauses: two road users where only one gets a cue, one road user the car misses, a cue for nothing, and an empty road. Across the four drives, every kind of road user takes every role once and every moment takes every position once. A role is tied to one drive, so compare displays, not single road users. People may still learn that each drive holds these four moments. Use separate first exposures when learning matters. The original drive remains as the demonstration and is never scheduled. The 18 road sketches and 10 concepts are a separate library, outside this study.
 - **Same words and a practice clip for everyone.** The opening screen explains the line and the ring in every condition and says the car can make mistakes. That sentence tells people errors are possible, so keep it identical for all. The practice clip uses the display of the coming period and a car ahead, which never appears in drives A to D. Practice answers are not recorded. The CSV states whether practice was offered.
-- **Preserve circumstances.** Move the slider and select **Add** to set a question pause. Select its time to preview that moment. One to six pauses can be scheduled in 0.1 s steps between 1 and 59 s. Use a code instead of a name. Keep a single seed and a unique roster position per person. Record any custom condition code. Changing the seed or roster slot requires a fresh period selection before starting. Changing an assigned display, object, scoring target or pause requires restoring the period or explicitly choosing **Use as single drive**. A setup link omits participant codes and the roster assignment.
+- **Preserve circumstances.** Move the slider and select **Add** to set a question pause. Select its time to preview that moment. The 60-second drive allows up to six pauses in 0.1 s steps between 1 and 59 s. The reporting task can run without pauses. Use a code instead of a name. Keep a single seed and a unique roster position per person. Record any custom condition code. Changing the seed or roster slot requires a fresh period selection before starting. Changing an assigned display, object, scoring target or pause requires restoring the period or explicitly choosing **Use as single drive**. A setup link omits participant codes and the roster assignment.
 - **Supervise handoff.** The participant screen hides settings, the comparison, answers and results. The review button is a facilitator handoff with no authentication. A finished period loads the next one and keeps the participant code. A stopped period stays loaded so it can be repeated. The page asks before closing when answers are neither exported nor kept in the browser. Turn off browser storage on shared computers. A hidden tab or stopped trial can leave a partial record. Export before reload. Storage is opt-in per attempt. JSON and CSV may contain study codes.
 
 ## Exports and clocks
 
 Use the structured fields for analysis. The wording of the interpretation column may change between versions. CSV includes setup, run and stop identifiers, type of moment, detection confidence, stale or withheld cues, stimulus and report locations, authority, response timing and interpretation. Use one row per item or unmatched report. Empty stops and attempts with no submission are preserved. Group by run and stop before calculating probe measures. The confidence error is mean squared error between stated certainty in [0,1] and correctness in {0,1} for definite missed-item answers only. A single answer cannot establish calibration.
 
-Workbench imports a full run as 600 **SIMULATED** samples on the 10 Hz interval [0,60) and a sparse **RECORDED** browser-response stream at the corresponding freeze frames. Automated test answers are fictional. The simulated signal grid reconstructs the script. It does not record physical screen exposure. Browser milliseconds from Begin include questions. Clip time pauses for questions and advances by at most 100 ms per animation step. Results flag extended playback. First response time measures the probe, never a driving reaction. An interrupted frame may be exported separately. Control authority describes a scenario and does not measure effort or physical input.
+In the original 60-second task, Workbench imports a full run as 600 **SIMULATED** samples on the 10 Hz interval [0,60) and a sparse **RECORDED** browser-response stream at the corresponding freeze frames. Automated test answers are fictional. The simulated signal grid reconstructs the script. Physical screen exposure remains unknown. Browser milliseconds from Begin include questions. Clip time pauses for questions and advances by at most 100 ms per animation step. Results flag extended playback. Questionnaire response time measures the probe. The optional event report has its own clock and can run without questions. Neither measures braking. An interrupted frame may be exported separately. Control authority describes a scenario and does not measure effort or physical input.
 
 For later integration, capture shared start, freeze, resume and end markers on each logger and keep native frame IDs and clocks. Estimate offset and drift separately for each source and check held-out synchronization markers. Align around pauses piecewise, retain uncertainty and leave gaps unmatched. Use separate calibration for eye-to-display mapping, segment poses and simulator coordinates. The current export cannot establish CARLA, Tobii or Xsens alignment.
 
@@ -102,17 +136,31 @@ To reproduce with Node, npm and Playwright Chromium installed, build and serve f
 ```sh
 npm run build
 npm run build:pages
-PORT=5247 node tools/serve-workbench.mjs
+PORT=5257 node tools/serve-workbench.mjs
 ```
 
 In another terminal in the same directory, run the focused checks or the full benchmark. The summary reads the last saved outcome per script.
 
 ```sh
-export PREVIEW_URL=http://127.0.0.1:5247/
+export PREVIEW_URL=http://127.0.0.1:5257/
 node tools/check-benchmark.mjs drive ar-study ar-presentation ar-workbench ar-lab ar-pilot ar-periods ar-frames ar-compare ar-setup ar-recall ar-replay-frame ar-cue-recall tool-groups pages
 node tools/check-benchmark.mjs
 node tools/check-benchmark.mjs --summary
 ```
+
+## Route and cue regression checks
+
+The home dashboard and windscreen share the same turn, mirror check and hazard state. The forward ribbon ends before the rear of the leading car or the destination, whichever comes first. A hazard temporarily replaces the directional arrow. Hidden crossing uses the line from the camera to the pedestrian’s centre against a rectangular footprint for the parked SUV. It ignores window transparency and partial visibility. All clearances and timing choices are illustrative.
+
+| Check | Scope |
+| --- | --- |
+| `ar-route-audit`, `ar-route-player` | 24 home views sampled every 0.25 m over 660 m. Straight-road traffic and camera-car footprints in four modes, HUD bounds, repeat crossings, 20 crossing variants, six original scripts and 28 concept sketches. Browser checks include forward and reverse seeks, dashboard and HUD labels, gallery access and junction exits. |
+| `ar-turn`, `ar-junctions` | Turn geometry, bridge clearance and actual road surfaces in both directions for gallery cases 02, 03 and 06. The side streets continue past the end of the displayed manoeuvre. |
+| `ar-highway-clearance` | 34 highway traffic cases plus merge, exit and interchange at 60 Hz. Includes the full 60-second ramp approach and departure and the road underneath the exiting car. |
+| `ar-clearance`, `ar-sequence` | Changing rail openings, cached layouts, interchange supports, construction lifetime and custom sequence geometry. |
+| `ar-presentation`, `drive` | Stable fixed cue positions, separate caption rows, display faults, detection switches and original study assignments. A false alarm has no physical footprint. The operator can still deliberately simulate a misplaced or missed cue. |
+
+The five-second sketches are separate from 3D drives. Their turn and exit previews end on approach. A detected conflict suppresses a turn arrow. Use the 30-second 3D junction studies to see the vehicle complete the manoeuvre.
 
 ## Validation still required
 

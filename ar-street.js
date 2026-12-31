@@ -1,6 +1,9 @@
+import {bendPoint,lane,join} from './ar-encounters.js'
 import {windscreenRain} from './ar-glazing.js'
 import {addMirrors} from './ar-mirrors.js'
-import {roadEvent} from './ar-scenes.js'
+import {roadEvent,deerOpenings,guidance} from './ar-scenes.js'
+import {crossStreet} from './ar-east-street.js'
+import {corner,fromSeat,crossScale,intersection,travel} from './ar-turn.js'
 import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {installations} from './ar-roadside.js'
 import {addAlpine} from './ar-alpine.js'
@@ -77,24 +80,26 @@ function atmosphere(scene){
  }
 }
 
-function traffic(scene){
+export function traffic(scene){
  const paints=[0x235380,0x44484d,0xcacccd,0x742f2a,0x323d49,0x887b6f,0x233141,0xe0ded6]
  function vehicle(i,suv=false){
   const car=makeCar({paint:paints[i%paints.length],suv})
   scene.add(car)
   return car
  }
- const follow=vehicle(4),adjacent=vehicle(3)
- const lead=vehicle(0),passing=vehicle(2,true),parked=vehicle(1,true)
+ const follow=vehicle(4),lead=vehicle(0),parked=vehicle(1,true)
+ // Keep the preceding and following passes in view across a cycle seam.
+ // The nearest vehicle changes identity only while both are far away.
+ const passes=[3,2].map(i=>Array.from({length:4},()=>vehicle(i,i===2)))
  const entries=[]
  for(let i=0;i<18;i++){
   const car=vehicle(i+1,i%3===0)
   const lane=[-2.15,-5.75,-9.35,2.15,9.35,5.75][i%6]
   if(lane<0)car.rotation.y=Math.PI
-  entries.push({car,lane,start:[29,7,56,36,13,66][i%6]+Math.floor(i/6)*73})
+  entries.push({car,lane,start:[29,7,56,36,13,66][i%6]+Math.floor(i/6)*(lane<0?126:73)})
  }
  function position(car,x,z,s,brake=false){
-  car.visible=z<112&&z>-183
+  car.visible=z<135&&z> -243
   if(car.visible){
    car.position.set(x,0,z)
    car.userData.move(s,brake)
@@ -104,37 +109,63 @@ function traffic(scene){
   const {name,crossing,gap,showLead}=event
   const overtaking=name==='pass'
   const rearGap=17+4*Math.sin(d*.053)
+  for(const pool of passes)for(const car of pool)car.visible=false
+  if(event.route){
+   const {pose,along}=event.route
+   function place(car,x,station,h,travelled){
+    const p=fromSeat(pose,x,station)
+    position(car,p.x,p.z,travelled)
+    car.rotation.y=pose.h-h
+   }
+   lead.visible=parked.visible=false
+   const rear=corner.pose(along-rearGap)
+   place(follow,rear.x,rear.s,rear.h,along-rearGap)
+   for(const [i,{car,lane:x,start}] of entries.entries()){
+    car.visible=false
+    if(x<0||start<92)continue
+    // Through traffic stays on its own street. Traffic beyond the bend
+    // stays ahead and never drives through the corner buildings.
+    if(i<12)place(car,x,along+start,0,along)
+    else place(car,along+start-135,intersection-x*crossScale,Math.PI/2,along)
+   }
+   return {lead:lead.position,metersToCar:gap,tracked:null}
+  }
+  follow.rotation.y=0
   position(follow,5.75,rearGap,d-rearGap)
-  adjacent.visible=false
-  if(event.move){
-   const z=event.rearDistance
-   position(adjacent,5.75+event.move*3.6,z,d-z)
+  let tracked=null
+  if(event.traffic){
+   const {rearDistance,spacing}=event.traffic
+   const pool=passes[Number(overtaking)]
+   for(const [i,car] of pool.entries()){
+    const z=rearDistance+(i-2)*spacing
+    position(car,overtaking?2.15:lane+event.move*3.6,z,d-z)
+   }
+   if(overtaking)tracked=pool[2]
   }
   parked.visible=false
-  if(name==='blind')position(parked,9.35,10-crossing.distance,0)
-  position(lead,5.75,-gap-2.35,d+gap,(name==='brake'&&gap<13)||s.brake>.03||s.speed<.5)
+  if(crossing?.parked)position(parked,crossing.parked.x,-crossing.parked.distance,0)
+  position(lead,5.75,-gap-2.45,d+gap,(name==='brake'&&gap<13)||s.brake>.03||s.speed<.5)
   lead.visible=showLead
-  const dz=7-((d+80)%330-80)*.435
-  position(passing,2.15,dz,d-dz)
-  passing.visible=passing.visible&&overtaking
   for(const {car,lane,start} of entries){
    // Wrapping happens out of sight, behind the driver or beyond the fog.
    const oncoming=lane<0
-   const z=oncoming?10-((start+10-2.1*d)%219+219)%219:-start+Math.sin(d*.017+lane)*4
+   car.rotation.y=oncoming?Math.PI:0
+   const z=oncoming?135-((start+135-2.1*d)%378+378)%378:-start+Math.sin(d*.017+lane)*4
    // Reserve the junction and the passing lane ahead of time. No nearby
    // vehicle is removed while it is being watched.
    const clearRoad=crossing||event.turn!==null||event.works!==null
    car.visible=false
-   if((event.move&&lane===5.75+3.6*event.move)||(overtaking&&lane===2.15)||(event.works!==null&&lane===9.35))continue
+   const outerBlocked=event.works!==null||crossing?.parked
+   if((event.move&&lane===5.75+3.6*event.move)||(overtaking&&lane===2.15)||(outerBlocked&&lane===9.35))continue
    if(clearRoad&&oncoming)continue
    if(clearRoad&&start<92)continue
    position(car,lane,z,oncoming?-d+z:d-z)
   }
-  return {lead:lead.position,metersToCar:gap,tracked:overtaking?passing:null}
+  return {lead:lead.position,metersToCar:gap,tracked}
  }
 }
 
-function precipitation(scene,random){
+export function precipitation(scene,random=seeded(911)){
  const count=1400,positions=new Float32Array(count*6)
  const seeds=Array.from({length:count},()=>[random()*28-14,random()*14,-1-random()*40])
  const g=new T.BufferGeometry(),p=new T.BufferAttribute(positions,3)
@@ -160,27 +191,7 @@ function precipitation(scene,random){
 export function createStreet(environment){
  const viewport=new T.Vector4(),city=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,480)
  city.environment=environment
- const lighting=atmosphere(city),routes=new Map()
- function showRoad(alpine,distance){
-  if(!routes.has(alpine)){
-   const block=new T.Group(),surfaces=new Map(),route=new T.Group()
-   if(alpine)route.add(addAlpine(block,seeded(407)))
-   else {addCity(block,seeded(527));addTrees(block,seeded(327))}
-   addRoad(block,seeded(173),alpine)
-   const repeats=block.clone()
-   route.add(block,repeats)
-   route.traverse(o=>{
-    if(o.name!=='Signal lights'&&o.material?.isMeshBasicMaterial&&!surfaces.has(o.material))surfaces.set(o.material,o.material.color.clone())
-   })
-   city.add(route)
-   routes.set(alpine,{route,surfaces,block,repeats})
-  }
-  for(const [key,{route}] of routes)route.visible=key===alpine
-  const {surfaces,block,repeats}=routes.get(alpine)
-  block.position.z=distance%circuit
-  repeats.position.z=block.position.z+(block.position.z>circuit/2?-circuit:circuit)
-  return surfaces
- }
+ const {lighting,showRoad}=landscape(city,true)
  const flow=traffic(city),glass=createGlass(city),weatherFX=precipitation(city,seeded(911))
  const dashboard=createDashboard(),roadside=installations(city)
  const reflect=addMirrors(dashboard),rainGlass=windscreenRain(city)
@@ -208,37 +219,52 @@ export function createStreet(environment){
  const actors={ambulance:makeAmbulance(),deer:makeDeer(),walk:makePedestrian(),bike:makeCyclist()}
  city.add(...Object.values(actors))
  function render(renderer,eye,state,distance,settings,options){
-  const event=roadEvent(options.scene,distance)
-  const surfaces=showRoad(event.alpine,distance)
+  const driverX=lane+(state.lane?.offset||0)
+  const event=roadEvent(options.scene,distance,state.replay,state.arRoute,driverX-eye.position.x)
+  const {route}=event
+  const surfaces=route?showRoad(false,route.pose.s,{east:true,pose:route.pose}):
+   showRoad(event.alpine,distance,event.name==='deer'?{openings:deerOpenings(distance)}:undefined)
   const night=lighting(settings,surfaces)
   for(const mat of surfaces.keys())if(mat.userData.wetness)mat.userData.wetness.set((settings?.rain||0)*.01,(settings?.snow||0)*.01)
-  const ego=5.75+(state.lane?.offset||0),heading=state.lane?.heading||0
+  const ego=route?lane:driverX,heading=route?0:state.lane?.heading||0
   camera.position.set(ego-eye.position.x,eye.position.y+.26,0)
   camera.quaternion.copy(orientation.setFromAxisAngle(up,Math.PI-heading)).multiply(eye.quaternion)
   camera.aspect=eye.aspect;camera.fov=eye.fov;camera.zoom=eye.zoom
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   roadside(event)
-  pavement(event,distance,state.t)
+  pavement(event,route?.pose.s??distance,state.t)
+  if(route){
+   for(const p of walkers){
+    if(!p.visible)continue
+    const station=route.pose.s-p.position.z
+    const pt=fromSeat(route.pose,p.position.x,station)
+    p.position.set(pt.x,.151,pt.z)
+    p.rotation.y+=route.pose.h
+   }
+  }
   const cars=flow(state,distance,event)
   for(const actor of Object.values(actors))actor.visible=false
   for(const crossing of [event.crossing,event.second]){
    if(!crossing?.visible)continue
    const object=actors[crossing.kind]
    object.visible=true
-   const footpath=crossing.kind==='walk'&&crossing.x>11.7
-   object.position.set(crossing.x,footpath?.15:0,-crossing.distance)
+   const lift=crossing!==event.second&&['walk','bike'].includes(crossing.kind)?.15*smoothstep(Math.abs(crossing.x),11.2,12.05):0
+   object.position.set(crossing.x,lift,-crossing.distance)
    object.rotation.y=['deer','ambulance'].includes(crossing.kind)?Math.PI/2:0
    object.userData.move(state.t,5.75-crossing.x)
   }
   // The standard drive terminates at the illustrated station. Extended
   // sessions keep a sequence of landmarks rather than a fictitious arrival.
   const speed=Math.round(state.speed),extended=state.driveDuration||state.replay
-  const metres=extended?Math.ceil(330-distance%330):Math.max(0,Math.ceil(distanceAt(FRAMES)-distance))
+  const travelMetres=route?.along??distance
+  const end=route?travel(distanceAt(FRAMES)).along:distanceAt(FRAMES)
+  const toDestination=extended?330-travelMetres%330:Math.max(0,end-travelMetres)
+  const metres=Math.ceil(toDestination)
   const place=extended?['Central Station','Museum','Market Square','Riverside'][Math.floor(distance/330)%4]:'Central Station'
   const destination=event.alpine?'Lake lookout':place
-  const turn=event.turn!==null&&event.turn>0&&event.turn<=100
+  const {turn,check,status,extent}=guidance(event,toDestination)
   const remaining=turn?Math.ceil(event.turn):metres
-  dashboard.userData.update(speed,remaining,night,turn,event.deferred,event.move)
+  dashboard.userData.update(speed,remaining,night,turn,event.deferred,event.move,status)
   weatherFX(state,settings)
   rainGlass(ego,heading,state.t,settings?.rain)
   const tone=renderer.toneMapping
@@ -246,10 +272,98 @@ export function createStreet(environment){
    renderer.toneMapping=T.NoToneMapping
    glass({mode:'off',event})
    reflect(renderer,city,ego,heading,options.display!=='off'&&event.conflict?event.move:0)
-   glass({...cars,camera,ego,heading,mode:options.display,metres:remaining,speed,distance,aspect:camera.aspect,event,turn,driveMode:options.mode,waypoint:destination,screenHeight:renderer.getViewport(viewport).w})
+   glass({...cars,camera,ego,heading,mode:options.display,metres:remaining,speed,distance,aspect:camera.aspect,event,turn,check,status,extent,driveMode:options.mode,waypoint:destination,screenHeight:renderer.getViewport(viewport).w})
    renderer.render(city,camera)
   }finally{renderer.toneMapping=tone}
   renderer.clearDepth()
  }
  return {dashboard,render}
+}
+
+// Bind each vertex to its station along the road once. Keep the unbent
+// coordinates for road paint, verge texture and snow in the material shaders.
+function shapeBend(block,turn){
+ const pos=new T.Vector3(),patched=new Set()
+ for(const mesh of block.children){
+  mesh.updateMatrix()
+  const inverse=mesh.matrix.clone().invert(),g=mesh.geometry,raw=g.attributes.position
+  const path=raw.clone()
+  for(let i=0;i<raw.count;i++){
+   pos.fromBufferAttribute(raw,i).applyMatrix4(mesh.matrix)
+   const q=bendPoint(turn,-pos.z-160,Math.min(96,pos.x-lane))
+   pos.set(q.x,pos.y,-q.z).applyMatrix4(inverse)
+   path.setXYZ(i,pos.x,pos.y,pos.z)
+  }
+  g.setAttribute('pathPosition',path)
+  g.boundingSphere=new T.Box3().setFromBufferAttribute(path).getBoundingSphere(new T.Sphere())
+  const mat=mesh.material
+  if(patched.has(mat))continue
+  patched.add(mat)
+  const original=mat.onBeforeCompile,cache=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>cache+'-curved'
+  mat.onBeforeCompile=(shader,renderer)=>{
+   original.call(mat,shader,renderer)
+   shader.vertexShader='attribute vec3 pathPosition;\n'+shader.vertexShader.replace('#include <project_vertex>','transformed=pathPosition;\n#include <project_vertex>')
+  }
+ }
+}
+export function landscape(city,home=false){
+ const lighting=atmosphere(city),routes=new Map()
+ function collect(root,surfaces){
+  root.traverse(o=>{
+   if(o.name!=='Signal lights'&&o.material?.isMeshBasicMaterial&&!surfaces.has(o.material))surfaces.set(o.material,o.material.color.clone())
+  })
+ }
+ function showRoad(alpine,distance,layout={}){
+  const {turn,pose,unsignalled,twoLane}=layout
+  const key=twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
+  if(!routes.has(key)){
+   const block=new T.Group(),surfaces=new Map(),route=new T.Group()
+   let horizon
+   if(alpine){
+    horizon=addAlpine(block,seeded(407),{turn,slip:layout.slip?join:0})
+    route.add(horizon)
+   }else {addCity(block,seeded(527),.15,home);addTrees(block,seeded(327))}
+   addRoad(block,seeded(173),alpine,turn,unsignalled,twoLane)
+   if(turn)shapeBend(block,turn)
+   const repeats=turn?null:block.clone()
+   route.add(block)
+   if(repeats)route.add(repeats)
+   collect(route,surfaces)
+   city.add(route)
+   routes.set(key,{route,surfaces,block,repeats,horizon})
+  }
+  for(const [id,{route}] of routes)route.visible=key===id
+  const model=routes.get(key)
+  const {surfaces,block,repeats,horizon,route}=model
+  horizon?.userData.setOpenings(layout.openings,circuit)
+  // Only allocate cross streets on the first visit to a turning route.
+  // Geometry and materials are shared with the approach.
+  const extend=home?layout.east:layout.junction
+  if(extend&&!model.side){
+   model.side=crossStreet(block,seeded(428),home)
+   collect(model.side.branch,surfaces)
+   route.add(model.side.branch)
+  }
+  const {side}=model
+  if(turn){
+   const q=bendPoint(turn,distance,(pose?.x??lane)-lane)
+   block.rotation.y=horizon.rotation.y=q.h+(pose?.h??0)
+   block.position.set(-q.x,0,q.z).applyAxisAngle(up,block.rotation.y)
+   block.position.x+=lane
+  }else{
+   route.rotation.y=pose?.h??0
+   route.position.set(-(pose?.x??lane),0,0).applyAxisAngle(up,route.rotation.y)
+   route.position.x+=lane
+   if(side){
+    side.branch.visible=!!extend
+    block.visible=repeats.visible=!extend||pose.x<595
+    if(extend)side.place(pose.x,distance)
+   }
+   block.position.z=distance%circuit
+   repeats.position.z=block.position.z+(block.position.z>circuit/2?-circuit:circuit)
+  }
+  return surfaces
+ }
+ return {lighting,showRoad}
 }

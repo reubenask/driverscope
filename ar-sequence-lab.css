@@ -1,0 +1,26 @@
+#arSequence{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+#arSequence :is(.seqHead,.seqEdit){display:flex;align-items:center;gap:5px;color:#294759}
+#arSequence strong{font-size:13px;font-weight:600;margin-right:auto}
+#arSeqLength{font-size:12px;color:#00665f;font-weight:550}
+#arSeqList{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+#labStudio #arSeqList button{display:grid;grid-template-columns:22px minmax(0,1fr) auto 16px;align-items:center;text-align:left;gap:8px;padding:4px 9px;height:auto;min-height:38px;font-size:13px}
+#labStudio #arSeqList button[aria-pressed=true]{border-color:#358b81;color:#005d56;background:#e4f5f1}
+#arSeqList b{display:grid;place-items:center;height:22px;border-radius:50%;font-weight:550;font-size:12px;background:#edf2f5}
+#arSeqList [aria-pressed=true] b{background:#006c64;color:white}
+#arSeqList svg{opacity:.75}
+#labStudio #arSeqAdd{color:#00665f;font-weight:530;font-size:12px;padding-left:7px}
+#labStudio #arSeqAdd:disabled{background-image:none;color:#526a79;padding:0 6px;opacity:1;background-color:transparent;border-color:transparent}
+#labStudio #arSequence :is(#arSeqPlay,#arSeqApproach){height:36px;padding:0 5px}
+#labStudio #arSeqApproach{color:#00665f}
+#arSequence .seqEdit{border-top:1px solid #d5e6e5;margin-top:3px;padding-top:10px}
+#labStudio #arSequence .seqEdit button{width:34px;height:34px;padding:0;display:grid;place-items:center}
+#labStudio #arSequence .seqEdit button:disabled{opacity:.38;background:transparent;color:#526a79;border-color:transparent}
+#arSeqUp svg{transform:rotate(180deg)}
+#labStudio #arSeqRemove:enabled:hover{color:#943712;background:#fff2eb;border-color:#efc9b8}
+#arSequence .arPair:has(#arSeqSideField[hidden]){grid-template-columns:minmax(0,1fr)}
+#arSeqError:empty{display:none}
+#arSeqError{padding:8px 10px;border-radius:8px;background:#fff1e4;color:#893613;font-size:12px}
+@media(pointer:coarse){
+ #labStudio #arSequence :is(button,input,select),#labStudio #arSequence .seqEdit button{min-height:40px}
+ #labStudio #arSequence .seqEdit button{width:40px}
+}

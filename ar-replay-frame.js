@@ -1,7 +1,7 @@
 // Recreate one submitted pause from its own drive recipe. Detector output is
 // illustrated with the scripted actors at their simulated positions. It is
 // neither a camera image nor ground truth about what the participant perceived.
-import {length,plan,switches} from './ar-drive.js'
+import {durationOf,length,plan,switches} from './ar-drive.js'
 import {setupFrom} from './ar-recipe.js'
 import {presentation} from './ar-presentation.js'
 import {drawDrive} from './ar-line.js'
@@ -12,6 +12,7 @@ function prepare(run,index,layer){
  if(!Number.isInteger(index)||index<0||!Number.isFinite(t)||t<0||t>length)
   throw new RangeError('A submitted pause with a valid frame time is required.')
  const setup=setupFrom(run.recipe)
+ if(t>durationOf(setup))throw new RangeError('Pause is outside the drive.')
  return {setup,t,steps:plan(setup)}
 }
 
@@ -34,7 +35,9 @@ export function drawReplayFrame(canvas,run,index,layer){
    // Preserve the dashboard speed-limit rule even for an isolated drive.
    // Hidden actors stay hidden and a false sign cannot change the limit.
    if(setup.focus&&id!==setup.focus&&setup.rest==='gone')continue
-   const detected=switches(id,setup).car
+   // Account for dynamic occlusion in addition to the configured switch.
+   // Keep the original rule for inactive items (e.g. a speed sign already passed).
+   const detected=id==='limit'?switches(id,setup).car:original.list.some(o=>o.id===id&&o.car)
    item.driver=item.driver&&item.road
    item.road=detected
   }

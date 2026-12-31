@@ -76,6 +76,7 @@ export function createGlass(scene){
   plane.material.opacity=1-T.MathUtils.smoothstep(extent,.94,1.055)
  }
  const route=ribbon()
+ route.name='Forward route'
  group.add(route)
  const strips=[]
  const geo=new T.BufferGeometry()
@@ -96,20 +97,20 @@ export function createGlass(scene){
  group.add(target.plane,readout.plane,map.plane)
  return frame=>{
   const {mode,ego,lead,heading,speed,metres,metersToCar,distance,aspect,event,turn,driveMode,tracked,waypoint,screenHeight}=frame
-  const {crossing,alpine,lost,showLead}=event
+  const {crossing,lost,showLead,warning,passing:side}=event
+  const {extent,status,check}=frame
   group.visible=mode!=='off'
   if(!group.visible)return
   const crossingAlert=crossing?.marked
-  const side=tracked?.visible&&tracked.position.z<1&&tracked.position.z>-18
-  const warning=side?'Passing on the left':event.warning
   markers({...frame,warning})
-  route.visible=mode==='route'&&!warning&&metres>0&&!turn&&!alpine&&!event.move&&event.name!=='brake'
+  route.visible=mode==='route'&&extent>0
+  route.scale.z=Math.min(1,extent/40.6)
   route.position.set(5.75,0,0)
   for(const [i,arrow] of strips.entries()){
    const d=(i*4.5+22.5-distance%22.5)%22.5
    arrow.position.set(5.75,.049,-d)
-   arrow.visible=route.visible&&d<metersToCar
-   arrow.material.opacity=.86*T.MathUtils.smoothstep(d,7,10)*(1-T.MathUtils.smoothstep(d,metersToCar-5,metersToCar))
+   arrow.visible=route.visible&&d+.52<extent
+   arrow.material.opacity=.86*T.MathUtils.smoothstep(d,7,10)*(1-T.MathUtils.smoothstep(d,extent-5,extent))
   }
   target.plane.visible=gap.plane.visible=showLead&&!side&&!lost
   if(warning&&event.name==='brake')gap.plane.visible=false
@@ -212,20 +213,15 @@ export function createGlass(scene){
   }
   place(readout.plane,0,compact?.838:.785,-2.62)
   if(compact)readout.plane.scale.multiplyScalar(1.34)
-  readout.paint([speed,metres,compact,turn,event.move,event.conflict].join(),(c,text)=>{
+  readout.paint([speed,metres,compact,turn,status].join(),(c,text)=>{
    c.fillStyle='rgba(6,23,30,.19)'
    c.beginPath();c.ellipse(289,125,81,81,0,0,Math.PI*2);c.fill()
    c.lineWidth=11;c.strokeStyle='#ff7467';c.stroke()
    text('50',289,151,79,680)
    text(speed,516,152,156,460)
    text('km/h',517,211,compact?63:48,520)
-   if(event.conflict){text('Wait',830,149,79,540,'#ffcb73');return}
-   if(event.move){
-    const l=event.move<0
-    text(l?'←  Left':'Right  →',860,149,79,540,aqua)
-    return
-   }
-   if(!metres){text('Arrived',837,144,74,580,aqua);return}
+   if(status){text(status,851,143,compact?72:66,560,warning?'#ffcb73':aqua);return}
+   if(!metres&&!turn){text('Arrived',837,144,74,580,aqua);return}
    c.strokeStyle=aqua;c.lineWidth=15
    c.beginPath()
    if(turn){
@@ -235,14 +231,14 @@ export function createGlass(scene){
     c.moveTo(709,166);c.lineTo(709,72);c.moveTo(674,106);c.lineTo(709,69);c.lineTo(744,106)
    }
    c.stroke()
-   text(metres+' m',785,148,compact?81:69,550,white,'left')
+   text(turn&&!metres?'Now':metres+' m',785,148,compact?81:69,550,white,'left')
   })
   for(const item of [alert,readout,dial,gap,trip,card])edgeFade(item.plane,frame.camera)
   map.plane.visible=mode==='map'&&!warning&&!(aspect<1.38&&(event.showCall||event.showTrip||turn))
   if(map.plane.visible){
    place(map.plane,aspect<1?0:Math.min(2.17,aspect*1.26),aspect<1?2.10:1.82,-3)
    map.plane.scale.multiplyScalar(.84)
-   map.paint(waypoint+metres+turn+event.move,(c,text)=>{
+   map.paint(waypoint+metres+turn+event.move+event.conflict,(c,text)=>{
     c.beginPath();c.roundRect(16,16,668,498,64)
     c.fillStyle='rgba(7,28,40,.56)';c.fill()
     c.strokeStyle='#e7ffff8a';c.lineWidth=3;c.stroke()
@@ -255,13 +251,16 @@ export function createGlass(scene){
      c.beginPath();c.moveTo(90,y);c.lineTo(605,y);c.stroke()
     }
     c.strokeStyle=aqua;c.lineWidth=25
-    c.beginPath();c.moveTo(350,348)
-    if(event.move){const x=350+event.move*152;c.bezierCurveTo(350,223,x,279,x,140)}
-    else{c.lineTo(350,171);if(turn)c.lineTo(594,171)}
+    if(check){
+     c.fillStyle='#66fdea55'
+     c.fillRect(350+event.move*143-46,140,92,232)
+    }
+    c.beginPath();c.moveTo(350,348);c.lineTo(350,171)
+    if(turn)c.lineTo(594,171)
     c.stroke()
     c.restore()
     c.fillStyle=white;c.beginPath();c.moveTo(350,280);c.lineTo(392,382);c.lineTo(350,366);c.lineTo(308,382);c.fill()
-    text(event.move?(event.move<0?'Left lane':'Right lane'):turn?'Turn right':metres?'Continue straight':'Arrived',350,462,46,530)
+    text(check||(turn?'Turn right':metres?'Continue straight':'Arrived'),350,462,46,530)
    })
   }
  }

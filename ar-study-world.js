@@ -1,0 +1,246 @@
+import {makeWalker} from './ar-study-walker.js'
+import {makeTrafficProp} from './ar-traffic-props.js'
+import {trafficItems,localPoint} from './ar-traffic.js'
+import {makeBreakdown} from './ar-breakdown.js'
+import {makeDog} from './ar-study-dog.js'
+import {makeDeer} from './ar-city-encounters.js'
+import {makeInterchange} from './ar-interchange.js'
+import {makeSlipRoad} from './ar-sliproad.js'
+import {join} from './ar-encounters.js'
+import {sequenceDrive,curvePosition,crossingStations} from './ar-sequence.js'
+// Study foreground and HUD use exactly the same camera as the probe calculations.
+// Only scripted road users are present. Extra background traffic would bias recall.
+import * as T from 'three'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {landscape,precipitation} from './ar-street.js'
+import {makePedestrian,makeCyclist} from './ar-city-people.js'
+import {makeCar} from './ar-city-cars.js'
+import {makeAmbulance} from './ar-city-encounters.js'
+import {makeMotorcycle} from './ar-study-bike.js'
+import {makeWorksite} from './ar-worksite.js'
+import {windscreenRain} from './ar-glazing.js'
+import {conditionPatch} from './environment-weather.js'
+import {lightLevels} from './ar-scene-config.js'
+import {eye,focal} from './ar-design.js'
+import {rise,zoom} from './ar-draw.js'
+import {width} from './ar-presentation.js'
+
+const ego=5.75
+export function studyRoadLayout(id,pose){
+ return {pose,junction:id==='02'||id==='03'||id==='06',unsignalled:id==='04'||id==='03',twoLane:id==='12a'||id==='14a'}
+}
+function sign(){
+ const group=new T.Group()
+ const pole=new T.Mesh(new T.CylinderGeometry(.039,.055,2.2,12),new T.MeshStandardMaterial({color:0x9ca5ad,roughness:.5}))
+ pole.position.set(0,1.1,-.04)
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=256
+ const c=canvas.getContext('2d')
+ for(const [r,tint] of [[128,'#32383a'],[125,'#ffffff'],[120,'#cc2014'],[95,'#fcfcf6']]){
+  c.beginPath();c.arc(128,128,r,0,Math.PI*2);c.fillStyle=tint;c.fill()
+ }
+ c.font='bold 131px sans-serif';c.textAlign='center';c.fillStyle='#192025';c.fillText('30',128,173)
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+ const disc=new T.Mesh(new T.CircleGeometry(.45,64),new T.MeshBasicMaterial({map}))
+ disc.position.y=2.15
+ group.add(pole,disc)
+ return group
+}
+
+export function studyCamera(){
+ const camera=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(50/(width*focal*zoom))),width/100,.06,480)
+ camera.position.set(ego,eye,0)
+ camera.setViewOffset(width,100,0,50-rise,width,100)
+ camera.updateMatrixWorld()
+ return camera
+}
+// Small, depth-tested projector halos. Their apparent size follows
+// the lamp positions in the world, including the mirrored view.
+function frontLamps(car){
+ const lens=document.createElement('canvas')
+ lens.width=lens.height=128
+ const ctx=lens.getContext('2d'),glow=ctx.createRadialGradient(64,64,0,64,64,64)
+ for(const [r,c] of [[0,'#ffffff'],[.11,'#ffffff'],[.2,'#daf1ffbf'],[.46,'#bde6ff37'],[1,'#c5ecff00']])glow.addColorStop(r,c)
+ ctx.fillStyle=glow;ctx.fillRect(0,0,128,128)
+ const material=new T.SpriteMaterial({map:new T.CanvasTexture(lens),transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+ const pair=new T.Group()
+ for(const sign of [-1,1]){
+  const lamp=new T.Sprite(material)
+  lamp.position.set(sign*.616,.637,-2.46)
+  lamp.scale.set(1.46,1.04,1);pair.add(lamp)
+ }
+ car.add(pair)
+ return pair
+}
+function createWorld(){
+ const canvas=document.createElement('canvas'),context=canvas.getContext('webgl2',{antialias:true})
+ if(!context)return null
+ const renderer=new T.WebGLRenderer({canvas,context,antialias:true})
+ renderer.setSize(1600,900,false)
+ const world=new T.Scene(),camera=studyCamera(),rear=new T.PerspectiveCamera(20,4,.1,480)
+ rear.rotation.set(-.024,Math.PI,0,'YXZ')
+ rear.position.set(ego,1.45,.25)
+ const room=new RoomEnvironment(),env=new T.PMREMGenerator(renderer)
+ world.environment=env.fromScene(room,.04).texture;env.dispose();room.dispose()
+ const {lighting,showRoad}=landscape(world),rain=windscreenRain(world),weather=precipitation(world)
+ // The shared road uses baked lighting. Receive shadows from the experimental
+ // objects separately, so a change of display never relights an actor.
+ const sun=world.children.find(o=>o.isDirectionalLight)
+ sun.castShadow=true
+ sun.position.set(-38,80,5)
+ sun.target.position.set(ego,0,-20);world.add(sun.target)
+ Object.assign(sun.shadow.camera,{left:-25,right:25,bottom:-36,top:36,near:1,far:155})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00015;sun.shadow.normalBias=.026
+ const receiver=new T.Mesh(new T.PlaneGeometry(23,72),new T.ShadowMaterial({opacity:.3,depthWrite:false}))
+ receiver.rotation.x=-Math.PI/2;receiver.position.set(0,.015,-20);receiver.receiveShadow=true
+ world.add(receiver)
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ renderer.shadowMap.autoUpdate=false
+ function shade(o){
+  if(o.isMesh&&o.material.isMeshStandardMaterial)o.castShadow=o.receiveShadow=true
+ }
+ const models={walker:makeWalker(),dog:makeDog(),deer:makeDeer(),breakdown:makeBreakdown(),lead:makeCar({paint:0x315377}),cyclist:makeCyclist(),motorbike:makeMotorcycle(),person:makePedestrian(),limit:sign(),ambulance:makeAmbulance()}
+ const lamps=frontLamps(models.lead)
+ models.cyclist.rotation.y=-Math.PI*.5
+ world.add(...Object.values(models))
+ for(const actor of Object.values(models))actor.traverse(shade)
+ const structures=new Map(),red=makeTrafficProp('signal')
+ world.add(red)
+ red.userData.at(1)
+ function structure(kind,station,d,surfaces,pose){
+  if(!structures.has(kind)){
+   const group=kind==='stack'?makeInterchange():makeSlipRoad(kind==='exit')
+   world.add(group)
+   structures.set(kind,group)
+  }
+  const group=structures.get(kind)
+  group.visible=true
+  const loc=pose?localPoint(pose,{x:0,s:station,h:0}):{x:-ego,z:station-d,yaw:0}
+  group.position.set(loc.x+ego,0,-loc.z)
+  group.rotation.y=loc.yaw
+  group.traverse(o=>{
+   if(o.material?.isMeshBasicMaterial&&!surfaces.has(o.material))surfaces.set(o.material,o.material.color.clone())
+  })
+ }
+ let site,modelKey,lastFrame
+ const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{alpha:false})
+ frame.width=1600;frame.height=900
+ function construction(config,d,t){
+  if(site)site.visible=false
+  if(!config)return
+  const {start,side,length,equipment,barrier}=config
+  const key=[length,equipment,barrier].join('/')
+  if(key!==modelKey){
+   if(site){
+    world.remove(site)
+    site.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
+   }
+   site=makeWorksite(config)
+   site.traverse(shade)
+   world.add(site)
+   modelKey=key
+  }
+  site.visible=true
+  site.scale.x=side==='right'?1:-1
+  site.position.set(ego,0,d-start)
+  site.userData.update(t)
+ }
+ function render(s,scene){
+  if(context.isContextLost())return null
+  const objects=s.list.filter(o=>o.road)
+  const key=JSON.stringify([scene,s.sceneTime,s.distance,objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
+  if(key===lastFrame)return frame
+  const config={...conditionPatch(scene.weather),altitude:lightLevels[scene.light]}
+  const id=scene.caseId,kind=({ '07':'merge','08':'merge','10':'exit'})[id]??scene.event?.kind
+  const curve=scene.approach&&curvePosition(scene,s.distance)
+  const turn=id==='15'?'right':scene.event?.turn??scene.approach,slip=kind==='merge'||kind==='exit'
+  const events=scene.sequence?sequenceDrive(scene.sequence).events:[]
+  const works=events.find(e=>e.kind==='works'),stack=events.find(e=>e.kind==='stack')
+  const layout={turn,slip,...studyRoadLayout(id,s.ego)}
+  if(scene.route==='alpine')layout.openings=crossingStations(scene,events)
+  lamps.visible=id==='headlights'
+  red.visible=id==='05'
+  if(red.visible){
+   const a=localPoint(s.ego,{x:11.92,s:321.6,h:1.04})
+   red.position.set(ego+a.x,.15,-a.z);red.rotation.y=a.yaw
+  }
+  const surfaces=showRoad(scene.route==='alpine',curve?.station??s.distance,layout)
+  for(const g of structures.values())g.visible=false
+  if(slip||kind==='stack'||stack)structure(stack?'stack':kind,stack?.start??join,s.distance,surfaces,s.ego)
+  if(stack&&curve){
+   const group=structures.get('stack'),p=curve.place(-ego,stack.start-s.distance)
+   group.position.set(ego+p.x,0,-p.z)
+   group.rotation.y=p.yaw
+  }
+  lighting(config,surfaces)
+  for(const mat of surfaces.keys())mat.userData.wetness?.set(config.rain/100,config.snow/100)
+  receiver.material.opacity=.32*Math.min(1,sun.intensity/2)
+  renderer.shadowMap.needsUpdate=true
+  // At the work-zone queue, the same closure continues into the right lane.
+  // Pose the full site relative to the moving camera throughout the lane change.
+  const queueSite=id==='backlog'&&objects.some(o=>o.id==='roadworks')
+  const siteConfig=queueSite?{start:392,side:'right',length:40,equipment:'excavator',barrier:'concrete'}:
+   (scene.seconds&&scene.works||works)&&!objects.some(o=>o.site)?null:works?{...works,length:35,equipment:'excavator',barrier:'concrete'}:scene.works
+  construction(siteConfig,s.distance,s.sceneTime)
+  if(site?.visible){
+   const p=queueSite?localPoint(s.ego,{x:ego,s:siteConfig.start,h:0}):works&&curve?curve.place(0,works.start-s.distance):null
+   site.rotation.y=p?.yaw??0
+   if(p)site.position.set(ego+p.x,0,-p.z)
+  }
+  for(const m of Object.values(models))m.visible=false
+  for(const o of objects){
+   if(o.site)continue
+   if(!models[o.id]&&Object.hasOwn(trafficItems,o.id)){
+    models[o.id]=makeTrafficProp(o.id)
+    models[o.id].traverse(shade)
+    world.add(models[o.id])
+   }
+   const m=kind==='walker'&&o.id==='person'?models.walker:models[o.id]
+   m.visible=true
+   m.position.set(ego+o.x,o.elevation??0,-o.z)
+   const travel=s.distance+o.z
+   m.rotation.y=o.yaw??0
+   if(o.id==='door')m.scale.x=o.flip?-1:1
+   if(o.id==='door'&&!s.ego)m.userData.at(o.progress??0)
+   else if(s.ego){
+    if(o.id==='person'||o.id==='cyclist')m.rotation.y-=Math.PI/2
+    m.userData.at?.(o.progress??0)
+    if(o.id==='person'||o.id==='cyclist'||o.id==='ambulance')m.userData.move(s.sceneTime,o.walked??travel)
+    else m.userData.move?.(travel)
+   }else if(o.id==='breakdown')m.userData.update(s.sceneTime,scene.event?.distance??12)
+   else if(o.id==='person'||o.crossing){
+    m.rotation.y+=(o.flip?Math.PI:0)+(o.id==='deer'?Math.PI/2:0)
+    m.userData.move(s.sceneTime,o.walked)
+   }else if(o.id==='cyclist'){m.rotation.y=-Math.PI*.5;m.userData.move(s.sceneTime,travel)}
+   else if(o.id==='ambulance')m.userData.move(s.sceneTime,travel)
+   else m.userData.move?.(travel)
+  }
+  rain(ego,0,s.sceneTime,config.rain)
+  weather({t:s.sceneTime,speed:s.speed},config)
+  renderer.setViewport(0,0,1600,900);renderer.render(world,camera)
+  ctx.drawImage(canvas,0,0)
+  // Mirror the rear camera horizontally so vehicle left stays on screen left.
+  renderer.setViewport(0,0,512,128);renderer.render(world,rear)
+  ctx.save()
+  ctx.shadowColor='#030c18bb';ctx.shadowBlur=14;ctx.shadowOffsetY=6
+  ctx.fillStyle='#101922';ctx.fillRect(782,0,36,52)
+  ctx.beginPath();ctx.roundRect(575,34,450,125,23);ctx.fill()
+  ctx.shadowColor='transparent'
+  ctx.beginPath();ctx.roundRect(584,42,432,108,16);ctx.clip()
+  ctx.translate(1016,42);ctx.scale(-1,1)
+  ctx.drawImage(canvas,0,772,512,128,0,0,432,108)
+  const tint=ctx.createLinearGradient(0,0,0,108)
+  tint.addColorStop(0,'#1c303955');tint.addColorStop(.82,'#a1deb915');tint.addColorStop(1,'#213d5166')
+  ctx.fillStyle=tint;ctx.fillRect(0,0,432,108);ctx.restore()
+  lastFrame=key
+  return frame
+ }
+ return render
+}
+// At most one WebGL context across setup, A/B, the participant run and replay.
+let renderWorld
+export function studyWorld(s,scene){
+ if(renderWorld===undefined)renderWorld=createWorld()
+ return renderWorld?.(s,scene)??null
+}

@@ -1,7 +1,8 @@
 import * as T from 'three'
+import {corner,fromSeat,intersection} from './ar-turn.js'
+import {previewReach} from './ar-scenes.js'
 const {smoothstep}=T.MathUtils
-// All paths use the same metre frame as the street. The curved line is a
-// navigation preview. It never writes to the driver's steering channel.
+// Sample the driven turn in world metres and anchor the ribbon to the road.
 export function directions(group,surface){
  function mesh(points,indices,tint,opacity){
   const g=new T.BufferGeometry()
@@ -14,27 +15,26 @@ export function directions(group,surface){
   return mesh([-.5,0,.5,-.5,0,-.5,.5,0,-.5,.5,0,.5],[0,1,2,2,3,0],tint,opacity)
  }
  const path=[],index=[]
- const curve=new T.CatmullRomCurve3([
-  [5.75,0,66],[5.75,0,42],[8.95,0,21],[9.35,0,9],[10.45,0,3.8],[13,0,1],[18,0,0],[32,0,0]
- ].map(p=>new T.Vector3(...p)))
- for(let i=0;i<=100;i++){
-  const p=curve.getPoint(i/100),v=curve.getTangent(i/100)
-  for(const s of [-.84,.84])path.push(p.x+s*v.z,.042,p.z-s*v.x)
+ const steps=Math.ceil((corner.exit+42)*4)
+ for(let i=0;i<=steps;i++){
+  const {x,s,h}=corner.pose(i/4)
+  for(const w of [-.84,.84])path.push(x+w*Math.cos(h),.042,-s+w*Math.sin(h))
   const k=2*i
   if(k)index.push(k-2,k-1,k,k-1,k,k+1)
  }
  const turnLane=mesh(path,index,0x4eedfa,.49)
- const flow=[],segment=[]
- for(let i=0;i<=44;i++){
-  const depth=3+i*.55
-  const lateral=3.6*smoothstep(depth,6,19)
-  const width=i<36?.43:1.04*(44-i)/8
-  flow.push(lateral-width,.062,-depth,lateral+width,.062,-depth)
-  const k=2*i
-  if(i)segment.push(k-2,k-1,k,k-1,k,k+1)
+ turnLane.name='Right turn ribbon'
+ // Highlight only the lane under observation. A cross-lane arrow would
+ // imply that the vehicle changes lanes during the mirror exercise.
+ const preview=new T.Group()
+ preview.name='Mirror check area'
+ group.add(preview)
+ for(const [x,w,alpha] of [[0,2.55,.16],[-1.3,.075,.72],[1.3,.075,.72]]){
+  const band=plate(0x50f5e0,alpha)
+  band.scale.set(w,1,previewReach-6)
+  band.position.set(x,.056,-(previewReach+6)/2)
+  preview.add(band)
  }
- const laneHint=mesh(flow,segment,0x33f5c2,.68)
- laneHint.position.x=5.75
  const chevrons=Array.from({length:7},()=>mesh([0,0,0,0,.96,-.55,0,.96,-.19,0,0,.36,0,-.96,-.19,0,-.96,-.55],
    [0,1,2,2,3,0,0,3,4,0,4,5],0x57f9db,.82))
  const arrows=[]
@@ -74,24 +74,28 @@ export function directions(group,surface){
    ghost.plane.scale.setScalar(.86)
   }
   const road=mode==='route'
-  laneHint.visible=road&&!!event.move&&!event.conflict
-  laneHint.scale.x=event.move||1
+  preview.visible=road&&!!event.move&&!event.conflict
+  preview.position.x=5.75+3.6*event.move
   for(const [i,p] of chevrons.entries()){
-   p.visible=road&&!event.conflict&&(!!event.move||event.name==='fog')
+   p.visible=road&&event.name==='fog'
    p.scale.z=-1
-   p.position.set(event.move>0?1:10.7,.96,-6.5-i*2.35)
+   p.position.set(10.7,.96,-6.5-i*2.35)
    p.material.opacity=.58+.24*Math.cos(i*.65+distance*.38)
   }
-  turnLane.visible=road&&turn&&event.turn<65
+  const {route}=event
+  turnLane.visible=road&&turn
   if(turnLane.visible){
-   turnLane.position.z=-event.turn
-   turnLane.material.opacity=.56*smoothstep(event.turn,1,9)*(1-smoothstep(event.turn,51,65))
+   const origin=fromSeat(route.pose,0,0)
+   turnLane.position.set(origin.x,0,origin.z)
+   turnLane.rotation.y=route.pose.h
+   turnLane.material.opacity=.22+.32*smoothstep(corner.exit-route.along,0,4)
   }
   for(const [i,m] of arrows.entries()){
-   m.visible=turnLane.visible&&event.turn<48&&event.turn>6
+   m.visible=turnLane.visible&&event.turn<48&&event.turn>0
    if(m.visible){
-    m.position.set(6.8+1.52*i,1.35,-event.turn)
-    m.material.opacity=(.82+.17*Math.cos(distance*.9-i))*smoothstep(event.turn,6,12)
+    const p=fromSeat(route.pose,7.83+1.52*i,intersection)
+    m.position.set(p.x,1.35,p.z)
+    m.material.opacity=(.82+.17*Math.cos(distance*.9-i))*smoothstep(event.turn,0,6)
    }
   }
   for(const [i,m] of bands.entries()){
@@ -107,8 +111,9 @@ export function directions(group,surface){
    m.visible=road&&(alpine||!!event.move)&&!warning
    m.scale.set(.07,1,21);m.position.set(3.96+i*3.58,.04,-14)
   }
-  fence.visible=road&&(alpine&&!warning||works!==null&&works>0&&works<65)
-  fence.position.set(7.74,.01,alpine?-9:-works+17)
+  fence.visible=road&&(alpine&&!warning||works!==null&&works> -18&&works<65)
+  fence.scale.z=alpine?1:1.8
+  fence.position.set(7.96,.01,alpine?-9:-works+18)
   const hidden=crossing?.blocked||crossing?.aheadOfSight
   risk.visible=road&&!!hidden
   if(risk.visible){
@@ -129,9 +134,9 @@ export function directions(group,surface){
   const stationMarker=station&&metres>8&&metres<130
   guide.plane.visible=stationMarker||turn&&metres<69&&metres>6
   if(guide.plane.visible){
-   const d=stationMarker?metres:event.turn
+   const d=stationMarker?metres:intersection-route.pose.s
    guide.plane.scale.setScalar(T.MathUtils.clamp(d/23,.47,3.8))
-   guide.plane.position.set(stationMarker?8.5:8.6,stationMarker?2.45+d*.056:2.5+d*.065,-d)
+   guide.plane.position.set(stationMarker?8.5:5.75,stationMarker?2.45+d*.056:2.5+d*.065,-d)
    guide.paint([stationMarker,metres,waypoint].join(),(c,text)=>{
     c.fillStyle='#102738dd';c.beginPath();c.roundRect(16,12,816,161,46);c.fill()
     text(stationMarker?waypoint:'Turn right   '+metres+' m',424,121,80,540)

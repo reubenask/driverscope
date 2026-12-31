@@ -1,8 +1,9 @@
 // Canonical 16:9 scene coordinates. The renderer and freeze probes use this
 // same pure function. In particular, delayed graphics never move the world.
-import {authorityAt,items,moment,plan} from './ar-drive.js'
+import {authorityAt,driveOf,items,moment,plan} from './ar-drive.js'
 import {clipBox,G,toScreen,zoom} from './ar-draw.js'
 import {focal} from './ar-design.js'
+import {labLabels,preparePolicy,parallax} from './ar-policies.js'
 
 export const width=1600/9,lineY=77
 const fieldOfView=clipBox(width,'today')
@@ -17,10 +18,34 @@ export function lineX(o,w){
  return o.x<0?e:w-e
 }
 
-function locateMarker(source,snapshot,style,opt){
- const fixed=opt.registration==='fixed'
+// The original scripts reuse slots at different times. Gallery cases and
+// custom drives can show up to three simultaneous objects. Reserve slots by
+// script, never by which objects happen to be detected in the current frame.
+const originalSlots={lead:0,limit:8,cyclist:8,motorbike:-8,person:0,ambulance:-8}
+function displaySlots(setup){
+ if(!setup.scene?.caseId&&!setup.scene?.sequence)return originalSlots
+ const ids=Object.keys(driveOf(setup).items),free=new Set([0,-8,8]),slots={}
+ for(const id of ids)if(free.delete(originalSlots[id]))slots[id]=originalSlots[id]
+ for(const id of ids)if(slots[id]===undefined){
+  const [x]=free
+  slots[id]=x
+  free.delete(x)
+ }
+ return slots
+}
+// Keep captions on separate rows even when targets line up in depth.
+// Three rows fit between the rear-view mirror and the road horizon.
+function captionRow(slots,source){
+ if(!slots)return 30
+ if(slots===originalSlots)return ['lead','motorbike','ambulance'].includes(source.id)?26:34
+ return 28+7*Math.sign(slots[source.id])
+}
+
+function locateMarker(source,snapshot,slots,opt,labs,ambient=false){
+ const cockpit=labs?.cockpit??'original',matched=cockpit!=='original',cluster=cockpit==='cluster',band=cockpit==='band'
+ const fixed=matched?cockpit!=='spatial':opt.registration==='fixed'
  let anchor=source,reason=fixed?'Fixed cue':'Road marker',lockedTo=null
- if(opt.fault==='wrong'){
+ if(opt.fault==='wrong'&&!ambient){
   // Incorrect association deliberately points at a different physical
   // object in the captured image, never an absent false detection.
   const next=snapshot.list.find(q=>q.id!==source.id&&q.road&&onGlass(q))
@@ -28,20 +53,26 @@ function locateMarker(source,snapshot,style,opt){
   else if(!next)reason='Road marker · no second object'
   else {anchor=next;lockedTo=next.id;reason='Wrong lock · '+items[next.id].name}
  }
- const foot=G(anchor.x,anchor.z,width),p=toScreen(foot,width)
- // Fixed symbols have stable slots, unlike contact rings that track the road.
- // In "all" the sign and cyclist never overlap in time.
+ const foot=G(anchor.markX??anchor.x,anchor.markZ??anchor.z,width),p=toScreen(foot,width)
  if(fixed){
-  const slots={lead:0,limit:8,cyclist:8,motorbike:-8,person:0,ambulance:-8}
-  p.x=width/2+(style==='all'?(slots[source.id]??0):0);p.y=52
+  const dx=slots?.[source.id]??0
+  p.x=width/2+dx*(band?5:1)-(cluster?24:0)
+  p.y=cluster?94:band?75:52
  }
- if(opt.fault==='drift'){p.x+=drift;reason+=' · 3° right'}
- if(opt.field==='outside')return {reason:'Outside eye box'}
- const b=opt.field==='narrow'?fieldOfView:{x:1,y:0,w:width-2,h:100}
- if(p.x<b.x||p.x>b.x+b.w||p.y<b.y||p.y>b.y+b.h)return {reason:'Outside marker field'}
- const echo=opt.fault==='double'
+ if(matched)reason=labLabels.cockpit[cockpit]+(lockedTo?' · '+reason:'')
+ const shift=labs&&!cluster?parallax(p,fixed?Infinity:anchor.markZ??anchor.z,width,labs):{offsetX:0,offsetY:0}
+ if(!cluster&&opt.fault==='drift'){shift.offsetX+=drift;reason+=' · 3° right'}
+ p.x+=shift.offsetX;p.y+=shift.offsetY
+ if(!cluster&&opt.field==='outside')return {reason:'Outside eye box',shift}
+ const b=opt.field==='narrow'&&!cluster?(band?{...fieldOfView,y:69}:fieldOfView):{x:1,y:0,w:width-2,h:100}
+ if(p.x<b.x||p.x>b.x+b.w||p.y<b.y||p.y>b.y+b.h||
+   (matched&&(p.x<4||p.x>width-4||p.y<4||(!cluster&&p.y>79))))
+   return {reason:'Outside marker field',shift}
+ const echo=!cluster&&opt.fault==='double'
  if(echo)reason+=' · double image'
- return {reason,lockedTo,marker:{...p,fixed,echo,radius:clamp((anchor.w*.5+.32)*foot.k*zoom,1.7,14),scale:foot.k*zoom}}
+ const marker={...p,fixed:matched||fixed,echo,radius:clamp((anchor.markX!=null?.52:anchor.w*.5+.32)*foot.k*zoom,1.7,14),scale:foot.k*zoom}
+ if(matched)marker.registered=!fixed
+ return {reason,lockedTo,marker,...(labs?{shift}:{})}
 }
 
 // Render pass eligibility only. The cabin, canvas edges and other objects
@@ -55,8 +86,12 @@ export function viewChannel(o){
 export function presentation(t,setup,steps=plan(setup)){
  const {opt={},style}=setup,latency=(opt.latency??0)/1000,confidence=(opt.confidence??95)/100
  const s=moment(t,setup,steps),time=t-latency
- const sample=!latency?s:time<0?{list:[],told:[],main:null}:moment(time,setup,steps)
- const enabled=style!=='none',weak=confidence<(opt.threshold??0)/100
+ const captured=!latency?s:time<0?{list:[],told:[],main:null}:moment(time,setup,steps)
+ const policy=opt.labs?preparePolicy(captured,time,t,setup):null
+ const sample=policy?.sample??captured
+ const enabled=style!=='none',weak=!policy&&confidence<(opt.threshold??0)/100
+ const matched=policy&&policy.labs.cockpit!=='original'
+ const slots=style==='all'||matched?displaySlots(setup):null
  const list=s.list.slice()
  // A cue can still be on screen after the physical target has left.
  if(enabled&&!weak&&latency)for(const o of sample.told){
@@ -66,26 +101,44 @@ export function presentation(t,setup,steps=plan(setup)){
   const row={...o,viewChannel:viewChannel(o),confidence:o.car?confidence:null,shown:'nothing',stale:false,
    cueTime:null,cueX:null,cueY:null,cueLevel:null,cueText:null,cueConfidence:null,lockedTo:null}
   const a=sample.told.find(q=>q.id===o.id)
+  if(policy)row.decision={...policy.state,offsetX:null,offsetY:null,...policy.decisions.get(o.id),action:'suppress'}
   if(!enabled||weak||!a){
-   const reason=!o.car?'Missed detection':!enabled?'No AR':!o.driver?'Withheld':weak?'Below threshold':'Waiting for display'
+   const reason=policy?(!enabled?'No AR':row.decision.reason??'Waiting for display'):
+    o.vanBlocked?'Centre hidden by van':!o.car?'Missed detection':!enabled?'No AR':!o.driver?'Withheld':weak?'Below threshold':'Waiting for display'
+   if(policy)row.decision.reason=reason
    return {...row,reason}
   }
   const main=sample.main?.id===a.id
   const x=lineX(a,width)
   let result
-  if(style==='line')result={reason:'Line only'}
+  const ambient=style==='line'||(style==='quiet'&&!main)
+  if(matched){
+   const spatial=policy.labs.cockpit==='spatial'
+   result=spatial&&!onGlass(a)?{reason:'Outside forward view'}:locateMarker(a,sample,slots,opt,policy.labs,ambient)
+   if(!result.marker){
+    Object.assign(row.decision,result.shift,{reason:result.reason})
+    return {...row,reason:result.reason}
+   }
+   if(ambient){result.stripe=result.marker;delete result.marker}
+  }
+  else if(style==='line')result={reason:'Line only'}
   else if(style==='quiet'&&!main)result={reason:'Ambient cue'}
   else if(!onGlass(a))result={reason:'Peripheral cue'}
-  else result=locateMarker(a,sample,style,opt)
+  else result=locateMarker(a,sample,slots,opt,policy?.labs)
   const {marker}=result
-  const label=style==='quiet'&&main?a.words:style==='all'&&marker?a.words??items[a.id].name:null
-  const reason=[latency?'Delayed '+opt.latency+' ms':'',result.reason,opt.fault==='glare'?'low contrast':''].filter(Boolean).join(' · ')
+  const label=matched?null:style==='quiet'&&main?a.words:style==='all'&&marker?a.words??items[a.id].name:null
+  const via=row.decision?.source
+  const reason=[latency?'Delayed '+opt.latency+' ms':'',via==='external'?'Relay':via==='fused'?'Local + relay':'',result.reason,opt.fault==='glare'?'low contrast':''].filter(Boolean).join(' · ')
+  if(policy)Object.assign(row.decision,result.shift,{action:'show',reason})
+  const point=marker??result.stripe
   return {...row,...result,reason,shown:marker?'marker':'line',stale:latency>0,
-   cueTime:time,cueX:(marker?.x??x)/width,cueY:(marker?.y??lineY)/100,cueLevel:a.level,cueText:label,
-   cueConfidence:confidence,lineX:x,lineDistance:Math.abs(a.z)}
+   cueTime:time,cueX:(point?.x??x)/width,cueY:(point?.y??lineY)/100,cueLevel:a.level,cueText:label,captionY:label?captionRow(slots,a):null,
+   cueConfidence:row.decision?.cueConfidence??confidence,lineX:x,lineDistance:Math.abs(a.z)}
  })
  const told=rows.filter(q=>q.shown!=='nothing')
  return {...s,authority:authorityAt(t,setup),list:rows,told,
   main:told.find(q=>q.id===sample.main?.id)??null,
-  markerField:opt.field==='narrow'?fieldOfView:null,contrast:opt.fault==='glare'?.24:1}
+  ...(policy?{policy:policy.state}:{}),
+  markerField:opt.field==='narrow'&&policy?.labs.cockpit!=='cluster'?(policy?.labs.cockpit==='band'?{...fieldOfView,y:69}:fieldOfView):null,
+  contrast:policy?.state.opacity??(opt.fault==='glare'?.24:1)}
 }

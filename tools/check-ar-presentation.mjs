@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import {fresh,plan,styles,authorityAt} from '../ar-drive.js'
+import {driveOf,durationOf,fresh,plan,styles,authorityAt} from '../ar-drive.js'
+import {catalogue} from '../ar-catalogue.js'
+import {encounters,newEvent} from '../ar-encounters.js'
+import {newScene,newWorks} from '../ar-scene-config.js'
 import {presentation,lineX,width} from '../ar-presentation.js'
 
 const base=fresh()
@@ -63,6 +66,44 @@ assert.ok(cue(26,'cyclist',{fault:'drift'}).cueX>normal.cueX)
 assert.ok(cue(26,'cyclist',{fault:'double'}).marker.echo)
 assert.ok(at(26,{fault:'glare'}).contrast<1)
 console.log('PASS fixed vs road, field clipping, lost eye box, wrong association vs fallback, drift, double image, contrast')
+
+function checkSlots(id,scene,variant=0){
+ const setup={...fresh(),scene,style:'all',opt:{...fixed,variant}}
+ for(const key of Object.keys(driveOf(setup).items))setup.items[key]={road:true,car:true,driver:true}
+ const assigned=new Map(),steps=plan(setup),end=durationOf(setup)*10
+ let peak=0
+ for(let i=0;i<=end;i++){
+  for(const registration of ['fixed','world']){
+   setup.opt.registration=registration
+   const positions=[],rows=[]
+   for(const {id:key,marker,captionY} of presentation(i/10,setup,steps).told){
+    if(!marker)continue
+    assert.ok(captionY>=21&&captionY<=35&&rows.every(y=>Math.abs(captionY-y)>=7),id+' caption overlap at '+i/10)
+    rows.push(captionY)
+    if(!marker.fixed)continue
+    const {x}=marker
+    assert.ok(positions.every(p=>Math.abs(x-p)>=7),id+' has overlapping symbols at '+i/10)
+    if(assigned.has(key))assert.equal(x,assigned.get(key),id+' moved a fixed marker')
+    assigned.set(key,x)
+    positions.push(x)
+   }
+   peak=Math.max(peak,positions.length)
+  }
+ }
+ if(id==='doors'||id==='carla-09')assert.equal(peak,3,id+' must show all three symbols')
+}
+for(const {id,caseId} of catalogue){
+ const scene={...newScene(),seconds:30}
+ if(caseId)scene.caseId=caseId
+ else if(id==='construction')scene.works=newWorks()
+ else Object.assign(scene,{route:encounters[id].city?'city':'alpine',event:newEvent(id)})
+ checkSlots(id,scene)
+}
+for(let variant=0;variant<=5;variant++)checkSlots('original '+variant,undefined,variant)
+checkSlots('sequence',{...newScene(),route:'alpine',sequence:['works','door','breakdown'].map(kind=>({kind,side:'right',gap:30}))})
+assert.equal(cue(26,'cyclist',fixed,'all').marker.x,width/2+8)
+assert.equal(cue(26,'motorbike',fixed,'all').marker.x,width/2-8)
+console.log('PASS stable fixed symbols and separate caption rows across the gallery, custom sequence and original drives')
 
 let count=0
 for(const style of Object.keys(styles))for(const opt of [

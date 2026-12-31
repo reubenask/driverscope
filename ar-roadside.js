@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fromSeat,intersection} from './ar-turn.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Static details are baked into a single draw per set. No source photography.
@@ -21,7 +22,7 @@ function fixture(name,build){
 export function installations(scene){
  const works=fixture('Lane closure',(box,cylinder)=>{
   for(let i=0;i<13;i++){
-   const x=Math.max(7.84,10.82-i*.46),z=18-i*3
+   const x=Math.max(8.18,10.82-i*.46),z=18-i*3
    box(x,.043,z,.47,.085,.47,0x243038)
    cylinder(x,.392,z,.045,.18,.64,0xff5507)
    cylinder(x,.46,z,.086,.117,.123,0xf8f8ee)
@@ -41,9 +42,14 @@ export function installations(scene){
  })
  const bridge=fixture('Flyover',(b)=>{
   for(const side of [-1,1]){
-   const x=12.4*side
-   b(x,3.8,0,1.44,7.6,4.46,0x818582)
-   b(x,7.75,0,2.42,.74,7.66,0x727674)
+   // Span the whole intersection on beams, with paired supports set
+   // back from both carriageways on the two sidewalk corners.
+   const x=13.45*side
+   for(const z of [-16,16]){
+    b(x,3.8,z,1.22,7.6,1.68,0x818582)
+    b(x,7.51,z,1.72,.60,2.2,0x727674)
+   }
+   b(x,7.78,0,1.37,.52,34,0x687075)
   }
   for(let i=0;i<8;i++){
    b(0,8.35,i-3.5,35,.7,.41,0x46525b)
@@ -61,7 +67,11 @@ export function installations(scene){
  return event=>{
   works.visible=event.works!==null
   if(works.visible)works.position.z=-event.works
-  bridge.visible=event.turn!==null
-  if(bridge.visible)bridge.position.z=-event.turn
+  bridge.visible=!!event.route&&event.route.pose.x<350
+  if(bridge.visible){
+   const {pose}=event.route,p=fromSeat(pose,0,intersection)
+   bridge.rotation.y=pose.h
+   bridge.position.set(p.x,0,p.z)
+  }
  }
 }

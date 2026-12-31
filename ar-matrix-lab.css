@@ -34,6 +34,9 @@
 #arResults .arMatrix th:first-child{width:19%}
 #arResults .arMatrix :is(th,td):last-child{width:21%;font-weight:500}
 #arResults .arMatrix small{margin-top:3px;line-height:1.35;font-weight:400}
+#arLab #arResults .arMatrix summary{font-size:12.5px;line-height:1.38;padding:5px 0}
+#arResults .arMatrix details{min-width:0;max-width:100%}
+#arResults .arMatrix details small{display:block;color:#40586b}
 #arResults .arMuted{color:#526a79}
 #arResults .arOn{font-weight:600;color:#07695e}
 #arLab #arResults .arFlag{font-weight:600;color:#984421}

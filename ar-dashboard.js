@@ -84,7 +84,7 @@ function instruments(){
   for(const d of [-1,1])line(515+d*46,184,515+d*16,82,3,'#beddf3')
   for(let i=0;i<3;i++)line(515,93+i*30,515,105+i*30,3,'#cbf0fa')
  }
- function navigation(metres,turn,deferred,move){
+ function navigation(metres,turn,deferred,move,status){
   c.fillStyle='#10212f';c.fillRect(0,0,w,h)
   // Abstract schematic. Route distance shares the HUD's distance counter.
   c.save();c.beginPath();c.rect(230,0,410,h);c.clip()
@@ -106,19 +106,21 @@ function instruments(){
   for(let j=-2;j<3;j++)line(centre+90*j,-5,centre+90*j,272,5,'#7096a5')
   line(centre,-5,centre,275,26,'#1a2636')
   line(centre,-5,centre,275,18,'#0c908e')
-  if(move){
-   c.beginPath();c.moveTo(centre,188);c.bezierCurveTo(centre,52,centre+move*90,99,centre+move*90,0)
-   c.strokeStyle='#81f1dc';c.lineWidth=10;c.stroke()
-  }else line(centre,turn?74:-5,centre,193,10,'#81f1dc')
+  if(move&&status!=='Wait'){
+   c.fillStyle='#81f1dc55';c.fillRect(centre+move*90-20,0,40,190)
+  }
+  if(!status)line(centre,turn?74:-5,centre,193,10,'#81f1dc')
   if(turn)line(centre,74,650,74,10,'#81f1dc')
   c.beginPath();c.moveTo(centre,146);c.lineTo(centre+24,209);c.lineTo(centre,198);c.lineTo(centre-24,209);c.closePath()
   c.fillStyle='#ffffff';c.fill();c.strokeStyle='#0c486e';c.lineWidth=3;c.stroke()
   c.restore()
   c.lineCap='round'
-  if(move){
-   const x=115+move*43
-   line(115-move*43,76,x,76,8,'#75e4d7')
-   for(const y of [51,101])line(x,76,x-move*27,y,8,'#75e4d7')
+  if(status){
+   const alert=status==='Wait'||status==='Caution'
+   const color=alert?'#ffd583':'#81f1dc'
+   for(const x of [65,115,165])line(x,55,x,112,9,x===115+move*50?color:'#44667b')
+   text(status,115,174,38,color)
+   text(move?(move<0?'Left lane':'Right lane'):'Road ahead',115,212,25,'#a9c5d3')
   }else if(turn){
    line(84,108,84,66,8,'#75e4d7');line(84,66,145,66,8,'#75e4d7')
    for(const y of [44,88])line(145,66,122,y,8,'#75e4d7')
@@ -127,19 +129,21 @@ function instruments(){
   line(115,43,115,107,8,'#75e4d7')
   }
   if(deferred){c.fillStyle='#0a1e2d';c.fillRect(230,189,410,80);text('Call on hold',435,241,35,'#ffd583')}
-  text(metres+' m',113,173,51,'#f3fcff')
-  text(move?(move<0?'Left lane':'Right lane'):turn?'Turn preview':metres?'Straight ahead':'Arrived',113,212,25,'#a9c5d3')
+  if(!status){
+   text(turn&&!metres?'Now':metres+' m',113,173,51,'#f3fcff')
+   text(turn?'Turn right':metres?'Straight ahead':'Arrived',113,212,25,'#a9c5d3')
+  }
  }
  let previous=''
- function update(kmh,remaining,night,turn=false,deferred=false,move=0){
+ function update(kmh,remaining,night,turn=false,deferred=false,move=0,status=''){
   const speed=Number.isFinite(kmh)?Math.round(kmh):'—'
   const metres=Number.isFinite(remaining)?Math.round(remaining):'—'
-  const key=[speed,metres,night,turn,deferred,move].join()
+  const key=[speed,metres,night,turn,deferred,move,status].join()
   if(key===previous)return
   previous=key
   for(const second of [false,true]){
    c.save();c.translate(second?w:0,0);c.beginPath();c.rect(0,0,w,h);c.clip()
-   if(second)navigation(metres,turn,deferred,move)
+   if(second)navigation(metres,turn,deferred,move,status)
    else cluster(speed)
    const light=c.createLinearGradient(0,0,w*.5,h)
    light.addColorStop(0,'#bee9f525');light.addColorStop(.6,'#a7c7d416');light.addColorStop(.61,'#bfecff09');light.addColorStop(1,'#0a142013')

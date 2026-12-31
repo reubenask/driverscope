@@ -19,8 +19,9 @@ function batch(){
   if(material.map||material.userData.uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   const mesh=new T.Mesh(g,material)
   mesh.name=name;parent.add(mesh)
+  return g.index
  }
- return {vertex,quad,finish}
+ return {vertex,quad,finish,get count(){return indices.length}}
 }
 
 // Periodic one-dimensional terrain noise with deterministic wrap at the seam.
@@ -140,7 +141,7 @@ function fir(b,x,y,z,h,random){
  }
 }
 
-function lake(block,random){
+function lake(block,random,bent){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=512
  const c=canvas.getContext('2d')
@@ -154,7 +155,7 @@ function lake(block,random){
  map.repeat.set(6,21)
  map.anisotropy=8
  map.colorSpace=T.SRGBColorSpace
- const water=new T.Mesh(new T.PlaneGeometry(300,1210),new T.MeshBasicMaterial({map}))
+ const water=new T.Mesh(new T.PlaneGeometry(300,1210,1,bent?605:1),new T.MeshBasicMaterial({map}))
  water.material.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
@@ -168,19 +169,24 @@ function lake(block,random){
  block.add(water)
 }
 
-export function addAlpine(block,random){
+export function addAlpine(block,random,layout={}){
  const horizon=new T.Group(),grain=grainTexture()
  ridge(horizon,random,true,grain);ridge(horizon,random,false,grain)
- lake(block,random)
+ lake(block,random,layout.turn)
  const trees=branches(random),solid=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ const precipitation=solid.userData.wetness=new T.Vector2()
  solid.onBeforeCompile=shader=>{
+  shader.uniforms.precipitation={value:precipitation}
   shader.uniforms.grass={value:grain}
   shader.vertexShader='varying vec3 bank;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bank=position;')
-  shader.fragmentShader='varying vec3 bank; uniform sampler2D grass;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader='varying vec3 bank; uniform vec2 precipitation; uniform sampler2D grass;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 p=bank.xz;
    float detail=texture2D(grass,p*.112).r*.50+texture2D(grass,p*.028).r*.36+texture2D(grass,p*.002).r*.65;
-   diffuseColor.rgb*=mix(1.,clamp(.17+detail,.40,1.32),smoothstep(12.3,13.,abs(bank.x)));
+   float ground=smoothstep(12.3,12.9,abs(bank.x));
+   diffuseColor.rgb*=mix(1.,clamp(.17+detail,.40,1.32),ground);
+   vec3 drift=vec3(.76,.826,.918)*diffuse.r*clamp(.6+detail*.55,.72,1.1);
+   diffuseColor.rgb=mix(diffuseColor.rgb,drift,precipitation.y*ground*smoothstep(.24,.56,detail));
   `)
  }
  const slope=octave(random,36),swell=octave(random,7)
@@ -190,8 +196,9 @@ export function addAlpine(block,random){
   const d=-x-11.7
   return -.027+d*(.22+.12*swell(a)+.11*slope(a+d*.001))
  }
+ const rail=[]
  for(let section=0;section<11;section++){
-  const b=batch(),plants=batch()
+  const b=batch(),plants=batch(),spans=[]
   const z0=9-110*section
   for(const s of [-1,1]){
    const x0=12.19*s
@@ -211,6 +218,9 @@ export function addAlpine(block,random){
    for(let j=0;j<22;j++){
     const z=z0-j*5,x=x0+s*.14*Math.sin(Math.PI*j/22)
     const next=x0+s*.14*Math.sin(Math.PI*(j+1)/22)
+    // A slip road has its own permanent gap. Crossing gaps vary by drive.
+    if(layout.slip&&s===1&&Math.abs(-z+2.5-layout.slip)<110)continue
+    const first=b.count
     // Galvanised W-beam, timber posts and amber delineators.
     const profile=[[0,.40,0x69717a],[-.08,.46,0x82898a],[0,.54,0xd1d7d4],[-.08,.62,0x737f86],[0,.71,0xe6e5d7]]
     for(const [off,h,col] of profile){
@@ -231,14 +241,37 @@ export function addAlpine(block,random){
      b.vertex(x+.055,.72,z,amber);b.vertex(x+.055,.8,z,amber);b.vertex(x-.055,.8,z,amber)
      b.quad(p,p+1,p+2,p+3)
     }
+    spans.push({center:-z+2.5,first,end:b.count})
     if(s===1&&random()<.16){
      const px=13.8+random()*1.08
      fir(plants,px,elevation(px,z)-.3,z,3+random()*6,random)
     }
    }
   }
-  b.finish(block,'Banks and safety rail',solid)
+  const index=b.finish(block,'Banks and safety rail',solid)
+  for(const span of spans)rail.push({...span,index,original:index.array.slice(span.first,span.end),open:false})
   plants.finish(block,'Spruce stands',trees)
+ }
+ // A shared road can be revisited with a different sequence or no crossing.
+ // Toggle only the affected beam, posts and reflectors, leaving the banks,
+ // seeded terrain and the number of cached landscapes unchanged.
+ let current=''
+ horizon.userData.setOpenings=(stations=[],period=1210)=>{
+  const key=stations.join(',')
+  if(key===current)return
+  current=key
+  for(const span of rail){
+   const open=stations.some(s=>{
+    const delta=span.center-s
+    return Math.abs(layout.turn?delta-160:delta-period*Math.round(delta/period))<5
+   })
+   if(span.open===open)continue
+   const {index,original,first,end}=span
+   if(open)index.array.fill(original[0],first,end)
+   else index.array.set(original,first)
+   index.needsUpdate=true
+   span.open=open
+  }
  }
  return horizon
 }

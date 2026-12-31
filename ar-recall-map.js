@@ -4,6 +4,13 @@ import {kinds,placeOf,places} from './ar-study.js'
 // response line is binned the same way as the exported location. Radius,
 // bearing within a sector, fixation and depth were never measured.
 const marks={
+ door:'M10 19V5l8-2 2 14-10 2Zm1-9 7-1m-4 4h2M4 20V4m3 13-3-3-3 3',
+ barrier:'M2 7h20v7H2ZM5 7l4 7m3-7 4 7m2-7 4 7M5 14v6m14-6v6',
+ van:'M2 17V6h13l6 6v5h-2M3 17h1m4 0h7M14 6v7h7M4 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0m11 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+ queue:'M2 19v-5l2-4h10l2 4v5ZM2 14h14M8 7l1-2h10l3 5v5h-3',
+ debris:'M4 8l8-5 8 5-8 5ZM4 8v9l8 5 8-5V8m-8 5v9',
+ dog:'M2 7l4 4h9l2-6 5 3-2 3h-2l-2 4H7l-2-5m3 5-3 5m10-5 2 5',
+ deer:'M3 9l2 2h9l3-7 5 3-2 2h-2l-2 6H7l-2-5m3 5-4 6m11-6 3 6M17 5l-4-3m4 3 2-3',
  car:'M4 10l2-5h12l2 5M3 17v-5l2-2h14l2 2v5H3ZM5 17v2m14-2v2M6 14h2m8 0h2',
  person:'M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 2-2 6-5 6m5-6 5 2 2 4M4 13l4-4h4l4 4h4',
  bike:'M8.5 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm14 0a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM5 16l4-7h7l-4 7H5Zm7 0L8 6M6 6h4m9 10L15 4h-3',

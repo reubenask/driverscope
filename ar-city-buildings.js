@@ -133,7 +133,10 @@ const blue=['#a4c9d6','#8ebcce','#a9c6cb','#bdd3d9','#81b4cb','#98b7c8']
 const tint=(color,factor)=>new T.Color(color).multiplyScalar(factor)
 const dim=(c,k)=>c.clone().multiplyScalar(k)
 
-export function addCity(scene,random,pavement=.15){
+export function addCity(scene,random,pavement=.15,east=false){
+ // Home turns east at the first junction. Gallery turns go either way
+ // at the third one, exposing the rear walls of both corner plots.
+ const cornerBlock=east?0:2
  // Local seed keeps the rest of the drive stable if the facade detail changes.
  let state=(random()*4294967296)>>>0
  const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
@@ -253,10 +256,15 @@ export function addCity(scene,random,pavement=.15){
   }
   function rectangle(side,x,s,depth,width,style,top,base,far=false){
    const A=[side*x,-s],B=[side*(x+depth),-s],C=[side*x,-s-width]
-   // The rear and outer planes can never face the driver on this route.
    const sideFace=side===1?[C,A]:[A,C],front=side===1?[A,B]:[B,A]
    wall(...sideFace,style,top,base,far,false)
    wall(...front,style,top,base,far,false)
+   if(block===cornerBlock&&(!east||side===1)&&s+width>110*block+76){
+    const save=state
+    const D=[side*(x+depth),-s-width]
+    wall(...(side===1?[D,C]:[C,D]),style,top,base,far,false)
+    state=save
+   }
   }
   for(const side of [1,-1]){
    // Leave the entire intersection clear, including projecting balconies.
@@ -300,6 +308,20 @@ export function addCity(scene,random,pavement=.15){
     const style=design('glass'),s=origin+k*44+2.5
     rectangle(side,61+rand()*22,s,29,26+rand()*12,style,(17+Math.floor(rand()*24))*style.floor,0,true)
    }
+  }
+  if(block===cornerBlock){
+   const save=state
+   for(const side of east?[1]:[1,-1])for(const direction of [-1,1]){
+    const z=-110*block-92-direction*12.4
+    for(const [a,b,type,levels] of [[50,68,'stone',7],[68.2,90.4,'glass',12]]){
+     const style=design(type),height=5.65+levels*style.floor
+     const span=[side*a,side*b],end=z-12*direction
+     if(direction!==side)span.reverse()
+     wall([span[0],z],[span[1],z],style,height,5.65,false,false)
+     wall([side*a,side===direction?z:end],[side*a,side===direction?end:z],style,height,5.65,false,false)
+    }
+   }
+   state=save
   }
   shell.finish()
   windows.finish()

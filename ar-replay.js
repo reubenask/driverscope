@@ -31,7 +31,7 @@ const el=(tag,cls,text)=>{
  return e
 }
 const place=code=>places.find(p=>p[0]===code)?.[1]||'Unknown direction'
-const nameOf=r=>kinds[items[r.item]?.icon]||r.item_name||'Object'
+const nameOf=r=>kinds[r.scene_kind]||kinds[items[r.item]?.icon]||r.item_name||'Object'
 const hasCue=r=>['marker','line'].includes(r.shown_as)
 const roleOf=r=>r.in_road!=='yes'?r.car_noticed==='yes'?'False detection':'No longer present':
  r.car_noticed!=='yes'?'Missed detection':!hasCue(r)?r.cue_reason==='Withheld'?'Cue withheld':'No cue':r.locked_to?'Misplaced cue':r.delayed==='yes'?'Delayed cue':r.shown_as==='marker'?'Marker':'Line'
@@ -42,9 +42,10 @@ function finding(rows,answer){
  const phantom=rows.find(r=>r.in_road==='no'&&hasCue(r))
  const missed=rows.find(r=>r.in_road==='yes'&&r.car_noticed==='no')
  if(fault)return 'The '+nameOf(fault).toLowerCase()+' marker pointed to another object.'
- if(phantom)return phantom.delayed==='yes'&&phantom.car_noticed!=='yes'?'A delayed cue remained after the object left.':'The display cued an object that was absent from the road.'
+ if(phantom)return phantom.display_stale_after_exit==='yes'?'A delayed cue remained after the object left.':'The display cued an object that was absent from the road.'
  if(short){
   const name=nameOf(short).toLowerCase()
+  if(short.exposure_eligible!=='yes')return 'The '+name+' was present and unreported. '+short.exposure_reason+'. Excluded from forward exposure recall.'
   if(short.car_noticed==='no')return 'The car did not detect the '+name+'. The participant did not report it.'
   if(short.cue_reason==='Withheld')return 'The car detected the '+name+' but withheld its cue. The participant did not report it.'
   return 'The '+name+(hasCue(short)?' had a cue':' had no cue')+' and was not reported.'
@@ -77,7 +78,7 @@ function fillList(list,source,layer,answer){
   }
  }else for(const row of source){
   if(!row.item)continue
-  const kind=items[row.item]?.icon,name=nameOf(row)
+  const kind=row.scene_kind||items[row.item]?.icon,name=nameOf(row)
   const here=row.in_road==='yes',detected=row.car_noticed==='yes'
   if(layer==='scene'){
    if(here)listItem(list,kind,name,place(row.true_place))
@@ -86,9 +87,10 @@ function fillList(list,source,layer,answer){
   }else{
    const status=roleOf(row)
    const cue=hasCue(row)?(row.shown_as==='marker'?'Marker':'Line'):'No cue'
-   let label=here?status:!hasCue(row)?'False detection · No cue':cue+' · '+(detected?'False alarm':'Delayed')
+   let label=here?status:!hasCue(row)?'False detection · No cue':cue+' · '+(row.display_false_alarm==='yes'?'False alarm':'Delayed')
    if(here&&!hasCue(row)&&status==='Missed detection')label='No cue · Missed'
    if(here&&hasCue(row)&&!['Marker','Line'].includes(status))label=status
+   if(here&&hasCue(row)&&!detected)label=cue+' · No local detection'
    listItem(list,kind,name,label,!here||!detected||!!row.locked_to)
   }
  }

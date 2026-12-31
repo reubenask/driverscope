@@ -1,0 +1,57 @@
+#arLab #arEditor{border:1px solid #d5e6e5;background:#f5faf9;border-radius:10px;padding:0 12px}
+#arLab #arEditor summary{min-height:39px}
+#arLab #arLayout,#arLab #arSite{display:grid;min-width:0;gap:12px}
+#arLab #arLayout .arPair{gap:7px}
+#arLab #arConstruction{font-weight:550}
+#labStudio #arSite input[type=range]{padding:0;accent-color:#00766d;height:22px;border:none;cursor:pointer;background:transparent}
+#arSite label span{display:flex;justify-content:space-between}
+#arSite output{color:#00665f;font-variant-numeric:tabular-nums}
+#arLab #arSite button{font-size:12px}
+#arLab #arConflict{color:#8f361a;display:grid;gap:6px;background:#fff3e7;padding:9px;font-size:12px;line-height:1.45;border-radius:8px}
+#arLab #arApproach{background:#006b64;color:white;border:0}
+#labStudio #arStudyExpand{width:34px;height:34px;flex:none;padding:0;display:grid;place-items:center}
+#labStudio #arStudyExpand svg{width:17px;height:17px}
+#labStudio.arExpanded[open]{margin:0;padding:0;inset:0;max-width:none;max-height:none;width:100vw;height:100dvh;border:0;border-radius:0;background:#08121b}
+#labStudio.arExpanded :is(.labBar,.labIntro,#arNote,.arSide,.arPauses,.arItems,#arNow,.arMethod,#arCompareFoot){display:none!important}
+#labStudio.arExpanded #labBody{padding:0;background:transparent;overflow:hidden;height:100dvh;width:100%;margin:0;max-width:none}
+#labStudio.arExpanded #arLab .arTop{display:block;margin:0}
+#labStudio.arExpanded #arLab .arView{display:flex;height:100dvh;flex-direction:column;border:0;border-radius:0;background:#08121b;justify-content:space-between}
+#labStudio.arExpanded #arLab .arWindscreens{display:flex;flex:1;align-items:center;justify-content:center;min-height:0;background:#08121b}
+#labStudio.arExpanded #arLab .arWindscreens>div{flex:1;min-width:0}
+#labStudio.arExpanded #arLab .arWindscreens canvas{margin:auto;max-width:calc((100dvh - 60px - env(safe-area-inset-bottom))*16/9)}
+#labStudio.arExpanded #arLab.comparing .arWindscreens canvas{max-width:calc((100dvh - 118px - env(safe-area-inset-bottom))*16/9)}
+#labStudio.arExpanded #arLab .arPlayer{background:#fff;margin:0;min-height:56px;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+@media(max-width:720px) and (orientation:portrait){
+ #labStudio.arExpanded #arLab.comparing .arWindscreens{flex-direction:column}
+ #labStudio.arExpanded #arLab.comparing .arWindscreens>div{flex:0;width:100%}
+ #labStudio.arExpanded #arLab.comparing .arWindscreens canvas{max-width:calc((50dvh - 85px - env(safe-area-inset-bottom))*16/9)}
+}
+.arLive{display:contents}
+#arTicks .arClosure{position:absolute;height:4px;top:calc(50% + 9px);background:repeating-linear-gradient(115deg,#c66418 0 4px,#ffd590 4px 8px);border-radius:1px;margin:0}
+#labStudio.arExpanded #arLab{max-width:none}
+@media(max-width:935px) and (min-height:540px){
+ #labStudio:not(.arExpanded) #arLab:not(.comparing) .arTop:has(#arEditor[open]:not([hidden])) .arView{display:contents}
+ #labStudio:not(.arExpanded) #arLab:not(.comparing) .arTop:has(#arEditor[open]:not([hidden])) .arLive{display:block;position:sticky;top:0;z-index:3;overflow:hidden;border-radius:12px;background:white;box-shadow:0 2px 6px #18394a25}
+ #labStudio:not(.arExpanded) #arLab:not(.comparing) .arTop:has(#arEditor[open]:not([hidden])) .arLive canvas{margin:auto;max-width:60dvh}
+ #labStudio:not(.arExpanded) #arLab:not(.comparing) .arTop:has(#arEditor[open]:not([hidden])) .arWindscreens{background:#10202c}
+ #labStudio:not(.arExpanded) #labBody:has(#arEditor[open]:not([hidden])){scroll-padding-top:min(calc(56vw + 60px),calc(34dvh + 62px))}
+ #arLab .arTop:has(#arEditor[open]:not([hidden])) #arNow{min-height:0}
+}
+@media(max-width:720px) and (orientation:portrait){
+ #labStudio.arExpanded #arLab:not(.comparing) .arWindscreens:before{content:'Rotate your phone for a wider view';position:absolute;top:10%;color:#c7d7e1;font:500 13px Roboto,sans-serif}
+}
+
+#arLab #arEncounter{display:grid;gap:12px}
+#labStudio #arReplayEvent{background:#006b64;color:white;border:0}
+#arLab #arLayout>label:has(#arRoute[disabled]){display:none}
+
+#arLab #arHomeLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:16px;margin:12px 0 30px}
+#arLab #arHomeLinks h3{color:#20394b;font-size:14px}
+#arHomeLinks a{display:block;color:#00685f;font-size:13px;padding:6px 0;text-decoration:none}
+#arHomeLinks a:hover{text-decoration:underline}
+#arLibrary .arAbout{font-size:13px;color:#516878}
+
+@media(max-height:540px) and (min-width:721px){
+ #labStudio:not(.arExpanded) #arLab:not(.comparing) .arView{position:sticky;top:0;max-height:calc(100dvh - 60px);overflow:auto;scrollbar-width:thin}
+ #labStudio:not(.arExpanded) #arLab:not(.comparing) .arWindscreens canvas{max-width:calc((100dvh - 135px)*16/9)}
+}

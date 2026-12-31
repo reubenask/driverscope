@@ -1,3 +1,4 @@
+import {studyWorld} from './ar-study-world.js'
 // The quiet line: one line that stands for the whole space around the car.
 // Its middle is ahead, and its two ends are behind. It rises under whatever matters.
 import {drawRoad} from './environment-road.js'
@@ -8,8 +9,15 @@ export {lineX,onGlass} from './ar-presentation.js'
 const ink=['#eefaff','#eefaff','#ffc247','#ff5a52'],layers=new WeakMap()
 function icon(c,kind,x,y,color,s=1){
  c.save();c.translate(x,y);c.scale(s,s);c.strokeStyle=c.fillStyle=color;c.lineWidth=.42;c.lineCap='round';c.lineJoin='round';const L=(...p)=>{c.beginPath();p.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.stroke()},O=(x,y,r,f)=>{c.beginPath();c.arc(x,y,r,0,7);f?c.fill():c.stroke()}
+ if(kind==='dog'||kind==='deer'){
+  L([-2,-.92],[-1.42,-.33],[.92,-.33],[1.22,-1.47],[2,-1.06],[1.54,-.58],[1.1,-.58],[.72,.5],[-1,.5],[-1.42,-.33])
+  L([-.97,.51],[-1.6,1.58]);L([.65,.5],[1.04,1.58])
+  if(kind==='deer')L([1.2,-1.42],[.55,-1.98],[.57,-2.36])
+ }
  if(kind==='person'){O(0,-1.7,.55,1);L([0,-.9],[0,.4],[-.7,1.8]);L([0,.4],[.7,1.8]);L([-.9,.1],[0,-.6],[.9,.1])}
  if(kind==='bike'||kind==='moto'){const f=kind==='moto';O(-1.5,.9,.85,f);O(1.5,.9,.85,f);L([-1.5,.9],[-.3,-.4],[1,-.4],[1.5,.9]);L([-.3,-.4],[.2,.9],[1,-.4]);L([.9,-1],[1.5,-1]);if(f)rr(c,-.8,-.7,1.7,.8,.3,color)}
+ if(kind==='van'||kind==='queue'){rr(c,-1.7,-1.6,3.4,3.1,.4,color);rr(c,-1,-1.1,2,.75,.1,"#122b39")}
+ if(kind==='barrier'||kind==='debris'){L([-2,1.4],[0,-1.9],[2,1.4],[-2,1.4]);L([0,-.6],[0,.2]);O(0,.84,.13,1)}
  if(kind==='car'){rr(c,-1.9,-.3,3.8,1.5,.4,color);L([-1.2,-.4],[-.8,-1.3],[.8,-1.3],[1.2,-.4])}
  if(kind==='siren'){L([0,-1.4],[0,1.4]);L([-1.4,0],[1.4,0]);O(0,0,2)}
  if(kind==='limit')O(0,0,1.5)
@@ -172,10 +180,19 @@ function mirror(c,w,list,clock,d){
  rr(c,x,y,W,H,2.2,null,'#ffffff3b',.16)
 }
 function mark(c,o,color){
- const {x,y,radius:r,fixed}=o.marker
+ const {x,y,radius:r,fixed}=o.marker??o.stripe
+ if(o.stripe){
+  rr(c,x-3.2,y-.5,6.4,1,.5,color,'#0e202f',.24)
+  return
+ }
  if(fixed){
   rr(c,x-3.35,y-3.35,6.7,6.7,1.8,'#0e202fe6',color,.35)
   icon(c,o.icon,x,y,color,1.15)
+  if(o.decision?.source==='external'){
+   const badge=o.decision.fusion==='uncertain'?'?':'R'
+   rr(c,x+.35,y-3.35,3,3,1.25,color)
+   text(c,badge,x+1.84,y-1.88,2.35,'#0e202f','center',750)
+  }
   return
  }
  const h=Math.max(.56,r*.23)
@@ -197,7 +214,7 @@ function caption(c,w,o,primary){
  const W=c.measureText(o.cueText).width+6
  const track=primary?w/2:o.marker.fixed?w/2+(o.marker.x-w/2)*5:o.marker.x
  const x=Math.min(w-8-W/2,Math.max(8+W/2,track))
- const y=primary?30:(o.icon==='car'||o.icon==='moto'?26:34)
+ const y=o.captionY
  rr(c,x-W/2,y-h/2,W,h,h/2,urgent?'#ac2c25':'#112433ed',primary?null:color,.28)
  text(c,o.cueText,x,y+.05,size,urgent?'#fff':color,'center',weight)
 }
@@ -212,33 +229,61 @@ function quietLine(c,w,s,style){
 }
 export function drawDrive(canvas,t,setup,steps){
  const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.sceneTime
- let road=layers.get(canvas);if(!road){road=document.createElement('canvas');road.width=Math.round(canvas.width*zoom);road.height=Math.round(canvas.height*zoom);layers.set(canvas,road)}
- drawRoad(road,{...preset('Day'),fog:0,glare:25},clock,s.distance,0,{offset:0,heading:0})
+ const world=setup.scene&&studyWorld(s,setup.scene)
+ canvas.dataset.roadView=world?'3d':setup.scene?'unavailable':'classic'
  c.save();c.scale(canvas.width/w,canvas.height/100);c.clearRect(0,0,w,100)
- c.save();c.translate(w/2,rise);c.scale(zoom,zoom);c.translate(-w/2,-57);c.drawImage(road,0,0,w,100)
- surface(c,w,s.distance)
- for(const o of s.list.filter(o=>o.road&&o.z>3.2).sort((a,b)=>b.z-a.z)){
-  contact(c,w,o)
-  if(o.icon==='car')car(c,w,o,'#5f7f93');if(o.icon==='limit')limitSign(c,w,{...o,y0:1.7});if(o.icon==='bike')bike(c,w,o,clock*7);if(o.icon==='person')person(c,w,{...o,name:o.flip?'Person crossing from the left':''},o.walked*6);if(o.icon==='moto')moto(c,w,o)
-  if(o.icon==='siren')ambulance(c,w,o,clock)
+ if(setup.scene&&!world){
+  // Do not silently substitute an illustration for an unavailable stimulus.
+  c.fillStyle='#132533';c.fillRect(0,0,w,100)
+  text(c,'3D view unavailable',w/2,50,5,'#fff','center',600)
+  c.restore();return s
  }
- c.restore()
- {c.save();const shade=c.createLinearGradient(0,62,0,86);shade.addColorStop(0,'#0b1c2900');shade.addColorStop(.6,'#0b1c2966');shade.addColorStop(1,'#0b1c2980');c.beginPath();c.rect(0,62,w,38);c.clip();c.fillStyle=shade;c.fillRect(0,62,w,38);c.restore()}
- cabin(c,w);mirror(c,w,s.list,clock,s.distance)
+ if(world){
+  c.drawImage(world,0,0,w,100)
+  // Soft transmission loss and a graduated tint at the upper edge of the glass.
+  const glass=c.createLinearGradient(0,0,0,88)
+  glass.addColorStop(0,'#1c374ebb');glass.addColorStop(.22,'#1c394b38')
+  glass.addColorStop(.62,'#61819721');glass.addColorStop(1,'#21394942')
+  c.fillStyle=glass;c.fillRect(0,0,w,88)
+  const shade=c.createLinearGradient(0,68,0,86)
+  shade.addColorStop(0,'#0c182200');shade.addColorStop(1,'#0816248c')
+  c.fillStyle=shade;c.fillRect(0,68,w,32)
+  cabin(c,w)
+ }else{
+  let road=layers.get(canvas);if(!road){road=document.createElement('canvas');road.width=Math.round(canvas.width*zoom);road.height=Math.round(canvas.height*zoom);layers.set(canvas,road)}
+  drawRoad(road,{...preset('Day'),fog:0,glare:25},clock,s.distance,0,{offset:0,heading:0})
+  c.save();c.translate(w/2,rise);c.scale(zoom,zoom);c.translate(-w/2,-57);c.drawImage(road,0,0,w,100)
+  surface(c,w,s.distance)
+  for(const o of s.list.filter(o=>o.road&&o.z>3.2).sort((a,b)=>b.z-a.z)){
+   contact(c,w,o)
+   if(o.icon==='car')car(c,w,o,'#5f7f93');if(o.icon==='limit')limitSign(c,w,{...o,y0:1.7});if(o.icon==='bike')bike(c,w,o,clock*7);if(o.icon==='person')person(c,w,{...o,name:o.flip?'Person crossing from the left':''},o.walked*6);if(o.icon==='moto')moto(c,w,o)
+   if(o.icon==='siren')ambulance(c,w,o,clock)
+  }
+  c.restore()
+  {c.save();const shade=c.createLinearGradient(0,62,0,86);shade.addColorStop(0,'#0b1c2900');shade.addColorStop(.6,'#0b1c2966');shade.addColorStop(1,'#0b1c2980');c.beginPath();c.rect(0,62,w,38);c.clip();c.fillStyle=shade;c.fillRect(0,62,w,38);c.restore()}
+  cabin(c,w);mirror(c,w,s.list,clock,s.distance)
+ }
  if(setup.style!=='none'){
-  c.save();c.globalAlpha=s.contrast
+  c.save()
+  const screen=s.policy?.cockpit??'original'
+  if(s.policy&&s.policy.background!=='normal'){
+   c.fillStyle=s.policy.background==='bright'?'#fffbdf47':'#00112055'
+   c.fillRect(0,0,w,88)
+  }
+  if(screen==='band')rr(c,5,69,w-10,12,2,'#081d2cd9','#c1d7e42c',.3)
+  c.globalAlpha=s.contrast
   for(const o of s.told){
-   if(!o.marker)continue
+   if(!o.marker&&!o.stripe)continue
    c.save()
    const b=s.markerField
    if(b){c.beginPath();c.rect(b.x,b.y,b.w,b.h);c.clip()}
    mark(c,o,ink[o.cueLevel])
-   if(o.marker.echo){
+   if((o.marker??o.stripe).echo){
     c.globalAlpha*=.5;c.translate(1.7,-1);mark(c,o,ink[o.cueLevel])
    }
    c.restore()
   }
-  quietLine(c,w,s,setup.style)
+  if(screen==='original')quietLine(c,w,s,setup.style)
   for(const o of s.told)if(o.cueText)caption(c,w,o,setup.style==='quiet')
   c.restore()
  }

@@ -1,0 +1,20 @@
+/* Researcher-only controls inherit the AR rail and its keyboard treatment. */
+#arLab .arPolicyFields{display:grid;gap:10px;min-width:0}
+#arLab #arExperiments .arPolicyFields>details{margin:0;border-top:1px solid #e0e9ed;min-width:0}
+#arLab #arExperiments .arPolicyFields>details+details{margin-top:-10px}
+#arLab #arExperiments .arPolicyFields>details summary{font-size:12.5px;color:#324f63}
+#arLab #arExperiments [id=arPolicyTag]{font-size:12px;color:#007569;margin-left:6px}
+#arLab .arPolicyFields small:empty{display:none}
+#arLab #arPolicyError{color:#934122}
+#labStudio #arLab #arExperiments button{min-height:35px;height:auto;width:100%;padding:7px;white-space:normal}
+#arLab .arPolicyLinks{display:flex;flex-wrap:wrap;gap:9px}
+#arLab .arPolicyLinks a{color:#00665e;font-size:12px}
+#arLab #arPolicyCompare{display:none}
+#arLab.comparing #arPolicyCompare,#arLab #arPolicyReadout{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 15px;background:#f4f9fa;border-block:1px solid #d8e3e9;color:#36536a;font-size:12.5px}
+#arLab #arPolicyCompare label{display:flex;gap:7px;align-items:center;flex-wrap:wrap;max-width:100%}
+#labStudio #arLab #arPolicyCompare select{max-width:100%;font-size:13px}
+#arLab #arPolicyCompare strong{color:#00665e;font-weight:600}
+#arLab #arPolicyReadout{background:#f4faf9;color:#2b5261;font-variant-numeric:tabular-nums;row-gap:6px}
+#arLab #arPolicyReadout span:first-child{color:#00665e;font-weight:600}
+#arLab #arPolicyReadout span+span{border-left:1px solid #cddde2;padding-left:10px}
+#labStudio.arExpanded #arLab :is(#arPolicyCompare,#arPolicyReadout){display:none}

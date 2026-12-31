@@ -21,6 +21,8 @@
 !/assets/wordmark.svg
 !/assets/favicon.svg
 !/assets/preview.png
+!/assets/ar-scenes/
+!/assets/ar-scenes/*.webp
 !/assets/occlusion.json
 !/licenses/
 !/tools/

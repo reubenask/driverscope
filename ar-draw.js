@@ -185,10 +185,20 @@ function sideCar(c,w,o){ // seen from the side, nose to the left
  for(const x of [-1.3,1.35]){c.fillStyle='#11181d';c.beginPath();c.arc(p.x+x*k,p.y-.33*k,.34*k,0,7);c.fill();c.fillStyle='#aab6bb';c.beginPath();c.arc(p.x+x*k,p.y-.33*k,.18*k,0,7);c.fill()}
  rr(c,p.x-2.14*k,p.y-.78*k,.2*k,.13*k,.03*k,'#fff6cf')
 }
-const ramp=(z,to)=>Array.from({length:26},(_,i)=>{const t=i/25;return [to*t*t,z+30*t]})
+// One centreline for the slip road, guidance and sign placement. The single
+// support is beyond the outside edge, including the lateral sweep of the bend.
+export function sketchExit(z){
+ const x=d=>17*(d/30)**2
+ const path=Array.from({length:26},(_,i)=>[x(i*1.2),z+i*1.2])
+ return {path,sign:{x:x(16)+3.6,y:0,z:z+16}}
+}
 function exitRoad(c,w,z){
- const pts=ramp(z,17).map(p=>[p[0]+1.2,p[1]]);strip(c,w,pts,2.35,'#eef1ec');strip(c,w,pts,2.2,'#87949b')
- const p=project({x:6.6,y:0,z:z+16},w),k=p.k;for(const s of [-1.6,1.5])rr(c,p.x+s*k,p.y-3*k,.14*k,3*k,0,'#59666e');rr(c,p.x-2.2*k,p.y-5*k,4.4*k,2.2*k,.15*k,'#0f6b48','#fff',.12*k);text(c,'Exit  ↗',p.x,p.y-3.85*k,1.05*k,'#fff')
+ const {path,sign}=sketchExit(z)
+ strip(c,w,path,2.35,'#eef1ec');strip(c,w,path,2.2,'#87949b')
+ const p=project(sign,w),k=p.k
+ rr(c,p.x-.07*k,p.y-3*k,.14*k,3*k,0,'#59666e')
+ rr(c,p.x-2.2*k,p.y-5*k,4.4*k,2.2*k,.15*k,'#0f6b48','#fff',.12*k)
+ text(c,'Exit  ↗',p.x,p.y-3.85*k,1.05*k,'#fff')
 }
 function limitSign(c,w,o){
  const p=G(o.x,o.z,w),k=p.k,y=p.y-(o.y0+.45)*k;rr(c,p.x-.05*k,y,.1*k,(o.y0+.45)*k,0,'#59666e')
@@ -275,17 +285,14 @@ function ar(c,w,s,size,fault,dist,echo=1){
  const box=clipBox(w,size)
  c.save();c.beginPath();c.rect(box.x,box.y,box.w,box.h);c.clip();enter(c,w)
  c.globalAlpha=(fault==='washed'?.1:.88)*echo
- if(s.route){
-  // A path must end at the stop line while the car knows the light is red.
-  if(s.stop&&fault!=='missed'){strip(c,w,straight(7,Math.max(7.5,s.stop-.4)),.62,col.guide+'c8');poly(c,[G(-1.8,s.stop-.3,w),G(-1.8,s.stop+.5,w),G(1.8,s.stop+.5,w),G(1.8,s.stop-.3,w)],col.act)}
-  else{bigArrow(c,w,route(s),col.guide);turnBoards(c,w,s)}
- }
+ if(s.turnCue==='stop'){strip(c,w,straight(7,Math.max(7.5,s.stop-.4)),.62,col.guide+'c8');poly(c,[G(-1.8,s.stop-.3,w),G(-1.8,s.stop+.5,w),G(1.8,s.stop+.5,w),G(1.8,s.stop-.3,w)],col.act)}
+ if(s.turnCue==='preview'){bigArrow(c,w,route(s),col.guide);turnBoards(c,w,s)}
  if(s.id==='drift'){const q=s.drift?col.caution:col.car,a=-1.7-s.offset,b=1.7-s.offset;poly(c,[G(a,6,w),G(a,30,w),G(b,30,w),G(b,6,w)],q+'44');if(s.drift)strip(c,w,straight(5,34).map(p=>[1.8-s.offset,p[1]]),.12,col.caution)}
  if(s.bay){const z=s.bay,x=2-s.offset+.2;poly(c,[G(x,z,w),G(x,z+6,w),G(x+2.4,z+6,w),G(x+2.4,z,w)],col.guide+'70',col.guide,.6);const p=project({x:x+1.2,y:0,z:z+2.4},w);text(c,'P',p.x,p.y,.8*p.k,'#fff')}
  if(s.bend)bendEdges(c,w,s,fault)
  if(s.shownLimit)roadLimit(c,w,s.shownLimit)
- if(s.exit){const a=ramp(s.exit,17).filter(p=>p[1]<s.exit+19).map(p=>[p[0]+1.2*Math.min(1,(p[1]-s.exit)/8),p[1]]);bigArrow(c,w,[...straight(6.5,Math.max(6.6,s.exit-.5)),...a],col.guide)}
- if(s.steer==='car'&&!s.route){const end=s.hazard?Math.max(12,s.hazard.z-4):42;for(const x of [-1.15,1.15])strip(c,w,straight(7,end).map(p=>[p[0]+x,p[1]]),.07,col.car)}
+ if(s.exit){const a=sketchExit(s.exit).path.slice(0,16);bigArrow(c,w,[...straight(6.5,s.exit-.5),...a],col.guide)}
+ if(s.steer==='car'&&!s.route){const end=s.hazard?s.hazard.z-4:42;if(end>7)for(const x of [-1.15,1.15])strip(c,w,straight(7,end).map(p=>[p[0]+x,p[1]]),.07,col.car)}
  if(s.score!=null){const e=s.score>50?42:Math.max(9,s.hazard.z-3),q=s.score>50?col.car:col.caution;poly(c,[G(-1.7,6,w),G(-1.7,e,w),G(1.7,e,w),G(1.7,6,w)],q+'55',q,.35)}
  if(s.crossing)for(const [a,b] of [[-.9,-.55],[3.95,4.4]]){const z=s.crossing;poly(c,[G(-5.2,z+a-.7,w),G(5.4,z+a-.7,w),G(5.4,z+b+.5,w),G(-5.2,z+b+.5,w)],col.caution+'55');poly(c,[G(-5.2,z+a,w),G(5.4,z+a,w),G(5.4,z+b,w),G(-5.2,z+b,w)],col.caution)}
  if(s.change==='clear')bigArrow(c,w,sway(-1,7,17),col.guide)
@@ -389,7 +396,7 @@ export function render(canvas,id,u,size='full',fault='none',amount='needed'){
  const sky={...preset(s.period),fog:s.fog,glare:fault==='washed'?100:25}
  if(s.faded)sky.snow=85
  if(fault==='washed'&&s.period==='Day')Object.assign(sky,{altitude:9,azimuth:0,cloud:5})
- const dist=u*5*(s.speed??50)/3.6
+ const dist=s.travel??u*5*(s.speed??50)/3.6
  let road=layers.get(canvas);if(!road){road=document.createElement('canvas');road.width=Math.round(canvas.width*zoom);road.height=Math.round(canvas.height*zoom);layers.set(canvas,road)}
  drawRoad(road,sky,u*5,dist,0,{offset:s.offset,heading:0})
  c.save();c.scale(canvas.height/100,canvas.height/100);c.clearRect(0,0,w,100)

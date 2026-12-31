@@ -16,7 +16,7 @@ function texture(canvas){
 
 // Baked aggregate, worn wheel paths, repairs, crosswalks and thermoplastic
 // markings share one mipmapped surface so their edges recede together.
-function streetMap(random,highway){
+function streetMap(random,highway,twoLane){
  const canvas=document.createElement('canvas'),w=canvas.width=1024,h=canvas.height=3072
  const g=canvas.getContext('2d',{alpha:false})
  function patch(x,y,width,height,fill){
@@ -52,7 +52,7 @@ function streetMap(random,highway){
   stroke(points,.085,'#19202a20')
   stroke(points,.024,'#121b2c73')
  }
- for(const lane of [-9.35,-5.75,-2.15,2.15,5.75,9.35]){
+ for(const lane of twoLane?[-2.15,2.15]:[-9.35,-5.75,-2.15,2.15,5.75,9.35]){
   patch(lane-1.80,0,.047,92,'#31334261')
   for(const offset of [-.79,.79]){
    const x=lane+offset
@@ -65,8 +65,26 @@ function streetMap(random,highway){
   fade(lane-.6,0,1.2,92,[[0,'#eae6d600'],[.5,'#eae6d613'],[1,'#eae6d600']])
  }
  const paint='#e6e5dce2'
+ if(twoLane)for(let y=2;y<period;y+=10)patch(-.073,y,.146,4,'#f1bd56ed')
  for(const side of [-1,1]){
   g.save();g.scale(side,1)
+  if(twoLane){
+   // The two travel lanes end at white edge lines. A narrow, worn hard
+   // shoulder blends into gravel and the grass below the alpine guardrail.
+   patch(4.05,0,.14,period,paint)
+   fade(4.19,0,.78,period,[[0,'#1b20241f'],[.65,'#30333865'],[1,'#595448']])
+   fade(4.91,0,half-4.91,period,[[0,'#756d60'],[.05,'#918567'],[.15,'#807848'],[.44,'#64673d'],[1,'#646941']])
+   for(let i=0;i<2300;i++){
+    const x=4.8+random()*6.9,y=random()*period
+    patch(x,y,.04+random()*.59,.06+random()*1.7,random()<.5?'#4245261c':'#b8aa6026')
+   }
+   for(let i=0;i<4200;i++){
+    const x=4.66+random()*1.12,y=random()*period
+    patch(x,y,.014+random()*.065,.027+random()*.11,random()<.5?'#45402e64':'#d4c39865')
+   }
+   g.restore()
+   continue
+  }
   // Narrow, continuous pair of amber centre lines. White dashes are
   // centred precisely between the 2.15, 5.75 and 9.35 m traffic lanes.
   if(highway){
@@ -285,33 +303,37 @@ function signal(b,lights,side,z){
  }
 }
 
-export function addRoad(scene,random,highway=false){
+export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false){
  const length=period*blocks
- const map=streetMap(random,highway)
+ const map=streetMap(random,highway,twoLane)
  map.repeat.y=blocks
- const road=new T.Mesh(new T.PlaneGeometry(half*2,length),new T.MeshBasicMaterial({map}))
- road.rotation.x=-Math.PI/2;road.position.z=9-length*.5;road.name='Six-lane carriageway'
+ const road=new T.Mesh(new T.PlaneGeometry(half*2,length,1,bent?605:1),new T.MeshBasicMaterial({map}))
+ road.rotation.x=-Math.PI/2;road.position.z=9-length*.5;road.name=twoLane?'Two-lane carriageway':'Six-lane carriageway'
  // The lit patches use local coordinates for lamps and camera-relative
  // coordinates for the travelling headlight beams. They never alter traction.
  const wetness=road.material.userData.wetness=new T.Vector2()
  road.material.onBeforeCompile=shader=>{
   shader.uniforms.precipitation={value:wetness}
+  shader.uniforms.pavedEdge={value:twoLane?4.8:12}
   const vary='varying vec3 street;\n'
   shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    street=vec3(position.x,position.y,(modelMatrix*vec4(position,1.)).z);`)
-  shader.fragmentShader='uniform vec2 precipitation;\n'+vary+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.fragmentShader='uniform vec2 precipitation; uniform float pavedEdge;\n'+vary+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    float wheel=abs(mod(abs(street.x)-.35,3.6)-1.8);
-   float path=smoothstep(.15,.55,abs(wheel-.82));
+   float track=sin(street.y*.335+street.x)*.052+sin(street.y*.9+street.x*.15)*.024;
+   float path=smoothstep(.09,.62,abs(wheel-.82+track));
+   float verge=smoothstep(pavedEdge,pavedEdge+.3,abs(street.x));
+   path=mix(path,1.,verge);
    float grain=texture2D(map,vMapUv*vec2(1.0,1.9)).r;
    float wet=precipitation.x;
    float snow=precipitation.y;
    float alongRoad=smoothstep(3.,35.,-street.z);
    vec3 tint=vec3(.46,.59,.71)*diffuse.r;
-   float glint=alongRoad*(.36+.5*path)*smoothstep(.064,.23,grain);
+   float glint=alongRoad*(.36+.5*path)*smoothstep(.064,.23,grain)*(1.-verge);
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.48+tint*glint*.38,wet);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.9,.98)*diffuse.r,snow*(.08+.83*path)*smoothstep(.03,.16,grain));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.9,.98)*diffuse.r,snow*(.14+.72*path)*smoothstep(.02,.155,grain));
    float night=1.-smoothstep(.16,.76,diffuse.r);
    float block=mod(street.y+605.,110.);
    float along=min(abs(block-16.),min(abs(block-45.),abs(block-77.)));
@@ -322,7 +344,7 @@ export function addRoad(scene,random,highway=false){
    diffuseColor.rgb+=sampledDiffuseColor.rgb*night*light;`)
  }
  scene.add(road)
- if(highway)return
+ if(highway||twoLane)return
  const walks=batch(),junctions=batch(),lights=batch()
  const fixtures=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
  for(let block=0;block<blocks;){
@@ -337,7 +359,7 @@ export function addRoad(scene,random,highway=false){
     b.box(50.96*s,.078,start-.1,78,.156,.2,0xa9aaa9)
     b.box(50.96*s,.078,end+.1,78,.156,.2,0xa9aaa9)
     for(const pos of [16,45,77])lamp(b,s,start-pos,lights)
-    signal(b,lights,s,start-(s>0?3:89))
+    if(!unsignalled||Math.abs(start-(s>0?3:89)+312)>19)signal(b,lights,s,start-(s>0?3:89))
     for(const pos of [1,5,87,91]){
      const p=12.34*s,z=start-pos
      b.tube(V(p,.15,z),V(p,1.04,z),.083,.076,0x495258)

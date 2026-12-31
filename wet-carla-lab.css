@@ -4,3 +4,11 @@
 .wc-carla progress{accent-color:var(--teal);display:block;height:7px;width:100%;margin-bottom:12px}
 .wc-carla #carlaState{font-size:13px}
 @media(max-width:700px){.wc-carla #carlaData{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wc-exchange #cxDetails{margin-top:16px;border-top:1px solid #dfeaed;padding-top:16px}
+.wc-exchange #cxStatus{font-weight:600;overflow-wrap:anywhere}
+.wc-exchange details{margin-top:16px}
+.wc-exchange summary,.wc-exchange a{font-weight:550;color:#076a65;cursor:pointer}
+.wc-exchange li{margin-bottom:7px;line-height:1.4}
+.wc-exchange ul{padding-inline-start:1.35em;color:#496374;font-size:14px}
+.wc-exchange .actions{flex-wrap:wrap}
+.wc-exchange .actions button{max-width:100%;white-space:normal;height:auto;min-height:38px}

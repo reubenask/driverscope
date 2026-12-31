@@ -1,3 +1,7 @@
+import {clipped,workZone} from './ar-window.js'
+import {trafficItems,trafficDrive} from './ar-traffic.js'
+import {sequenceDrive,curvePosition} from './ar-sequence.js'
+import {encounterDrive,extraItems} from './ar-encounters.js'
 // One drive with everything in it. No drawing here, so every rule can be checked.
 // Each item has three separate switches: in the road, noticed by the car, shown to the driver.
 export const length=60
@@ -68,10 +72,19 @@ const legacyDrives=[null,...[[1.6,-.7],[-1.3,.8],[.8,-1.4]].map(([a,b],i)=>{
   items:Object.fromEntries(Object.entries(demo.items).map(([id,o])=>
    [id,{...o,from:elapsed(o.from),to:elapsed(o.to),at:t=>o.at(clockAt(t))}]))}
 })]
-export const driveOf=setup=>setup?.legacyVariant&&setup.opt?.variant===0?legacyDrives[setup.legacyVariant]:drives[setup?.opt?.variant??0]
-export const {items,speedAt,distanceAt}=drives[0]
+export function driveOf(setup){
+ const scene=setup?.scene
+ if(scene?.caseId)return clipped(trafficDrive(scene.caseId,items),scene)
+ if(scene?.works&&scene.seconds)return clipped(workZone(scene),scene)
+ if(scene?.sequence)return sequenceDrive(scene.sequence)
+ if(scene?.event&&!setup.opt?.variant)return clipped(encounterDrive(scene.event,drive,items),scene)
+ return setup?.legacyVariant&&setup.opt?.variant===0?legacyDrives[setup.legacyVariant]:drives[setup?.opt?.variant??0]
+}
+export const durationOf=setup=>driveOf(setup).duration??length
+export const {speedAt,distanceAt}=drives[0]
+export const items={...drives[0].items,...extraItems,...trafficItems}
 export const styles={none:'No AR',line:'Line only',quiet:'Line + one marker',all:'Line + all markers'}
-export const fresh=()=>({style:'quiet',focus:null,rest:'gone',items:Object.fromEntries(Object.keys(items).map(id=>[id,{road:true,car:true,driver:true}]))})
+export const fresh=()=>({style:'quiet',focus:null,rest:'gone',items:Object.fromEntries(Object.keys(drives[0].items).map(id=>[id,{road:true,car:true,driver:true}]))})
 // What the driver can be told depends on what the car noticed.
 export function switches(id,setup){
  const s=setup.items[id],out=setup.focus&&setup.focus!==id
@@ -83,7 +96,22 @@ export function around(t,setup){
  const drive=driveOf(setup),{items,speedAt}=drive.clockAt?drives[0]:drive
  t=drive.clockAt?.(t)??t
  const v=speedAt(t)
- return Object.entries(items).filter(([,o])=>t>=o.from&&t<=o.to).map(([id,o])=>{const p=o.at(t),[level,words]=o.judge(p,v);return {id,...p,level,words,w:o.w,icon:o.icon,weight:o.weight,...switches(id,setup)}}).filter(o=>o.road||o.car)
+ const curve=setup.scene?.approach&&curvePosition(setup.scene,drive.distanceAt(t))
+ return Object.entries(items).filter(([,o])=>t>=o.from&&t<=o.to).map(([id,o])=>{
+  const p=o.at(t),[level,words]=o.judge(p,v),flags=switches(id,setup)
+  if(p.vanBlocked){
+   if(flags.road&&switches('van',setup).road)flags.car=flags.driver=false
+   else delete p.vanBlocked
+  }
+  if(curve){
+   if(p.markX!=null){
+    const edge=curve.place(p.markX,p.markZ)
+    p.markX=edge.x;p.markZ=edge.z
+   }
+   Object.assign(p,curve.place(p.x,p.z))
+  }
+  return {id,...p,level,words,w:o.w,icon:o.icon,weight:o.weight,...flags}
+ }).filter(o=>o.road||o.car)
 }
 // One thing gets the marker and the words. A tie does not make it flicker: it holds for 1.5 seconds.
 export const hold=1.5
@@ -100,9 +128,9 @@ export function moment(t,setup,steps=plan(setup)){
  const list=around(t,setup),told=list.filter(o=>o.driver),main=told.find(o=>o.id===steps[Math.min(length*10,Math.floor(t*10+1e-6))])??null
  // The limit beside the speed is always on. Testing another item alone must not make it wrong.
  const limit=setup.items.limit,sign=limit.road?limit.car&&limit.driver:false
- const {speedAt,distanceAt,sign:passes,clockAt}=driveOf(setup)
- const sceneTime=clockAt?.(t)??t,passed=sceneTime>=(clockAt?drives[0].sign:passes)
- return {t,sceneTime,speed:Math.round(speedAt(t)),distance:distanceAt(t),list,told,main,limit:passed&&sign?30:50}
+ const {speedAt,distanceAt,sign:passes,clockAt,pose,offset=0}=driveOf(setup)
+ const sceneTime=clockAt?.(t)??(t+offset),passed=sceneTime>=(clockAt?drives[0].sign:passes)
+ return {t,sceneTime,...(pose?{ego:pose(t)}:{}),speed:Math.round(speedAt(t)),distance:distanceAt(t),list,told,main,limit:passed&&sign?30:50}
 }
 
 // These are scenario roles. No pedal, wheel, or human control was measured.

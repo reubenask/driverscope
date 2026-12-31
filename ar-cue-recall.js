@@ -8,7 +8,7 @@ const yes=value=>value?'yes':'no'
 const cueOf=row=>row.shown_as==='nothing'?'none':
  row.shown_as==='marker'||row.shown_as==='line'?row.shown_as:''
 
-function exclusion(row,group,stale){
+function exclusion(row,group,stale,exposedOnly){
  if(!row.stop)return 'no_submitted_pause'
  if(!row.item)return row.reported==='yes'?'unmatched_report':'empty_scene'
  if(!Object.hasOwn(items,row.item))return 'unknown_item'
@@ -16,25 +16,26 @@ function exclusion(row,group,stale){
  // column alone therefore cannot identify road users.
  if(items[row.item].icon==='limit')return 'sign'
  if(stale)return 'cue_after_exit'
- if(row.in_road==='no')return row.car_noticed==='yes'?'false_detection':'absent'
+ if(row.in_road==='no')return row.car_noticed==='yes'||row.display_false_alarm==='yes'?'false_detection':'absent'
+ if(exposedOnly&&row.exposure_eligible!=='yes')return row.exposure_eligible==='unknown'?'exposure_unknown':'outside_exposure_rule'
  if(row.in_road!=='yes'||!group||!['yes','no'].includes(row.kind_match))return 'unknown'
  return ''
 }
 
 // Keep excluded rows auditable in both exports. A pause with a sign and one
 // uncued person does not count as a mixed pause even if the sign has a cue.
-export function cueRows(run,{mixedOnly=false}={}){
+export function cueRows(run,{mixedOnly=false,exposedOnly=false}={},source=runRows(run)){
  const byPause=new Map()
- const rows=runRows(run).map(row=>{
+ const rows=source.map(row=>{
   const group=cueOf(row)
-  const stale=row.delayed==='yes'&&row.in_road==='no'&&row.car_noticed==='no'
-  const reason=exclusion(row,group,stale)
+  const stale=row.display_stale_after_exit==='yes'
+  const reason=exclusion(row,group,stale,exposedOnly)
   if(!reason){
    if(!byPause.has(row.stop))byPause.set(row.stop,new Set())
    byPause.get(row.stop).add(group==='none'?'uncued':'cued')
   }
   return {...row,
-   selection:mixedOnly?'mixed':'all',cue_group:group,wrong_lock:yes(!!row.locked_to),
+   selection:mixedOnly?'mixed':'all',denominator:exposedOnly?'exposure':'world',cue_group:group,wrong_lock:yes(!!row.locked_to),
    cue_after_exit:yes(stale),eligible:yes(!reason),exclusion:reason}
  })
  for(const row of rows){
@@ -56,12 +57,12 @@ function count(bucket,row){
  }
 }
 
-export function cueRecall(run,{mixedOnly=false}={}){
+export function cueRecall(run,options={},rows=cueRows(run,options)){
  const out={withCue:bucket(),none:bucket(),marker:bucket(),line:bucket(),
   pauses:run.stops.length,mixedPauses:0,selectedPauses:0,
   wrongLocks:0,delayed:0,stale:0,extraReports:0,falseCues:0,excluded:0}
  const mixed=new Set()
- for(const row of cueRows(run,{mixedOnly})){
+ for(const row of rows){
   if(row.mixed_pause==='yes')mixed.add(row.stop)
   if(row.selected_pause!=='yes')continue
   if(row.wrong_lock==='yes')out.wrongLocks++
@@ -74,6 +75,6 @@ export function cueRecall(run,{mixedOnly=false}={}){
   if(row.cue_group!=='none')count(out.withCue,row)
  }
  out.mixedPauses=mixed.size
- out.selectedPauses=mixedOnly?mixed.size:out.pauses
+ out.selectedPauses=options.mixedOnly?mixed.size:out.pauses
  return out
 }

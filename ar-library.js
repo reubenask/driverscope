@@ -10,7 +10,7 @@ export function gallery(box){
   <div class="arPlayer"><button data-play>Play</button><input type="range" min="0" max="1" step=".001" aria-label="Scene position"><output></output></div>
   <p class="arDetail"></p></section>
   <aside class="labCard arSide arPanel">
-  <h2>Scene preview</h2><p>Choose from 18 road situations and 10 concepts. These sketches stay out of study runs and exports.</p>
+  <h2>Scene preview</h2><p>These five-second loops stay out of study runs and exports. Turn and exit sketches show the approach only. For a complete turn, choose a 30-second junction scenario above.</p>
   <label>Scene<select id="arSketch"><optgroup label="Road situations">${catalogue(false)}</optgroup><optgroup label="Concepts">${catalogue(true)}</optgroup></select></label>
   <div class="arPair"><button data-prev>Previous</button><button data-next>Next</button></div>
   <label>Display field<select id="arField">${options(sizes,s=>s.label)}</select></label>

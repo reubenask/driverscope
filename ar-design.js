@@ -37,12 +37,12 @@ export const speed=50/3.6 // 50 km/h, illustrative
 // u runs from 0 to 1 through a scene. Distances and thresholds are illustrative.
 export const scenes={
  cruise:{title:'Normal driving',at:.4,make:()=>({steer:'car',messages:[]})},
- left:{title:'Turning left',at:.42,make:u=>{
+ left:{title:'Left turn approach',at:.42,make:u=>{
   const z=mix(34,13,u),car={kind:'car',front:true,name:'Oncoming car',x:-3.6,z:mix(70,16,u),h:1.45,w:1.8}
   return {steer:'you',junction:z,route:'left',hazard:car,messages:[
    {level:'guide',text:'Turn left · '+Math.round(z)+' m'},...(car.z<58?[{level:'caution',text:'Give way',hazard:true}]:[])]}
  }},
- right:{title:'Turning right',at:.5,make:u=>{
+ right:{title:'Right turn approach',at:.5,make:u=>{
   const z=mix(32,13,u),bike={kind:'bike',name:'Cyclist',x:2.6,z:mix(16,9.5,u),h:1.75,w:.7}
   return {steer:'you',offset:3.6,junction:z,route:'right',hazard:bike,messages:[
    {level:'guide',text:'Turn right · '+Math.round(z)+' m'},{level:'caution',text:'Cyclist on your right',hazard:true}]}
@@ -51,7 +51,7 @@ export const scenes={
   const person={kind:'person',name:'Pedestrian',x:mix(5.2,.7,u),z:mix(32,10,u),h:1.72,w:.65}
   return {steer:'car',hazard:person,messages:[person.z<20?{level:'act',text:'Brake',hazard:true}:{level:'caution',text:'Person ahead',hazard:true}]}
  }},
- change:{title:'Changing lanes',at:.75,make:u=>{
+ change:{title:'Lane change preview',at:.75,make:u=>{
   const clear=u>.5,lead={kind:'car',name:'Slow car',x:0,z:mix(34,20,u),h:1.45,w:1.8}
   return {steer:'you',lead,change:clear?'clear':'wait',messages:[clear?{level:'guide',text:'Check left mirror'}:{level:'caution',text:'Wait · car on your left'}]}
  }},
@@ -67,11 +67,11 @@ export const scenes={
   hazard:{kind:'works',name:'Road works',x:0,z:mix(50,16,u),h:1.1,w:3},escape:'left',
   messages:[{level:'act',text:'Take over',reason:'Road works ahead.'}]})},
  crossing:{title:'Crossing ahead',at:.45,make:u=>({steer:'you',crossing:mix(34,11,u),messages:[{level:'caution',text:'Crossing ahead',reason:'A crossing is ahead. It sees nobody there now.'}]})},
- redlight:{title:'Turning at a red light',at:.4,make:u=>{const z=mix(34,15,u);return {steer:'you',junction:z,route:'left',stop:z-6.6,
+ redlight:{title:'Red light before a turn',at:.4,make:u=>{const z=mix(34,15,u);return {steer:'you',junction:z,route:'left',stop:z-6.6,
   hazard:{kind:'light',name:'Red light',x:1.9,y0:4.4,z:z+6,h:1.1,w:.45},messages:[{level:'act',text:'Stop · red light',hazard:true},{level:'guide',text:'Turn left · '+Math.round(z)+' m'}]}}},
  sudden:{title:'Car pulls out',at:.5,make:u=>{const z=mix(28,12,u);return {steer:'you',junction:z,
   hazard:{kind:'side',name:'Car pulling out',x:mix(9,1.6,u),z:z-.5,h:1.45,w:4.3},messages:[{level:u>.3?'act':'caution',text:u>.3?'Brake · car pulling out':'Car on your right',hazard:true}]}}},
- exit:{title:'Taking an exit',at:.45,make:u=>({steer:'you',offset:3.6,exit:mix(30,8,u),messages:[{level:'guide',text:'Take this exit'}]})},
+ exit:{title:'Exit approach',at:.45,make:u=>({steer:'you',offset:3.6,exit:mix(30,8,u),messages:[{level:'guide',text:'Exit ahead on the right'}]})},
  limit:{title:'Speed limit changes',at:.5,make:u=>({steer:'you',limit:30,
   hazard:{kind:'sign',name:'30 limit sign',x:4.6,y0:1.7,z:mix(34,13,u),h:.9,w:.9},messages:[{level:'caution',text:'Slow down · limit 30',hazard:true}]})},
  drift:{title:'Drifting out of lane',at:.6,make:u=>{const x=1.25*u,near=1.8-.9-x // metres from tyre to line
@@ -109,9 +109,19 @@ export function view(id,u,size='full',fault='none'){
  // A missed hazard must also remove its words, or the display would reveal it.
  const known=s.messages.filter(m=>!(fault==='missed'&&m.hazard))
  const main=fault==='off'?null:mainMessage(known)
+ // Five-second approach sketches stop before the manoeuvre. Use the
+ // actual movement of the junction or ramp for road travel and speed.
+ const point=s.exit?'exit':s.junction?'junction':null
+ if(point){
+  const start=scenes[id].make(0)[point]
+  s.travel=start-s[point]
+  s.speed=Math.round((start-scenes[id].make(1)[point])*3.6/5)
+ }
+ // Preserve the deliberately missed-hazard condition in the fault demo.
+ const turnCue=!s.route||!main?null:main.level==='guide'?'preview':s.stop?'stop':'yield'
  // A missed sign leaves the old limit on the road, which looks just as certain.
  const shownLimit=s.limit?(fault==='missed'?50:s.limit):null
  // The score only reflects what the car detected, so a missed hazard leaves it high.
  const score=s.score?(fault==='missed'?85:40):null
- return {...s,outcome,main,score,shownLimit,readable:fault!=='washed'&&fault!=='off'}
+ return {...s,outcome,main,score,shownLimit,turnCue,readable:fault!=='washed'&&fault!=='off'}
 }

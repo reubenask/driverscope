@@ -321,7 +321,7 @@ refresh()
 const params=new URLSearchParams(location.search)
 const initial=params.get('example')
 if(initial!=null){replace(initial==='body'?bodyOnly():initial==='vehicle'?vehicleOnly():initial==='evidence'?evidenceStudy():initial==='quality'?qualityExample():fullExample());step='review'}
-if(['hunter','duel','protocols','plan','sources','analyze','episodes','review','compare','sync','evidence','scenarios'].includes(params.get('step')))step=params.get('step')
+if(['hunter','duel','protocols','plan','sources','carla','analyze','episodes','review','compare','sync','evidence','scenarios'].includes(params.get('step')))step=params.get('step')
 render()
 if(step==='plan'&&params.get('explore')==='1')el('#planExplore')?.click()
 if(step==='analyze'&&params.get('measurement')==='1'){

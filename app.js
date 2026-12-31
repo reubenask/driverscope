@@ -16,7 +16,8 @@ import {phoneFocus} from './phone-focus.js';
 import {installHomeTools} from './home-tools.js';
 import {resolveToolLink} from './tool-groups.js';
 import {modes,systemControls} from './interaction-study.js';
-import {initialEnvironment} from './environment-clock.js';
+import {initialEnvironment,distanceAt} from './environment-clock.js';
+import {rightTurn,turnFrame} from './ar-turn.js';
 import {stamp} from './weather-session.js';
 import {FPS} from './environment-study.js';
 import {showFallback} from './fallback.js';
@@ -545,10 +546,12 @@ $('arExpand').onclick=()=>{
  if(document.fullscreenElement||document.webkitFullscreenElement)focusPlayer.open();
  else $('full').click();
 };
-$('arStudy').onclick=()=>{
+function openWindscreenLab(params){
  closeMenus();
- suite.open('ar');
-};
+ suite.open('ar',params);
+}
+$('arStudy').onclick=()=>openWindscreenLab();
+$('arOpenGallery').onclick=()=>openWindscreenLab(new URLSearchParams({scene:'gallery'}));
 for(const [title,entries] of scenes){
  const group=document.createElement('optgroup');
  group.label=title;
@@ -962,6 +965,7 @@ function paintAerial(output){
  drawAerial(output?.graphics||$('aerial'),lastState,weather.appearance(),output,liveScale);
  draw(stage,lastPose,lastState,layers,'aerial',output,liveScale);
 }
+let showingTurn=false;
 function tick(now){
  if(document.body.dataset.ready==='fallback')return;
  if(suite?.active||experiments?.active)alerts.silence();
@@ -982,7 +986,9 @@ function tick(now){
  if(!twin&&grip.moving)dirty=true;
  const moved=focusPlayer.split?focusPlayer.updatePair(now):stage.update(now);
  if(moved||dirty){
-  if(!lastState||lastState.t!==time||(!twin&&grip.moving)){
+  const turning=!twin&&stage.ar&&!coverage&&!focusPlayer.split&&stage.windscreen.scene==='turn';
+  if(!lastState||lastState.t!==time||(!twin&&grip.moving)||showingTurn!==turning){
+   showingTurn=turning;
    let physical;
    if(twin){
     physical=lastState=twin.sample(time);
@@ -990,6 +996,15 @@ function tick(now){
     const frame=readDrive(now);
     physical=frame.physical;lastState=frame.signals;
     if(plotModel!==timelineModel())refreshTimeline();
+   }
+   if(turning){
+    // Pose a display-only copy. Changing camera or scene, even while paused,
+    // restores the original journal sample. Twin data never enters this branch.
+    const d=lastState.distance??distanceAt(time*FPS);
+    const route=rightTurn(d);
+    const display=turnFrame(route,lastState);
+    lastState={...lastState,...display,arRoute:route};
+    physical={...physical,...display,handSteer:display.steer};
    }
    lastPose=stage.driver.pose(physical);
    stage.pedals.setPose(physical);
