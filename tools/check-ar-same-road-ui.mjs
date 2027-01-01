@@ -109,6 +109,8 @@ try{
  await click('#arJourneyPauses')
  assert.deepEqual((await setup()).recipe.stops,[])
  assert.ok(await q('#arStart').isEnabled())
+ await q('#arJourneyEnvironment').selectOption('city')
+ assert.deepEqual((await setup()).recipe.stops,[])
  await click('#arJourneyPauses')
  assert.deepEqual((await setup()).recipe.stops,three.recipe.stops)
  await click('#arJourneyConfig summary')
@@ -142,6 +144,7 @@ try{
  assert.deepEqual(revised.recipe.scene.journey.gaps,[50,90])
  assert.equal(revised.recipe.scene.journey.clips[0].recipe.items.roadworks.car,false)
  assert.equal(revised.recipe.scene.weather,'Rain')
+ assert.equal(revised.recipe.scene.route,'city')
  assert.equal(new Set(revised.recipe.stops).size,4)
  assert.ok(revised.recipe.stops.includes(tenth(revised.drive.legs[1].trigger-ahead)))
  await q('#arLoad').setInputFiles({name:'same-road.json',mimeType:'application/json',buffer:three.bytes})
@@ -151,8 +154,10 @@ try{
  assert.equal(await gap(1).inputValue(),'30')
  await click('#arSeriesOrder li:nth-child(2) button:last-child')
  assert.deepEqual(await order(),['walker','doors'])
+ await q('#arSeriesEnvironment').selectOption('country')
  await proceed.click()
  const two=await setup()
+ assert.equal(two.recipe.scene.route,'country')
  assert.deepEqual(two.recipe.scene.journey.gaps,[30])
  assert.equal(two.recipe.stops.length,2)
  assert.deepEqual(errors,[])
@@ -174,6 +179,7 @@ try{
  }
  await named('Finish').click({timeout:100000})
  await click('.arRun [data-to=results]')
+ assert.match(await q('.arSetup:visible').innerText(),/Country road/)
  const runs=JSON.parse(await save(named('Save backup')))
  assert.equal(runs.length,1)
  const [r]=runs
@@ -184,6 +190,7 @@ try{
  assert.deepEqual(r.capture.events.map(e=>e.type).filter(type=>['begin','resume','freeze','end','finished'].includes(type)),
   ['begin','freeze','resume','freeze','resume','end','finished'])
  const script=r.manifest.script
+ assert.equal(r.manifest.recipe.scene.route,'country')
  assert.equal(script.spacing,'events')
  assert.deepEqual(script.event_gaps_m,[30])
  assert.deepEqual(script.journey.map(l=>l.scenario),['walker','doors'])
@@ -192,7 +199,9 @@ try{
  for(const event of script.journey)assert.ok(r.capture.frames.some(row=>row[1]===event.event_trigger_s))
  assert.equal(r.capture.frames.at(-1)[1],two.drive.duration)
  const csv=(await save(named('Save all as CSV'))).toString()
- for(const id of [r.id,'walker','doors','event_station_m','event_trigger_s'])assert.ok(csv.includes(id),id)
+ for(const id of [r.id,'walker','doors','country','event_station_m','event_trigger_s'])assert.ok(csv.includes(id),id)
+ const study=JSON.parse(await save(named('Workbench study')))
+ assert.equal(study.ar.recipe.scene.route,'country')
  assert.deepEqual(errors,[])
  console.log('PASS single shared road, one begin, two simulated responses, one finish, saved manifest and CSV')
 }finally{await browser.close()}

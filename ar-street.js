@@ -7,6 +7,7 @@ import {corner,fromSeat,crossScale,intersection,travel} from './ar-turn.js'
 import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {installations} from './ar-roadside.js'
 import {addAlpine} from './ar-alpine.js'
+import {addCountry} from './ar-country.js'
 // The road, traffic and signs are a simulated illustration. The home player
 // owns speed, elapsed time, driver pose and lateral motion, including rewinds.
 import * as T from 'three'
@@ -308,7 +309,7 @@ function shapeBend(block,turn,shape){
   mat.customProgramCacheKey=()=>cache+(shape?'-shared-bends':'-curved')
   mat.onBeforeCompile=(shader,renderer)=>{
    original.call(mat,shader,renderer)
-   if(shape)shader.vertexShader=shader.vertexShader.replace('modelMatrix*vec4(position,1.)','modelMatrix*vec4(pathPosition,1.)')
+   if(shape)shader.vertexShader=shader.vertexShader.replace(/modelMatrix\*vec4\(position,1\.0?\)/g,'modelMatrix*vec4(pathPosition,1.)')
    shader.vertexShader='attribute vec3 pathPosition;\n'+shader.vertexShader.replace('#include <project_vertex>','transformed=pathPosition;\n#include <project_vertex>')
   }
  }
@@ -320,6 +321,46 @@ export function placeRoad(group,q){
  group.position.set(-q.x,0,q.z).applyAxisAngle(up,q.h)
  group.position.x+=lane
 }
+
+// The same lane, horizon distance and crossing stations apply to every
+// environment. Keep roadside structures out of the right-hand collector
+// lane, cross streets, pedestrian approaches and overpass footprints.
+function avenueLayout({sections,leadIn,openings}){
+ const near=(o,side,d,r=0)=>(!o.rightOnly||side>0)&&Math.abs(o.station+leadIn-d)<o.radius+r
+ return {
+  sections,
+  clear:(side,d,r)=>openings.some(o=>near(o,side,d,r)),
+  edge(side,d){
+   let x=11.7
+   for(const o of openings){
+    if(!near(o,side,d,1)||o.stack)continue
+    if(o.rightOnly)x=16.95
+    else if(o.street)return null
+   }
+   return x
+  },
+  lowered:(side,d)=>openings.some(o=>!o.rightOnly&&!o.stack&&near(o,side,d)),
+  setback(side,start,width){
+   let shift=0
+   for(const o of openings){
+    if(!near(o,side,start+width/2,width/2+2))continue
+    if(o.stack)return Infinity
+    if(o.street)shift=13
+    else if(o.rightOnly)shift=Math.max(shift,4)
+   }
+   return shift
+  }
+ }
+}
+function disposeRoad(model){
+ const materials=new Set()
+ model.route.removeFromParent()
+ model.route.traverse(m=>{
+  m.geometry?.dispose()
+  if(m.material)materials.add(m.material)
+ })
+ for(const m of materials){m.map?.dispose();m.dispose()}
+}
 export function landscape(city,home=false){
  const lighting=atmosphere(city),routes=new Map()
  function collect(root,surfaces){
@@ -328,28 +369,48 @@ export function landscape(city,home=false){
   })
  }
  function showRoad(alpine,distance,layout={}){
-  const {turn,pose,unsignalled,twoLane,shape}=layout
-  const key=shape?'shared-bends':layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
+  const {turn,pose,unsignalled,twoLane,shape,environment}=layout
+  const custom=environment==='city'||environment==='country'
+  const key=custom?'shared-'+environment:shape?'shared-bends':layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
+  // One mesh set per environment, shared across scrubbing, weather,
+  // camera changes and replay. Release it when the road layout changes.
+  const sections=custom?2*Math.ceil(((layout.end??1114)+bendLeadIn+320)/220):undefined
+  const signature=custom&&JSON.stringify([sections,layout.openings,!!shape])
+  if(custom&&routes.has(key)&&routes.get(key).signature!==signature){
+   disposeRoad(routes.get(key))
+   routes.delete(key)
+  }
   if(!routes.has(key)){
    const block=new T.Group(),surfaces=new Map(),route=new T.Group()
    let horizon
-   if(alpine){
+   if(custom){
+    const spec={sections,leadIn:bendLeadIn,openings:layout.openings}
+    const avenue=environment==='city'?avenueLayout(spec):null
+    if(avenue){
+     addCity(block,seeded(527),.15,false,avenue)
+     addTrees(block,seeded(327),.15,false,avenue)
+    }else{
+     horizon=addCountry(block,seeded(609),spec)
+     route.add(horizon)
+    }
+    addRoad(block,seeded(173),true,!!shape,false,false,false,sections,{...avenue,environment})
+   }else if(alpine){
     horizon=addAlpine(block,seeded(407),shape?{sections:bendSections,leadIn:bendLeadIn}:{turn,slip:layout.slip?join:0})
     route.add(horizon)
    }else {addCity(block,seeded(527),.15,home);addTrees(block,seeded(327))}
-   addRoad(block,seeded(173),alpine,turn||!!shape,unsignalled,twoLane,layout.faded,shape?bendSections:undefined)
+   if(!custom)addRoad(block,seeded(173),alpine,turn||!!shape,unsignalled,twoLane,layout.faded,shape?bendSections:undefined)
    if(turn)shapeBend(block,turn)
-   const repeats=turn||shape?null:block.clone()
+   const repeats=turn||shape||custom?null:block.clone()
    route.add(block)
    if(repeats)route.add(repeats)
    collect(route,surfaces)
    city.add(route)
-   routes.set(key,{route,surfaces,block,repeats,horizon})
+   routes.set(key,{route,surfaces,block,repeats,horizon,signature})
   }
   for(const [id,{route}] of routes)route.visible=key===id
   const model=routes.get(key)
   const {surfaces,block,repeats,horizon,route}=model
-  const graded=horizon?.userData.setOpenings(layout.openings,circuit)
+  const graded=horizon?.userData.setOpenings?.(layout.openings,circuit)
   if(shape){
    if(model.shapeKey!==shape.key||graded){
     shapeBend(block,null,shape)
@@ -357,7 +418,11 @@ export function landscape(city,home=false){
    }
    const q=shape.point(distance)
    placeRoad(block,q)
-   horizon.rotation.y=q.h
+   if(horizon)horizon.rotation.y=q.h
+   return surfaces
+  }
+  if(custom){
+   block.position.z=distance+bendLeadIn
    return surfaces
   }
   // Only allocate cross streets on the first visit to a turning route.

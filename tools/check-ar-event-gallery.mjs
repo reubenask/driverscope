@@ -5,14 +5,17 @@ import assert from 'node:assert/strict'
 import {studioBrowser} from './studio.mjs'
 import {catalogue} from '../ar-catalogue.js'
 const root=process.env.PREVIEW_URL||new URL('../DriverScope.html',import.meta.url).href
-const dir='tools/.checks/ar-event-gallery/'
+const environment=process.env.AR_ENVIRONMENT??'highway'
+const routes={city:'city',country:'country',highway:'alpine'}
+assert.ok(Object.hasOwn(routes,environment))
+const dir='tools/.checks/ar-event-gallery/'+(environment==='highway'?'':environment+'/')
 mkdirSync(dir,{recursive:true})
 const browser=await studioBrowser(),errors=[]
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1024}})
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
  const q=s=>page.locator(s)
- await page.goto(new URL('?lab=ar&scene=gallery&continuous=1',root).href,{timeout:90000})
+ await page.goto(new URL('?lab=ar&scene=gallery&continuous=1&environment='+environment,root).href,{timeout:90000})
  await q('#arSeriesBox').waitFor({timeout:70000})
  assert.equal(await q('#arSeriesSpacing').inputValue(),'events')
  const captures=new Set()
@@ -25,6 +28,7 @@ try{
   for(const card of group)await q('#arGalleryGrid [data-scene-id="'+card.id+'"]').click()
   await q('#arSeriesSetUp').click()
   await q('#arJourneyEdit').waitFor()
+  assert.equal(await q('#arJourneyEnvironment').inputValue(),routes[environment])
   for(const [j,card] of group.entries()){
    await q('#arJourneySteps .ajScene').nth(j).click()
    const metres=60+j*30
@@ -39,5 +43,5 @@ try{
   }
  }
  assert.equal(captures.size,78)
- console.log('PASS rendered all 78 gallery events in 26 three-event drives at 60, 90 and 120 m.')
+ console.log('PASS '+environment+' rendered all 78 gallery events in 26 three-event drives at 60, 90 and 120 m.')
 }finally{await browser.close()}

@@ -14,8 +14,9 @@
 #arLab .seriesTitle h2{font-size:16px;color:#173244}
 #arLab .seriesTitle span{font-size:13px;color:#00675e;font-weight:550;margin-left:auto}
 #arGallery.arEventPicking .agDuration{display:none}
-#arLab #arSeriesFormat{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:#173244;font-weight:550}
-#labStudio #arGallery #arSeriesSpacing{height:36px;min-width:0;max-width:100%;border-color:#a8bfc8}
+#arLab #arSeriesFormat{display:flex;align-items:center;gap:7px 24px;flex-wrap:wrap}
+#arLab #arSeriesFormat label{display:flex;align-items:center;gap:10px;font-size:13px;color:#173244;font-weight:550;min-width:0}
+#labStudio #arSeriesFormat select{height:36px;min-width:0;max-width:100%;border-color:#a8bfc8}
 #arLab .seriesActions small{flex:1 1 280px}
 #arSeriesOrder{padding:0;margin:0;display:grid;gap:5px;list-style:none}
 #arSeriesOrder:empty{display:none}
@@ -43,17 +44,19 @@
  #labStudio #arGallery :is(#arGalleryBuild,#arGallerySeries,#arGalleryContinuous){grid-row:2;width:100%;height:41px;padding:0 4px;white-space:normal;line-height:1.15}
  #arGallery.arPicking .agFilters{grid-template-columns:minmax(0,1fr) auto}
  #labStudio #arSeriesBox{padding:12px}
+ #arLab #arSeriesFormat{display:grid}
+ #arLab #arSeriesFormat label{display:grid;grid-template-columns:84px minmax(0,1fr)}
  #labStudio #arGallery .seriesActions button{padding-inline:8px}
  #labStudio #arGalleryCompatible{padding-inline:6px}
 }
 @container(max-width:338px){
- #labStudio #arGallery #arSeriesSpacing{width:100%}
+ #labStudio #arSeriesFormat select{width:100%;--arrow-inset:4px;padding-left:6px}
  #labStudio #arGallery #arGalleryCompatible svg{display:none}
  #labStudio #arGallery #arGalleryCategory{font-size:12px;padding-left:6px}
  #labStudio #arGallery #arGalleryCount{font-size:15px}
 }
 @media(pointer:coarse){
- #labStudio #arSeriesOrder li button,#labStudio #arSeriesOrder .arLinkGap input,#labStudio #arSeriesBox .seriesActions button{min-height:40px}
+ #labStudio #arSeriesOrder li button,#labStudio #arSeriesOrder .arLinkGap input,#labStudio #arSeriesBox .seriesActions button,#labStudio #arSeriesFormat select{min-height:40px}
 }
 @media(max-width:719px) and (min-height:600px){
  #arGallery.arPicking .agFilters{position:sticky;top:0;z-index:2}

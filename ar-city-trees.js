@@ -230,24 +230,25 @@ function contact(shade,x,y,z,r,d){
  shade.quad(i,i+1,i+2,i+3)
 }
 
-export function addTrees(scene,random,pavement=.15,strip=false){
+export function addTrees(scene,random,pavement=.15,strip=false,avenue){
  const woodMaterial=new T.MeshBasicMaterial({map:barkGrain(random),vertexColors:true})
  const leafMaterial=new T.MeshBasicMaterial({vertexColors:true,map:leafSprays(random),alphaTest:.34,side:T.DoubleSide})
  const contactShade=contactMaterial()
- for(let block=0;block<(strip?1:5);block++){
+ for(let block=0;block<(avenue?avenue.sections/2:strip?1:5);block++){
   const wood=batch(),leaves=batch(),shade=batch()
-  for(const side of [-1,1])for(let part=0;part<(strip?1:block===4?3:2);part++){
+  for(const side of [-1,1])for(let part=0;part<(avenue?2:strip?1:block===4?3:2);part++){
    const start=110*(2*block+part),x=13*side
-   const spacing=10.6+random()*1.6
+   const spacing=avenue?16:10.6+random()*1.6
    let previous
    // Reserve space for the outer crown beyond every trunk at each crossing.
-   for(let d=start+3+random()*3;d<Math.min(strip?65:1120,start+72);d+=spacing){
+   for(let d=avenue?start+1:start+3+random()*3;d<(avenue?start+97:Math.min(strip?65:1120,start+72));d+=spacing){
+    if(avenue?.clear(side,d,4.5)){previous=null;continue}
     const z=-d,rootX=x+(random()-.5)*.34
     tree(wood,leaves,V(rootX,0,z),.85+.34*random(),random)
     streetBox(wood,rootX,z,.63,.77,0,pavement+.013,0x645f56)
     streetBox(wood,rootX,z,.57,.71,0,pavement+.022,0x3c342a)
     contact(shade,rootX,pavement+.006,z,1.08,1.54)
-    if(previous!=null&&random()<.36){
+    if(previous!=null&&random()<.36&&!avenue){
      const center=(z+previous)/2
      planter(wood,leaves,x,center,spacing*.55,random)
      contact(shade,x,pavement+.006,center,1,spacing*.4)

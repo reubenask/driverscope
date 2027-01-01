@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {cardById,catalogue} from '../ar-catalogue.js'
 import {gallerySetup} from '../ar-gallery-setup.js'
 import {driveOf,plan} from '../ar-drive.js'
-import {makeRecipe,linkRecipe,setupFrom,recipeID} from '../ar-recipe.js'
+import {makeRecipe,linkRecipe,setupFrom,recipeID,toCode,fromCode,readRecipe,journeyRoutes} from '../ar-recipe.js'
 import {presentation} from '../ar-presentation.js'
 import {freezeExperiment,newCapture,observeFrame,reportInput} from '../ar-response.js'
 import {runRows,toCSV} from '../ar-study.js'
@@ -89,6 +89,43 @@ assert.equal(partial.ar.journey.length,3)
 assert.equal(partial.annotations.filter(a=>a.id.startsWith('event_trigger')).length,1)
 assert.ok(partial.annotations.every(a=>a.start<=end))
 console.log('PASS exact stations, delayed probes, adjacent objects, site uncertainty, CSV, exchange, Workbench round trip and partial run')
+
+// Identical event schedules must produce distinct, recoverable study
+// conditions. The original clips retain their authored route metadata.
+const example=sample.scene.journey.clips,identifiers=new Set()
+for(const route of Object.keys(journeyRoutes)){
+ const r=linkRecipe(example,[30,30],'list','events',route)
+ identifiers.add(recipeID(r))
+ if(route==='alpine')assert.deepEqual(r,sample)
+ assert.deepEqual(fromCode(toCode(r)),r)
+ const saved=create(r),records=runRows(saved)
+ assert.equal(saved.manifest.recipe.scene.route,route)
+ assert.deepEqual(saved.manifest.script.journey,run.manifest.script.journey)
+ assert.deepEqual(r.scene.journey.clips,example)
+ assert.ok(records.length&&records.every(row=>row.route===route))
+ const {pack}=exchange(r)
+ assert.deepEqual(exchange(pack).pack.payload,r)
+ const {study:copy}=await readTables(new File([writeJSON(validateStudy(arWorkbench(saved)))],'test.json',{type:'application/json'}))
+ assert.equal(copy.ar.recipe.scene.route,route)
+ const source=prepareSource(copy.sources[0])
+ for(const leg of d.legs){
+  const row=snapshot(source,leg.trigger).values
+  near(row.distance_m,leg.station)
+  assert.equal(row.route,route)
+ }
+ for(const gaps of [[30],[500,500],[37,493]]){
+  const o=linkRecipe(example.slice(0,gaps.length+1),gaps,'list','events',route)
+  const drive=driveOf(o)
+  assert.deepEqual(drive.legs.map(l=>drive.distanceAt(l.trigger)),[60,...gaps.map((g,i)=>60+g+(i?gaps[0]:0))])
+ }
+}
+assert.equal(identifiers.size,3)
+for(const route of [null,'','mountain','toString',{},['city']])assert.throws(()=>linkRecipe(example,[30,30],'list','events',route))
+const malformed=structuredClone(sample)
+malformed.scene.route='country'
+delete malformed.scene.journey.spacing
+assert.throws(()=>readRecipe(malformed))
+console.log('PASS three distinct road conditions, timings, legacy ID, deep link, exports, Workbench and route validation')
 
 // Same signal in two different scenarios, with a different detection switch.
 const mixed=road(['concept-gaze','concept-takeover','concept-several'],[30,30])

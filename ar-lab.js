@@ -9,11 +9,11 @@ import {encounters} from './ar-encounters.js'
 import {canBend,newSequence,sequenceDrive} from './ar-sequence.js'
 import {mountSequence} from './ar-sequence-editor.js'
 import {sceneEditor,mountEditor} from './ar-scene-editor.js'
-import {newScene,newWorks,atDistance} from './ar-scene-config.js'
+import {newScene,newWorks,atDistance,routes} from './ar-scene-config.js'
 import {items,styles,fresh,plan,durationOf,length as standardLength,switches,drives,driveOf,advanceTime} from './ar-drive.js'
 import {drawDrive} from './ar-line.js'
 import {bindStudyRig} from './ar-study-world.js'
-import {answers,makeRecipe,readRecipe,recipeID,setupFrom,toCode,fromCode,maxStops} from './ar-recipe.js'
+import {answers,journeyRoutes,makeRecipe,readRecipe,recipeID,setupFrom,toCode,fromCode,maxStops} from './ar-recipe.js'
 import {settings,labels,allocation,defaults} from './ar-schedule.js'
 import {runDrive} from './ar-run.js'
 import {newCapture,freezeExperiment,displayInfo} from './ar-response.js'
@@ -241,7 +241,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  const matched=attachPilot($,state,r=>{pause();load(r)},download,change)
  const journey=mountJourney({$,state,load,turn,change,pause,paint,edit:(...args)=>series.editDrive(...args)})
  const series=mountSeries({$,state,example,recipe,load:r=>{pause();load(r);atPreview=true},turn,download,change,
-  linkDrive:(clips,gaps,spacing)=>journey.start(clips,gaps,false,spacing),
+  linkDrive:(clips,gaps,spacing,route)=>journey.start(clips,gaps,false,spacing,route),
   linkDuration:(clips,gaps,spacing)=>durationOf({scene:{journey:{clips,gaps,spacing}}})})
  for(const id of ['Active','Effort']){
   $(id).checked=!!state[id]
@@ -594,7 +594,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
     if(!cardById[id]?.light||cardById[id].light==='day')setup.scene.light=previous.scene.light
     if(!cardById[id]?.weather||cardById[id].weather==='Clear')setup.scene.weather=previous.scene.weather
     if(!setup.scene.sequence&&!setup.scene.event&&!setup.scene.caseId){
-     setup.scene.route=previous.scene.route
+     if(Object.hasOwn(routes,previous.scene.route))setup.scene.route=previous.scene.route
      if(id==='works'&&previous.scene.works)setup.scene.works=previous.scene.works
     }
    }
@@ -719,6 +719,8 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
   say('');turn(b.dataset.page)
  }
  const requested=params?.get('scene')
+ const environment=params?.get('environment')??'highway'
+ const route=environment==='highway'?'alpine':environment
  if(!code&&requested==='blindcycle')selectScene(requested,true)
  if(!code&&(Object.hasOwn(cardById,requested)||requested==='works'||requested==='sequence'||requested==='bend-works-door'))selectScene(requested,true)
  if(!code&&requested==='journey'){
@@ -729,9 +731,9 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    journey.start(ids.map(scene=>{
     const setup=gallerySetup(scene)
     return {scene,recipe:makeRecipe(setup,[driveOf(setup).preview])}
-   }),gaps,true,params.get('spacing')==='clips'?'clips':'events')
+   }),gaps,true,params.get('spacing')==='clips'?'clips':'events',route)
   }catch{
-   say('This drive link is invalid. Choose two or three different scenarios.')
+   say('This drive link is invalid. Choose an environment and two or three different scenarios.')
    turn('library');$('GalleryContinuous').click()
   }
  }
@@ -739,7 +741,13 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  else if(!code&&requested==='gallery'){
   turn('library')
   if(params?.get('collection')==='concepts'){$('GalleryCategory').value='concepts';refreshGallery()}
-  if(params?.get('continuous')==='1')$('GalleryContinuous').click()
+  if(params?.get('continuous')==='1'){
+   if(params.has('environment')){
+    if(Object.hasOwn(journeyRoutes,route))state.seriesEnvironment=route
+    else say('Unknown environment. Choose a road for this drive.')
+   }
+   $('GalleryContinuous').click()
+  }
   if(requestedSketch){
    requestAnimationFrame(()=>{if(!closed&&!$('Library').hidden)showSketch()})
   }

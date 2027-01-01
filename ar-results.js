@@ -3,7 +3,7 @@ import {cardById} from './ar-catalogue.js'
 import {kinds,places,runRows,summarize,probes,toCSV} from './ar-study.js'
 import {arWorkbench} from './ar-workbench.js'
 import {measurementPanel} from './ar-response.js'
-import {recipeID,readRecipe,setupFrom} from './ar-recipe.js'
+import {recipeID,readRecipe,setupFrom,journeyRoutes} from './ar-recipe.js'
 import {validCode} from './research-codes.js'
 import {pauseReplay,exampleRun} from './ar-replay.js'
 import {recallChart} from './ar-recall-chart.js'
@@ -224,7 +224,7 @@ export function showResults(box,runs,download,say,load,exported,example=false,se
   if(run.assignment)tags.push('Period '+run.assignment.period)
   const road=run.recipe.scene
   if(road)tags.push(road.cockpit==='driver'?'Driver’s eye':'Road only')
-  if(road?.journey?.spacing==='events')tags.push(road.weather,road.light,road.journey.gaps.map(m=>m+' m').join(' → ')+' between event triggers')
+  if(road?.journey?.spacing==='events')tags.push(journeyRoutes[road.route],road.weather,road.light,road.journey.gaps.map(m=>m+' m').join(' → ')+' between event triggers')
   else if(road?.journey)tags.push('Continuous drive',road.journey.gaps.map(m=>m+' m').join(' → ')+' between scenes')
   else if(road)tags.push(road.route==='alpine'?'Lakeside highway':'City',road.weather,road.light,...(road.works?['Construction · '+road.works.side+' lane']:[]))
   if(road?.event)tags.push(...[road.event.turn&&road.event.turn+' bend',road.event.side&&road.event.side+' side',road.event.distance&&road.event.distance+' m triangle gap'].filter(Boolean))

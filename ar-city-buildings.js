@@ -133,10 +133,10 @@ const blue=['#a4c9d6','#8ebcce','#a9c6cb','#bdd3d9','#81b4cb','#98b7c8']
 const tint=(color,factor)=>new T.Color(color).multiplyScalar(factor)
 const dim=(c,k)=>c.clone().multiplyScalar(k)
 
-export function addCity(scene,random,pavement=.15,east=false){
+export function addCity(scene,random,pavement=.15,east=false,avenue){
  // Home turns east at the first junction. Gallery turns go either way
  // at the third one, exposing the rear walls of both corner plots.
- const cornerBlock=east?0:2
+ const cornerBlock=avenue?-1:east?0:2
  // Local seed keeps the rest of the drive stable if the facade detail changes.
  let state=(random()*4294967296)>>>0
  const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
@@ -145,7 +145,7 @@ export function addCity(scene,random,pavement=.15,east=false){
  const glass=glazing(rand)
  const shade=[],opacity=[]
 
- for(let block=0;block<=10;block++){
+ for(let block=0;block<(avenue?.sections??11);block++){
   const shell=surfaces(scene,opaque,false),windows=surfaces(scene,glass,true)
 
   // Each facade runs from a to b with the outside to the viewer's right
@@ -259,7 +259,7 @@ export function addCity(scene,random,pavement=.15,east=false){
    const sideFace=side===1?[C,A]:[A,C],front=side===1?[A,B]:[B,A]
    wall(...sideFace,style,top,base,far,false)
    wall(...front,style,top,base,far,false)
-   if(block===cornerBlock&&(!east||side===1)&&s+width>110*block+76){
+   if((avenue&&!far)||(block===cornerBlock&&(!east||side===1)&&s+width>110*block+76)){
     const save=state
     const D=[side*(x+depth),-s-width]
     wall(...(side===1?[D,C]:[C,D]),style,top,base,far,false)
@@ -275,7 +275,10 @@ export function addCity(scene,random,pavement=.15,east=false){
    let last=''
    for(let i=0;i<n;i++){
     const s=origin+ends[i]+1.5,width=ends[i+1]-ends[i]-3
-    const x=17.15+rand()*3.4,depth=25+rand()*11
+    // On a study road the cross streets move with the experiment. Set
+    // back the entire plot beyond a junction, including projecting bays.
+    const setback=avenue?.setback(side,s,width)??0
+    const x=17.15+rand()*3.4+setback,depth=25+rand()*11
     const round=roundSide&&i===1
     let type=round?'round':pick(['fluted','glass','stone','balcony'])
     if(block===0&&!round)type=(side===1?['stone']:['glass','fluted','stone'])[i]
@@ -285,6 +288,7 @@ export function addCity(scene,random,pavement=.15,east=false){
     const low=!round&&i===n-1&&(side===1?block%2===1:block%2===0)
     const levels=low?3+Math.floor(rand()*3):(type==='stone'?6:type==='balcony'?10:13)+Math.floor(rand()*10)
     const base=5.65,top=base+levels*style.floor
+    if(!Number.isFinite(setback))continue
     if(round){
      rectangle(side,x,s,depth,width,style,base,base)
      const radius=Math.min((depth-1)/2,(width-1)/2)
@@ -304,6 +308,7 @@ export function addCity(scene,random,pavement=.15,east=false){
     if(!round&&levels>9)rectangle(side,x+4.8,s+5,depth*.55,width*.55,design('glass'),top+3.92,top,true)
    }
    // Secondary skyline visible through the gaps and above the street wall.
+   if(avenue&&!Number.isFinite(avenue.setback(side,origin,110)))continue
    for(let k=0;k<2;k++){
     const style=design('glass'),s=origin+k*44+2.5
     rectangle(side,61+rand()*22,s,29,26+rand()*12,style,(17+Math.floor(rand()*24))*style.floor,0,true)

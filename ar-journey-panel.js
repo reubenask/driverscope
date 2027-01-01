@@ -1,10 +1,11 @@
 import {cardById} from './ar-catalogue.js'
 import {driveOf,items} from './ar-drive.js'
-import {linkRecipe} from './ar-recipe.js'
+import {journeyRoutes,linkRecipe} from './ar-recipe.js'
 import {lightLevels} from './ar-scene-config.js'
 import {conditions} from './environment-weather.js'
 
 const displayTime=n=>Math.round(n*10)/10+' s'
+export const environmentField=id=>`<label class="ajEnvironment">Environment<select id="ar${id}Environment">${Object.entries(journeyRoutes).map(([route,name])=>`<option value="${route}">${name}</option>`).join('')}</select></label>`
 const approaches={
  'carla-02':'Oncoming traffic at a left turn','carla-03':'Cross traffic at a right turn',
  'carla-06':'Cyclist at a turn','carla-17':'Crate in the next lane','carla-19':'Cyclist crossing',
@@ -56,7 +57,7 @@ const choice=(name,values,value,action)=>{
 export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
  const panel=document.createElement('section')
  panel.id='arJourney';panel.className='labCard';panel.hidden=true
- panel.innerHTML=`<div class="ajIntro"><h2>Continuous drive</h2><span id="arJourneySummary"></span><button id="arJourneyEdit">Edit order &amp; gaps</button></div>
+ panel.innerHTML=`<div class="ajIntro"><h2>Continuous drive</h2><span id="arJourneySummary"></span>${environmentField('Journey')}<button id="arJourneyEdit">Edit order &amp; gaps</button></div>
   <div id="arJourneySteps" role="group" aria-label="Preview route sections"></div>
   <div class="ajFoot"><span id="arJourneyNow"></span><button id="arJourneyPauses"></button></div>`
  $('Build').prepend(panel)
@@ -65,6 +66,12 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
  config.innerHTML='<summary>Scenario settings</summary><p></p><div></div>'
  $('Editor').before(config)
  const steps=$('JourneySteps')
+ const environment=$('JourneyEnvironment')
+ environment.onchange=()=>{
+  // Keep the event clock, any custom pauses and the current preview position.
+  state.setup.scene={...state.setup.scene,route:environment.value}
+  change()
+ }
  const spec=()=>state.setup.scene.journey
  const jump=t=>{pause();state.t=t;paint()}
  const pauses=()=>driveOf(state.setup).legs.map(previewAt)
@@ -126,6 +133,8 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
   if(!route){previous=null;savedStops=null;return}
   $('Editor').hidden=true
   const d=driveOf(state.setup)
+  environment.parentElement.hidden=!d.sameRoad
+  if(d.sameRoad)environment.value=state.seriesEnvironment=state.setup.scene.route
   $('JourneyPauses').textContent=state.stops.length?'Skip all question pauses':'Restore question pauses'
   if(previous!==route){
    const focused=[...config.querySelectorAll('select')].indexOf(document.activeElement)
@@ -176,18 +185,28 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
   }
   $('JourneyNow').textContent=Math.round(s.distance)+' m travelled · '+location
  }
- function start(clips,gaps,fresh=false,spacing='events'){
+ function start(clips,gaps,fresh=false,spacing='events',route='alpine'){
   const old=state.setup
-  const next=linkRecipe(clips,gaps,state.answer,spacing)
+  const next=linkRecipe(clips,gaps,state.answer,spacing,route)
+  let suppressed
   if(old.scene?.journey&&!fresh){
    next.style=old.style
    next.opt={...old.opt,target:driveOf(next).items[old.opt.target]?old.opt.target:next.opt.target}
    if(old.scene.cockpit)next.scene.cockpit=old.scene.cockpit
    else delete next.scene.cockpit
    const before=driveOf(old),after=driveOf(next)
-   next.stops=movePauses(state.stops,before,after)
+   if(before.sameRoad&&after.sameRoad){
+    // A new first event must not reset the weather of the whole drive.
+    next.scene.light=old.scene.light
+    next.scene.weather=old.scene.weather
+   }
+   const sameEvents=before.sameRoad&&after.sameRoad&&before.legs.length===after.legs.length&&
+    before.legs.every((l,i)=>l.id===after.legs[i].id&&l.station===after.legs[i].station)
+   next.stops=sameEvents?state.stops:movePauses(state.stops,before,after)
+   if(sameEvents)suppressed=savedStops
   }
   pause();load(next);turn('build')
+  savedStops=suppressed
   $('Play').focus({preventScroll:true})
  }
  return {sync,track,start}

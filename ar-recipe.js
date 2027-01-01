@@ -2,7 +2,8 @@ import {trafficItems} from './ar-traffic.js'
 import {cardById} from './ar-catalogue.js'
 import {handback,conceptKey} from './ar-concepts.js'
 import {encounters,extraItems} from './ar-encounters.js'
-import {readScene} from './ar-scene-config.js'
+import {readScene,journeyRoutes} from './ar-scene-config.js'
+export {journeyRoutes}
 import {settings} from './ar-schedule.js'
 // A recipe is everything needed to show the same drive again. No drawing and no page code here.
 import {driveOf,items,styles,fresh,length} from './ar-drive.js'
@@ -15,7 +16,7 @@ export const maxStops=6
 // level, even for untrusted imported setup files, before parsing children.
 function readJourney(scene){
  const {journey,...base}=scene
- const clean=readScene(base)
+ const clean=readScene(base,journey?.spacing==='events'?journeyRoutes:undefined)
  if(clean.works||clean.seconds||clean.caseId||clean.event||clean.sequence||!journey)fail('Invalid route.')
  const {clips,gaps,spacing}=journey
  if(Object.hasOwn(journey,'spacing')&&spacing!=='events')fail('Unknown drive spacing.')
@@ -31,16 +32,15 @@ function readJourney(scene){
   return {scene:id,recipe}
  })
  if(spacing==='events'){
-  if(clean.route!=='alpine')fail('A shared road requires the lakeside route.')
   for(const {recipe} of checked)Object.assign(recipe.scene,{weather:clean.weather,light:clean.light})
  }
  return {...clean,journey:{clips:checked,gaps:[...gaps],...(spacing?{spacing}:{})}}
 }
-export function linkRecipe(clips,gaps,answer='list',spacing='clips'){
+export function linkRecipe(clips,gaps,answer='list',spacing='clips',environment='alpine'){
  if(!['events','clips'].includes(spacing))fail('Unknown drive spacing.')
  const first=clips[0].recipe,{route,weather,light,cockpit}=first.scene
  const shared=spacing==='events'
- const scene=readJourney({route:shared?'alpine':route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps,...(shared?{spacing}:{})}})
+ const scene=readJourney({route:shared?environment:route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps,...(shared?{spacing}:{})}})
  const setup={...fresh(),scene,style:first.style,opt:first.opt}
  const drive=driveOf(setup)
  for(const id of Object.keys(drive.items))setup.items[id]={road:true,car:true,driver:true}

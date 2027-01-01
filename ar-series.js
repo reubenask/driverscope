@@ -1,6 +1,7 @@
 // One gallery selection can become separate trials, a drive with events on
 // one road, or a sequence of full 30-second clips with travel in between.
 import {cardById} from './ar-catalogue.js'
+import {environmentField} from './ar-journey-panel.js'
 import {driveOf,styles} from './ar-drive.js'
 import {makeRecipe,readRecipe,recipeID} from './ar-recipe.js'
 
@@ -160,8 +161,10 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('SeriesTitle').textContent=continuous?'Continuous drive':'Study series'
   $('SeriesFormat').hidden=!continuous
   $('SeriesSpacing').value=spacing
+  $('SeriesEnvironment').parentElement.hidden=!sharedRoad()
+  $('SeriesEnvironment').value=state.seriesEnvironment??'alpine'
   $('SeriesHelp').textContent=sharedRoad()?
-   'Choose two or three scenes. Set the distance from one event to the next (30–500 m). Encounters are condensed for one road. Junctions show the approach only.':continuous?
+   'Choose two or three events. The same environment applies to all of them. Set each gap from 30 to 500 m. Junctions show the approach only.':continuous?
    'Keep each original 30-second scene. A tunnel connects each pair of clips. Set the length of each tunnel (30–500 m).':
    'Choose two or three cards. Each 30-second drive runs separately with its own questions and results.'
   $('SeriesSetUp').textContent=continuous?'Set up drive':'Set up series'
@@ -190,8 +193,9 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   const box=document.createElement('section')
   box.id='arSeriesBox';box.className='labCard'
   box.innerHTML=`<div class="seriesTitle"><h2 id="arSeriesTitle"></h2><span id="arSeriesTotal" aria-live="polite"></span></div>
-   <label id="arSeriesFormat">Drive format<select id="arSeriesSpacing" aria-describedby="arSeriesHelp">
+   <div id="arSeriesFormat"><label>Drive format<select id="arSeriesSpacing" aria-describedby="arSeriesHelp">
     <option value="events">Events on one road</option><option value="clips">Full clips</option></select></label>
+    ${environmentField('Series')}</div>
    <p id="arSeriesHelp"></p>
    <ol id="arSeriesOrder"></ol>
    <span id="arSeriesError" role="alert"></span>
@@ -202,6 +206,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
     <span id="arSeriesStatus" role="status"></span></div>`
   $('GalleryBuild').parentElement.after(box)
   $('SeriesSpacing').onchange=e=>{spacing=e.target.value;draw(true,'',true)}
+  $('SeriesEnvironment').onchange=e=>{state.seriesEnvironment=e.target.value}
   const review=button('',()=>{
    $('SeriesBox').scrollIntoView({block:'start'})
    const first=$('SeriesOrder').querySelector('input')??$('SeriesOrder').querySelector('button:not(:disabled)')??(continuous?drive:$('SeriesOpen'))
@@ -228,7 +233,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('SeriesSetUp').onclick=()=>{
    if(continuous){
     try{
-     linkDrive(structuredClone(draft()),gaps().map(Number),spacing)
+     linkDrive(structuredClone(draft()),gaps().map(Number),spacing,state.seriesEnvironment)
      draw(false)
     }catch(e){$('SeriesError').textContent=e.message}
     return

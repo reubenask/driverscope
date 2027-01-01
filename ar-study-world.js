@@ -319,7 +319,15 @@ function createWorld(){
    layout.faded=scene.faded
    config.fog=scene.fog
   }
-  if(scene.route==='alpine')layout.openings=road?.openings??crossingStations(scene,events)
+  if(road||scene.route==='country'){
+   layout.environment=scene.route
+   layout.openings=road?.openings??[]
+   if(scene.route!=='alpine'&&road){
+    const stacks=scene.roadEvents.filter(e=>e.kind==='stack').map(e=>({station:e.station,radius:42,stack:true}))
+    layout.openings=[...road.openings,...stacks]
+    layout.end=scene.roadEvents.at(-1).station+42
+   }
+  }else if(scene.route==='alpine')layout.openings=crossingStations(scene,events)
   lamps.visible=id==='headlights'
   red.visible=id==='05'
   if(red.visible){

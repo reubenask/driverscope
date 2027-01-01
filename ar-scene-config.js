@@ -7,16 +7,19 @@ import {conditions} from './environment-weather.js'
 import {driveOf,switches} from './ar-drive.js'
 
 export const routes={city:'City boulevard',alpine:'Lakeside highway'}
+// The gallery's shared road has its own scenery choices. Original scripts
+// keep their authored maps, including the older lakeside route identifier.
+export const journeyRoutes={city:'City road',alpine:'Highway',country:'Country road'}
 export const lightLevels={day:42,dusk:0,night:-15}
 export const newScene=()=>({route:'city',light:'day',weather:'Clear',works:null})
 export const newWorks=()=>({side:'right',start:120,length:45,equipment:'excavator',barrier:'concrete'})
 const keys=(obj,template)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).length===Object.keys(template).length&&Object.keys(template).every(k=>Object.hasOwn(obj,k))
-export function readScene(scene){
+export function readScene(scene,allowedRoutes=routes){
  // Absence preserves the exact recipe and projection of earlier road-only trials.
  if(scene&&Object.hasOwn(scene,'cockpit')){
   const {cockpit,...spec}=scene
   if(cockpit!=='driver')throw Error('Unknown 3D camera view.')
-  return {...readScene(spec),cockpit}
+  return {...readScene(spec,allowedRoutes),cockpit}
  }
  if(scene&&Object.hasOwn(scene,'approach')){
   const {approach,...spec}=scene
@@ -29,7 +32,7 @@ export function readScene(scene){
   return {...readScene(spec),seconds}
  }
  const event=scene?.event,sequence=scene?.sequence,caseId=scene?.caseId
- if(!keys(scene,event?{...newScene(),event}:sequence?{...newScene(),sequence}:caseId?{...newScene(),caseId}:newScene())||!Object.keys(routes).includes(scene.route)||!Object.keys(lightLevels).includes(scene.light)||!conditions.includes(scene.weather))
+ if(!keys(scene,event?{...newScene(),event}:sequence?{...newScene(),sequence}:caseId?{...newScene(),caseId}:newScene())||!Object.keys(allowedRoutes).includes(scene.route)||!Object.keys(lightLevels).includes(scene.light)||!conditions.includes(scene.weather))
   throw Error('Invalid 3D road or weather.')
  const {route,light,weather,works}=scene
  if(caseId){

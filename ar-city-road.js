@@ -16,7 +16,7 @@ function texture(canvas){
 
 // Baked aggregate, worn wheel paths, repairs, crosswalks and thermoplastic
 // markings share one mipmapped surface so their edges recede together.
-function streetMap(random,highway,twoLane,faded){
+function streetMap(random,highway,twoLane,faded,environment){
  const canvas=document.createElement('canvas'),w=canvas.width=1024,h=canvas.height=3072
  const g=canvas.getContext('2d',{alpha:false})
  function patch(x,y,width,height,fill){
@@ -89,8 +89,25 @@ function streetMap(random,highway,twoLane,faded){
   // centred precisely between the 2.15, 5.75 and 9.35 m traffic lanes.
   if(highway){
    patch(.098,0,.116,110,'#e9b65de5')
-   patch(11.075,0,.15,110,paint)
-   if(!faded)for(const x of [3.95,7.55])for(let i=0;i<11;i++)patch(x-.073,2+i*10,.146,4,paint)
+   if(environment==='country'){
+    // Keep the outer strip paved for the parked cars, work zones and
+    // merging traffic. Weathered shoulders distinguish this rural road.
+    fade(7.6,0,4.1,period,[[0,'#473e323d'],[.78,'#75695766'],[1,'#897b56']])
+    for(let i=0;i<6500;i++)patch(10.6+random()*1.1,random()*period,.02+random()*.11,.03+random()*.18,random()<.5?'#a59877ad':'#362f218a')
+    patch(7.48,0,.14,period,paint)
+    for(let i=0;i<11;i++)patch(3.88,2+i*10,.14,4,paint)
+   }else{
+    patch(11.075,0,.15,110,paint)
+    if(!faded)for(const x of [3.95,7.55])for(let i=0;i<11;i++)patch(x-.073,2+i*10,.146,4,paint)
+    if(environment==='city'){
+     patch(11.38,0,.32,period,'#aaa79f')
+     fade(10.3,0,1.4,period,[[0,'#10151d00'],[.84,'#10151d46'],[1,'#10151dc7']])
+     for(let y=8;y<period;y+=19){
+      patch(11.34,y,.32,.72,'#25272a')
+      for(let k=0;k<8;k++)patch(11.37,y+.038+k*.086,.25,.04,'#737679')
+     }
+    }
+   }
    g.restore()
    continue
   }
@@ -229,7 +246,7 @@ function batch(){
 
 // Static diffuse penumbra from west-side architecture and the poles.
 // Kept separate from the albedo so we can vary the shade between blocks.
-function streetShade(scene,random){
+function streetShade(scene,random,avenue){
  const xyz=[],rgba=[],idx=[]
  function shadow(z,x,dx,dz,span,alpha,soft,height=0){
   const px=(u,v)=>[x+u,height+.002,z+v-dz*u/dx]
@@ -246,9 +263,10 @@ function streetShade(scene,random){
    idx.push(k,k+1,k+5,k,k+5,k+4)
   }
  }
- for(let i=0;i<blocks;i++){
+ for(let i=0;i<(avenue?.sections??blocks);i++){
   const z=9-period*i
   for(const start of [3,43]){
+   if(avenue?.clear(-1,start-z+15,15))continue
    const depth=12+random()*11,span=14+random()*16
    const at=z-start-random()*6
    shadow(at,-half,depth,depth*.5,span,.34+random()*.16,.8)
@@ -256,6 +274,7 @@ function streetShade(scene,random){
   }
   for(const lamp of [16,45,77]){
    const origin=z-lamp
+   if(avenue?.clear(-1,-origin,2))continue
    for(const side of [-1,1])shadow(origin,side*12.01,side<0?.29:4.7,side<0?.145:2.35,.17,.48,.058,sidewalk)
    shadow(origin-.145,-half,5.2,2.60,.17,.51,.06)
   }
@@ -303,9 +322,39 @@ function signal(b,lights,side,z){
  }
 }
 
-export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false,faded=false,sections=blocks){
+// A shared city has no fixed junction cycle. Build the verges in short
+// lengths so they follow curves and leave the selected conflict zones open.
+function sharedSidewalks(scene,random,avenue){
+ const walks=batch(),kerbs=batch(),lights=batch(),asphalt=batch()
+ for(const side of [-1,1]){
+  const x=half*side
+  for(let d=-9;d<period*avenue.sections-9;d+=2){
+   const z=-d
+   asphalt.quad(V(x,-.025,z),V(80*side,-.025,z),V(80*side,-.025,z-2),V(x,-.025,z-2),color(0x646669))
+   const edge=avenue.edge(side,d+1)
+   if(edge==null)continue
+   const u=side*edge
+   const a=avenue.lowered(side,d)?.001:sidewalk,b=avenue.lowered(side,d+2)?.001:sidewalk
+   walks.quad(V(u,a,z),V(80*side,a,z),V(80*side,b,z-2),V(u,b,z-2),color(0xffffff))
+   kerbs.quad(V(u,-.025,z),V(u,a,z),V(u,b,z-2),V(u,-.025,z-2),color(0x95958e))
+   kerbs.quad(V(u,a+.001,z),V(u+side*.22,a+.001,z),V(u+side*.22,b+.001,z-2),V(u,b+.001,z-2),color(0xc3c1b9))
+  }
+  for(let b=0;b<avenue.sections;b++)for(const n of [16,45,77]){
+   const d=b*period-9+n
+   if(!avenue.clear(side,d,2))lamp(kerbs,side,-d,lights)
+  }
+ }
+ const fixtures=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ asphalt.add(scene,fixtures,'Junction backfill')
+ kerbs.add(scene,fixtures,'Curbs and street lighting')
+ lights.add(scene,new T.MeshBasicMaterial({vertexColors:true}),'Signal lights')
+ walks.add(scene,new T.MeshBasicMaterial({map:pavers(random),vertexColors:true,side:T.DoubleSide}),'Sidewalks')
+ streetShade(scene,random,avenue)
+}
+
+export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false,faded=false,sections=blocks,layout){
  const length=period*sections
- const map=streetMap(random,highway,twoLane,faded)
+ const map=streetMap(random,highway,twoLane,faded,layout?.environment)
  map.repeat.y=sections
  const road=new T.Mesh(new T.PlaneGeometry(half*2,length,1,bent?length/2:1),new T.MeshBasicMaterial({map}))
  road.rotation.x=-Math.PI/2;road.position.z=9-length*.5;road.name=twoLane?'Two-lane carriageway':'Six-lane carriageway'
@@ -344,6 +393,7 @@ export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,
    diffuseColor.rgb+=sampledDiffuseColor.rgb*night*light;`)
  }
  scene.add(road)
+ if(layout?.environment==='city')return sharedSidewalks(scene,random,layout)
  if(highway||twoLane)return
  const walks=batch(),junctions=batch(),lights=batch()
  const fixtures=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
