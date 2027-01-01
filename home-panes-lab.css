@@ -47,12 +47,20 @@
 #phoneSplit[data-count="2"]{grid-template-rows:1fr}
 #phoneSplit[data-count="2"] [data-slot="1"]{grid-area:1/2}
 #phoneSplit[data-count="2"]:after{top:0}
+/* The portrait layout already has a divider that reserves the status strip. */
+@media not all and (max-aspect-ratio:4/5){
+ #phoneSplit[data-count="2"]:has(#phoneRoadStrip[hidden]){grid-template-columns:var(--camera-share,50%) minmax(0,1fr)}
+ #phoneSplit[data-count="2"]:has(#phoneRoadStrip[hidden]):after{display:none}
+ #phoneSplit[data-count="2"]:has(#phoneRoadStrip[hidden]) [data-slot="0"] .hp-actions{left:var(--edge);right:auto}
+}
+.phone-pair main:has(#focusControls[hidden]) #hp-divider{display:none}
 #phoneSplit:not([data-count="3"]) #phoneRoadInfo{padding-bottom:82px}
 #phoneSplit[data-count="2"] #phoneResponse{display:none}
 .phone-pair main:has(#splitDivider[hidden]) :is(#orbitWarning,#lanePanel:not([hidden])){
  top:calc(var(--hp-y,68px) + 38px + env(safe-area-inset-top,0px))
 }
 @media(max-aspect-ratio:4/5){
+ #hp-divider{display:none}
  #phoneSplit[data-count="3"] :is(.enPane,#phoneRoadStrip)[data-slot="1"]{grid-area:3/1}
  #phoneSplit[data-count="3"] :is(.enPane,#phoneRoadStrip)[data-slot="2"]{grid-area:4/1}
  #phoneSplit[data-count="3"] [data-slot="1"] .hp-actions{left:auto;right:var(--hp-x)}

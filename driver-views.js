@@ -1,3 +1,4 @@
+import {cameraDivider} from './camera-divider.js'
 import {mountPanes} from './view-panes.js'
 import {icon} from './icons.js'
 
@@ -11,6 +12,7 @@ export const extraDriver='<div class="vp-secondary"><div id="dw-second-driver"><
 export function driverViews({host,driver,primary,road,onLayout}){
  const q=s=>host.querySelector(s)
  const deck=q(road?'.ct-stage':'#dw-deck')
+ const divider=cameraDivider(deck,'vp-divider')
  const secondary=q('#dw-second-driver')
  const detail=q('#vp-detail')
  const initial=road?['road','driver']:['driver']
@@ -21,6 +23,10 @@ export function driverViews({host,driver,primary,road,onLayout}){
  function options(){
   detail.value=second
   for(const option of detail.options)option.disabled=option.value===primary
+ }
+ function updateDivider(ids){
+  if(ids.includes('driver')&&ids.includes('detail'))divider.show(driverAngles[primary],driverAngles[second],'dw-driver dw-second-driver')
+  else divider.show()
  }
  options()
  const panes=mountPanes({
@@ -39,6 +45,10 @@ export function driverViews({host,driver,primary,road,onLayout}){
    }
    if(!road)q('.dw-camera').hidden=!ids.includes('driver')
    onLayout(ids)
+   // Move the shared canvas before observer delivery. Reparenting it
+   // during a resize notification can trigger a WebKit layout loop.
+   driver.resize()
+   updateDivider(ids)
   }
  })
  if(requested?.length<=2){
@@ -50,6 +60,7 @@ export function driverViews({host,driver,primary,road,onLayout}){
   driver.pair(secondary,second)
   paired=second
   panes.refresh()
+  updateDivider(panes.ids)
  }
  return {
   select(key){
@@ -64,8 +75,9 @@ export function driverViews({host,driver,primary,road,onLayout}){
    options()
    driver.view(key)
    panes.refresh()
+   updateDivider(panes.ids)
   },
-  dispose(){panes.dispose()}
+  dispose(){divider.dispose();panes.dispose()}
  }
 }
 

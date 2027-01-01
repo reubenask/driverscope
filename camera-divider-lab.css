@@ -1,0 +1,26 @@
+/* The grip has a larger touch target than the rule between the cameras. */
+.camera-divider[hidden]{display:none!important}
+.camera-divider{
+ position:absolute;z-index:3;inset:0 auto 0 var(--camera-share,50%);width:14px;
+ transform:translateX(-50%);outline:none;cursor:col-resize;touch-action:none;
+ background:linear-gradient(#839eae88,#839eae88) center/1px 100% no-repeat;
+ user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent
+}
+.camera-divider>span{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ width:44px;height:80px;display:grid;place-items:center;touch-action:none
+}
+.camera-divider>span:before{
+ content:"";width:16px;height:52px;border:1px solid #b5c8d1;border-radius:20px;
+ color:#456477;background:linear-gradient(currentColor,currentColor) center/3px 26px no-repeat #fcfefe;
+ box-shadow:0 1px 5px #051b3340
+}
+.camera-divider[aria-orientation="horizontal"]{
+ inset:var(--camera-share,50%) 0 auto;transform:translateY(-50%);
+ width:auto;height:14px;cursor:row-resize;background-size:100% 1px
+}
+.camera-divider[aria-orientation="horizontal"]>span{transform:translate(-50%,-50%) rotate(90deg)}
+.camera-divider:is(:hover,:focus-visible,[data-dragging])>span:before{
+ color:#fff;background-color:#006f66;border-color:#fff
+}
+.camera-divider:focus-visible>span:before{outline:2px solid #006f66;outline-offset:1px}

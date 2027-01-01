@@ -4,6 +4,7 @@ import {drawRoad} from './environment-road.js';
 import {preset} from './environment-study.js';
 import {conditionLabel,conditions} from './environment-weather.js';
 import {icon} from './icons.js';
+import {cameraDivider} from './camera-divider.js';
 
 // Each observer owns its own camera and OrbitControls. The simulator still
 // advances once per frame, even when both lower panels are moving.
@@ -207,6 +208,7 @@ function makePane(preset,host,invalidate,menuOpen,toggleControls){
 export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus}){
  const road=roadAhead(host,invalidate,closeMenus),roadPane=host.querySelector('#phoneRoadStrip');
  const divider=splitDivider(host,invalidate,closeMenus),bar=host.querySelector('#splitDivider');
+ const cameraSplit=cameraDivider(host,'hp-divider',invalidate);
  const standard=['road','upper','feet'],stacked=matchMedia('(max-aspect-ratio:4/5)');
  const spins=['upperSpin','feetSpin'].map(id=>document.getElementById(id));
  const titles={road:'Road',whole:'Whole driver',upper:'Upper body',hands:'Steering',feet:'Feet and pedals'};
@@ -297,6 +299,9 @@ export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus})
    focus.innerHTML=icon(count===1?'shrink':'expand');
   }
   active=visible.filter(c=>c.surface);
+  if(count===2&&active.length===2){
+   cameraSplit.show(titles[keys[0]],titles[keys[1]],active.map(c=>c.surface.id).join(' '));
+  }else cameraSplit.show();
   spins.forEach((button,i)=>{
    const c=active[i];
    button.hidden=!c;

@@ -75,6 +75,15 @@ try{
  await p.keyboard.press('Escape');await paint()
  assert.ok(await q(views).evaluate(b=>document.activeElement===b))
  await check(['whole','hands'],'whole-hands')
+ const divider=q('#hp-divider')
+ for(const key of ['End','Home']){
+  await divider.press(key);await paint()
+  const a=await q('#phoneWhole').boundingBox(),b=await q('#phoneHands').boundingBox()
+  assert.ok(Math.abs(a.width/(a.width+b.width)-(key==='End'?.7:.3))<.01)
+  await check(['whole','hands'])
+ }
+ await divider.press('Enter');await paint()
+ assert.equal(await divider.getAttribute('aria-valuenow'),'50')
  await frame('whole');await frame('hands')
  await tap('#focusTracking')
  assert.equal(await q('#phoneSplit .enOverlay:visible').count(),2)
@@ -87,6 +96,13 @@ try{
  for(const [width,height] of [[390,844],[320,690],[568,320],[844,390],[1024,768]]){
   await p.setViewportSize({width,height});await paint()
   await check(['whole','hands'],'pair-'+width)
+  assert.equal(await divider.isVisible(),width/height>.8)
+  assert.equal(await q('#splitDivider').isVisible(),width/height<=.8)
+  if(width/height>.8){
+   await divider.press('End');await paint()
+   await check(['whole','hands'])
+   await divider.press('Enter');await paint()
+  }
   await tap(reset);await check(standard,'default-'+width)
   await tap(focus('road'));await check(['road'],'road-'+width)
   await tap('#phonePerspective');await q('#phoneRoad').waitFor()

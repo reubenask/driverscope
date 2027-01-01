@@ -51,6 +51,7 @@ export function mountDriver(host,row,stage){
  const canvas=document.getElementById('webgl'),viewer=document.getElementById('viewer')
  const graphics=viewer.querySelector('#graphics')
  const originalDisplay=graphics.style.display
+ const maxDistance=stage.controls.maxDistance,far=stage.camera.far
  const anchor=document.createComment('home viewport')
  canvas.before(anchor)
  const label=viewer.getAttribute('aria-label')
@@ -75,6 +76,14 @@ export function mountDriver(host,row,stage){
   if(canvas.parentElement!==root)root.prepend(canvas)
   if(host.clientWidth&&host.clientHeight){
    width=host.clientWidth;height=host.clientHeight
+  }
+  // A very narrow camera needs more viewing distance to fit the same
+  // body region. Prevent the orbit limit from silently cropping it, which
+  // would also leave the user zoomed in after returning to an even split.
+  for(const v of visible){
+   const scale=Math.max(1,v.host.clientHeight/v.host.clientWidth)
+   v.controls.maxDistance=maxDistance*scale
+   v.camera.far=Math.max(far,v.controls.maxDistance+5)
   }
   stage.resize({phone:true,width:width||root.clientWidth,height:height||root.clientHeight,
    scale:Math.min(window.devicePixelRatio,2)})
@@ -185,7 +194,7 @@ export function mountDriver(host,row,stage){
    stage.pedals.setPose(physical)
    invalidate()
   },
-  render,view,pair,
+  render,view,pair,resize,
   guides(options){
    for(const key of Object.keys(layers)){
     if(!Object.hasOwn(options,key)||layers[key]===options[key])continue
@@ -196,6 +205,9 @@ export function mountDriver(host,row,stage){
   dispose(){
    detach()
    observer.disconnect()
+   stage.controls.maxDistance=maxDistance
+   stage.camera.far=far
+   stage.camera.updateProjectionMatrix()
    stage.controls.removeEventListener('change',invalidate)
    viewer.removeEventListener('keydown',keydown)
    viewer.setAttribute('aria-label',label)

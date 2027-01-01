@@ -2,6 +2,14 @@
 
 To see the driver and steering wheel beside workload, open **Driver workload → Live drive**. In **Views**, select **Steering** alongside **Driver**. Choose **PWR** to see head, upper-body and lower-body workload, or switch to the eye metrics. Use the menu on the second camera to change it to **Pedals**. Drag either view to inspect a different angle.
 
+## Resizing the two cameras
+
+In **Driver workload** and **Control transitions**, open two driver cameras together. Drag the grip between them left or right, or up and down when they stack on a phone. Each camera keeps at least 30% of the available space. The graph area has its own size, and stays open with the same selection and timeline. On a phone, scroll down to see the graphs below the cameras.
+
+- Double-click or double-tap the grip for an even split. Focusing a camera and returning restores your split.
+- With the grip focused, use the arrow keys to move it by 5 percentage points. Hold Shift for 1 point. Home and End move to either limit. Enter restores equal sizes.
+- The same grip is available in the homepage **Split view → Views → Whole driver + steering** when side by side. In portrait the homepage keeps its existing vertical layout and height control.
+
 ## Choosing a layout
 
 | Workspace | Original layout | Available choices |

@@ -56,6 +56,19 @@ try{
  await second.press('ArrowRight')
  const rotated=await read(true)
  assert.ok(difference(b,rotated)>1,'Second camera rotates')
+ // A tall, narrow split exercises the camera fit at both zoom limits.
+ await q('#dw-height').press('End')
+ await settle()
+ for(const key of ['Home','End']){
+  await q('#vp-divider').press(key)
+  await settle()
+  assert.ok((await read(false)).marked&&(await read(true)).marked)
+ }
+ await q('#vp-divider').press('Enter')
+ await q('#dw-height').press('Enter')
+ await settle()
+ assert.ok(difference(rotated,await read(true))<.4,'Resizing preserves the second orbit')
+ assert.ok(difference(a,await read(false))<.4,'Resizing preserves the primary zoom')
  assert.ok(difference(a,await read(false))<.4,'Primary camera stays fixed')
  await focus('detail')
  assert.equal(await q('#viewer').isVisible(),false)
