@@ -49,7 +49,7 @@ During a stop the renderer eases the authored road clock down and retains the tr
 
 ## Comparing takeover workload
 
-Open **Control transitions → Review**. Before the first request, a planned drive can show two scripted outcomes on the same road. **Replay** opens a read-only view from three seconds before the request. **Back to comparison** restores the original playhead and journal. **Try this drive** starts at the beginning so you can make your own choice. A direct link ending in `index.html?transitions=compare` opens the example.
+Open **Control transitions → Review**. Choose **2 s**, **5 s** or **No response** to include or remove scripted outcomes on the same drive. Enter a delay in seconds and select **+ Add** to try a custom time. Compare the selected outcomes for one phase or use **All phases** to see each response across time. **Reset** restores the suggested delays for this request. **Replay** opens a read-only view from three seconds before the request. **Back to comparison** restores the original playhead and journal. **Try this drive** starts at the beginning so you can make your own choice. A direct link ending in `index.html?transitions=compare` opens the example.
 
 For each request, the comparison uses three intervals.
 
@@ -61,8 +61,18 @@ For each request, the comparison uses three intervals.
 
 The intervals are half-open. A partial drive or another request can shorten them. An unanswered request stays pending until an actual timeout occurs. A confirmation at the deadline is on time. An override after braking has started is late and ends the braking interval. A restart after standstill is separate. An emergency can interrupt a request. A system-managed stop without a request does not count as an unanswered request.
 
-The signed scores use the existing four-condition calibration on complete, non-overlapping two-second blocks. The block grid starts at the first whole second of a new mode. Any block crossing a phase or mode boundary is excluded. The VWI is for the whole display. Head, upper-body and lower-body PWR remain separate. **Change from before** preserves each row's baseline and subtracts it from the During and After means. A dash indicates an unavailable estimate. Braking and standstill have no workload source. The simulator still reports braking time, initial speed and observed standstill.
+The signed scores use the existing four-condition calibration on complete, non-overlapping two-second blocks. Before and After use the grid starting at the first whole second of each mode. During uses the first whole second at or after the request as the start of its first block. The same one-second signal data and matched calibration are used throughout. Earlier exports with a mode-only grid are unchanged. Any block crossing a phase or mode boundary is excluded. The VWI is for the whole display. Head, upper-body and lower-body PWR remain separate. **Change from before** preserves each row's baseline and subtracts it from the During and After means. A dash indicates an unavailable estimate. Braking and standstill have no workload source. The simulator still reports braking time, initial speed and observed standstill.
 
-For **Fog ahead** the request is at 15 s. The scripted response at 18 s contributes one complete block during the request, from 16 to 18 s. The unanswered branch includes a second block from 18 to 20 s before braking starts at 21 s. Differences between means can therefore arise from window length alone. A short request may contain no complete block. These simulated examples cannot estimate a person's response to a hazard.
+For **Fog ahead**, the request occurs at 15 s with a deadline at 21 s. The simulator plays these examples on one road with matching weather and inputs before the request.
 
-The matched example keeps the same plan and preceding inputs. It omits later commands or adds a scripted manual input after three seconds, shortened to half the response interval when the interval is under six seconds. No observations or answers from an example enter the current attempt. **Comparison CSV** includes the displayed outcomes, their source labels, exact phase bounds, block starts, valid counts, means, changes and reasons for missing scores. **Study JSON** and the Workbench handoff contain the current attempt only, the selected window width, all its request summaries and source block scores. The separate rolling event table still uses the five-second windows around individual events.
+| Response delay | Event | Complete waiting blocks |
+| --- | --- | --- |
+| 2 s | Manual at 17 s | 15–17 s |
+| 5 s | Manual at 20 s | 15–17 and 17–19 s |
+| No response | Braking at 21 s and standstill at about 23.47 s | 15–17, 17–19 and 19–21 s |
+
+A 5 s wait contributes four seconds to its estimate. Partial seconds and incomplete blocks are excluded. A short request may have no complete block. Differences between means can arise from window length alone. The same illustrative manual signals restart at takeover, so After scores can match across different delays. This example cannot establish a person's response to a hazard.
+
+You can add a positive delay up to the current response deadline, in hundredths of a second. For a shorter deadline the suggested times are limited to that interval. An exact-deadline response counts. Emergency interruptions are kept distinct from a timeout. Replaying a scripted delay never changes the current attempt.
+
+**Comparison CSV** includes all phases for the selected outcomes. It labels each example with a distinct case identifier, the response delay in seconds, the time grid, exact phase bounds, block starts, valid counts, means, changes and reasons for missing scores. **Study JSON** and the Workbench handoff contain the current attempt only, the selected window width, all its request summaries and source block scores. The separate rolling event table still uses the five-second windows around individual events.

@@ -79,7 +79,7 @@ export function mountTransitions(dialog,{stage,page,leave}){
  if(saved){run.inputs.push(...saved.inputs);run.beliefs.push(...saved.beliefs)}
  let t=saved?.t??0,limit=run.limit(),playing=false,prior=0,lastFrame=-1,changed=true,lastChart=''
  let sound=false,seen=saved?.seen??t,replay=null
- const view={key:'mean',width:5,index:null}
+ const view={key:'mean',width:5,index:null,phase:'during',selections:new Map()}
  const driver=mountDriver(q('#dw-driver'),signalAt(run.at(t).state,t).row,stage)
  driver.view('orbit')
  const clock=q('#ct-time'),play=q('#ct-play'),chime=warningChime((enabled,available)=>{
@@ -127,14 +127,14 @@ export function mountTransitions(dialog,{stage,page,leave}){
   q('#ct-check').disabled=false
   schedule()
  }
- function watch({track,run:report,kind,profile}){
+ function watch({track,run:report,kind,profile,delay}){
   replay={run,t,seen,limit}
   run=track
   limit=report.elapsed
   t=Math.max(0,profile.request-3)
   seen=t
   q('#ct-replay').hidden=false
-  q('#ct-replay strong').textContent=kind==='attempt'?'Your drive · replay':kind==='answered'?'Example · driver responds':'Example · no response'
+  q('#ct-replay strong').textContent=kind==='attempt'?'Your drive · replay':kind==='answered'?'Example · response after '+delay+' s':'Example · no response'
   q('#ct-check').disabled=true
   schedule()
   change('drive')
@@ -152,10 +152,10 @@ export function mountTransitions(dialog,{stage,page,leave}){
   if(key==='setup')editPlan(q('#ct-setup'),run.plan,p=>{
    if((run.inputs.length||run.beliefs.length)&&!confirm('Start a new drive? This replaces the current responses and check-ins.'))return
    const next=drivingSession(p,signalAt)
-   run.dispose();run=next;t=seen=0;limit=run.limit();view.index=null
+   run.dispose();run=next;t=seen=0;limit=run.limit();view.index=null;view.selections.clear()
    schedule();change('drive')
   })
-  if(key==='review')review(q('#ct-review'),run.report(seen),at=>{change('drive');seek(at)},()=>{
+  if(key==='review')review(q('#ct-review'),run.report(seen,'request'),at=>{change('drive');seek(at)},()=>{
    if((run.inputs.length||run.beliefs.length)&&!confirm('Clear these responses and check-ins for another attempt?'))return
    run.inputs.length=run.beliefs.length=0
    seen=t=0;limit=run.limit();view.index=null;schedule();change('drive')

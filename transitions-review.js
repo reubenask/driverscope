@@ -196,7 +196,7 @@ export function workbench(run,phaseWidth=5){
  annotations.sort((a,b)=>a.start-b.start)
  return {schema:'driverscope.wet/1',name:'Control transitions · simulated drive',code,sources,conditions,annotations,audit:[],
   transitions:{schema:'driverscope.transitions/1',provenance:'SIMULATED',clock:'Simulation seconds, excluding pauses. Inputs can follow a seek. Elapsed differences are not reaction times.',
-   workload:proxyNote,takeoverWindowSeconds:phaseWidth,analysis:'5 s before and 5 s after requests and takeovers. Half-open windows, timestamped visual estimates and unique motion endpoints. Takeover phases use complete non-overlapping 2 s blocks. During starts at request and ends at confirmation or braking. Automatic stops have no workload estimates. Descriptive only.',
+   workload:proxyNote,blockGrid:run.blockGrid??'mode',takeoverWindowSeconds:phaseWidth,analysis:'5 s before and 5 s after requests and takeovers. Half-open windows, timestamped visual estimates and unique motion endpoints. Takeover phases use complete non-overlapping 2 s blocks. During starts at request and ends at confirmation or braking. Automatic stops have no workload estimates. Descriptive only.',
    comparison:'Unassigned in fixed comparisons for conditional, automated, future and system-managed stops.',
    summary,run:JSON.parse(JSON.stringify(run))}}
 }

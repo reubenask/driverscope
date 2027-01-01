@@ -92,11 +92,22 @@ export function signals(){
  }
  // Score the original two-second bins separately from the rolling display.
  // On the last bin of a cycle, use the end of the current row, before reset.
- at.block=(state,start)=>{
-  const end=(start-Math.ceil(state.modeSince))%38+2
-  if(end<2||end%2||state.phase==='braking'||state.phase==='stopped')return null
+ at.block=(state,start,grid='mode')=>{
+  const offset=Math.ceil(state.modeSince)
+  const anchor=grid==='request'&&state.phase==='request'?Math.ceil(state.requestAt??NaN):offset
+  const end=(start-offset)%38+2
+  if(start<offset||start<anchor||(start-anchor)%2!==0||end>38||state.phase==='braking'||state.phase==='stopped')return null
   const proxy=template(state),key=proxy+':block:'+end
-  if(!cache.has(key))cache.set(key,estimate(rows[proxy],end,model,2))
+  if(!cache.has(key)){
+   if(end%2){
+    // An odd endpoint normally holds the previous physical estimate.
+    // Rebase the same two source seconds in all four templates so the
+    // visual and physical indicators both cover exactly this request bin.
+    const conditions=model.conditions.map(row=>({...row,
+     series:row.series.slice(end-2,end).map((s,t)=>({...s,t}))}))
+    cache.set(key,estimate(conditions.find(row=>row.mode===proxy),2,{...model,conditions},2))
+   }else cache.set(key,estimate(rows[proxy],end,model,2))
+  }
   const r=cache.get(key)
   return {start,end:start+2,proxy,...Object.fromEntries(resources.map(k=>[k,r[k]]))}
  }
@@ -130,21 +141,25 @@ export function drivingSession(source,signalAt){
    return {t,mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed,scene:r.id,weather:r.weather,
     ...signalAt(s,t).score,roadTime:time}
   }
-  function report(elapsed){
+  function report(elapsed,grid='mode'){
+   if(grid!=='mode'&&grid!=='request')throw Error('Unknown workload block grid.')
    const events=at(elapsed).events,blocks=[]
    if(signalAt.block){
     let i=0
     for(let start=0;start+2<=elapsed;start++){
      while(events[i+1]?.t<=start)i++
-     const state=events[i],block=signalAt.block(state,start)
+     const state=events[i],block=signalAt.block(state,start,grid)
      if(!block)continue
-     // Discard any bin that spans a change in task allocation or a stop.
+     // The request-aligned comparison also excludes a baseline bin that
+     // straddles the request, even though both actuators stay unchanged.
      let j=i+1
-     while(events[j]?.t<block.end&&events[j].modeSince===state.modeSince&&events[j].phase!=='braking'&&events[j].phase!=='stopped')j++
+     while(events[j]?.t<block.end&&events[j].modeSince===state.modeSince&&
+      events[j].phase!=='braking'&&events[j].phase!=='stopped'&&
+      (grid==='mode'||events[j].phase===state.phase))j++
      if(!(events[j]?.t<block.end))blocks.push(block)
     }
    }
-   return {plan,config:plan.config,steps,roadDuration:road.duration,inputs:inputs.filter(x=>x.t<=elapsed),
+   return {...(grid==='request'?{blockGrid:grid}:{}),plan,config:plan.config,steps,roadDuration:road.duration,inputs:inputs.filter(x=>x.t<=elapsed),
     events,blocks,beliefs:beliefs.filter(b=>b.t<=elapsed),
     samples:Array.from({length:Math.floor(elapsed)+1},(_,t)=>sample(t)),elapsed}
   }

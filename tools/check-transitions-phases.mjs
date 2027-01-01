@@ -131,7 +131,7 @@ test('Matched examples share the road and antecedent control history, with no mu
  d.inputs.push({mode:'conditional',t:9,playback:'paused'},manual(17.625))
  d.beliefs.push({t:11,monitoring:'Unsure',actual:{monitoring:'System'}})
  const original=structuredClone(d.report(30)),[p]=profiles(original)
- const [yes,no]=alternatives(d,p)
+ const [yes,no]=alternatives(d,p,5,[3,null])
  assert.equal(yes.track.road,d.road)
  assert.equal(no.track.road,d.road)
  assert.deepEqual(yes.profile.before,no.profile.before)
@@ -152,7 +152,7 @@ test('Matched examples share the road and antecedent control history, with no mu
 
 test('CSV distinguishes pending, scripted answer and unanswered cases, with no fabricated after values',t=>{
  const d=drive(t),[p]=profiles(d.report(16))
- const rows=parse([{kind:'current',profile:p},...alternatives(d,p)])
+ const rows=parse([{kind:'current',profile:p},...alternatives(d,p,5,[3,null])])
  assert.equal(rows.length,36)
  assert.ok(rows.every(r=>r.provenance==='SIMULATED'&&r.request_s==='15'))
  const find=(kind,phase)=>rows.find(r=>r.timeline===kind&&r.phase===phase&&r.resource==='vwi')

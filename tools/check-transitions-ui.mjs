@@ -127,9 +127,14 @@ try{
    await shot(section+width)
   }
  }
+ // Escape removes the open attribute before the dialog's close handler
+ // returns the shared canvas to the homepage. Check the completed handoff.
  await page.keyboard.press('Escape')
  await q('#dw-layer[open]').waitFor({state:'hidden'})
+ await q('main > #webgl').waitFor({state:'attached',timeout:2500})
  assert.equal(await q('main > #webgl').count(),1)
+ assert.equal(await q('#webgl').count(),1)
+ assert.equal(await q('#dw-layer .ct').count(),0)
  assert.deepEqual(errors,[])
  console.log('PASS mobile sizes, keyboard dismissal and canvas restoration')
 }finally{await browser.close()}
