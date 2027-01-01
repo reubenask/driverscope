@@ -48,12 +48,15 @@ export function createRoad(id,weather,light){
 // Shared roads keep each conflict, not the original street layout or turn.
 // The existing link recipe enforces distinct scenes and 30–500 m spacing.
 export function createEventRoad(events,gaps,road='highway',light='day'){
- const route=Object.keys(journeyRoutes).find(key=>roadName(key)===road)
+ // Reuse the uninterrupted road geometry and odometer. Only its surroundings
+ // and the operating segment change at the start of leg two.
+ const commute=road==='commute'
+ const route=commute?'country':Object.keys(journeyRoutes).find(key=>roadName(key)===road)
  if(!route)throw Error('Choose a shared road.')
  if(!Array.isArray(events)||![2,3].includes(events.length))throw Error('Choose two or three events.')
  const clips=events.map(({id,weather})=>({scene:id,recipe:makeRecipe(configured(id,weather,light),[])}))
  const weather=clips.map(clip=>clip.recipe.scene.weather)
- return roadAdapter(setupFrom(linkRecipe(clips,gaps,'list','events',route,weather)))
+ return roadAdapter(setupFrom(linkRecipe(clips,gaps,'list','events',route,weather)),undefined,commute)
 }
 
 // Study boundaries along the route, independent of cue visibility and of
@@ -75,13 +78,16 @@ function workZones(drive,scene,singleId){
  return [[board-14,board+1]]
 }
 
-function roadAdapter(setup,singleId){
+function roadAdapter(setup,singleId,commute=false){
+ const initialStyle=setup.style
  const drive=driveOf(setup),{duration}=drive
  const zones=workZones(drive,setup.scene,singleId)
  const road=roadName(setup.scene.route),{light}=setup.scene
  const legs=drive.sameRoad?drive.legs.map(({id,start,end,trigger,station,recipe})=>({
   id,start,end,trigger,station,weather:recipe.scene.weather.toLowerCase(),workZone:isWorkZone(id)
  })):[{id:singleId,start:0,end:duration,weather:setup.scene.weather.toLowerCase(),workZone:isWorkZone(singleId)}]
+ const highwayAt=commute?legs[1].start:null
+ const highwayStart=commute?drive.distanceAt(highwayAt):null
  const time=t=>{
   if(!Number.isFinite(t))throw Error('Expected elapsed seconds.')
   return Math.max(0,Math.min(t,duration))
@@ -97,14 +103,18 @@ function roadAdapter(setup,singleId){
   // reproduce the lane conflict and cue only, with unaltered lane paint.
   const markings=fadedMarkings(singleId,t+(drive.offset??0))?'faded':'clear'
   const workZone=zones.some(([a,b])=>distance>=a&&distance<b)
-  return {id:leg.id,road,light,weather:blend<.5?from:to,from,to,blend,workZone,markings}
+  return {id:leg.id,road:commute?(t<highwayAt?'suburb':'highway'):road,light,weather:blend<.5?from:to,from,to,blend,workZone,markings}
  }
  // Delay cue planning until a frame is viewed. The engine can ask for
  // route durations, speeds and weather before any graphics are required.
  let steps
  function frameAt(seconds,authority){
   const t=time(seconds)
+  // Reapply the replayed display on *every* seek. It cannot change the
+  // underlying road, cue plan, driving authority or workload source.
+  setup.style=authority.arStyle??initialStyle
   const frame=presentation(t,setup,steps??=plan(setup))
+  if(commute)frame.section.scene.highwayStart=highwayStart
   const {steering,pedals,speed=speedAt(t)}=authority
   if(!Number.isFinite(speed)||speed<0)throw Error('Invalid simulated speed.')
   frame.authority={steering,pedals,message:''}
@@ -136,7 +146,7 @@ function roadAdapter(setup,singleId){
   return drawDriveFrame(canvas,setup,frameAt(t,authority))
  }
  // The shared renderer belongs to the AR lab, not to an individual leg.
- return {duration,legs,speedAt,environmentAt,poseAt,frameAt,draw,
+ return {duration,legs,...(commute?{highwayAt,highwayStart}:{}),speedAt,environmentAt,poseAt,frameAt,draw,
   ...(drive.sameRoad?{distanceAt:t=>drive.distanceAt(time(t))}:{}),
   dispose(){steps=undefined}}
 }

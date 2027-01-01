@@ -1,6 +1,7 @@
 // One fictional drive, on the simulator clock. Exact state changes come from
 // the event journal. A sampled workload value is never a control input.
-import {modes} from './transitions-engine.js'
+import {modes,roadLabels} from './transitions-engine.js'
+import {styles} from './ar-styles.js'
 import {profiles} from './transitions-phases.js'
 import {resources} from './wet-dwam-model.js'
 import {csv as encode} from './wet-report.js'
@@ -10,6 +11,7 @@ const owner=x=>x==='Driver'?'human':x==='System'?'machine':null
 const finite=Number.isFinite
 const objects=(keys,fn)=>Object.fromEntries(keys.map(k=>[k,fn(k)]))
 const width=5
+const arNote='The AR setting selects simulated windscreen graphics. It does not establish detection, cue visibility or driver gaze.'
 const proxyNote='Illustrative D01 workload, by actuator allocation only. NOP is a proxy for both axes under system control. It cannot establish workload under higher automation.'
 function stats(values){
  const valid=values.filter(finite)
@@ -32,16 +34,26 @@ function check(run){
 
 // Several decisions may occur at one timestamp. Preserve each in the journal,
 // but only the last has positive duration, up to the next distinct timestamp.
-function segments(run){
+function segments(run,keys=['mode','phase',...axes]){
  const spans=[]
  run.events.forEach((e,i)=>{
   const end=run.events[i+1]?.t??run.elapsed
   if(end===e.t)return
   const last=spans.at(-1)
-  if(last&&last.mode===e.mode&&last.phase===e.phase&&axes.every(k=>last[k]===e[k]))last.end=end
+  if(last&&keys.every(k=>last[k]===e[k]))last.end=end
   else spans.push({...e,end})
  })
  return spans
+}
+// Preserve independent road and display changes at their exact timestamps.
+// A display switch must never split a control condition or reset a workload bin.
+export function contextTracks(run){
+ return [
+  {key:'road',label:'Road',names:roadLabels,note:'Simulated road segment.'},
+  {key:'arStyle',label:'AR setting',names:styles,note:arNote}
+ ].map(({key,label,names,note})=>({key,label,note,spans:segments(run,[key]).map(s=>({
+  start:s.t,end:s.end,value:s[key],text:Object.hasOwn(names,s[key])?names[s[key]]:'Unknown'
+ }))}))
 }
 function judgment(row,k){
  if(row[k]==='Unsure')return 'unsure'
@@ -83,13 +95,14 @@ export function csv(run){
  check(run)
  const header=['time_s','record','provenance','event','source','trigger','detail','requested','latency_s','missed_deadline','input_playback','road_time_s',
   'mode','phase',...axes,'odd','reason','speed_kmh','scene','weather','deadline_s',
-  ...axes.map(k=>'believed_'+k),'confidence_pct','proxy','motion_end_s','fresh_motion','vwi','pwr_head','pwr_upper','pwr_lower']
+  ...axes.map(k=>'believed_'+k),'confidence_pct','proxy','motion_end_s','fresh_motion','vwi','pwr_head','pwr_upper','pwr_lower',
+  'road','ar_style']
  const rows=[]
  function add(t,kind,data){
   rows.push([t,kind,'SIMULATED',...header.slice(3).map(k=>data[k])])
  }
  const state=r=>({mode:r.mode,phase:r.phase,...objects(axes,k=>r[k]),odd:r.odd,reason:r.reason,
-  speed_kmh:r.speed,scene:r.scene,weather:r.weather,deadline_s:r.deadline})
+  speed_kmh:r.speed,scene:r.scene,weather:r.weather,deadline_s:r.deadline,road:r.road,ar_style:r.arStyle})
  for(const e of run.events)add(e.t,'event',{...state(e),input_playback:e.playback,event:e.type,source:e.source,trigger:e.trigger,
   detail:e.detail,requested:e.requested,latency_s:e.latency,missed_deadline:e.missedDeadline})
  for(const b of run.beliefs)add(b.t,'check-in',{...state(b.actual??{}),source:'self-report',confidence_pct:b.confidence,
@@ -165,12 +178,19 @@ export function workbench(run,phaseWidth=5){
   annotations.push({id:'roles_'+i,type:'state',start:s.t,end:s.end,label,rater:'DriverScope',
    notes:axes.map(k=>k+' · '+(s[k]??'unknown')).join(', ')})
  }
+ for(const track of contextTracks(run)){
+  for(const [i,s] of track.spans.entries()){
+   annotations.push({id:track.key+'_'+i,type:'state',start:s.start,end:s.end,rater:'DriverScope',
+    label:track.label+' · '+s.text,notes:track.note})
+  }
+ }
  // Instantaneous values have no forward support. Retain terminal samples
  // and held values in the original snapshot. Expose only fresh PWR here.
  const observed=[['visual_workload','score'],['pwr_head','score'],['pwr_upper','score'],['pwr_lower','score'],
-  label('signal_proxy'),['motion_end_s','s'],['road_time_s','s'],['speed','km/h'],label('scene'),label('weather'),label('odd'),label('reason')]
+  label('signal_proxy'),['motion_end_s','s'],['road_time_s','s'],['speed','km/h'],label('scene'),label('weather'),label('odd'),label('reason'),
+  label('road'),label('ar_style')]
  add('control_samples','Workload and road · simulated','other',proxyNote+' Updates at one-second instants. Each motion endpoint appears once.',
-  null,observed,run.samples.map(s=>[s.t,s.V,...resources.slice(1).map(k=>fresh(s)?s[k]:null),s.proxy,s.motionEnd,s.roadTime,s.speed,s.scene,s.weather,s.odd,s.reason]))
+  null,observed,run.samples.map(s=>[s.t,s.V,...resources.slice(1).map(k=>fresh(s)?s[k]:null),s.proxy,s.motionEnd,s.roadTime,s.speed,s.scene,s.weather,s.odd,s.reason,s.road,s.arStyle]))
  for(const [i,e] of run.events.entries()){
   annotations.push({id:'event_'+i,type:'point',start:e.t,end:null,rater:'DriverScope',
    label:e.type+' · '+(e.detail||modes[e.mode]),notes:[e.source,e.trigger,e.requested,e.playback,
@@ -180,12 +200,13 @@ export function workbench(run,phaseWidth=5){
   add('control_events_'+i,'Transition events '+(i+1),'event',
    'Simulator seconds. Simultaneous decisions retain their original sequence in separate rows across event tracks.',null,
    [label('event_type'),label('source'),label('trigger'),label('detail'),label('requested'),label('input_playback'),label('event_mode'),
-    ['response_latency','s'],['deadline','s'],label('missed_deadline'),label('event_odd'),label('event_reason')],
-   events.map(e=>[e.t,e.type,e.source,e.trigger,e.detail,e.requested,e.playback,e.mode,e.latency,e.deadline,e.missedDeadline,e.odd,e.reason]))
+    ['response_latency','s'],['deadline','s'],label('missed_deadline'),label('event_odd'),label('event_reason'),
+    label('event_road'),label('event_ar_style')],
+   events.map(e=>[e.t,e.type,e.source,e.trigger,e.detail,e.requested,e.playback,e.mode,e.latency,e.deadline,e.missedDeadline,e.odd,e.reason,e.road,e.arStyle]))
  }
  for(const [i,b] of run.beliefs.entries()){
   annotations.push({id:'belief_'+i,type:'point',start:b.t,end:null,rater:'Self-report',label:'Control check-in',
-   notes:[...axes.map(k=>k+' · '+(b[k]??'unknown')),finite(b.confidence)?'Confidence '+b.confidence+'%':'Confidence unknown'].join(', ')})
+   notes:[...axes.map(k=>k+' · '+(b[k]??'unknown')),'AR at check-in · '+(styles[b.actual?.arStyle]??'Unknown'),finite(b.confidence)?'Confidence '+b.confidence+'%':'Confidence unknown'].join(', ')})
  }
  for(const [i,rows] of moments(run.beliefs).entries()){
   add('control_reports_'+i,'Control check-ins '+(i+1),'event',
@@ -197,6 +218,6 @@ export function workbench(run,phaseWidth=5){
  return {schema:'driverscope.wet/1',name:'Control transitions · simulated drive',code,sources,conditions,annotations,audit:[],
   transitions:{schema:'driverscope.transitions/1',provenance:'SIMULATED',clock:'Simulation seconds, excluding pauses. Inputs can follow a seek. Elapsed differences are not reaction times.',
    workload:proxyNote,blockGrid:run.blockGrid??'mode',takeoverWindowSeconds:phaseWidth,analysis:'5 s before and 5 s after requests and takeovers. Half-open windows, timestamped visual estimates and unique motion endpoints. Takeover phases use complete non-overlapping 2 s blocks. During starts at request and ends at confirmation or braking. Automatic stops have no workload estimates. Descriptive only.',
-   comparison:'Unassigned in fixed comparisons for conditional, automated, future and system-managed stops.',
+   windscreen:arNote,comparison:'Unassigned in fixed comparisons for conditional, automated, future and system-managed stops.',
    summary,run:JSON.parse(JSON.stringify(run))}}
 }

@@ -44,11 +44,12 @@ export function defaultTimes(ep){
 }
 export function alternatives(session,episode,width=5,delays=defaultTimes(episode)){
  const {request,index}=episode
- const prior=session.inputs.filter(e=>e.t<request)
+ // Keep windscreen choices on their original clock in all matched replays.
+ const prior=session.inputs.filter(e=>e.t<request||e.type==='display')
  if(!Array.isArray(delays)||delays.some(d=>d!==null&&(!finite(d)||d<=0||d>responseLimit(episode))))
   throw new RangeError('Choose a positive time up to the response deadline.')
  function make(inputs,delay){
-  const track=session.fork(inputs)
+  const track=session.fork([...inputs].sort((a,b)=>a.t-b.t))
   const run=track.report(track.limit(),'request')
   const result=profiles(run,width)[index]
   if(!result||result.request!==request||result.deadline!==episode.deadline)return null

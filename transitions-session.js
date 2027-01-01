@@ -6,14 +6,22 @@ import {makeLiveDrive} from './wet-dwam-signals.js'
 import {modes as templates,fit,estimate,resources} from './wet-dwam-model.js'
 
 export const visibility={clear:800,cloudy:600,windy:500,rain:220,snow:120,fog:55}
-export const presets={planned:'Fog ahead',switch:'Driver chooses',fault:'Sudden sensor fault',
+export const presets={planned:'Fog ahead',commute:'Suburb to highway · AR',switch:'Driver chooses',fault:'Sudden sensor fault',
  managed:'System handles the stop',future:'Future concept',mixed:'Three scenes on one road'}
 export const checkpoint=(t,mode=null,extra={})=>({t,mode,planned:false,weather:'',visibility:null,
  markings:'',mapped:true,workZone:'',sensor:'ok',emergency:false,...extra})
 export function preset(key='planned'){
  const p={config:{...defaults(),lead:6,timeout:6},light:'day',road:'highway',
   clips:[{id:'doors',weather:'clear'}],gaps:[],cues:[checkpoint(0,'manual')]}
- if(key==='mixed'){
+ if(key==='commute'){
+  p.road='commute'
+  p.highwayMode='conditional'
+  p.config.arStyle='all'
+  p.clips=[{id:'urban',weather:'clear'},{id:'passback',weather:'clear'},{id:'mist',weather:'fog'}]
+  // Align the fog request with a whole signal second. This demonstration
+  // then has a complete two-second window even for the fastest preset.
+  p.gaps=[180,182]
+ }else if(key==='mixed'){
   p.clips=[{id:'passback',weather:'clear'},{id:'bicycle',weather:'rain'},{id:'mist',weather:'fog'}]
   p.gaps=[140,180]
   p.cues.push(checkpoint(4,'pedal'),checkpoint(10,'combined'),checkpoint(16,'conditional'))
@@ -60,7 +68,10 @@ export function compile(plan,road){
    // Forecast authored changes only. Speed surprises are observed at crossing.
    const previous=steps.at(-1)
    const forecast=previous&&(previous.env.weather!==env.weather||previous.env.workZone!==env.workZone)
-   steps.push({t,mode:c.t===t?c.mode:null,planned:c.t===t?c.planned:Boolean(forecast),env,scene:r.id})
+   // The highway request follows the road when the scene spacing changes.
+   // A timed request authored at that same instant takes precedence.
+   const entry=t===road.highwayAt?(plan.highwayMode??'conditional'):null
+   steps.push({t,mode:c.t===t&&c.mode?c.mode:entry,planned:c.t===t?c.planned:Boolean(forecast),env,scene:r.id})
    signature=key
   }
  }
@@ -130,7 +141,7 @@ export function drivingSession(source,signalAt){
    return Math.min(road.duration,s.brakeStart+(span?dt*(1-dt/(2*span)):0))
   }
   function limit(){
-   const end=Math.max(road.duration,...inputs.map(r=>r.t))
+   const end=Math.max(road.duration,...inputs.filter(r=>r.type!=='display').map(r=>r.t))
    const s=at(end).state
    if(s.phase==='request')return at(s.deadline).state.stopTime??end
    return s.stopTime??end
@@ -138,7 +149,7 @@ export function drivingSession(source,signalAt){
   function sample(t){
    const {state:s}=at(t),time=frame(t,s),r=road.environmentAt(time)
    const {mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed}=s
-   return {t,mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed,scene:r.id,weather:r.weather,
+   return {t,mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed,road:r.road,arStyle:s.arStyle,scene:r.id,weather:r.weather,
     ...signalAt(s,t).score,roadTime:time}
   }
   function report(elapsed,grid='mode'){

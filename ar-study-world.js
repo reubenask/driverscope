@@ -329,7 +329,10 @@ function createWorld(){
    config.fog=scene.fog
   }
   if(road||scene.route==='country'){
-   layout.environment=scene.route
+   if(road&&Number.isFinite(scene.highwayStart)){
+    layout.environment='commute'
+    layout.highwayStart=scene.highwayStart
+   }else layout.environment=scene.route
    layout.openings=road?.openings??[]
    if(scene.route!=='alpine'&&road){
     const stacks=scene.roadEvents.filter(e=>e.kind==='stack').map(e=>({station:e.station,radius:42,stack:true}))

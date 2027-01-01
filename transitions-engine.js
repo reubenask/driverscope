@@ -1,13 +1,15 @@
 // Deterministic illustration on the simulator clock. The times and deceleration
 // below are adjustable study assumptions, not approval or vehicle parameters.
+import {styles} from './ar-styles.js'
 import {modes as supportModes,systemControls} from './interaction-study.js'
 
+export const roadLabels=Object.freeze({city:'City',highway:'Highway',country:'Country road',suburb:'Suburb'})
 export const modes=Object.freeze({
  manual:'Manual',steering:'Steering support',pedal:'Pedal support',combined:'Combined support',
  conditional:'Conditional driving',automated:'Automated driving',future:'Fully automated driving'
 })
 export function defaults(){
- return {roads:['city','highway','country'],weather:['clear','rain'],minVisibility:100,maxSpeed:130,
+ return {arStyle:'quiet',roads:['city','highway','country'],weather:['clear','rain'],minVisibility:100,maxSpeed:130,
   markings:true,workZones:false,mapped:true,night:true,lead:10,timeout:10}
 }
 
@@ -34,12 +36,14 @@ function boundary(c,env,mode){
  }
  if(env.emergency===true)return {odd:'outside',reason:'Immediate hazard'}
  check(env.sensor==='ok'||env.sensor==='fault',env.sensor==='ok','sensor status','Sensor fault')
+ // This scripted residential segment is always reserved for the driver.
+ if(env.road==='suburb')failures.push('Manual only in the suburb')
  if(mode!=='future'){
   const allowed=(key,list,values,name)=>{
    const v=typeof env[key]==='string'?env[key].toLowerCase():''
    check(values.includes(v),list.some(item=>item.toLowerCase()===v),name,name+' outside limits')
   }
-  allowed('road',c.roads,['city','highway','country'],'Road type')
+  if(env.road!=='suburb')allowed('road',c.roads,['city','highway','country'],'Road type')
   allowed('weather',c.weather,['clear','cloudy','windy','rain','snow','fog'],'Weather')
   check(valid(env.visibility),env.visibility>=c.minVisibility,'visibility','Visibility below '+c.minVisibility+' m')
   check(valid(env.speed),env.speed<=c.maxSpeed+1e-7,'speed','Speed above '+c.maxSpeed+' km/h')
@@ -64,7 +68,10 @@ function validate(c,steps,inputs,end){
   if(!valid(step?.t)||(i&&step.t<=steps[i-1].t)||!step.env||typeof step.env!=='object'||
    (step.mode!=null&&!Object.hasOwn(modes,step.mode)))throw new RangeError('Invalid transition step '+(i+1))
  }
- for(const input of inputs)if(!valid(input?.t)||!Object.hasOwn(modes,input.mode))
+ const display=key=>typeof key==='string'&&Object.hasOwn(styles,key)
+ if(!display(c.arStyle))throw new RangeError('Choose a windscreen display.')
+ for(const input of inputs)if(!valid(input?.t)||(input.type==='display'
+  ?!display(input.arStyle)||input.mode!=null:!Object.hasOwn(modes,input.mode)))
   throw new RangeError('Check the driving input and its time.')
 }
 
@@ -91,7 +98,7 @@ export function evaluate(config,steps,inputs,end){
 
  const events=[]
  const reset={phase:'driving',requestAt:null,deadline:null,requestReason:null,brakeStart:null,brakeSpeed:null,stopTime:null}
- const state={...allocation('manual'),...reset,since:0,modeSince:0}
+ const state={...allocation('manual'),...reset,since:0,modeSince:0,arStyle:c.arStyle}
  let env=steps[0].env,t=0,driverOverride=false
  function eligibility(mode){
   const current=boundary(c,env,mode)
@@ -199,13 +206,25 @@ export function evaluate(config,steps,inputs,end){
   if(step)env=step.env
   const latched=state.phase==='braking'||state.phase==='stopped'
   if(!latched||commands.get(t)?.some(i=>i.mode==='manual')){
+   state.road=env.road??null
    state.weather=env.weather??null
    state.scene=steps.findLast(row=>row.t<=t)?.scene??null
    if(!latched)refresh(step)
   }
   respond()
   if(step?.mode!=null&&!(time===0&&step.mode==='manual'))change(step.mode,'schedule')
-  for(const input of commands.get(t)??[])change(input.mode,'driver',input.playback)
+  for(const input of commands.get(t)??[]){
+   if(input.type==='display'){
+    state.arStyle=input.arStyle
+    const edit=valid(input.editedAfter)&&input.editedAfter>t?' · edited after viewing '+input.editedAfter.toFixed(2)+' s':''
+    emit('display','Windscreen · '+styles[input.arStyle]+edit,{source:'driver',playback:input.playback??null})
+   }else{
+    change(input.mode,'driver',input.playback)
+    if(Object.hasOwn(styles,input.arStyleAtInput)&&input.arStyleAtInput!==state.arStyle){
+     events.at(-1).detail+=' · original AR setting at input · '+styles[input.arStyleAtInput]
+    }
+   }
+  }
   respond()
   advance(time,true)
  }

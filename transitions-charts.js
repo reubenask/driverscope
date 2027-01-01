@@ -2,7 +2,7 @@ import {compareTakeovers} from './transitions-compare.js'
 import {icon} from './icons.js'
 import {names,resources} from './wet-dwam-model.js'
 import {modes} from './transitions-engine.js'
-import {summarize,csv,workbench} from './transitions-review.js'
+import {summarize,csv,workbench,contextTracks} from './transitions-review.js'
 
 export const roles={steering:'Steering',pedals:'Speed control',monitoring:'Road monitoring',fallback:'Fallback'}
 const num=x=>Number.isFinite(x)?x.toFixed(2):'—'
@@ -11,7 +11,7 @@ const label=k=>(k==='V'?'VWI · ':'PWR · ')+names[k]
 export const trackNote=`<details class="ct-note"><summary>How to read the workload tracks</summary>
  <p>The same fictional D01 driver supplies the eye and physical signals. Visual Workload Index (VWI) covers the whole display. Physical Workload Redistribution (PWR) keeps the head, upper body and lower body separate. Values are relative, on illustrative scales.</p>
  <p>Each new mode restarts the matched four-condition estimate on the next whole second. It uses up to six seconds of data, with a new physical estimate every two seconds. The source repeats after 38 seconds. Gaps mean insufficient samples or an automatic stop.</p>
- <p>These proxies reflect who steers and who controls speed. Conditional, automated and future modes share the combined-support signal template. They cannot distinguish the effects of monitoring, fog, hazards or automation on a person. No subjective workload or actual gaze is inferred.</p></details>`
+ <p>These proxies reflect who steers and who controls speed. Conditional, automated and future modes share the combined-support signal template. They cannot distinguish the effects of AR, monitoring, fog, hazards or automation on a person. No subjective workload or actual gaze is inferred.</p></details>`
 function x(t,total){return 100*t/Math.max(.01,total)}
 function graph(samples,k,total,events){
  const range=Math.max(.15,...samples.map(s=>Math.abs(s[k]??0)))
@@ -33,7 +33,7 @@ export function traces(run,total,key='all'){
  return resources.filter(k=>key==='all'||k===key).map(k=>graph(run.samples,k,total,run.events)).join('')
 }
 function timeline(run){
- const tag=(from,to,text,style)=>`<span title="${text} · ${num(from)} s" style="left:${x(from,run.elapsed)}%;width:${x(to-from,run.elapsed)}%" class="${style}">${text}</span>`
+ const tag=(from,to,text,style,paint='')=>`<span title="${text} · ${num(from)}–${num(to)} s" style="left:${x(from,run.elapsed)}%;width:${x(to-from,run.elapsed)}%;${paint}" class="${style}">${text}</span>`
  const changes=run.events.filter((e,i)=>e.t!==(run.events[i+1]?.t??run.elapsed))
   .filter((e,i,all)=>!i||all[i-1].mode!==e.mode||all[i-1].phase!==e.phase)
  const actual=changes.map((e,i)=>{
@@ -41,13 +41,18 @@ function timeline(run){
   const title=e.phase==='driving'?modes[e.mode]:{request:'Take control',braking:'Braking',stopped:'Stopped'}[e.phase]
   return end>e.t?tag(e.t,end,title,'ct-'+(e.phase==='driving'?e.mode:e.phase)):''
  }).join('')
+ const context=contextTracks(run).map(({label,key,spans})=>
+  `<div class="ct-axis ct-owner-axis ct-context-axis"><strong>${label}</strong><div>${spans.map(({start,end,text,value})=>{
+   const fill=text==='Unknown'||value==='none'?'#eef2f6':key==='road'?'#e4eef7':'#e2f2ed'
+   return tag(start,end,text,'ct-context','background:'+fill+';box-shadow:inset 1px 0 white')
+  }).join('')}</div></div>`).join('')
  const roleRows=Object.entries(roles).map(([key,label])=>{
   const owners=changes.filter((e,i)=>!i||changes[i-1][key]!==e[key])
   return '<div class="ct-axis ct-owner-axis"><strong>'+label+'</strong><div>'+owners.map((e,i)=>
    tag(e.t,owners[i+1]?.t??run.elapsed,e[key],e[key]==='System'?'ct-auto':'ct-human')).join('')+'</div></div>'
  }).join('')
  const belief=run.beliefs.map(b=>`<button data-at="${b.t}" style="left:${x(b.t,run.elapsed)}%" aria-label="Reported control at ${num(b.t)} seconds" title="${num(b.t)} s · ${b.steering} steering, ${b.pedals} pedals"></button>`).join('')
- return `<div class="ct-axis"><strong>Actual mode</strong><div>${actual}</div></div>
+ return `${context}<div class="ct-axis"><strong>Actual mode</strong><div>${actual}</div></div>
  ${roleRows}<div class="ct-axis"><strong>Reported</strong><div>${belief||'<small>No check-ins</small>'}</div></div>
  ${traces(run,run.elapsed)}<div class="ct-axis"><strong>Time</strong><div class="ct-scale"><small>0 s</small><small>${num(run.elapsed/2)} s</small><small>${num(run.elapsed)} s</small></div></div>`
 }
@@ -74,11 +79,12 @@ export function review(host,run,seek,restart,comparison){
   <button id="ct-again">${icon('reset')} New attempt</button><button id="ct-csv">${icon('save')} Event CSV</button><button id="ct-json">Study JSON</button>
   <button class="ct-primary" id="ct-bench">Open in Workbench ${icon('right')}</button></div>
   <output role="alert"></output>
+  ${run.inputs.some(i=>i.type==='display'&&i.editedAfter>i.t)?'<p id="ct-revised" role="note"><b>AR edited after rewind.</b> The display timeline includes later edits. Earlier responses and check-ins keep their original settings in the study file.</p>':''}
   <section class="ct-card" id="ct-comparison"></section>
   <div id="ct-attempt">
   <section class="ct-card"><div class="ct-line"><h2>Control and workload</h2><small>Simulated · furthest point reviewed</small></div>
    <div class="ct-plots">${timeline(run)}</div>
-   <small>Dots on Reported show individual check-ins. Vertical lines mark requests, takeovers and braking. Each curve has its own scale.</small>
+   <small>AR shows the selected display setting. Detection and driver gaze are unverified. Dots mark check-ins. Vertical lines mark requests, takeovers and braking. Each curve has its own scale.</small>
    <div class="ct-durations">${Object.entries(durations).map(([k,v])=>`<span>${modes[k]} <b>${num(v)} s</b></span>`).join('')}</div>
    <small>Times include requests and automatic stops under the selected mode.</small>
    ${trackNote}

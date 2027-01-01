@@ -8,6 +8,7 @@ import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {installations} from './ar-roadside.js'
 import {addAlpine} from './ar-alpine.js'
 import {addCountry} from './ar-country.js'
+import {addSuburban} from './ar-suburban.js'
 // The road, traffic and signs are a simulated illustration. The home player
 // owns speed, elapsed time, driver pose and lateral motion, including rewinds.
 import * as T from 'three'
@@ -381,12 +382,13 @@ export function landscape(city,home=false){
  }
  function showRoad(alpine,distance,layout={}){
   const {turn,pose,unsignalled,twoLane,shape,environment}=layout
-  const custom=environment==='city'||environment==='country'
+  const commute=environment==='commute'
+  const custom=environment==='city'||environment==='country'||commute
   const key=custom?'shared-'+environment:shape?'shared-bends':layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
   // One mesh set per environment, shared across scrubbing, weather,
   // camera changes and replay. Release it when the road layout changes.
   const sections=custom?2*Math.ceil(((layout.end??1114)+bendLeadIn+320)/220):undefined
-  const signature=custom&&JSON.stringify([sections,layout.openings,!!shape])
+  const signature=custom&&JSON.stringify([sections,layout.openings,!!shape,commute&&layout.highwayStart])
   if(custom&&routes.has(key)&&routes.get(key).signature!==signature){
    disposeRoad(routes.get(key))
    routes.delete(key)
@@ -401,7 +403,7 @@ export function landscape(city,home=false){
      addCity(block,seeded(527),.15,false,avenue)
      addTrees(block,seeded(327),.15,false,avenue)
     }else{
-     horizon=addCountry(block,seeded(609),spec)
+     horizon=commute?addSuburban(block,seeded(609),spec,layout.highwayStart):addCountry(block,seeded(609),spec)
      route.add(horizon)
     }
     addRoad(block,seeded(173),true,!!shape,false,false,false,sections,{...avenue,environment})

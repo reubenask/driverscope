@@ -94,7 +94,7 @@ export function advanceTime(setup,t,next){
 }
 export const {speedAt,distanceAt}=drives[0]
 export const items={...drives[0].items,...extraItems,...trafficItems}
-export const styles={none:'No AR',line:'Line only',quiet:'Line + one marker',all:'Line + all markers'}
+export {styles} from './ar-styles.js'
 export const fresh=()=>({style:'quiet',focus:null,rest:'gone',items:Object.fromEntries(Object.keys(drives[0].items).map(id=>[id,{road:true,car:true,driver:true}]))})
 // What the driver can be told depends on what the car noticed.
 export function switches(id,setup){

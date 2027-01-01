@@ -26,7 +26,7 @@
 #dw-layer .ct .ct-views :is(button,select){background:white;height:32px;min-height:32px;padding:0 8px;font-size:12px}
 #ct-screen{position:relative;align-self:stretch;background:#112332;display:flex;align-items:center}
 #ct-road{width:100%;height:auto;display:block;aspect-ratio:16/9;object-fit:contain}
-#ct-speed{position:absolute;left:14px;top:12px;font-weight:580;font-size:13px;padding:5px 10px;border-radius:7px;background:#092436cc;color:white}
+.ct-glance{display:flex;align-items:center;gap:8px;pointer-events:none;position:absolute;left:14px;top:12px;font-weight:580;font-size:13px;padding:5px 10px;border-radius:7px;background:#092436cc;color:white}
 .ct-clock{padding:11px 17px}
 #dw-layer .ct #ct-play{width:39px;border-radius:50%;padding:0}
 #dw-layer .ct #ct-reset{border:0}
@@ -193,8 +193,9 @@
 }
 @media(max-width:670px){
  #dw-layer .ct #ct-alert{font-size:12px;bottom:6px;left:6px;min-height:33px;height:33px}
- #dw-layer .ct #ct-speed{left:6px;top:6px;font-size:11px}
+ #dw-layer .ct .ct-glance{left:4px;top:2px;font-size:11px;line-height:13px;padding:1px 5px;gap:5px;border-radius:4px}
  #dw-layer .ct .ct-track button span{font-size:11px}
+ #dw-layer .ct #ct-schedule .ct-track:not(:has(button:nth-child(3))) button span{white-space:normal;line-height:1.15}
  .ct-editor #ct-block{width:120px}
 }
 .ct-owner-axis>div{height:20px;margin:2px 0}
@@ -336,4 +337,22 @@
  .ct-replay-line+.ct-replay-line{margin-top:10px}
  #ct-outcome-text{margin-bottom:6px}
  #dw-layer .ct-matrix tfoot :is(th,td){font-size:11px}
+}
+
+/* Display choice stays independent of the authority controls. */
+@media(min-width:671px) and (max-width:1100px){
+ #dw-layer .ct .ct-glance{left:7px;top:4px;font-size:12px;line-height:14px;padding:2px 7px;gap:6px}
+}
+#ct-nav{color:#a4ffed;border-left:1px solid #a9cbca80;padding-left:7px}
+#dw-layer .ct :is(#ct-ar,#ct-preset,#ct-request,.ct-fields select){appearance:none;padding-right:24px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23456175' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px 16px;background-position:right 6px center}
+#dw-layer .ct #ct-ar{min-height:36px;font-size:13px;border-color:#abd3d0;color:#006760;background-color:#eff9f7}
+#dw-layer .ct #ct-ar:has(option[value=none]:checked){color:#455e70;background-color:white;border-color:#cfdee5}
+#dw-layer .ct .ct-glass{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--outline);align-items:center}
+.ct .ct-fields label:has(:is([data-key=arStyle],[data-key=highwayMode])){flex-basis:185px}
+.ct .ct-fields label:has([data-key=road]){flex-basis:160px}
+@media(max-width:670px){
+ .ct-livebar{grid-template-columns:minmax(0,1fr) auto auto}
+ .ct-livebar h2,.ct-livebar small{grid-column:1/4}
+ #ct-ar,#ct-charts,#ct-chime{grid-row:3}
+ #dw-layer .ct #ct-ar{grid-column:1;width:100%;font-size:12px;padding-left:6px}
 }

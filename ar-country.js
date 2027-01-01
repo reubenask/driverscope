@@ -192,7 +192,7 @@ function farm(b,x,y,z){
  }
 }
 
-export function addCountry(block,random,{sections=16,leadIn=300,openings=[]}={}){
+export function addCountry(block,random,{sections=16,leadIn=300,openings=[],frontage}={}){
  const grass=fields(random),leaves=canopy(random),timber=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
  const clear=(side,s,length)=>!openings.some(o=>(side>0||!o.rightOnly)&&Math.abs(o.station-s)<o.radius+length)
  const widths=[11.7,12.1,13.4,14.8,16,17.5,18.75,20,21.25,22.5,24,26,28,31,36,42,49,57,65,73,81,89]
@@ -220,8 +220,15 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[]}={})
      if(i&&s>start)ground.quad(k-widths.length-1,k-1,k,k-widths.length)
     }
    }
-   for(let s=start;s+3<=end;s+=3)if(clear(side,s+1.5,2))fence(structures,side*13.6,-s-leadIn)
-   for(let s=start+1;s<end;s+=2){
+   // A mixed route can replace the near verge, retaining the terrain,
+   // canopy and weather textures beyond the houses and highway rails.
+   if(frontage)frontage.draw(structures,side,start,end,clear,(w,s)=>{
+    const x=w*side,z=-s-leadIn
+    plant(plants,x,-.46,z,1.82,2.48,3,.17,colour(0xd1e1ad))
+    shadows.push({x,z,w:2,offset:.32})
+   })
+   else for(let s=start;s+3<=end;s+=3)if(clear(side,s+1.5,2))fence(structures,side*13.6,-s-leadIn)
+   for(let s=start+1;!frontage&&s<end;s+=2){
     const w=random()*1.3+2.3
     if(Math.cos(.093*s+side)>-.28&&clear(side,s,2))
      plant(plants,side*15.2,-.88,-s-leadIn,w*.77,w,3,0,colour(0xf1f3cf))
@@ -231,7 +238,7 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[]}={})
     const tile=random()<.17?2:random()<.45?1:0
     const width=h*(tile===2?.55:.7+random()*.28)
     if(!clear(side,s,7))continue
-    const x=w*side,z=-s-leadIn
+    const x=(frontage&&s<frontage.until+7?w+13:w)*side,z=-s-leadIn
     plant(plants,x,height(x,s)-.65,z,h,width,tile,a,colour(0xf9ffed))
     shadows.push({x,z,w:width*.66,offset:h*.31})
    }
@@ -241,13 +248,13 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[]}={})
     shadows.push({x,z,w:8,offset:1})
    }
    const centre=start+(side<0?45:136)
-   if(centre+12<end&&clear(side,centre,15)){
+   if(!frontage&&centre+12<end&&clear(side,centre,15)){
     farm(structures,side*33,height(side*33,centre),-centre-leadIn)
     shadows.push({x:side*33,z:-centre-leadIn,w:17,offset:2})
    }
   }
   ground.mount(block,'Pasture and grain fields',grass)
-  structures.mount(block,'Farm buildings and split rails',timber)
+  structures.mount(block,frontage?'Residential street and highway barriers':'Farm buildings and split rails',timber)
   plants.mount(block,'Oaks and hedgerows',leaves)
  }
  for(const mesh of block.children)if(mesh.material===grass){

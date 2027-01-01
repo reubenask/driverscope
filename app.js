@@ -1261,7 +1261,10 @@ async function run(){
  $('dw-open').disabled=false;
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'),params);
- else if(params.has('transitions'))openTransitions(params.get('transitions')==='setup'?'setup':params.get('transitions')==='compare'?'review':'drive')
+ else if(params.has('transitions')){
+  const open=params.get('transitions')
+  openTransitions(open==='compare'?'review':['setup','commute'].includes(open)?open:'drive')
+ }
  else if(['1','eyes','pwr'].includes(params.get('workload')))openWorkload();
  else if(params.get('warnings')==='open'&&!params.has('replay')&&!coverage)$('alertButton').click();
 }

@@ -1,11 +1,14 @@
 import {icon} from './icons.js'
-import {modes} from './transitions-engine.js'
+import {modes,roadLabels} from './transitions-engine.js'
+import {styles} from './ar-styles.js'
 import {scenes,weathers,thumbnail} from './transitions-road.js'
 import {preset,presets,checkpoint,routeFor} from './transitions-session.js'
 import {mountGallery} from './ar-gallery.js'
 
 export const byId=Object.fromEntries(scenes.map(s=>[s.id,s]))
-export const roads={city:'City',highway:'Highway',country:'Country road'}
+export const roads=roadLabels
+const {suburb,...standardRoads}=roads
+const sharedRoads={...standardRoads,commute:'Suburb to highway'}
 const weather=Object.fromEntries(weathers.map(s=>[s.id,s.name]))
 const light={day:'Day',dusk:'Dusk',night:'Night'}
 export const options=(dict,key)=>Object.entries(dict).map(([id,name])=>`<option value="${id}" ${key===id?'selected':''}>${name}</option>`).join('')
@@ -13,10 +16,10 @@ const select=(label,key,values,value)=>`<label>${label}<select data-key="${key}"
 const number=(label,key,value,min,max)=>`<label>${label}<input type="number" min="${min}" max="${max}" data-key="${key}" value="${value??''}" ${key==='visibility'?'placeholder="Auto"':'required'}></label>`
 const check=(name,key,value,extra='')=>`<label class="ct-check"><input type="checkbox" data-key="${key}" ${value?'checked':''} ${extra}>${name}</label>`
 const group=(name,key,dict,values)=>`<fieldset><legend>${name}</legend>${Object.entries(dict).map(([k,v])=>check(v,key,values.includes(k),'value="'+k+'"')).join('')}</fieldset>`
-const changeName=(c,multi)=>c.mode?modes[c.mode]:
+const changeName=(c,multi)=>c.label??(c.mode?modes[c.mode]:
  c.emergency?'Emergency':c.sensor==='fault'?'Sensor fault':c.sensor==='unknown'?'Sensor unknown':
  !c.mapped?'Map ends':c.markings==='no'?'Markings lost':c.workZone==='yes'?'Roadworks':
- !multi&&c.weather?weather[c.weather]:'Keep mode'
+ !multi&&c.weather?weather[c.weather]:'Keep mode')
 const lastSecond=d=>Math.ceil(d)-1
 export function timeline(cues,duration,edit=false,multi=false){
  return `<div class="ct-track" aria-label="Scheduled changes">${cues.map((c,i)=>{
@@ -55,14 +58,14 @@ export function editPlan(host,original,apply){
   const road=routeFor(p)
   duration=road.duration
   const multi=p.clips.length>1
-  const legs=road.legs
+  const legs=road.legs,commute=road.highwayAt!=null
   road.dispose()
   index=Math.min(index,p.cues.length-1)
   const c=p.cues[index],cfg=p.config
   const over=p.cues.at(-1).t>=duration
   host.innerHTML=`<div class="ct-editor">
    <div class="ct-line ct-intro"><label>Starting point<select id="ct-preset">${options({...presets,custom:'Custom sequence'},active)}</select></label>
-   <span>${duration.toFixed(1)} s · ${p.clips.length===1?'Single scene':roads[p.road]+' · continuous drive'}</span>
+   <span>${duration.toFixed(1)} s · ${p.clips.length===1?'Single scene':sharedRoads[p.road]+' · continuous drive'}</span>
    <button type="button" id="ct-apply" class="ct-primary">Load drive ${icon('right')}</button></div>
    <output role="alert" id="ct-problem">${over?'Some changes are past the end. Adjust their times or remove them.':''}</output>
    <div class="ct-columns"><div class="ct-stack">
@@ -73,8 +76,12 @@ export function editPlan(host,original,apply){
     ${select('Weather','weather',weather,w)}
     ${multi?`<button type="button" data-remove="${i}" aria-label="Remove scene ${i+1}">${icon('close')}</button>`:''}
    </div>`).join('')}</div>
-   <div class="ct-fields" data-scope="plan">${multi?select('Road','road',roads,p.road):''}${select('Lighting','light',light,p.light)}
-   <small>${multi?'The same road carries each conflict. The original junction layouts and turns stay in single scenes. Weather blends between events.':'Choose any of the '+scenes.length+' gallery scenes. Add a second or third to place their events on one road.'}</small></div></section>
+   <div class="ct-fields" data-scope="plan">${multi?select('Road','road',sharedRoads,p.road):''}${select('Lighting','light',light,p.light)}
+    ${commute?select('On highway entry','highwayMode',modes,p.highwayMode??'conditional'):''}</div>
+   <small>${commute?'Manual only in the suburb. At '+road.highwayAt+' s ('+Math.round(road.highwayStart)+' m), the simulation requests your highway mode if allowed. A timed mode request at entry takes priority.':multi?'The same road carries each conflict. The original junction layouts and turns stay in single scenes. Weather blends between events.':'Choose any of the '+scenes.length+' gallery scenes. Add a second or third to place their events on one road.'}</small>
+   <div class="ct-fields ct-glass" data-scope="config">${select('Windscreen AR at start','arStyle',styles,cfg.arStyle)}
+    <small>AR highlights simulated events. Change it during the drive without changing who controls the car.</small>
+   </div></section>
    <section class="ct-card"><div class="ct-line"><h2>Mode changes</h2><button type="button" id="ct-add-step" ${p.cues.length>=12?'disabled':''}>${icon('plus')} Add change</button></div>
    <small>Select a block to edit. Drag its edge to adjust the start.</small>
    <div id="ct-edit-track">${timeline(p.cues,Math.max(duration,p.cues.at(-1).t+1),true,multi)}</div>
@@ -94,8 +101,8 @@ export function editPlan(host,original,apply){
     <small>Overrides affect the control model. The road artwork stays as authored. Auto visibility uses the weather preset.</small>
    </details></div></section></div>
    <aside class="ct-card" data-scope="config"><h2>Operating limits</h2>
-    <p>Choose where the system can drive. Full automation is a future concept that ignores road and weather limits. Faults still apply.</p>
-    ${group('Allowed roads','roads',roads,cfg.roads)}
+    <p>Choose where the system can drive. Full automation is a future concept that ignores ordinary road and weather limits. Faults and manual-only zones still apply.</p>
+    ${group('Allowed roads','roads',standardRoads,cfg.roads)}
     ${group('Allowed weather','weather',weather,cfg.weather)}
     <div class="ct-fields">${number('Min. visibility (m)','minVisibility',cfg.minVisibility,0,2000)}${number('Max. speed (km/h)','maxSpeed',cfg.maxSpeed,1,250)}</div>
     <fieldset><legend>Other limits</legend>${check('Require lane markings','markings',cfg.markings)}${check('Require map coverage','mapped',cfg.mapped)}${check('Allow roadworks','workZones',cfg.workZones)}${check('Allow night driving','night',cfg.night)}</fieldset>
@@ -130,7 +137,9 @@ export function editPlan(host,original,apply){
   if(index)q('#ct-drop').onclick=()=>{p.cues.splice(index--,1);active='custom';render()}
   for(const b of host.querySelectorAll('[data-scene]'))b.onclick=()=>showGallery(+b.dataset.scene)
   for(const b of host.querySelectorAll('[data-remove]'))b.onclick=()=>{
-   const i=+b.dataset.remove;p.clips.splice(i,1);p.gaps.splice(Math.max(0,i-1),1);active='custom';render()
+   const i=+b.dataset.remove;p.clips.splice(i,1);p.gaps.splice(Math.max(0,i-1),1)
+   if(p.clips.length===1&&p.road==='commute'){p.road='highway';delete p.highwayMode}
+   active='custom';render()
   }
   for(const b of host.querySelectorAll('[data-jump]'))b.onclick=()=>{index=+b.dataset.jump;render();q('[data-key="mode"]').focus({preventScroll:true})}
   for(const h of host.querySelectorAll('.ct-grab')){
@@ -164,7 +173,11 @@ export function editPlan(host,original,apply){
    const target={plan:p,cue:c,config:cfg}[field.closest('[data-scope]').dataset.scope]
    if(Array.isArray(target[key]))target[key]=[...host.querySelectorAll('aside [data-key="'+key+'"]:checked')].map(n=>n.value)
    else target[key]=key==='mode'&&!value?null:value
-   if(key==='t'||key==='mode')render()
+   if(key==='road'){
+    if(value==='commute')p.highwayMode='conditional'
+    else delete p.highwayMode
+    render();q('[data-key=road]').focus({preventScroll:true})
+   }else if(key==='t'||key==='mode')render()
   }
  }
  render()

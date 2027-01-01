@@ -2,6 +2,22 @@
 
 Open **Illustration → Driver mode → Dynamic driving**. The mode button shows the current selection, such as **Manual**. To edit the plan directly, open **Tools → Interaction & HMI → Control transitions**. Both entries use the same temporary workspace. Closing the layer restores the homepage camera, playback and drive. Reloading the page clears the transition workspace.
 
+## Suburb to highway with AR
+
+Choose **Set up → Starting point → Suburb to highway · AR → Load drive** or open [the commute](https://reubenask.github.io/driverscope/index.html?transitions=commute). Press Play. The same driver, wheel, instruments and road clock continue across the whole drive.
+
+| In the default example | What you can try |
+| --- | --- |
+| Suburb, from 0 s | The driver steers, controls speed and monitors the road. Look for the pedestrian around 10 s. A request for assistance here is declined, even for the future concept. |
+| Highway, at 24.1 s and 150 m | The script requests conditional driving. The dashboard shows who actually took control. Look for the overtaking car around 34 s. |
+| Fog ahead, at 37 s | Take control or let the six-second countdown expire. If the driver responds, the drive continues to slow traffic in fog. Otherwise the simulated car brakes to a stop. |
+
+In **Set up**, choose **On highway entry** to try any mode, including staying in manual. A specific mode request timed exactly at entry takes precedence. The entry follows the start of the second leg, halfway between the first two event stations on the 100 ms road clock. Changing the gap moves the boundary. An over-road sign may sit beyond a junction to leave the crossing clear. The original gallery speeds and distances are illustrative. A highway setting does not imply highway-speed traffic.
+
+**Windscreen AR at start** sets the initial display. The AR menu above the road switches between off, line only, one marker or all eligible markers during playback. The dashboard and the separate takeover alert remain available with AR off. Changing the display preserves the control allocation and workload windows. Seeking restores the setting at that time. Changing it after a seek leaves later recorded changes in place. Review flags edits made after rewinding. Study JSON retains the original display setting at each driver command and check-in. Matched response replays retain display changes on the simulation clock.
+
+**Review** separates the road, AR setting and actual mode. CSV and Workbench include the selected settings at event and sample times. A selected setting cannot establish which objects were detected or seen. No workload effect is assigned to an AR choice. The illustrative workload signals have no measured response to the display.
+
 ## Try the same drive twice
 
 1. In **Set up**, select **Fog ahead** and **Load drive**. Press Play. Manual changes to combined support at 5 s, then conditional driving at 10 s. Both systems steer and control speed. The responsibility for road monitoring changes.
@@ -23,11 +39,11 @@ The clock is simulated. Seeking, pausing, browser performance and repeated expos
 | Automated driving | System | System | System | System |
 | Fully automated driving | System | System | System | System |
 
-The last mode is a hypothetical broad operating capability. It ignores the environmental exclusions in this illustration. Sensor faults, unknown sensor health and emergencies still matter. Pedal support uses the strict task allocation in this workspace. The original homepage lane-correction illustration remains available in its fixed mode.
+The last mode is a hypothetical broad operating capability. It ignores ordinary environmental exclusions. The manual-only suburb still applies. Sensor faults, unknown sensor health and emergencies still matter. Pedal support uses the strict task allocation in this workspace. The original homepage lane-correction illustration remains available in its fixed mode.
 
 ## Designing a drive
 
-Choose an existing gallery thumbnail to change scenes. A single scene uses the original 30-second trajectory. For two or three distinct scenes the existing event builder places the encounters 30–500 m apart on a shared city, highway or country road. These distances separate the event triggers. Full junction geometry and turns belong to the original individual scenes. Each scene can have its own weather. Between events, physical weather blends over the middle 60% of the distance and the operating category switches halfway. In a single scene an explicit block weather override takes effect at the block boundary.
+Choose an existing gallery thumbnail to change scenes. A single scene uses the original 30-second trajectory. For two or three distinct scenes the existing event builder places the encounters 30–500 m apart on a shared city, highway, country or suburb-to-highway road. These distances separate the event triggers. Full junction geometry and turns belong to the original individual scenes. Each scene can have its own weather. Between events, physical weather blends over the middle 60% of the distance and the operating category switches halfway. In a single scene an explicit block weather override takes effect at the block boundary.
 
 Add a change to split a time block. Drag an edge, use arrow keys on the edge, or type a whole-second start time. Each block can request a mode or keep the current one. Mark a boundary **Known in advance** for a forecast. Open the operating conditions to inject a sensor fault, missing lane paint, an emergency or a change in map coverage. The visibility, markings, roadworks and map overrides are experimental assumptions. They do not generate new geometry. Gallery roadworks use approximate station ranges. The control model samples scene changes and speed limits at 100 ms intervals.
 
