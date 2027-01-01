@@ -201,3 +201,81 @@ export function makeSlipRoad(exit=false){
  rail.mount(group,'Bridge barriers and approach signs')
  return group
 }
+
+// Several full bridge decks at the same location would overlap. A collector
+// lane serves nearby entries and exits together, preserving each junction's
+// station and direction without any structures in the travelled lane.
+export function sharedJunctions(events){
+ const group=new T.Group(),openings=[],deck=new Surface(),paintwork=new Surface(),metal=new Surface()
+ const ramps=[],crossings=[],marked=[]
+ for(const {kind,id,station:s} of events){
+  if(kind==='merge'||kind==='exit'){
+   const exit=kind==='exit'
+   ramps.push({s,exit,start:s-(exit?42:156),end:s+(exit?156:42)})
+  }else if(kind==='crossing'||id==='concept-crossing'){
+   const zebra=['urban','bicycle','concept-crossing','carla-06'].includes(id)
+   const junction=/^carla-0[2-5]$/.test(id)||['concept-siren','concept-sudden','concept-left','concept-right','concept-redlight'].includes(id)
+   openings.push({station:s,radius:junction?9:5,street:junction})
+   if(zebra)marked.push(s)
+   crossings.push({s,half:junction?4.6:2.1,junction,zebra})
+  }
+ }
+ function pave(x0,x1,start,end,edge0=x1){
+  deck.quad(0xffffff,[x0,.004,-start],[edge0,.004,-start],[x1,.004,-end],[x0,.004,-end])
+  for(const [u,t] of [[x0,start],[edge0,start],[x1,end],[x0,end]])deck.uv.push((u-12.94)/6,t/23)
+ }
+ function stripe(x,width,a,b){
+  paintwork.quad(paint,[x-width/2,.011,-a],[x+width/2,.011,-a],[x+width/2,.011,-b],[x-width/2,.011,-b])
+ }
+ const widthAt=t=>ramps.reduce((w,{start,end})=>Math.max(w,T.MathUtils.smoothstep(Math.min(t-start,end-t),0,30)),0)
+ const edge=t=>10.94+4.73*widthAt(t)
+ for(const {s,exit,start,end} of ramps){
+  openings.push({station:(start+end)/2,radius:(end-start)/2+2.5,rightOnly:true})
+  advanceSign(metal,exit,16.48,-s+9)
+  // A small pavement arrow marks the lane change in the bypass lane.
+  const d=exit?1:-1
+  const arrow=(...pts)=>paintwork.quad(paint,...pts.map(([x,z])=>[12.94+d*x,.011,-s-z]))
+  arrow([-.46,-2.1],[-.2,-2.1],[.36,1.28],[.1,1.28])
+  arrow([-.19,.83],[.39,2.03],[.66,.63],[.22,1.09])
+ }
+ if(ramps.length){
+  // Make the union once. Even two adjacent exits share one pavement,
+  // one broken line and one guardrail at every longitudinal position.
+  const first=Math.min(...ramps.map(r=>r.start)),last=Math.max(...ramps.map(r=>r.end))
+  for(let t=first;t<last;t++){
+   const a=edge(t),b=edge(t+1)
+   if(Math.max(a,b)<=10.94)continue
+   pave(10.94,b,t,t+1,a)
+   if((t-first)%5<2&&a>11.64)stripe(11.15,.15,t,t+1)
+   const x=Math.max(11.08,a-.78),y=Math.max(11.08,b-.78)
+   paintwork.quad(paint,[x,.01,-t],[x+.13,.01,-t],[y+.13,.01,-t-1],[y,.01,-t-1])
+   if(crossings.some(c=>Math.abs(c.s-t-.5)<c.half+.5))continue
+   const l=Math.max(12.2,a-.1),r=Math.max(12.2,b-.1)
+   metal.quad(steel,[l,.4,-t],[r,.4,-t-1],[r,.68,-t-1],[l,.68,-t])
+   metal.quad(0xd1d7d4,[l,.68,-t],[r,.68,-t-1],[r+.13,.68,-t-1],[l+.13,.68,-t])
+   if((t-first)%4===0)metal.box(0x716b60,l+.08,.22,-t,.13,.94,.11)
+  }
+ }
+ for(const {s,half,junction,zebra} of crossings){
+  if(!junction&&!zebra)continue
+  // A short shoulder apron continues across each break in the rail.
+  // Where a collector is present, start beyond its outside stripe.
+  pave(junction?-25:-14.1,-11.62,s-half,s+half)
+  const start=Math.max(11.62,edge(s))
+  pave(start,junction?27:start+3,s-half,s+half)
+ }
+ for(const s of marked){
+  for(const d of [-1,1]){
+   const extent=d>0?Math.max(11.1,edge(s)-.65):11.1
+   for(let x=.64;x<extent-.22;x+=.95)stripe(d*x,.47,s-1.5,s+1.5)
+   stripe(d*(extent+.32)*.5,extent-.32,s-d*3.72,s-d*3.34)
+  }
+ }
+ if(deck.positions.length)pavement(deck.mount(group,'Shared ramp and crossing pavement'))
+ if(paintwork.positions.length){
+  const m=paintwork.mount(group,'Crosswalks and collector markings')
+  m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1
+ }
+ if(metal.positions.length)metal.mount(group,'Collector signs and barriers')
+ return {group,openings}
+}

@@ -1,6 +1,7 @@
 // A journey preserves the authored 30-second clips on one elapsed clock.
 // Map station can stop or run backwards during a turn. The odometer always
 // integrates longitudinal speed, independent of the coordinate system.
+import {eventRoad} from './ar-event-road.js'
 const odometers=new WeakMap(),journeys=new WeakMap()
 const tenth=v=>Math.round(v*10)/10
 function odometer(drive){
@@ -33,6 +34,11 @@ export function connector(metres,from,to){
 
 export function journeyDrive(spec,driveOf){
  if(journeys.has(spec))return journeys.get(spec)
+ if(spec.spacing==='events'){
+  const road=eventRoad(spec,driveOf)
+  journeys.set(spec,road)
+  return road
+ }
  const legs=[],gaps=[],items={},intervals=[]
  let time=0,metres=0
  for(const [index,clip] of spec.clips.entries()){

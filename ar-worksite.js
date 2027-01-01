@@ -81,11 +81,16 @@ function delineator({body:b,trim,shadow},x,z,mounted){
  for(let i=0;i<3;i++)b.plate(0xc3331d,x,lift+.36+i*.303,z+.03,[[-.145,-.057],[.145,.055],[.145,.217],[-.145,.105]],.009)
  b.box(iron,x,lift+1.3,z,.29,.025,.06)
 }
-function taper(kit){
+function taper(kit,front){
  const {body:b,trim,flash,shadow}=kit
- for(let i=0;i<8;i++)cone(kit,5.04-2.84*i/7,-2*i,i)
+ if(front){
+  // A short shared-road site keeps full-size cones and arrow board.
+  // Their count and spacing change instead of scaling the equipment.
+  const count=Math.ceil(front/2)
+  for(let i=0;i<count;i++)cone(kit,4.54-2.34*i/(count-1),front-.42-(front-1.16)*i/(count-1),i)
+ }else for(let i=0;i<8;i++)cone(kit,5.04-2.84*i/7,-2*i,i)
  // Diamond excavation warning. A digging figure and spoil heap, no mirrored text.
- const x=4.82,z=-1.52
+ const x=front?5.02:4.82,z=(front??0)-1.52
  b.box(iron,x,.06,z,.55,.12,.8)
  shade(shadow,x,z,.73,1)
  trim.box(zinc,x,.8,z,.055,1.47,.049)
@@ -98,7 +103,7 @@ function taper(kit){
  seg(-.082,.131,.014,.025,.022);seg(-.185,.079,.157,-.123,.013)
  b.plate(black,x,1.28,z+.074,[[.045,-.21],[.157,-.086],[.25,-.143],[.27,-.21]],.01)
  // Portable arrow board at the end of the taper. Dark visors surround amber lenses.
- const ax=3.79,az=-15.96
+ const ax=3.79,az=front?0:-15.96
  shade(shadow,ax,az,2.52,1.57)
  b.box(iron,ax,.246,az,1.99,.18,.83)
  for(const s of [-1,1]){
@@ -121,17 +126,17 @@ function taper(kit){
  b.box(white,ax,.637,az+.093,2.11,.261,.049)
  for(let i=0;i<7;i++)b.plate(0xd23a16,ax-.855+i*.284,.637,az+.124,[[-.17,-.13],[-.026,-.13],[.141,.13],[0,.13]],.009)
 }
-function channel(kit,length,barrier){
+function channel(kit,length,barrier,start=15){
  const {body:b,shadow}=kit
  if(barrier==='cones'){
   const n=Math.ceil(length/6)
-  for(let i=1;i<2*n;i++)if(i!==n)cone(kit,2.2,-15.08-i*(length-.54)/(2*n),i)
+  for(let i=1;i<2*n;i++)if(i!==n)cone(kit,2.2,-start-.08-i*(length-.54)/(2*n),i)
  }else{
   const count=Math.ceil(length/4.2),span=length/count
   const side=[[.314,0],[.314,.09],[.151,.325],[.104,.763],[.083,.789]]
   const section=side.concat([...side].reverse().map(([x,y])=>[-x,y]))
   for(let i=0;i<count;i++){
-   const z=-15-(i+.5)*span
+   const z=-start-(i+.5)*span
    shade(shadow,2.27,z,1.04,i===count-1?span:span*1.41,.7)
    b.plate([0xa69e90,0xa9a69f,0x948f88,0xaca89e][i%4],2.22,0,z,section,span-.038)
    for(const s of [-1,1]){
@@ -142,7 +147,7 @@ function channel(kit,length,barrier){
    b.box(0xffad27,2.22,.855,z+.069,.058,.094,.013)
   }
  }
- for(const p of [0,.5,1])delineator(kit,2.215,-15.08-p*(length-.54),barrier!=='cones')
+ for(const p of [0,.5,1])delineator(kit,2.215,-start-.08-p*(length-.54),barrier!=='cones')
 }
 // A compact road excavator, boom raised just enough to expose the linkage.
 // Positive longitudinal offsets are toward the approaching driver.
@@ -286,14 +291,18 @@ function tipper({body:b,trim,shadow,flash},x,z){
  }
 }
 
-export function makeWorksite({length=45,equipment='excavator',barrier='concrete'}={}){
+export function makeWorksite({length=45,equipment='excavator',barrier='concrete',compact=false}={}){
  const group=new T.Group()
  group.name='Temporary lane closure'
  const kit={body:new Finish(),trim:new Finish(),shadow:new Finish(),flash:new Finish()}
- taper(kit)
- channel(kit,Number.isFinite(length)?T.MathUtils.clamp(length,25,90):45,barrier)
- if(equipment==='excavator')excavator(kit,3.88,-28)
- if(equipment==='truck')tipper(kit,3.899,-28)
+ // In multi-event drives station zero is the flash board. The total
+ // envelope includes the taper and must clear the adjoining events.
+ const total=T.MathUtils.clamp(length,18,50),front=Math.min(15,.4*total)
+ const rear=total-front
+ taper(kit,compact?front:undefined)
+ channel(kit,compact?rear:(Number.isFinite(length)?T.MathUtils.clamp(length,25,90):45),barrier,compact?0:15)
+ if(equipment==='excavator')excavator(kit,3.88,compact?-Math.min(13,rear*.5+1.5):-28)
+ if(equipment==='truck')tipper(kit,3.899,compact?-Math.min(13,rear*.5+.25):-28)
  kit.body.mount(group,new T.MeshStandardMaterial({roughness:.674,metalness:.065,vertexColors:true}))
  kit.trim.mount(group,new T.MeshStandardMaterial({roughness:.268,metalness:.381,vertexColors:true}))
  kit.shadow.mount(group,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))

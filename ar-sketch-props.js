@@ -20,11 +20,12 @@ function responseCar(){
  }
  return car
 }
-function overhead(){
+function overhead(reach=8.1){
  const frame=new T.Group(),metal=0x818889
  // Cantilever from the pavement. The support never occupies a driving lane.
- box(frame,metal,8.1,3.13,0,.17,6.26,.17)
- box(frame,metal,4,6.18,0,8.3,.14,.14)
+ box(frame,metal,reach,3.13,0,.17,6.26,.17)
+ box(frame,metal,(reach-.1)/2,6.18,0,reach+.2,.14,.14)
+ if(reach>8.1)box(frame,0x8b8b83,reach,-1.65,0,.84,4.1,.84)
  box(frame,metal,0,5.85,0,.075,.72,.075)
  box(frame,0x202328,0,4.95,0,.56,1.48,.32)
  const lamps=[]

@@ -12,6 +12,9 @@ function immutable(x){
  if(x&&typeof x==='object'){for(const value of Object.values(x))immutable(value);Object.freeze(x)}
  return x
 }
+function eventFields(drive,leg){
+ return {event_station_m:leg.station,event_trigger_s:leg.trigger,event_reference_m:drive.roadEvents[leg.index].station}
+}
 // Preserve the intended order and exact distances independently of how far
 // the participant reached. Times here all share the continuous drive clock.
 export function journeyTimeline(drive){
@@ -19,7 +22,9 @@ export function journeyTimeline(drive){
  for(const leg of drive.legs){
   const gap=drive.gaps[leg.index]
   sections.push({kind:'scenario',number:leg.index+1,scenario:leg.id,target:leg.recipe.opt.target,
-   start_s:leg.start,end_s:leg.end,start_m:leg.metres,length_m:leg.length,script_offset_s:leg.drive.offset??0})
+   start_s:leg.start,end_s:leg.end,start_m:leg.metres,length_m:leg.length,
+   ...(drive.sameRoad?{...eventFields(drive,leg),script_offset_s:null}:
+    {script_offset_s:leg.drive.offset??0})})
   if(gap)sections.push({kind:'connector',number:leg.index+1,scenario:null,target:null,
    start_s:gap.start,end_s:gap.end,start_m:gap.metres,length_m:gap.length,script_offset_s:null})
  }
@@ -29,17 +34,21 @@ export function freezeExperiment(run,task,display,build){
  const {id,participant,session,condition,started,assignment,recipe,practice}=run
  const setup=setupFrom(recipe),drive=driveOf(setup)
  const intervals=drive.journey?drive.intervals:Object.entries(drive.items).map(([id,item])=>({id,from_s:item.from,to_s:item.to,...switches(id,setup)}))
+ const events=drive.sameRoad?drive.legs.map(l=>({scenario:l.id,...eventFields(drive,l)})):null
  return immutable(structuredClone({schema:'driverscope.ar.experiment/1',id,participant,session,condition,created:started,
   pilot:true,practice,allocation:assignment??null,plannedSeries:run.series??null,recipe,setupId:recipeID(recipe),display,build:build??null,
   script:{name:drive.name,offset_s:drive.offset??0,intervals,...(drive.journey?{journey:journeyTimeline(drive),duration_s:drive.duration}:{}),
-   meaning:'Authored object intervals and switches. Visibility, motion onset and messages may differ.'},
+   ...(events?{spacing:'events',event_gaps_m:recipe.scene.journey.gaps}:{}),
+   meaning:events?'One simulated road. Gaps separate driver positions at scripted triggers. Objects may appear before or after their cue window, even in an adjacent section. Worksite visibility and possible worksite obstructions are unknown.':
+    'Authored object intervals and switches. Visibility, motion onset and messages may differ.'},
   provenance:{world:'SIMULATED',detection:'SIMULATED',control:'SCRIPTED',answers:'Browser entries if submitted',
    gaze:'UNKNOWN',physicalDelivery:'UNKNOWN',vehicleInput:'NOT RECORDED'},
   exposure:exposureRule,task:{active:task.active,workload:task.workload,
+   ...(events?{events}:{}),
    target:task.active?recipe.opt.target:null,input:task.active?'F key or Report button':null,
    definition:(drive.journey?'One report across the entire continuous drive. ':'')+'First submitted forward frame meeting instantaneous geometry criteria. Door starts at 5% opening. No persistence requirement. A freeze ends the response window.',
    responseWindowMs:limitMs,window:'[onset, onset + 2000 ms)',workloadScale:'Optional single item, 0 to 10 mental effort. No composite score.'},
-  clocks:{script:'Clip seconds, clamped to 100 ms per frame, excludes pauses',
+  clocks:{script:events?'Continuous road seconds, clamped to 100 ms per frame, excludes pauses':'Clip seconds, clamped to 100 ms per frame, excludes pauses',
    browser:'Monotonic ms from Begin including pauses, excluding practice. Frame submission is a timing proxy.',
    wall:'UTC run creation only. No clock alignment to other devices.'}}))
 }
@@ -64,17 +73,20 @@ function recordDecisions(log,scene,frame,submitted){
  const stamp={frame,scene_s:scene.t,submitted_ms:round(submitted),
   ...(scene.section?{section_kind:scene.section.kind,section_number:scene.section.number,scenario:scene.section.id}:{})}
  for(const o of scene.list){
-  removed.delete(o.id)
+  const ref=o.eventNumber?o.eventNumber+'/'+o.id:o.id
+  removed.delete(ref)
   const d=o.decision
   const key=JSON.stringify([d?.action,d?.reason,d?.fusion,d?.source,d?.messageId,d?.staleAtDisplay,d?.effective,
    d?.zone,o.car,o.road,o.lockedTo,o.shown,o.cueLevel,o.cueText])
-  if(last.get(o.id)===key)continue
-  last.set(o.id,key)
-  log.decisions.push({...stamp,item:o.id,present:o.road,local:o.car,shown:o.shown,cueTime:o.cueTime,...d})
+  if(last.get(ref)?.key===key)continue
+  const identity={item:o.id,...(o.eventNumber?{item_event_number:o.eventNumber}:{})}
+  last.set(ref,{key,identity})
+  log.decisions.push({...stamp,...identity,
+   present:o.road,local:o.car,shown:o.shown,cueTime:o.cueTime,...d})
  }
- for(const item of removed){
-  log.decisions.push({...stamp,item,action:'end',reason:'Object left sample'})
-  last.delete(item)
+ for(const ref of removed){
+  log.decisions.push({...stamp,...last.get(ref).identity,action:'end',reason:'Object left sample'})
+  last.delete(ref)
  }
 }
 // Keep a compact frame ledger even for the questionnaire-only condition.
@@ -90,7 +102,12 @@ export function observeFrame(log,task,scene,is3D,{raf,submitted,delta,focused}){
  if(!task.active)return
  const id=task.target,o=scene.list.find(o=>o.id===id&&o.road&&(id!=='door'||o.progress>=.05))
  if(!o)return
- const mark={frame,scene_s,submitted_ms:round(submitted),...(scene.section?{leg:scene.section.number,scenario:scene.section.id}:{})}
+ // An object may first be visible in the previous event's section. Keep
+ // its owner separate from the section of the road shown at submission.
+ const source=task.events?.[o.eventNumber-1]
+ const mark={frame,scene_s,submitted_ms:round(submitted),
+  ...(source?{leg:o.eventNumber,...source,section_number:scene.section.number,distance_m:scene.distance}:
+    scene.section?{leg:scene.section.number,scenario:scene.section.id}:{})}
  log.world??=mark
  if(log.onset)return
  const f=exposureFrame(scene,id,is3D)
@@ -138,6 +155,9 @@ export function captureFields(run){
  const {capture:c,manifest:m}=run
  return {manifest_version:m.schema,build_sha256:m.build?.build,active_task:a.status,active_target:m.task.target,
   ...(m.script?.journey?{active_onset_leg:c.onset?.leg,active_onset_scenario:c.onset?.scenario}:{}),
+  ...(m.script?.spacing==='events'?{active_onset_section:c.onset?.section_number,active_onset_distance_m:c.onset?.distance_m,
+   active_event_station_m:c.onset?.event_station_m,active_event_trigger_s:c.onset?.event_trigger_s,
+   active_event_reference_m:c.onset?.event_reference_m}:{}),
   first_world_frame_s:c.world?.scene_s,first_eligible_frame_s:c.onset?.scene_s,first_eligible_frame:c.onset?.frame,
   eligible_submission_ms:c.onset?.submitted_ms,active_rt_ms:a.rt_ms,unmatched_inputs:a.unmatched,absent_target_inputs:a.false_inputs,
   repeated_inputs:a.repeats,mental_effort_0_10:a.workload,late_intervals:c.lateIntervals,

@@ -1,6 +1,7 @@
 import {driveOf} from './ar-drive.js'
 import {bendPoint} from './ar-encounters.js'
 import {curvePosition} from './ar-sequence.js'
+import {roadShape} from './ar-road-shape.js'
 
 // Keep supported hands resting on the turning rim. On a mid-drive
 // transfer ease the wrists back over half a second without delaying
@@ -16,6 +17,12 @@ export function handAngle(s,steer){
 // for the rig, independent of detection, cue placement and control authority.
 export function cockpitSteer(s,scene){
  if(!scene||!s.speed)return 0
+ if(scene.roadEvents){
+  const curve=roadShape(scene.roadEvents)
+  if(!curve)return 0
+  const curvature=(curve.point(s.distance+2).h-curve.point(s.distance-2).h)/4
+  return .49*Math.tanh(42*curvature)
+ }
  const turn=['15','concept-bend'].includes(scene.caseId)?'right':scene.event?.turn??scene.approach
  // In the standalone merge/exit the lead car takes the ramp. Only the
  // observer's trajectory (including cases 07 and 10) can move this wheel.

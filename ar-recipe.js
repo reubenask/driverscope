@@ -17,7 +17,8 @@ function readJourney(scene){
  const {journey,...base}=scene
  const clean=readScene(base)
  if(clean.works||clean.seconds||clean.caseId||clean.event||clean.sequence||!journey)fail('Invalid route.')
- const {clips,gaps}=journey
+ const {clips,gaps,spacing}=journey
+ if(Object.hasOwn(journey,'spacing')&&spacing!=='events')fail('Unknown drive spacing.')
  if(!Array.isArray(clips)||![2,3].includes(clips.length)||!Array.isArray(gaps)||gaps.length!==clips.length-1||
   gaps.some(g=>!Number.isInteger(g)||g<30||g>500))fail('Choose two or three scenarios with 30–500 metres between them.')
  const seen=new Set()
@@ -29,11 +30,17 @@ function readJourney(scene){
   seen.add(id)
   return {scene:id,recipe}
  })
- return {...clean,journey:{clips:checked,gaps:[...gaps]}}
+ if(spacing==='events'){
+  if(clean.route!=='alpine')fail('A shared road requires the lakeside route.')
+  for(const {recipe} of checked)Object.assign(recipe.scene,{weather:clean.weather,light:clean.light})
+ }
+ return {...clean,journey:{clips:checked,gaps:[...gaps],...(spacing?{spacing}:{})}}
 }
-export function linkRecipe(clips,gaps,answer='list'){
+export function linkRecipe(clips,gaps,answer='list',spacing='clips'){
+ if(!['events','clips'].includes(spacing))fail('Unknown drive spacing.')
  const first=clips[0].recipe,{route,weather,light,cockpit}=first.scene
- const scene=readJourney({route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps}})
+ const shared=spacing==='events'
+ const scene=readJourney({route:shared?'alpine':route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps,...(shared?{spacing}:{})}})
  const setup={...fresh(),scene,style:first.style,opt:first.opt}
  const drive=driveOf(setup)
  for(const id of Object.keys(drive.items))setup.items[id]={road:true,car:true,driver:true}

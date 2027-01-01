@@ -303,11 +303,11 @@ function signal(b,lights,side,z){
  }
 }
 
-export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false,faded=false){
- const length=period*blocks
+export function addRoad(scene,random,highway=false,bent=false,unsignalled=false,twoLane=false,faded=false,sections=blocks){
+ const length=period*sections
  const map=streetMap(random,highway,twoLane,faded)
- map.repeat.y=blocks
- const road=new T.Mesh(new T.PlaneGeometry(half*2,length,1,bent?605:1),new T.MeshBasicMaterial({map}))
+ map.repeat.y=sections
+ const road=new T.Mesh(new T.PlaneGeometry(half*2,length,1,bent?length/2:1),new T.MeshBasicMaterial({map}))
  road.rotation.x=-Math.PI/2;road.position.z=9-length*.5;road.name=twoLane?'Two-lane carriageway':'Six-lane carriageway'
  // The lit patches use local coordinates for lamps and camera-relative
  // coordinates for the travelling headlight beams. They never alter traction.

@@ -24,7 +24,8 @@ export function lineX(o,w){
 // custom drives can show up to three simultaneous objects. Reserve slots by
 // script, never by which objects happen to be detected in the current frame.
 const originalSlots={lead:0,limit:8,cyclist:8,motorbike:-8,person:0,ambulance:-8}
-function displaySlots(setup){
+function displaySlots(setup,sample){
+ if(sample.section?.sameRoad)return Object.fromEntries(sample.told.map((o,i)=>[o.id,[0,-8,8][i%3]]))
  if(!setup.scene?.caseId&&!setup.scene?.sequence)return originalSlots
  const ids=Object.keys(driveOf(setup).items),free=new Set([0,-8,8]),slots={}
  for(const id of ids)if(free.delete(originalSlots[id]))slots[id]=originalSlots[id]
@@ -123,7 +124,7 @@ function journeyFrame(t,setup,steps){
   ...(link?{link:{...link,globalMetres:distance,seconds:t}}:{})}
 }
 export function presentation(t,setup,steps=plan(setup)){
- if(setup.scene?.journey)return journeyFrame(t,setup,steps)
+ if(setup.scene?.journey&&!driveOf(setup).sameRoad)return journeyFrame(t,setup,steps)
  const driver=setup.scene?.cockpit==='driver'
  const {opt={},style}=setup,latency=(opt.latency??0)/1000,confidence=(opt.confidence??95)/100
  const s=moment(t,setup,steps),time=t-latency
@@ -132,7 +133,7 @@ export function presentation(t,setup,steps=plan(setup)){
  const sample=policy?.sample??captured
  const enabled=style!=='none',weak=!policy&&confidence<(opt.threshold??0)/100
  const matched=policy&&policy.labs.cockpit!=='original'
- const slots=style==='all'||matched?displaySlots(setup):null
+ const slots=style==='all'||matched?displaySlots(setup,sample):null
  const list=s.list.slice()
  // A cue can still be on screen after the physical target has left.
  if(enabled&&!weak&&latency)for(const o of sample.told){
@@ -141,11 +142,11 @@ export function presentation(t,setup,steps=plan(setup)){
  const rows=list.map(o=>{
   const row={...o,viewChannel:viewChannel(o),confidence:o.car?confidence:null,shown:'nothing',stale:false,
    cueTime:null,cueX:null,cueY:null,cueLevel:null,cueText:null,cueConfidence:null,lockedTo:null}
-  const a=sample.told.find(q=>q.id===o.id)
+  const a=sample.told.find(q=>q.id===o.id&&q.eventNumber===o.eventNumber)
   if(policy)row.decision={...policy.state,offsetX:null,offsetY:null,...policy.decisions.get(o.id),action:'suppress'}
   if(!enabled||weak||!a){
    const reason=policy?(!enabled?'No AR':row.decision.reason??'Waiting for display'):
-    o.vanBlocked?'Centre hidden by van':!o.car?'Missed detection':!enabled?'No AR':!o.driver?'Withheld':weak?'Below threshold':'Waiting for display'
+    o.vanBlocked?'Centre hidden by van':!o.car?'Missed detection':!enabled?'No AR':o.scheduled===false?'Outside cue interval':!o.driver?'Withheld':weak?'Below threshold':'Waiting for display'
    if(policy)row.decision.reason=reason
    return {...row,reason}
   }
@@ -177,7 +178,7 @@ export function presentation(t,setup,steps=plan(setup)){
   const key=a.concept??conceptKey(setup.scene?.caseId)
   const illustrated=key&&main&&label&&!matched&&opt.field==='full'&&opt.registration==='world'&&
    !['wrong','drift','double'].includes(opt.fault)&&(marker||['pillar','siren','change','lost'].includes(key))
-  const illustration=illustrated?{key,actor:a,ego:sample.ego,phase:a.phase??sample.sceneTime}:null
+  const illustration=illustrated?{key,actor:a,ego:a.cuePose??sample.ego,phase:a.phase??sample.sceneTime}:null
   return {...row,...result,...(illustration?{illustration}:{}),reason,shown:marker?'marker':'line',stale:latency>0,
    cueTime:time,cueX:(point?.x??x)/width,cueY:(point?.y??(driver?driverGlass.line:lineY))/100,cueLevel:a.level,cueText:label,captionY:label?captionRow(slots,a)-(driver?14:0):null,
    cueConfidence:row.decision?.cueConfidence??confidence,lineX:x,lineDistance:Math.abs(a.z)}

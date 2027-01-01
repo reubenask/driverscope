@@ -280,32 +280,45 @@ export function createStreet(environment){
  return {dashboard,render}
 }
 
-// Bind each vertex to its station along the road once. Keep the unbent
-// coordinates for road paint, verge texture and snow in the material shaders.
-function shapeBend(block,turn){
+// Longest shared route is 1,114 m. Keep the visible highway behind the
+// starting point and beyond the finish without wrapping a curved road.
+const bendSections=16,bendLeadIn=300
+// Bind vertices to their stations. Reuse the path buffer across shared
+// routes, retaining the original UVs and coordinates for paint and snow.
+function shapeBend(block,turn,shape){
  const pos=new T.Vector3(),patched=new Set()
  for(const mesh of block.children){
   mesh.updateMatrix()
   const inverse=mesh.matrix.clone().invert(),g=mesh.geometry,raw=g.attributes.position
-  const path=raw.clone()
+  const previous=g.getAttribute('pathPosition'),path=previous??raw.clone()
   for(let i=0;i<raw.count;i++){
    pos.fromBufferAttribute(raw,i).applyMatrix4(mesh.matrix)
-   const q=bendPoint(turn,-pos.z-160,Math.min(96,pos.x-lane))
+   const x=Math.min(96,pos.x-lane)
+   const q=shape?shape.point(-pos.z-bendLeadIn,x):bendPoint(turn,-pos.z-160,x)
    pos.set(q.x,pos.y,-q.z).applyMatrix4(inverse)
    path.setXYZ(i,pos.x,pos.y,pos.z)
   }
-  g.setAttribute('pathPosition',path)
+  if(previous)path.needsUpdate=true
+  else g.setAttribute('pathPosition',path)
   g.boundingSphere=new T.Box3().setFromBufferAttribute(path).getBoundingSphere(new T.Sphere())
   const mat=mesh.material
-  if(patched.has(mat))continue
+  if(previous||patched.has(mat))continue
   patched.add(mat)
   const original=mat.onBeforeCompile,cache=mat.customProgramCacheKey()
-  mat.customProgramCacheKey=()=>cache+'-curved'
+  mat.customProgramCacheKey=()=>cache+(shape?'-shared-bends':'-curved')
   mat.onBeforeCompile=(shader,renderer)=>{
    original.call(mat,shader,renderer)
+   if(shape)shader.vertexShader=shader.vertexShader.replace('modelMatrix*vec4(position,1.)','modelMatrix*vec4(pathPosition,1.)')
    shader.vertexShader='attribute vec3 pathPosition;\n'+shader.vertexShader.replace('#include <project_vertex>','transformed=pathPosition;\n#include <project_vertex>')
   }
  }
+}
+// The camera always looks down -Z from the driver's lane. Invert the
+// current heading and move the road, junctions and roadside props together.
+export function placeRoad(group,q){
+ group.rotation.y=q.h
+ group.position.set(-q.x,0,q.z).applyAxisAngle(up,q.h)
+ group.position.x+=lane
 }
 export function landscape(city,home=false){
  const lighting=atmosphere(city),routes=new Map()
@@ -315,18 +328,18 @@ export function landscape(city,home=false){
   })
  }
  function showRoad(alpine,distance,layout={}){
-  const {turn,pose,unsignalled,twoLane}=layout
-  const key=layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
+  const {turn,pose,unsignalled,twoLane,shape}=layout
+  const key=shape?'shared-bends':layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
   if(!routes.has(key)){
    const block=new T.Group(),surfaces=new Map(),route=new T.Group()
    let horizon
    if(alpine){
-    horizon=addAlpine(block,seeded(407),{turn,slip:layout.slip?join:0})
+    horizon=addAlpine(block,seeded(407),shape?{sections:bendSections,leadIn:bendLeadIn}:{turn,slip:layout.slip?join:0})
     route.add(horizon)
    }else {addCity(block,seeded(527),.15,home);addTrees(block,seeded(327))}
-   addRoad(block,seeded(173),alpine,turn,unsignalled,twoLane,layout.faded)
+   addRoad(block,seeded(173),alpine,turn||!!shape,unsignalled,twoLane,layout.faded,shape?bendSections:undefined)
    if(turn)shapeBend(block,turn)
-   const repeats=turn?null:block.clone()
+   const repeats=turn||shape?null:block.clone()
    route.add(block)
    if(repeats)route.add(repeats)
    collect(route,surfaces)
@@ -336,7 +349,17 @@ export function landscape(city,home=false){
   for(const [id,{route}] of routes)route.visible=key===id
   const model=routes.get(key)
   const {surfaces,block,repeats,horizon,route}=model
-  horizon?.userData.setOpenings(layout.openings,circuit)
+  const graded=horizon?.userData.setOpenings(layout.openings,circuit)
+  if(shape){
+   if(model.shapeKey!==shape.key||graded){
+    shapeBend(block,null,shape)
+    model.shapeKey=shape.key
+   }
+   const q=shape.point(distance)
+   placeRoad(block,q)
+   horizon.rotation.y=q.h
+   return surfaces
+  }
   // Only allocate cross streets on the first visit to a turning route.
   // Geometry and materials are shared with the approach.
   const extend=home?layout.east:layout.junction

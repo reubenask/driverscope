@@ -22,14 +22,16 @@ const journeySignals=[
  ['journey_leg','count'],label('journey_scenario'),['gap_m','m'],['distance_m','m'],
  label('target'),label('authority_case'),label('route'),label('lighting'),label('weather')
 ]
-const signals=(objectIds,concepts,journey)=>[
+const eventSignals=[['event_station_m','m'],['event_trigger_s','s'],['event_reference_m','m']]
+const signals=(objectIds,concepts,journey,sameRoad)=>[
  ['speed','km/h'],label('lateral_authority'),label('longitudinal_authority'),label('mode'),
  ['road_count','count'],['detection_count','count'],['cue_count','count'],label('confirmation'),
  ['scene_s','s'],['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
  ...objectIds.flatMap(id=>objectSignals.map(([name,...rest])=>[channel(id)+'_'+name,...rest])),
  ...(objectIds.includes('door')?[['door_open_fraction','normalized']]:[]),
  ...(concepts?[label('concept_graphic'),['concept_phase_s','s']]:[]),
- ...(journey?journeySignals:[])
+ ...(journey?journeySignals:[]),
+ ...(sameRoad?[...eventSignals,...objectIds.flatMap(id=>[[channel(id)+'_event_number','count'],[channel(id)+'_cue_window','state']])]:[])
 ]
 function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
  const s=presentation(t,setup,steps),{steering,pedals,message}=s.authority
@@ -46,7 +48,11 @@ function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
   }),
   ...(objectIds.includes('door')?[objects.get('door')?.road?objects.get('door').progress:null]:[]),
   ...(concepts?[s.main?.illustration?.key??null,s.main?.illustration?.phase??null]:[]),
-  ...(section?journeySignals.map(([key])=>section[key]):[])
+  ...(section?journeySignals.map(([key])=>section[key]):[]),
+  ...(s.section?.sameRoad?[...eventSignals.map(([key])=>section[key]),...objectIds.flatMap(id=>{
+   const o=objects.get(id)
+   return [o?.eventNumber??null,o?.scheduled==null?null:Number(o.scheduled)]
+  })]:[])
  ]
 }
 
@@ -91,9 +97,10 @@ export function arWorkbench(run){
  const drive=driveOf(setup),journey=drive.journey?journeyTimeline(drive):null
  const concepts=recipe.scene?.caseId?.startsWith('concept-')||recipe.scene?.sequence?.some(e=>e.kind.startsWith('concept-'))||
   journey?.some(e=>e.scenario?.startsWith('concept-'))
- const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts,journey)
+ const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts,journey,drive.sameRoad)
  const frame=t=>worldRow(t,setup,steps,setupID,condition,objectIds,concepts)
- const seconds=journey?'Continuous drive seconds excluding pauses. Section time starts at zero on each road or connector. Scene time follows the local source. Cue times use the continuous clock. All road states are scripted.':
+ const seconds=drive.sameRoad?'One simulated road. Continuous seconds exclude pauses. Event station is driver distance at the scripted trigger. Reference is the road location ahead. Actors can appear in adjacent sections. Their event numbers identify their source.':
+  journey?'Continuous drive seconds excluding pauses. Section time starts at zero on each road or connector. Scene time follows the local source. Cue times use the continuous clock. All road states are scripted.':
   'Scripted clip seconds, excluding probe pauses. Authored states, no measured controls or frame rate.'
  // Workbench holds a sampled value for one period. Emit only complete
  // deciseconds, with an instantaneous final frame for interrupted runs.
@@ -135,8 +142,12 @@ export function arWorkbench(run){
   if(section.start_s>=end)break
   const {kind,number,scenario}=section
   annotations.push({id:'journey_'+kind+'_'+number,type:'state',start:section.start_s,end:Math.min(section.end_s,end),rater:'DriverScope',
-   label:scenario?'Drive '+number+' · '+scenario:'Connector '+number+' · '+section.length_m+' m',
+   label:scenario?(drive.sameRoad?'Section ':'Drive ')+number+' · '+scenario:'Connector '+number+' · '+section.length_m+' m',
    notes:'Simulated road. Planned distance '+section.length_m.toFixed(1)+' m.'+(end<section.end_s?' Section incomplete.':'')})
+  if(drive.sameRoad&&section.event_trigger_s<=end)annotations.push({
+   id:'event_trigger_'+number,type:'point',start:section.event_trigger_s,end:null,rater:'DriverScope',
+   label:'Trigger '+number+' · '+scenario,
+   notes:'Simulated trigger at '+section.event_station_m+' m. Road reference at '+section.event_reference_m+' m. Visibility and cue timing may differ.'})
  }
  for(const [i,t] of recipe.stops.entries()){
   if(t>end)break
@@ -151,7 +162,8 @@ export function arWorkbench(run){
  if(run.capture&&run.manifest?.task.active){
   const {onset,inputs}=run.capture
   const point=(id,start,label,notes)=>annotations.push({id,type:'point',start,end:null,rater:'DriverScope',label,notes})
-  if(onset)point('active_onset',onset.scene_s,'First eligible frame · '+run.manifest.task.target,'Modeled forward frame '+onset.frame+'. Browser submission '+onset.submitted_ms+' ms.')
+  if(onset)point('active_onset',onset.scene_s,'First eligible frame · '+run.manifest.task.target,'Modeled forward frame '+onset.frame+'. Browser submission '+onset.submitted_ms+' ms.'+
+   (drive.sameRoad?' Object from event '+onset.leg+' in section '+onset.section_number+'.':''))
   inputs.forEach((q,i)=>point('active_input_'+i,q.scene_s,'Report · '+q.result,'Last submitted frame '+q.frame+'. Browser clock '+q.browser_ms+' ms. No vehicle control.'))
  }
  for(const row of grid){
@@ -162,6 +174,7 @@ export function arWorkbench(run){
  }
  const ar={id,participant,session,condition,started,finished,reason,phase,practice:run.practice??null,assignment:run.assignment??null,
   recipe,setupID,...(journey?{journey}:{}),shownTime:run.shownTime,elapsed:run.elapsed??null,exportedThrough:end,
+  ...(drive.sameRoad?{spacing:'events',event_gaps_m:recipe.scene.journey.gaps}:{}),
   stimulusClock:seconds,responseClock:'Browser durations from question onset. Frame time identifies the stimulus only.',
   coordinates:'Road x right, z forward in metres. Cue x/y are screen fractions from top left. Report x is a position on the response line.',
   manualInput:'UNKNOWN',hardwareAlignment:'UNKNOWN',browserTiming:{origin:'Begin · monotonic milliseconds including pauses',elapsedMs:run.elapsedMs??null,submittedFrames:run.draws??null,maxIntervalMs:run.maxFrameMs??null,clampedMs:run.clippedMs??null}}

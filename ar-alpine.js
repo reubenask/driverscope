@@ -141,7 +141,7 @@ function fir(b,x,y,z,h,random){
  }
 }
 
-function lake(block,random,bent){
+function lake(block,random,bent,length){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=512
  const c=canvas.getContext('2d')
@@ -152,10 +152,10 @@ function lake(block,random,bent){
  }
  const map=new T.CanvasTexture(canvas)
  map.wrapS=map.wrapT=T.RepeatWrapping
- map.repeat.set(6,21)
+ map.repeat.set(6,21*length/1210)
  map.anisotropy=8
  map.colorSpace=T.SRGBColorSpace
- const water=new T.Mesh(new T.PlaneGeometry(300,1210,1,bent?605:1),new T.MeshBasicMaterial({map}))
+ const water=new T.Mesh(new T.PlaneGeometry(300,length,1,bent?length/2:1),new T.MeshBasicMaterial({map}))
  water.material.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
@@ -165,14 +165,15 @@ function lake(block,random,bent){
    diffuseColor.rgb+=vec3(.8,.9,1.)*max(0.,streak-.25)*.75;
   `)
  }
- water.rotation.x=-Math.PI*.5;water.position.set(161.7,-.51,-596);water.name='Glacial lake'
+ water.rotation.x=-Math.PI*.5;water.position.set(161.7,-.51,9-length/2);water.name='Glacial lake'
  block.add(water)
 }
 
 export function addAlpine(block,random,layout={}){
  const horizon=new T.Group(),grain=grainTexture()
  ridge(horizon,random,true,grain);ridge(horizon,random,false,grain)
- lake(block,random,layout.turn)
+ const {sections=11,leadIn=0}=layout,length=110*sections
+ lake(block,random,layout.turn||leadIn,length)
  const trees=branches(random),solid=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
  const precipitation=solid.userData.wetness=new T.Vector2()
  solid.onBeforeCompile=shader=>{
@@ -191,14 +192,14 @@ export function addAlpine(block,random,layout={}){
  }
  const slope=octave(random,36),swell=octave(random,7)
  function elevation(x,z){
-  const a=(9-z)/1210
+  const a=(9-z)/length
   if(x>0)return -.027-.05*(x-11.7)-.32*Math.max(0,x-14.9)+Math.min(.17,(x-11.7)*.09)*slope(a)
   const d=-x-11.7
   return -.027+d*(.22+.12*swell(a)+.11*slope(a+d*.001))
  }
- const rail=[]
- for(let section=0;section<11;section++){
-  const b=batch(),plants=batch(),spans=[]
+ const rail=[],banks=[]
+ for(let section=0;section<sections;section++){
+  const b=batch(),plants=batch(),spans=[],pines=[],verge=[]
   const z0=9-110*section
   for(const s of [-1,1]){
    const x0=12.19*s
@@ -209,9 +210,12 @@ export function addAlpine(block,random,layout={}){
      const x=(11.7+i*1.25)*s
      const color=shade(i<1?0x807d72:s===1?0x958c60:0x79834d,.59+random()*.45)
      const k=b.vertex(x,elevation(x,z),z,color)
+     if(!layout.turn&&s<0&&i>0&&i<=12)verge.push({k,station:-z-leadIn})
      if(j&&i)b.quad(k-1,k,k-width-1,k-width-2)
      if(s<0&&i>2&&random()<(i<9?.033:.11)){
+      const first=plants.count
       fir(plants,x,elevation(x,z)-.66,z,4+random()*11,random)
+      if(i<=12)pines.push({center:-z,side:s,first,end:plants.count,tree:true})
      }
     }
    }
@@ -241,29 +245,53 @@ export function addAlpine(block,random,layout={}){
      b.vertex(x+.055,.72,z,amber);b.vertex(x+.055,.8,z,amber);b.vertex(x-.055,.8,z,amber)
      b.quad(p,p+1,p+2,p+3)
     }
-    spans.push({center:-z+2.5,first,end:b.count})
+    spans.push({center:-z+2.5,side:s,first,end:b.count})
     if(s===1&&random()<.16){
      const px=13.8+random()*1.08
+     const first=plants.count
      fir(plants,px,elevation(px,z)-.3,z,3+random()*6,random)
+     pines.push({center:-z,side:s,first,end:plants.count,tree:true})
     }
    }
   }
   const index=b.finish(block,'Banks and safety rail',solid)
+  const pos=block.children.at(-1).geometry.attributes.position
+  for(const {k,station} of verge)banks.push({pos,k,station,ground:pos.getY(k)})
   for(const span of spans)rail.push({...span,index,original:index.array.slice(span.first,span.end),open:false})
-  plants.finish(block,'Spruce stands',trees)
+  const plantIndex=plants.finish(block,'Spruce stands',trees)
+  for(const span of pines)rail.push({...span,index:plantIndex,original:plantIndex.array.slice(span.first,span.end),open:false})
  }
  // A shared road can be revisited with a different sequence or no crossing.
  // Toggle only the affected beam, posts and reflectors, leaving the banks,
  // seeded terrain and the number of cached landscapes unchanged.
  let current=''
  horizon.userData.setOpenings=(stations=[],period=1210)=>{
-  const key=stations.join(',')
+  const key=JSON.stringify(stations)
   if(key===current)return
   current=key
+  // Grade a short approach into the hillside for a transverse street.
+  // Keep the original heights for every subsequent unmodified drive.
+  const streets=stations.filter(s=>s.street)
+  let graded=false
+  for(const {pos,k,station,ground} of banks){
+   const flat=streets.some(s=>Math.abs(station-s.station)<7)
+   const y=flat?Math.min(ground,-.03):ground
+   if(pos.getY(k)!==Math.fround(y)){
+    pos.setY(k,y)
+    pos.needsUpdate=true
+    graded=true
+   }
+  }
   for(const span of rail){
    const open=stations.some(s=>{
-    const delta=span.center-s
-    return Math.abs(layout.turn?delta-160:delta-period*Math.round(delta/period))<5
+    // Shared road crossings and auxiliary lanes also clear trees from
+    // the paved extension. Numeric stations retain the legacy rail gap.
+    const range=typeof s==='object'
+    if(range?s.rightOnly&&span.side<0:span.tree)return false
+    if(span.tree&&span.side<0&&!s.street)return false
+    const delta=span.center-(range?s.station:s)
+    const along=leadIn?delta-leadIn:layout.turn?delta-160:delta-period*Math.round(delta/period)
+    return Math.abs(along)<(range?s.radius:5)
    })
    if(span.open===open)continue
    const {index,original,first,end}=span
@@ -272,6 +300,7 @@ export function addAlpine(block,random,layout={}){
    index.needsUpdate=true
    span.open=open
   }
+  return graded
  }
  return horizon
 }

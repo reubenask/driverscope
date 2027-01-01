@@ -1,5 +1,5 @@
 // Two-stage freeze probe. The road and the facilitator's controls are both hidden during recall.
-import {fresh,durationOf,plan,practiceDrive,items} from './ar-drive.js'
+import {fresh,durationOf,plan,practiceDrive,items,advanceTime} from './ar-drive.js'
 import {newCapture,observeFrame,reportInput,logEvent,nextPaint} from './ar-response.js'
 import {drawDrive} from './ar-line.js'
 import {setupFrom} from './ar-recipe.js'
@@ -98,7 +98,9 @@ export function runDrive(dialog,recipe,{save,done,practice=false,task={},capture
   const boundary=stops[0]??length
   const delta=Math.max(0,now-last)
   if(!practising){nextPaint(capture,performance.now()-origin);maxDelta=Math.max(maxDelta,delta);clippedMs+=Math.max(0,delta-100)}
-  t=Math.min(boundary,t+Math.min(.1,delta/1000))
+  const next=Math.min(boundary,t+Math.min(.1,delta/1000))
+  t=advanceTime(setup,t,next)
+  if(t<next&&!practising)mark('event frame',{trigger_s:t,held_ms:Math.round((next-t)*1000)})
   last=now
   const scene=drawDrive(view,t,setup,steps)
   if(view.dataset.roadView==='unavailable'){finish(false,'graphics');return}
@@ -275,6 +277,7 @@ export function runDrive(dialog,recipe,{save,done,practice=false,task={},capture
  if(task.active){
   const row=make('li'),target=items[task.target].name
   row.append(make('strong','','Report once · '+target),make('p','',(practice?'In practice, look for the car ahead. In the main drive, look for “'+target+'”. ':'')+'Press F or tap Report as soon as you first see this object on the road ahead. Ignore the mirror and cues. If it never appears, do not press.'))
+  if(main.scene?.journey?.spacing==='events')row.append(make('p','','Report only once for the whole drive, even if the object appears again.'))
   guide.append(row)
  }
  start(practice?'Start practice':'Begin',make('div','arStep','Participant run'),title('Before you begin'),guide,

@@ -1,5 +1,5 @@
-// One gallery selection can become either a series of separate trials or
-// one continuous drive. Only the latter has roads linking full scenarios.
+// One gallery selection can become separate trials, a drive with events on
+// one road, or a sequence of full 30-second clips with travel in between.
 import {cardById} from './ar-catalogue.js'
 import {driveOf,styles} from './ar-drive.js'
 import {makeRecipe,readRecipe,recipeID} from './ar-recipe.js'
@@ -29,7 +29,8 @@ function button(text,click,label){
 }
 
 export function mountSeries({$,state,example,recipe,load,turn,download,change,linkDrive,linkDuration}){
- let picking=false,continuous=false,ready=false,revision=0
+ let picking=false,continuous=false,ready=false,revision=0,spacing='events'
+ const sharedRoad=()=>continuous&&spacing==='events'
  const draft=()=>state.seriesDraft??=[]
  const gaps=()=>state.seriesGaps??=[]
  const add=button('+ Add this setup to a series',()=>{
@@ -63,7 +64,8 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   edit()
  }
 
- function editDrive(clips,metres){
+ function editDrive(clips,metres,mode='events'){
+  spacing=mode
   state.seriesDraft=structuredClone(clips)
   state.seriesGaps=[...metres]
   state.seriesDraftTasks=taskSettings()
@@ -84,9 +86,9 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   let seconds=n*30,issue=''
   if(continuous&&n>=2){
    if(metres.some(d=>!Number.isInteger(d)||d<30||d>500))issue='Enter a whole number from 30 to 500 metres for each gap.'
-   else try{seconds=linkDuration(list,metres)}catch(e){issue=e.message}
+   else try{seconds=linkDuration(list,metres,spacing)}catch(e){issue=e.message}
   }
-  $('SeriesTotal').textContent=n+' of 3'+(issue?'':' · '+Math.round(seconds*10)/10+' s')
+  $('SeriesTotal').textContent=n+' of 3'+(issue||n<2?'':' · '+Math.round(seconds*10)/10+' s')
   $('SeriesError').textContent=issue
   $('SeriesSetUp').disabled=n<2||!!issue
   $('SeriesSave').disabled=n<2
@@ -98,7 +100,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   const input=label.querySelector('input')
   input.dataset.gap=i
   input.value=gaps()[i]
-  input.setAttribute('aria-label','Distance between scenes '+(i+1)+' and '+(i+2)+' in metres')
+  input.setAttribute('aria-label','Distance between '+(sharedRoad()?'events ':'clips ')+(i+1)+' and '+(i+2)+' in metres')
   input.oninput=()=>{
    gaps()[i]=input.value
    input.setAttribute('aria-invalid',String(!input.validity.valid))
@@ -111,7 +113,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   // Intervals belong to positions in the route. Reordering scenes leaves
   // the distances between those positions unchanged.
   if(gaps().length>=n)gaps().length=Math.max(0,n-1)
-  while(gaps().length<n-1)gaps().push(60)
+  while(gaps().length<n-1)gaps().push(sharedRoad()?30:60)
   $('SeriesStatus').textContent=note
   $('SeriesReview').textContent='Review '+n+' / 3  ↑'
   updateTotal()
@@ -120,7 +122,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
    const row=document.createElement('li'),label=document.createElement('span')
    label.textContent=(i+1)+'. '+name
    const detail=document.createElement('small')
-   detail.textContent=continuous?recipe.scene.weather+' · '+recipe.scene.light:styles[recipe.style]+' · '+recipe.scene.weather
+   detail.textContent=sharedRoad()?cardById[scene].category:continuous?recipe.scene.weather+' · '+recipe.scene.light:styles[recipe.style]+' · '+recipe.scene.weather
    label.append(detail)
    const move=to=>{
     revision++
@@ -156,9 +158,12 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('GalleryContinuous').setAttribute('aria-expanded',String(continuous))
   $('GalleryContinuous').textContent=continuous?'Close builder':'Continuous drive'
   $('SeriesTitle').textContent=continuous?'Continuous drive':'Study series'
-  $('SeriesHelp').textContent=continuous?
-   'Choose two or three scenes below. Each plays for 30 seconds. Set the length of the covered road from the end of one scene to the start of the next (30–500 m).':
-   'Choose two or three cards below. Start each 30-second drive separately with its own questions and results. Choose Continuous drive to link the same scenes in one run.'
+  $('SeriesFormat').hidden=!continuous
+  $('SeriesSpacing').value=spacing
+  $('SeriesHelp').textContent=sharedRoad()?
+   'Choose two or three scenes. Set the distance from one event to the next (30–500 m). Encounters are condensed for one road. Junctions show the approach only.':continuous?
+   'Keep each original 30-second scene. A tunnel connects each pair of clips. Set the length of each tunnel (30–500 m).':
+   'Choose two or three cards. Each 30-second drive runs separately with its own questions and results.'
   $('SeriesSetUp').textContent=continuous?'Set up drive':'Set up series'
   $('SeriesSave').hidden=$('SeriesOpen').hidden=continuous
   $('SeriesSetupHint').hidden=!continuous
@@ -168,6 +173,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
    $('GalleryCategory').onchange()
   }
   $('Gallery').classList.toggle('arPicking',open)
+  $('Gallery').classList.toggle('arEventPicking',sharedRoad())
   redraw(note)
  }
  function attach(){
@@ -179,29 +185,23 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   const drive=button('Continuous drive',()=>draw(!continuous,'',true))
   drive.id='arGalleryContinuous';drive.setAttribute('aria-controls','arSeriesBox')
   drive.className='primary'
-  drive.title='Link any two or three scenarios in one drive'
-  const build=$('GalleryBuild')
-  build.classList.remove('primary')
-  build.textContent='Build by event'
-  build.title=$('GalleryHint').textContent='Space individual events on a single lakeside route'
-  const filter=$('GalleryCompatible')
-  for(const b of [filter,...$('GalleryGrid').querySelectorAll('.agTag')]){
-   b.lastChild.textContent='Event builder'
-   b.title='Compatible with Build by event'
-  }
-  build.after(open,drive)
+  drive.title='Arrange any two or three encounters on the same road'
+  $('GalleryBuild').after(open,drive)
   const box=document.createElement('section')
   box.id='arSeriesBox';box.className='labCard'
   box.innerHTML=`<div class="seriesTitle"><h2 id="arSeriesTitle"></h2><span id="arSeriesTotal" aria-live="polite"></span></div>
+   <label id="arSeriesFormat">Drive format<select id="arSeriesSpacing" aria-describedby="arSeriesHelp">
+    <option value="events">Events on one road</option><option value="clips">Full clips</option></select></label>
    <p id="arSeriesHelp"></p>
    <ol id="arSeriesOrder"></ol>
    <span id="arSeriesError" role="alert"></span>
    <div class="seriesActions"><button id="arSeriesSetUp" class="primary">Set up series</button>
     <button id="arSeriesSave">Save series</button><button id="arSeriesOpen">Open series</button>
     <input type="file" id="arSeriesFile" accept=".json" hidden>
-    <small id="arSeriesSetupHint">Choose one display for the whole drive. Use Save setup and Open setup on the next screen to reuse it.</small>
+    <small id="arSeriesSetupHint">On the next screen, choose the display and weather or save your setup.</small>
     <span id="arSeriesStatus" role="status"></span></div>`
   $('GalleryBuild').parentElement.after(box)
+  $('SeriesSpacing').onchange=e=>{spacing=e.target.value;draw(true,'',true)}
   const review=button('',()=>{
    $('SeriesBox').scrollIntoView({block:'start'})
    const first=$('SeriesOrder').querySelector('input')??$('SeriesOrder').querySelector('button:not(:disabled)')??(continuous?drive:$('SeriesOpen'))
@@ -228,7 +228,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('SeriesSetUp').onclick=()=>{
    if(continuous){
     try{
-     linkDrive(structuredClone(draft()),gaps().map(Number))
+     linkDrive(structuredClone(draft()),gaps().map(Number),spacing)
      draw(false)
     }catch(e){$('SeriesError').textContent=e.message}
     return

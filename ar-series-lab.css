@@ -13,6 +13,9 @@
 #arLab .seriesTitle,#arLab .seriesActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 #arLab .seriesTitle h2{font-size:16px;color:#173244}
 #arLab .seriesTitle span{font-size:13px;color:#00675e;font-weight:550;margin-left:auto}
+#arGallery.arEventPicking .agDuration{display:none}
+#arLab #arSeriesFormat{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:#173244;font-weight:550}
+#labStudio #arGallery #arSeriesSpacing{height:36px;min-width:0;max-width:100%;border-color:#a8bfc8}
 #arLab .seriesActions small{flex:1 1 280px}
 #arSeriesOrder{padding:0;margin:0;display:grid;gap:5px;list-style:none}
 #arSeriesOrder:empty{display:none}
@@ -44,6 +47,7 @@
  #labStudio #arGalleryCompatible{padding-inline:6px}
 }
 @container(max-width:338px){
+ #labStudio #arGallery #arSeriesSpacing{width:100%}
  #labStudio #arGallery #arGalleryCompatible svg{display:none}
  #labStudio #arGallery #arGalleryCategory{font-size:12px;padding-left:6px}
  #labStudio #arGallery #arGalleryCount{font-size:15px}

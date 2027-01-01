@@ -30,6 +30,18 @@ function envelope(o,three){
  const w=o.icon==='van'?2:o.w,h=d[0]*(o.scale??1),length=three?d[1]:0
  return {x:o.x,z:o.z,w,h,base,length,c,s,id:o.id}
 }
+// A compact worksite is distributed geometry. Its full bounds can rule
+// out an obstruction, never establish one. Keep the site itself unscored.
+// These conservative extents cover the cones, sign and machinery on
+// either side of the road. The anchor is the board in ar-worksite.js.
+function siteBounds(o,events){
+ const site=events?.[o.eventNumber-1]
+ if(!o.site||site?.kind!=='works'||!finite(site.length,o.z)||site.length<18||site.length>50)return null
+ const front=Math.min(15,.4*site.length)
+ const centre=site.length/2-front,c=Math.cos(o.yaw??0),s=Math.sin(o.yaw??0)
+ return {x:o.x-s*centre,z:o.z+c*centre,w:4.2,h:5,base:0,
+  length:site.length+1,c,s,uncertain:true}
+}
 // The moving panel has its own onset. Seeing the parked vehicle before
 // the door opened gives no exposure to the open door.
 const isDoor=o=>o.id==='door'&&o.progress>=.05
@@ -112,7 +124,7 @@ export function exposureFrame(frame,id,three=true){
  const blockers=[]
  for(const q of frame.list){
   if(!q.road||q.id===o.id)continue
-  const b=envelope(q,three)
+  const b=envelope(q,three)??siteBounds(q,frame.section?.scene?.roadEvents)
   if(!b)return unavailable('unknown','Unmodelled obstruction')
   blockers.push(b)
  }
@@ -125,6 +137,7 @@ export function exposureFrame(frame,id,three=true){
   if(!inFrame(a,b,mirror,three,frame.driverView))continue
   inside++
   const blocked=blockers.find(q=>intersects(q,u,v,z,eyeY,eyeZ))
+  if(blocked?.uncertain)return unavailable('unknown','Possible obstruction by work zone')
   if(!i&&!j){
    center=true
    blocker=blocked?.id??null
@@ -150,17 +163,21 @@ export function probeExposure(frame,setup){
  for(const o of frame.list){
   const now=exposureFrame(frame,o.id,three)
   records.set(o.id,{...now,door:isDoor(o),exposureMs:now.eligible===null?null:0,
+   ...(o.eventNumber?{eventNumber:o.eventNumber}:{}),
    priorExposureMs:0,unknownMs:0,continuous:now.eligible})
  }
  if(![...records.values()].some(r=>r.view!=='absent'))return records
- // A pedestrian in an earlier scenario is not exposure to this one.
- const history=Math.min(historyMs,(frame.section?.localTime??frame.t)*1000+1e-6)
+ // On a single road, an actor may cross a section boundary. Match by
+ // source event as well as ID so repeated actors never share exposure.
+ const available=frame.section?.sameRoad?frame.t:(frame.section?.localTime??frame.t)
+ const history=Math.min(historyMs,available*1000+1e-6)
  const journey=frame.section&&driveOf(setup)
  for(let ms=stepMs;ms<=history;ms+=stepMs){
   const t=Math.max(0,(frame.t*1000-ms)/1000),s={list:around(t,setup),driverView:frame.driverView}
-  if(journey)s.link=journey.locate(t).link
+  if(frame.section?.sameRoad)s.section=frame.section
+  else if(journey)s.link=journey.locate(t).link
   for(const [id,r] of records){
-   const earlier=s.list.find(o=>o.id===id&&o.road)
+   const earlier=s.list.find(o=>o.id===id&&o.road&&o.eventNumber===r.eventNumber)
    if(!earlier||isDoor(earlier)!==r.door||r.view==='absent'){r.continuous=false;continue}
    const {eligible}=exposureFrame(s,id,three)
    if(eligible===null)r.unknownMs+=stepMs

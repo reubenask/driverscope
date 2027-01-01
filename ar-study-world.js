@@ -1,18 +1,19 @@
 import {makeWalker} from './ar-study-walker.js'
 import {makeTrafficProp} from './ar-traffic-props.js'
-import {trafficItems,localPoint} from './ar-traffic.js'
+import {localPoint} from './ar-traffic.js'
 import {makeBreakdown} from './ar-breakdown.js'
 import {makeDog} from './ar-study-dog.js'
 import {makeDeer} from './ar-city-encounters.js'
 import {makeInterchange} from './ar-interchange.js'
-import {makeSlipRoad} from './ar-sliproad.js'
+import {makeSlipRoad,sharedJunctions} from './ar-sliproad.js'
 import {join} from './ar-encounters.js'
 import {sequenceDrive,curvePosition,crossingStations} from './ar-sequence.js'
 // Study foreground and HUD use exactly the same camera as the probe calculations.
 // Only scripted road users are present. Extra background traffic would bias recall.
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {landscape,precipitation} from './ar-street.js'
+import {landscape,precipitation,placeRoad} from './ar-street.js'
+import {roadShape} from './ar-road-shape.js'
 import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {makeCar} from './ar-city-cars.js'
 import {makeAmbulance} from './ar-city-encounters.js'
@@ -32,6 +33,29 @@ import {sketchActors} from './ar-sketch-props.js'
 import {makeLinkRoad} from './ar-link-road.js'
 
 const ego=5.75
+// Shared junction meshes are built once per recipe. Bend the physical
+// vertices (also used by shadows) so crossing stripes, rails and temporary
+// lane closures stay fixed to the same stations as actors and prompts.
+function fitRoad(group,shape){
+ const p=new T.Vector3(),up=new T.Vector3(0,1,0)
+ group.updateMatrixWorld(true)
+ group.traverse(mesh=>{
+  if(!mesh.isMesh)return
+  const matrix=mesh.matrixWorld,inverse=matrix.clone().invert()
+  const {position,normal}=mesh.geometry.attributes
+  for(let i=0;i<position.count;i++){
+   p.fromBufferAttribute(position,i).applyMatrix4(matrix)
+   const q=shape.point(-p.z,p.x-ego)
+   p.set(q.x,p.y,-q.z).applyMatrix4(inverse)
+   position.setXYZ(i,p.x,p.y,p.z)
+   if(normal){
+    p.fromBufferAttribute(normal,i).transformDirection(matrix).applyAxisAngle(up,-q.h).transformDirection(inverse)
+    normal.setXYZ(i,p.x,p.y,p.z)
+   }
+  }
+  mesh.geometry.computeBoundingSphere()
+ })
+}
 export function studyRoadLayout(id,pose){
  if(id?.startsWith('concept-'))return {pose,junction:['concept-left','concept-right','concept-redlight'].includes(id),
   unsignalled:['concept-redlight','concept-sudden','concept-siren'].includes(id)}
@@ -149,11 +173,82 @@ function createWorld(){
  function shade(o){
   if(o.isMesh&&o.material.isMeshStandardMaterial)o.castShadow=o.receiveShadow=true
  }
- const models={walker:makeWalker(),dog:makeDog(),deer:makeDeer(),breakdown:makeBreakdown(),lead:makeCar({paint:0x315377}),cyclist:makeCyclist(),motorbike:makeMotorcycle(),person:makePedestrian(),limit:sign(),ambulance:makeAmbulance()}
+ const factories={walker:makeWalker,dog:makeDog,deer:makeDeer,breakdown:makeBreakdown,lead:()=>makeCar({paint:0x315377}),cyclist:makeCyclist,motorbike:makeMotorcycle,person:makePedestrian,limit:sign,ambulance:makeAmbulance}
+ const models=Object.fromEntries(Object.entries(factories).map(([id,create])=>[id,create()]))
  const lamps=frontLamps(models.lead)
  models.cyclist.rotation.y=-Math.PI*.5
  world.add(...Object.values(models))
  for(const actor of Object.values(models))actor.traverse(shade)
+ // Repeated actors need their own hinge, lamps, limb rig and pose. Reuse
+ // a bounded pool per gallery position, independent of the chosen gap.
+ function modelFor(id,eventNumber,event){
+  const key=event?eventNumber+'/'+id:id
+  if(!models[key]){
+   // Place the signal pole outside even an adjacent merge's auxiliary lane.
+   const m=models[key]=event&&id==='overhead'?sketchActors.overhead(11.5):
+    factories[id]?.()??sketchActors[id]?.()??makeTrafficProp(id)
+   if(event&&id==='lead')m.userData.headlights=frontLamps(m)
+   m.traverse(shade)
+   world.add(m)
+  }
+  const m=models[key]
+  if(event&&id==='lead')m.userData.headlights.visible=event.id==='headlights'
+  return m
+ }
+ // Road features share the global odometer, even while a different
+ // event is active. Only the temporary sites follow the presence flags.
+ let shared
+ function eventRoad(events,objects,distance,t,shape){
+  if(shared)shared.group.visible=false
+  if(!events)return
+  const key=JSON.stringify(events)
+  if(shared?.key!==key){
+   if(shared){
+    world.remove(shared.group)
+    shared.group.traverse(o=>{
+     o.geometry?.dispose()
+     o.material?.map?.dispose()
+     o.material?.dispose()
+    })
+   }
+   const {group,openings}=sharedJunctions(events)
+   const sites=new Map(),surfaces=new Map()
+   group.traverse(o=>{
+    if(o.material?.isMeshBasicMaterial)surfaces.set(o.material,o.material.color.clone())
+   })
+   if(shape)fitRoad(group,shape)
+   for(const [index,e] of events.entries()){
+    if(e.kind==='stack'){
+     const bridge=makeInterchange(true)
+     if(shape){
+      // A flyover is a rigid structure oriented across the local tangent.
+      const q=shape.point(e.station,-ego)
+      bridge.position.set(q.x,0,-q.z)
+      bridge.rotation.y=-q.h
+     }else bridge.position.z=-e.station
+     group.add(bridge)
+    }else if(e.kind==='works'){
+     const site=makeWorksite({compact:true,length:e.length,equipment:e.id==='backlog'?'truck':'excavator'})
+     site.traverse(shade)
+     site.position.set(ego,0,-e.station)
+     site.scale.x=e.side==='left'?-1:1
+     if(shape)fitRoad(site,shape)
+     group.add(site)
+     sites.set(index+1,site)
+    }
+   }
+   world.add(group)
+   shared={key,group,sites,surfaces,openings}
+  }
+  shared.group.visible=true
+  if(shape)placeRoad(shared.group,shape.point(distance))
+  else shared.group.position.z=distance
+  for(const [number,site] of shared.sites){
+   site.visible=objects.some(o=>o.site&&o.eventNumber===number)
+   if(site.visible)site.userData.update(t)
+  }
+  return shared
+ }
  const structures=new Map(),red=makeTrafficProp('signal')
  world.add(red)
  red.userData.at(1)
@@ -200,10 +295,12 @@ function createWorld(){
   const objects=s.list.filter(o=>o.road)
   const driver=scene.cockpit==='driver'
   if(driver&&!withRig)return null
-  const key=JSON.stringify([scene,s.sceneTime,s.distance,s.link,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.id,o.x,o.z,o.walked,o.flip])])
+  const key=JSON.stringify([scene,s.sceneTime,s.distance,s.link,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.eventNumber,o.id,o.x,o.z,o.walked,o.flip,o.progress,o.yaw])])
   if(key===lastFrame)return frame
   const config={...conditionPatch(scene.weather),altitude:lightLevels[scene.light]}
-  const connector=s.link&&(linkRoad??=makeLinkRoad(ego))
+  const shape=roadShape(scene.roadEvents)
+  const road=eventRoad(scene.roadEvents,objects,s.distance,s.sceneTime,shape)
+  const connector=road?null:s.link&&(linkRoad??=makeLinkRoad(ego))
   const cover=connector?connector.place(s.link,scene.light,scene.caseId==='concept-parking'&&s.link.position<=0):0
   if(cover){
    config.rain*=1-cover
@@ -214,7 +311,7 @@ function createWorld(){
   const turn=id==='15'||id==='concept-bend'?'right':scene.event?.turn??scene.approach,slip=kind==='merge'||kind==='exit'
   const events=scene.sequence?sequenceDrive(scene.sequence).events:[]
   const works=events.find(e=>e.kind==='works'),stack=events.find(e=>e.kind==='stack')
-  const layout={turn,slip,...studyRoadLayout(id,s.ego)}
+  const layout={turn,slip,shape,...studyRoadLayout(id,s.ego)}
   if(id==='concept-lost')layout.faded=s.sceneTime>=26
   if(scene.sketch){
    layout.pose={x:scene.cameraX,h:0}
@@ -222,14 +319,15 @@ function createWorld(){
    layout.faded=scene.faded
    config.fog=scene.fog
   }
-  if(scene.route==='alpine')layout.openings=crossingStations(scene,events)
+  if(scene.route==='alpine')layout.openings=road?.openings??crossingStations(scene,events)
   lamps.visible=id==='headlights'
   red.visible=id==='05'
   if(red.visible){
    const a=localPoint(s.ego,{x:11.92,s:321.6,h:1.04})
    red.position.set(ego+a.x,.15,-a.z);red.rotation.y=a.yaw
   }
-  const surfaces=showRoad(scene.route==='alpine',curve?.station??s.distance,layout)
+  const base=showRoad(scene.route==='alpine',curve?.station??s.distance,layout)
+  const surfaces=road?new Map([...base,...road.surfaces]):base
   for(const g of structures.values())g.visible=false
   if(slip||kind==='stack'||stack)structure(stack?'stack':kind,stack?.start??join,s.distance,surfaces,s.ego)
   if(scene.sketch&&slip)structures.get(kind).position.x+=ego-scene.cameraX
@@ -260,15 +358,12 @@ function createWorld(){
   for(const m of Object.values(models))m.visible=false
   for(const o of objects){
    if(o.site)continue
-   if(!models[o.id]&&(Object.hasOwn(trafficItems,o.id)||Object.hasOwn(sketchActors,o.id))){
-    models[o.id]=sketchActors[o.id]?.()??makeTrafficProp(o.id)
-    models[o.id].traverse(shade)
-    world.add(models[o.id])
-   }
-   const m=kind==='walker'&&o.id==='person'?models.walker:models[o.id]
+   const event=scene.roadEvents?.[o.eventNumber-1]
+   const walker=(event?.id??kind)==='walker'&&o.id==='person'
+   const m=modelFor(walker?'walker':o.id,o.eventNumber,event)
    m.visible=true
    m.position.set(ego+o.x,o.elevation??0,-o.z)
-   const travel=s.distance+o.z
+   const travel=o.roadStation??s.distance+o.z
    m.rotation.y=o.yaw??0
    if(o.id==='ambulance'||o.id==='person')m.scale.setScalar(o.scale??1)
    if(scene.sketch){
@@ -280,18 +375,18 @@ function createWorld(){
    }
    if(o.id==='door')m.scale.x=o.flip?-1:1
    if(o.id==='door'&&!s.ego)m.userData.at(o.progress??0)
-   else if(s.ego){
+   else if(s.ego||o.traffic){
     const walking=['person','otherWalker','cyclist'].includes(o.id)
     if(walking)m.rotation.y-=Math.PI/2
     m.userData.at?.(o.progress??0)
     if(walking||o.id==='ambulance')m.userData.move(s.sceneTime,o.walked??travel)
     else if(o.id==='responseCar')m.userData.move(travel,s.sceneTime)
     else m.userData.move?.(travel)
-   }else if(o.id==='breakdown')m.userData.update(s.sceneTime,scene.event?.distance??12)
+   }else if(o.id==='breakdown')m.userData.update(s.sceneTime,o.triangleDistance??scene.event?.distance??12)
    else if(o.id==='person'||o.crossing){
     m.rotation.y+=(o.flip?Math.PI:0)+(o.id==='deer'?Math.PI/2:0)
     m.userData.move(s.sceneTime,o.walked)
-   }else if(o.id==='cyclist'){m.rotation.y=-Math.PI*.5;m.userData.move(s.sceneTime,travel)}
+   }else if(o.id==='cyclist'){m.rotation.y=(event?o.yaw??0:0)-Math.PI*.5;m.userData.move(s.sceneTime,travel)}
    else if(o.id==='ambulance')m.userData.move(s.sceneTime,travel)
    else m.userData.move?.(travel)
   }

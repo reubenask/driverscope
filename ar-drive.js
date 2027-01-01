@@ -85,6 +85,12 @@ export function driveOf(setup){
  return setup?.legacyVariant&&setup.opt?.variant===0?legacyDrives[setup.legacyVariant]:drives[setup?.opt?.variant??0]
 }
 export const durationOf=setup=>driveOf(setup).duration??length
+// Include the exact trigger frame even when the browser skips over it.
+// Manual seeking remains unrestricted. Stops take precedence when earlier.
+export function advanceTime(setup,t,next){
+ if(setup.scene?.journey?.spacing!=='events')return next
+ return driveOf(setup).legs.find(l=>t<l.trigger&&next>=l.trigger)?.trigger??next
+}
 export const {speedAt,distanceAt}=drives[0]
 export const items={...drives[0].items,...extraItems,...trafficItems}
 export const styles={none:'No AR',line:'Line only',quiet:'Line + one marker',all:'Line + all markers'}
@@ -98,7 +104,9 @@ export function switches(id,setup){
 export const outcome=s=>s.road?(!s.car?'Car misses it':!s.driver?'Car knows, driver is not told':'Works'):s.car?(s.driver?'False alarm':'Hidden false alarm'):'Not in this drive'
 export function around(t,setup){
  if(setup.scene?.journey){
-  const {gap,leg,localTime}=driveOf(setup).locate(t)
+  const drive=driveOf(setup)
+  if(drive.sameRoad)return drive.actors(t)
+  const {gap,leg,localTime}=drive.locate(t)
   return gap?[]:around(localTime,journeySetup(setup,leg))
  }
  const drive=driveOf(setup),{items,speedAt}=drive.clockAt?drives[0]:drive
@@ -124,9 +132,10 @@ export function around(t,setup){
 // One thing gets the marker and the words. A tie does not make it flicker: it holds for 1.5 seconds.
 export const hold=1.5
 export function plan(setup){
- if(setup.scene?.journey)return {legs:driveOf(setup).legs.map(leg=>plan(journeySetup(setup,leg)))}
+ const drive=driveOf(setup)
+ if(drive.journey&&!drive.sameRoad)return {legs:drive.legs.map(leg=>plan(journeySetup(setup,leg)))}
  const steps=[];let now=null,since=0
- for(let i=0;i<=length*10;i++){
+ for(let i=0;i<=Math.round((drive.sameRoad?drive.duration:length)*10);i++){
   const t=i/10,told=around(t,setup).filter(o=>o.driver&&o.level>1).sort((a,b)=>b.level-a.level||b.weight-a.weight),best=told[0],kept=told.find(o=>o.id===now)
   if(!kept||best.level>kept.level||(best.id!==now&&t-since>=hold)){if((best?.id??null)!==now){now=best?.id??null;since=t}}
   steps[i]=now
@@ -134,12 +143,22 @@ export function plan(setup){
  return steps
 }
 export function moment(t,setup,steps=plan(setup)){
- if(setup.scene?.journey){
+ if(setup.scene?.journey&&!driveOf(setup).sameRoad){
   const {gap,leg,localTime,distance,speed}=driveOf(setup).locate(t)
   const frame=moment(localTime,journeySetup(setup,leg),steps.legs[leg.index])
   return {...frame,t,distance,speed:Math.round(speed),...(gap?{list:[],told:[],main:null}:{})}
  }
- const list=around(t,setup),told=list.filter(o=>o.driver),main=told.find(o=>o.id===steps[Math.min(length*10,Math.floor(t*10+1e-6))])??null
+ const list=around(t,setup),told=list.filter(o=>o.driver),main=told.find(o=>o.id===steps[Math.min(steps.length-1,Math.floor(t*10+1e-6))])??null
+ if(setup.scene?.journey){
+  const drive=driveOf(setup),{distance,speed,leg,localTime}=drive.locate(t)
+  const limit=drive.intervals.some(o=>o.id==='limit'&&o.road&&o.driver&&distance>=drive.roadEvents[o.leg-1].station)?30:50
+  const {route,light,weather,cockpit}=setup.scene
+  const scene={route,light,weather,cockpit,roadEvents:drive.roadEvents}
+  const section={kind:'scenario',sameRoad:true,number:leg.index+1,id:leg.id,localTime,start:leg.start,
+   gap:setup.scene.journey.gaps[leg.index-1]??0,station:leg.station,trigger:leg.trigger,
+   target:leg.recipe.opt.target,scene,authority:leg.recipe.opt.authority}
+  return {t,distance,speed:Math.round(speed),list,told,main,limit,section,roadTime:t,roadDistance:distance,sceneTime:t}
+ }
  // The limit beside the speed is always on. Testing another item alone must not make it wrong.
  const limit=setup.items.limit,sign=limit.road?limit.car&&limit.driver:false
  const {speedAt,distanceAt,sign:passes,clockAt,pose,offset=0}=driveOf(setup)
@@ -151,7 +170,9 @@ export function moment(t,setup,steps=plan(setup)){
 export const controlCases={manual:'Driver on both axes',steering:'Steering support',pedal:'Pedal support',combined:'Combined support',accepted:'Assist accepted at 24 s',declined:'Assist declined at 24 s'}
 export function authorityAt(t,setup){
  if(setup.scene?.journey){
-  const {leg,localTime,gap}=driveOf(setup).locate(t)
+  const drive=driveOf(setup)
+  if(drive.sameRoad)return drive.authority(t)
+  const {leg,localTime,gap}=drive.locate(t)
   const axes=authorityAt(localTime,journeySetup(setup,leg))
   return gap?{...axes,message:''}:axes
  }

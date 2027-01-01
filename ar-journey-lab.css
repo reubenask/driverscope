@@ -10,6 +10,8 @@
 #labStudio #arJourneySteps .ajGap{background:#f1f6f7;border:1px dashed #b6c8cf;color:#3c5969}
 #labStudio #arJourneySteps button[aria-current=step]{background:#e1f4f1;color:#005b52;border:1px solid #00847a;box-shadow:inset 0 0 0 .4px #00847a}
 #arTicks .ajBand{position:absolute;height:4px;top:calc(50% + 7px);background:#71899b;border-radius:3px}
+#arTicks .ajStation{position:absolute;top:1px;width:6px;height:6px;border-radius:50%;background:#00746c;transform:translateX(-50%)}
+#arJourneyConfig .ajClimate{margin:8px 0}
 #arJourneyConfig fieldset{border:0;border-top:1px solid #d1e1e4;min-width:0;padding:6px 0 0;margin:12px 0 0}
 #arJourneyConfig legend{font-size:14px;font-weight:600;color:#173946;padding:0 6px 0 0}
 #arJourneyConfig p{margin:8px 0;font-size:13px;line-height:1.4;color:#456172}

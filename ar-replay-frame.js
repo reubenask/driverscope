@@ -32,21 +32,27 @@ export function drawReplayFrame(canvas,run,index,layer){
  const original=presentation(t,setup,steps)
  setup.style='none'
  if(layer==='detection'){
-  // For repeated objects the same ID can be detected on one leg and
-  // missed on another. The fresh setup owns its child recipes. Modify
-  // just that child's items, preserving the connector in all three views.
+  // In a shared road, an object in view can belong to an adjacent event.
+  // Only adjust the fresh setup's copy, keeping the submitted recipe intact.
   const section=original.section
-  const local=section?.kind==='scenario'?journeySetup(setup,driveOf(setup).legs[section.number-1]):setup
-  for(const [id,item] of Object.entries(local.items)){
-   // Preserve the dashboard speed-limit rule even for an isolated drive.
-   // Hidden actors stay hidden and a false sign cannot change the limit.
-   if(local.focus&&id!==local.focus&&local.rest==='gone')continue
-   // Account for dynamic occlusion in addition to the configured switch.
-   // Keep the original rule for inactive items (e.g. a speed sign already passed).
-   const detected=id==='limit'?switches(id,local).car:original.list.some(o=>o.id===id&&o.car)
-   item.driver=item.driver&&item.road
-   item.road=detected
+  const legs=section?.kind==='scenario'?driveOf(setup).legs:null
+  const sources=section?.sameRoad?legs:[legs?legs[section.number-1]:null]
+  for(const leg of sources){
+   const local=leg?journeySetup(setup,leg):setup
+   for(const [id,item] of Object.entries(local.items)){
+    // Preserve the dashboard speed-limit rule even for an isolated drive.
+    // Hidden actors stay hidden and a false sign cannot change the limit.
+    if(local.focus&&id!==local.focus&&local.rest==='gone')continue
+    // Account for dynamic occlusion in addition to the configured switch.
+    // Keep the original rule for inactive items (e.g. a speed sign already passed).
+    const detected=id==='limit'?switches(id,local).car:
+     original.list.some(o=>o.id===id&&o.car&&(!section?.sameRoad||o.eventNumber===leg.index+1))
+    item.driver=item.driver&&item.road
+    item.road=detected
+   }
   }
+  // The shared-road clock snapshots detection switches when first compiled.
+  if(section?.sameRoad)setup.scene.journey={...setup.scene.journey}
  }
  drawDrive(canvas,t,setup,steps)
  return frame(original,layer)

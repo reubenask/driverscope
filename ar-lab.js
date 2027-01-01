@@ -10,7 +10,7 @@ import {canBend,newSequence,sequenceDrive} from './ar-sequence.js'
 import {mountSequence} from './ar-sequence-editor.js'
 import {sceneEditor,mountEditor} from './ar-scene-editor.js'
 import {newScene,newWorks,atDistance} from './ar-scene-config.js'
-import {items,styles,fresh,plan,durationOf,length as standardLength,switches,drives,driveOf} from './ar-drive.js'
+import {items,styles,fresh,plan,durationOf,length as standardLength,switches,drives,driveOf,advanceTime} from './ar-drive.js'
 import {drawDrive} from './ar-line.js'
 import {bindStudyRig} from './ar-study-world.js'
 import {answers,makeRecipe,readRecipe,recipeID,setupFrom,toCode,fromCode,maxStops} from './ar-recipe.js'
@@ -239,9 +239,10 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  const syncEditor=mountEditor($,state,change,pause,paint)
  const policyPanel=mountPolicies(host,state,change,paint,r=>{pause();load(r);change()})
  const matched=attachPilot($,state,r=>{pause();load(r)},download,change)
- const journey=mountJourney({$,state,load,turn,change,pause,paint,edit:(clips,gaps)=>series.editDrive(clips,gaps)})
+ const journey=mountJourney({$,state,load,turn,change,pause,paint,edit:(...args)=>series.editDrive(...args)})
  const series=mountSeries({$,state,example,recipe,load:r=>{pause();load(r);atPreview=true},turn,download,change,
-  linkDrive:journey.start,linkDuration:(clips,gaps)=>durationOf({scene:{journey:{clips,gaps}}})})
+  linkDrive:(clips,gaps,spacing)=>journey.start(clips,gaps,false,spacing),
+  linkDuration:(clips,gaps,spacing)=>durationOf({scene:{journey:{clips,gaps,spacing}}})})
  for(const id of ['Active','Effort']){
   $(id).checked=!!state[id]
   $(id).onchange=()=>{state[id]=$(id).checked;showAllocation()}
@@ -552,7 +553,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  function pause(){playing=false;$('Play').title=atPreview?'Play from the start':'Play';cancelAnimationFrame(frame);$('Play').innerHTML=icon('play');$('Play').setAttribute('aria-label','Play')}
  function tick(now){
   if(!playing)return
-  const next=state.t+Math.min(.1,Math.max(0,(now-last)/1000))
+  const next=advanceTime(state.setup,state.t,state.t+Math.min(.1,Math.max(0,(now-last)/1000)))
   const stop=next>=length&&(state.setup.scene?.seconds||state.setup.scene?.sequence||state.setup.scene?.journey)
   state.t=stop?length:next%length
   last=now
@@ -728,7 +729,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    journey.start(ids.map(scene=>{
     const setup=gallerySetup(scene)
     return {scene,recipe:makeRecipe(setup,[driveOf(setup).preview])}
-   }),gaps,true)
+   }),gaps,true,params.get('spacing')==='clips'?'clips':'events')
   }catch{
    say('This drive link is invalid. Choose two or three different scenarios.')
    turn('library');$('GalleryContinuous').click()

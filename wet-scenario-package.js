@@ -71,7 +71,9 @@ function illustration(recipe){
   .map(([key,o])=>({key,from_s:Math.max(0,o.from),through_s:Math.min(duration,o.to),switches:switches(key,setup)}));
  return {kind:'recipe',source:'SIMULATED',clock:'clip_seconds',id:recipeID(r),segments,road,basis,warnings,total:road?duration*10+1:0,
   script:{duration_s:duration,clip_offset_s:script.offset??0,events,...(script.journey?{
-   legs:script.legs.map(({index,id,start,end,metres,length})=>({leg:index+1,scenario:id,start_s:start,end_s:end,start_m:metres,length_m:length})),
+   ...(script.sameRoad?{spacing:'events',event_gaps_m:scene.journey.gaps}:{}),
+   legs:script.legs.map(({index,id,start,end,metres,length,trigger,station})=>({leg:index+1,scenario:id,start_s:start,end_s:end,start_m:metres,length_m:length,
+    ...(script.sameRoad?{event_trigger_s:trigger,event_station_m:station,event_reference_m:script.roadEvents[index].station}:{})})),
    gaps:script.gaps.map(({index,start,end,metres,length})=>({after_leg:index+1,start_s:start,end_s:end,start_m:metres,length_m:length}))
   }:{})}};
 }

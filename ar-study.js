@@ -40,12 +40,13 @@ export function verdict(r,a){
 }
 const yn=b=>b?'yes':'no'
 const grade=(actual,answer)=>!answer?'missing':answer==='Unsure'?'unsure':answer===actual?'correct':'incorrect'
-// The local script clock restarts on each road. Recovery, exposure and cue
-// timing use the continuous frame clock. A connector has no scoring target.
+// Section time is relative to the start of the section, not the trigger.
+// Cue times and the single-road simulation use the continuous frame clock.
 export function sectionFields({section:q,distance}){
  if(!q)return {}
  return {section_kind:q.kind,section_number:q.number,section_start_s:q.start,section_time_s:q.localTime,
   journey_leg:q.kind==='scenario'?q.number:null,journey_scenario:q.id,gap_m:q.gap,distance_m:distance,
+  ...(q.sameRoad?{event_station_m:q.station,event_trigger_s:q.trigger,event_reference_m:q.scene.roadEvents[q.number-1].station}:{}),
   target:q.target,authority_case:q.authority,route:q.scene.route,lighting:q.scene.light,weather:q.scene.weather}
 }
 export function probes(run,withExposure=false){
@@ -92,14 +93,19 @@ export function runRows(run){
   ...captureFields(run),pilot_family:run.assignment?.protocol??'',pilot_stratum:run.assignment?.stratum??'',
   cue_policy:opt.labs?.policy??'',cockpit:opt.labs?.cockpit??'',relay:opt.labs?.relay??''}
  if(drive.journey)Object.assign(meta,{script:'continuous',variant:'',target:null,authority_case:null,script_offset_s:null,
-  route:null,lighting:null,weather:null,ordered_events:JSON.stringify(journeyTimeline(drive))})
+  ...(drive.sameRoad?{spacing:'events',event_gaps_m:JSON.stringify(scene.journey.gaps)}:{route:null,lighting:null,weather:null}),
+  ordered_events:JSON.stringify(journeyTimeline(drive))})
  const stops=probes(run,true)
  // Keep every attempt, including interruptions before an answer and empty probes.
  // Counts repeat on each item row. Group by run and pause before adding.
  return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>{
   const leg=p.journey_leg&&drive.legs[p.journey_leg-1]
   const local=leg?journeySetup(setup,leg):setup
-  if(leg)Object.assign(p,sceneFields(local.scene),{script_offset_s:leg.drive.offset??0,tested_alone:local.focus??''})
+  if(leg&&drive.sameRoad){
+   const event=drive.roadEvents[leg.index]
+   Object.assign(p,{encounter:leg.id,bend:event.turn??'',event_side:event.side??'',tested_alone:local.focus??''})
+   if(event.kind==='works')Object.assign(p,{work_zone_side:event.side,work_zone_length_m:event.length})
+  }else if(leg)Object.assign(p,sceneFields(local.scene),{script_offset_s:leg.drive.offset??0,tested_alone:local.focus??''})
   const target=drive.journey?p.target:opt.target
   const world=pairs.filter(([r])=>r?.road),exposed=world.filter(([r])=>r.exposure.eligible)
   const recalled=set=>set.filter(([r,a])=>r.kind===a?.kind).length
@@ -109,14 +115,20 @@ export function runRows(run){
   return (pairs.length?pairs:[[null,null]]).map(([r,a])=>{
   const same=r&&a&&r.kind===a.kind
   const road=r?.road,e=road?r.exposure:null
-  const primary=run.assignment?.stratum==='comparison'&&run.finished&&e?.eligible&&r.id!==target&&r.id!=='limit'
+  // With short spacing the next object may already be visible. Identify
+  // its origin even when the question belongs to an adjacent section.
+  const source=drive.sameRoad&&r?.eventNumber?drive.legs[r.eventNumber-1]:null
+  const isTarget=r?.id===target&&(!source||source===leg)
+  const primary=run.assignment?.stratum==='comparison'&&run.finished&&e?.eligible&&!isTarget&&r.id!=='limit'
   // An absent object at display time may have been real at capture.
   // A delayed false detection remains a false cue even after it expires.
   const absentCue=r&&!road&&r.shown!=='nothing'
-  const afterExit=!!(absentCue&&r.stale&&switches(r.id,local).road)
+  const afterExit=!!(absentCue&&r.stale&&switches(r.id,source?journeySetup(setup,source):local).road)
   return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',cue_planned:r?yn(r.driver):'',
+   ...(source?{item_event_number:r.eventNumber,item_scenario:source.id,item_cue_window:yn(r.scheduled),item_event_trigger_s:source.trigger,
+    item_event_station_m:source.station,item_event_reference_m:drive.roadEvents[source.index].station}:{}),
    ...(r?.illustration?{concept_graphic:r.illustration.key,concept_phase_s:r.illustration.phase}:{}),
-   shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?r.id===target?'target':r.id==='limit'?'sign':'other':'',
+   shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?isTarget?'target':r.id==='limit'?'sign':'other':'',
    scene_kind:r?.kind??'',door_open_fraction:road&&r.id==='door'?r.progress:'',view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',
    cue_reason:r?.reason??'',cue_source_s:r?.cueTime??'',cue_x:r?.cueX??'',cue_y:r?.cueY??'',
    cue_confidence:r?.cueConfidence??'',cue_text:r?.cueText??'',delayed:r?yn(r.stale):'',locked_to:r?.lockedTo??'',

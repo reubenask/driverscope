@@ -5,7 +5,46 @@ import {lightLevels} from './ar-scene-config.js'
 import {conditions} from './environment-weather.js'
 
 const displayTime=n=>Math.round(n*10)/10+' s'
-const nameOf=leg=>cardById[leg.id].name
+const approaches={
+ 'carla-02':'Oncoming traffic at a left turn','carla-03':'Cross traffic at a right turn',
+ 'carla-06':'Cyclist at a turn','carla-17':'Crate in the next lane','carla-19':'Cyclist crossing',
+ 'carla-19a':'Stopped car in the next lane','concept-redlight':'Red light at a junction',
+ 'concept-crossing':'Marked crossing','concept-left':'Left turn approach','concept-right':'Right turn approach',
+ 'concept-night':'Pedestrian in low visibility','concept-drift':'Lane departure warning',
+ 'carla-10':'Traffic at an exit','carla-21':'Passing traffic by parked cars',
+ 'carla-07':'Through traffic at a merge','concept-parking':'Parking space ahead'
+}
+const nameOf=leg=>(leg.event&&approaches[leg.id])||cardById[leg.id].name
+const previewAt=leg=>Math.round((leg.start+leg.drive.preview)*10)/10
+// Give each pause exactly one owner, even where two event windows meet.
+// Follow a retained event's trigger when its approach time changes.
+function movePauses(times,before,after){
+ if(!times.length)return []
+ const result=after.legs.filter(leg=>!before.legs.some(p=>p.id===leg.id)).map(previewAt)
+ for(const t of times){
+  const {leg,gap}=before.locate(t)
+  if(gap){
+   const next=after.gaps[gap.index]
+   const ratio=(t-gap.start)/gap.duration
+   if(next)result.push(next.start+ratio*next.duration)
+   else if(after.sameRoad&&after.legs[gap.index+1]){
+    const from=after.legs[gap.index].trigger,to=after.legs[gap.index+1].trigger
+    result.push(from+ratio*(to-from))
+   }
+   continue
+  }
+  const next=after.legs.find(l=>l.id===leg.id)
+  if(!next)continue
+  const anchor=l=>l.trigger??previewAt(l)
+  const mapped=t===previewAt(leg)?previewAt(next):anchor(next)+(t-anchor(leg))
+  const edge=after.sameRoad?.1:0
+  result.push(Math.max(next.start+edge,Math.min(next.end-edge,mapped)))
+ }
+ const round=t=>Math.max(1,Math.min(after.duration-1,Math.round(t*10)/10))
+ const unique=[...new Set(result.map(round))].sort((a,b)=>a-b)
+ if(unique.length>6)throw Error('Reduce the number of pauses to six before adding another scene.')
+ return unique
+}
 const choice=(name,values,value,action)=>{
  const label=document.createElement('label'),select=document.createElement('select')
  label.textContent=name
@@ -23,14 +62,14 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
  $('Build').prepend(panel)
  const config=document.createElement('details')
  config.id='arJourneyConfig';config.hidden=true
- config.innerHTML='<summary>Scenario settings</summary><p>Weather, lighting and simulated detection apply to each scene. The camera, display and display faults apply to the full drive. Each scene keeps its scripted driver controls.</p><div></div>'
+ config.innerHTML='<summary>Scenario settings</summary><p></p><div></div>'
  $('Editor').before(config)
  const steps=$('JourneySteps')
  const spec=()=>state.setup.scene.journey
  const jump=t=>{pause();state.t=t;paint()}
- const pauses=()=>driveOf(state.setup).legs.map(l=>Math.round((l.start+l.drive.preview)*10)/10)
+ const pauses=()=>driveOf(state.setup).legs.map(previewAt)
  let savedStops,previous
- $('JourneyEdit').onclick=()=>{pause();edit(spec().clips,spec().gaps)}
+ $('JourneyEdit').onclick=()=>{pause();edit(spec().clips,spec().gaps,spec().spacing??'clips')}
  $('JourneyPauses').onclick=()=>{
   if(state.stops.length){savedStops=state.stops;state.stops=[]}
   else state.stops=savedStops??pauses()
@@ -39,21 +78,28 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
  function customize(i,mutate){
   const {scene}=state.setup
   const journey=structuredClone(spec())
-  mutate(journey.clips[i].recipe)
+  if(i===null)journey.clips.forEach(({recipe})=>mutate(recipe))
+  else mutate(journey.clips[i].recipe)
   const first=journey.clips[0].recipe.scene
   state.setup.scene={...scene,journey,light:first.light,weather:first.weather}
+  const suppressed=savedStops
   change()
+  savedStops=suppressed
+ }
+ function climate(index,scene){
+  const row=document.createElement('div')
+  row.className='arPair ajClimate'
+  for(const [key,label,values] of [['light','Light',Object.keys(lightLevels)],['weather','Weather',conditions]]){
+   row.append(choice(label,values,scene[key],v=>customize(index,r=>r.scene[key]=v)))
+  }
+  return row
  }
  function options(leg){
   const {index,recipe}=leg
   const box=document.createElement('fieldset'),title=document.createElement('legend')
   title.textContent=(index+1)+'. '+nameOf(leg)
-  const row=document.createElement('div')
-  row.className='arPair'
-  for(const [key,label,values] of [['light','Light',Object.keys(lightLevels)],['weather','Weather',conditions]]){
-   row.append(choice(label,values,recipe.scene[key],v=>customize(index,r=>r.scene[key]=v)))
-  }
-  box.append(title,row)
+  box.append(title)
+  if(!sameRoad())box.append(climate(index,recipe.scene))
   for(const key of Object.keys(leg.drive.items)){
    const f=recipe.items[key]
    const value=!f.road?(f.car?'False detection':'Absent'):!f.car?'Missed':f.driver?'Allow cue':'Withhold cue'
@@ -65,6 +111,7 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
   }
   return box
  }
+ function sameRoad(){return spec().spacing==='events'}
  function sectionButton(label,detail,t,kind){
   const b=document.createElement('button'),small=document.createElement('small')
   b.type='button';b.className=kind;b.textContent=label;small.textContent=detail
@@ -84,14 +131,20 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
    const focused=[...config.querySelectorAll('select')].indexOf(document.activeElement)
    savedStops=null;previous=route
    const total=d.distanceAt(d.duration)
-   $('JourneySummary').textContent=d.legs.length+' scenarios · '+Math.round(total).toLocaleString()+' m · '+displayTime(d.duration)
+   panel.querySelector('h2').textContent=d.sameRoad?'One road':'Full clips'
+   $('JourneySummary').textContent=d.legs.length+(d.sameRoad?' events':' scenarios')+' · '+Math.round(total).toLocaleString()+' m · '+displayTime(d.duration)
    steps.replaceChildren()
    for(const leg of d.legs){
     const gap=d.gaps[leg.index-1]
-    if(gap)sectionButton(gap.length+' m','Tunnel',(gap.start+gap.end)/2,'ajGap')
-    sectionButton((leg.index+1)+'. '+nameOf(leg),displayTime(leg.start)+' – '+displayTime(leg.end),leg.start+leg.drive.preview,'ajScene')
+    if(gap)sectionButton(gap.length+' m','Gap',(gap.start+gap.end)/2,'ajGap')
+    const detail=d.sameRoad?leg.station+' m · '+displayTime(previewAt(leg)):displayTime(leg.start)+' – '+displayTime(leg.end)
+    sectionButton((leg.index+1)+'. '+nameOf(leg),detail,previewAt(leg),'ajScene')
    }
-   config.querySelector('div').replaceChildren(...d.legs.map(options))
+   config.querySelector('p').textContent=d.sameRoad?
+    'Light and weather apply to the entire road. Choose detection and cues per event. Junctions show the approach only. The driver stays in the through lane.':
+    'Choose the weather, lighting and simulated detection for each clip. The camera and display apply to the full drive.'
+   const shared=d.sameRoad?[climate(null,state.setup.scene)]:[]
+   config.querySelector('div').replaceChildren(...shared,...d.legs.map(options))
    if(focused>=0)config.querySelectorAll('select')[focused]?.focus({preventScroll:true})
   }
   for(const gap of d.gaps){
@@ -99,38 +152,40 @@ export function mountJourney({$,state,load,turn,change,pause,paint,edit}){
    band.className='ajBand'
    band.style.left=100*gap.start/d.duration+'%'
    band.style.width=100*gap.duration/d.duration+'%'
-   band.title='Covered road · '+gap.length+' m'
+   band.title='Between clips · '+gap.length+' m'
    $('Ticks').append(band)
+  }
+  if(d.sameRoad)for(const leg of d.legs){
+   const mark=document.createElement('span')
+   mark.className='ajStation'
+   mark.style.left=100*leg.trigger/d.duration+'%'
+   mark.title=nameOf(leg)+' · '+leg.station+' m'
+   $('Ticks').append(mark)
   }
  }
  function track(s){
   if(!s.section)return
   const part=s.section,link=part.kind==='connector',i=part.number-1
-  const current=2*i+(link?1:0)
+  const current=sameRoad()?i:2*i+(link?1:0)
   for(const [n,b] of [...steps.children].entries())b.setAttribute('aria-current',n===current?'step':'false')
-  $('JourneyNow').textContent=(link?'Covered road · '+Math.round(s.link.length-s.link.position)+' m left':'Scene '+(i+1)+' of '+spec().clips.length)+' · '+Math.round(s.distance)+' m travelled'
+  let location=link?'Between clips · '+Math.round(s.link.length-s.link.position)+' m left':'Scene '+(i+1)+' of '+spec().clips.length
+  if(sameRoad()){
+   const target=driveOf(state.setup).legs.find(leg=>leg.station>=s.distance-.01)
+   const left=target&&Math.round(target.station-s.distance)
+   location=target?(left?left+' m to event ':'At event ')+(target.index+1):'Past final event'
+  }
+  $('JourneyNow').textContent=Math.round(s.distance)+' m travelled · '+location
  }
- function start(clips,gaps,fresh=false){
+ function start(clips,gaps,fresh=false,spacing='events'){
   const old=state.setup
-  const next=linkRecipe(clips,gaps,state.answer)
+  const next=linkRecipe(clips,gaps,state.answer,spacing)
   if(old.scene?.journey&&!fresh){
    next.style=old.style
    next.opt={...old.opt,target:driveOf(next).items[old.opt.target]?old.opt.target:next.opt.target}
    if(old.scene.cockpit)next.scene.cockpit=old.scene.cockpit
    else delete next.scene.cockpit
    const before=driveOf(old),after=driveOf(next)
-   // Move saved questions with their scenes. New scenes get a default probe.
-   next.stops=after.legs.flatMap(l=>{
-    const prev=before.legs.find(p=>p.id===l.id)
-    if(!prev)return state.stops.length?[l.start+l.drive.preview]:[]
-    return state.stops.filter(t=>t>=prev.start&&t<=prev.end).map(t=>t-prev.start+l.start)
-   })
-   for(const g of after.gaps){
-    const prev=before.gaps[g.index]
-    if(prev)for(const t of state.stops)if(t>prev.start&&t<prev.end)next.stops.push(g.start+(t-prev.start)/prev.duration*g.duration)
-   }
-   next.stops=[...new Set(next.stops.map(t=>Math.max(1,Math.min(after.duration-1,Math.round(t*10)/10))))].sort((a,b)=>a-b)
-   if(next.stops.length>6)throw Error('Reduce the number of pauses to six before adding another scene.')
+   next.stops=movePauses(state.stops,before,after)
   }
   pause();load(next);turn('build')
   $('Play').focus({preventScroll:true})

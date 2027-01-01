@@ -22,7 +22,7 @@ function card(scene){
   </span>
   <span class="agCaption">
    <span class="agMeta"><span class="agIndex"></span><span class="agCategory"></span>
-    ${composable?`<span class="agTag" title="Can be combined on a continuous road">${combineIcon}One road</span>`:''}
+    ${composable?`<span class="agTag" title="Compatible with Build by event">${combineIcon}Event builder</span>`:''}
    </span>
    <span class="agTitle"><strong></strong>${icon('right')}</span>
   </span>`
@@ -46,13 +46,13 @@ export function mountGallery(box,choose){
  root.innerHTML=`<div class="agHeading">
    <h2 id="arGalleryCount" aria-live="polite" aria-atomic="true"></h2>
    <button id="arGallerySketches" type="button" aria-controls="arSketches">Concept sketches ${icon('down')}</button>
-   <small id="arGalleryHint">One road or separate trials</small>
-   <button id="arGalleryBuild" type="button" class="primary" aria-describedby="arGalleryHint">${icon('plus')}Build a drive</button>
+   <small id="arGalleryHint">Set up individual events on the lakeside road</small>
+   <button id="arGalleryBuild" type="button" title="Set up individual events on the lakeside road" aria-describedby="arGalleryHint">Build by event</button>
   </div>
   <div class="agFilters" role="search" aria-label="Driving scenes">
    <label>${searchIcon}<input id="arGallerySearch" type="search" autocomplete="off" placeholder="Search scenes" aria-label="Search scenes"></label>
    <select id="arGalleryCategory" aria-label="Scene category"><option value="">All categories</option><option value="concepts">All 28 concept studies</option></select>
-   <button type="button" id="arGalleryCompatible" aria-pressed="false" title="Show only events you can combine on one continuous road">${combineIcon}One road</button>
+   <button type="button" id="arGalleryCompatible" aria-pressed="false" title="Show only scenes compatible with Build by event">${combineIcon}Event builder</button>
   </div>
   <div id="arGalleryGrid" role="group" aria-labelledby="arGalleryCount"></div>
   <div id="arGalleryEmpty" hidden><p>Try another search or category.</p><button type="button">Clear filters</button></div>`

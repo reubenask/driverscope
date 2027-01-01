@@ -1,4 +1,5 @@
 import {durationOf,driveOf,items,styles} from './ar-drive.js'
+import {cardById} from './ar-catalogue.js'
 import {kinds,places,runRows,summarize,probes,toCSV} from './ar-study.js'
 import {arWorkbench} from './ar-workbench.js'
 import {measurementPanel} from './ar-response.js'
@@ -69,6 +70,7 @@ function stopLabel(rows,p){
 function matrix(rows,p,onReplay){
  const card=el('section','labCard arStop'),heading=el('h2'),title=el('span','arStopTitle')
  title.append(el('span','arStopTime','Pause '+p.stop+' · '+p.frame_s+' s'),stopLabel(rows,p))
+ if(p.event_trigger_s!=null)title.append(el('small','','Event '+p.journey_leg+' · '+cardById[p.journey_scenario].name+' · trigger at '+p.event_station_m+' m ('+p.event_trigger_s+' s)'))
  heading.append(title)
  const times=[]
  if(p.first_response_ms!=='')times.push('First response '+p.first_response_ms+' ms')
@@ -105,6 +107,7 @@ function matrix(rows,p,onReplay){
   item.scope='row'
   const here=r.in_road==='yes',hasItem=!!r.item,detected=r.car_noticed==='yes'
   if(hasItem)item.append(el('small',here?'':'arFlag',here?[locationOf(r.true_place),region[r.exposure_view]].filter(Boolean).join(' · '):'Absent'))
+  if(r.item_event_number&&r.item_event_number!==p.journey_leg)item.append(el('small','','From event '+r.item_event_number+' · '+cardById[r.item_scenario].name))
   if(here)item.append(exposureDetails(r))
   row.append(item)
   const cell=(value,state='',note='')=>{
@@ -221,7 +224,8 @@ export function showResults(box,runs,download,say,load,exported,example=false,se
   if(run.assignment)tags.push('Period '+run.assignment.period)
   const road=run.recipe.scene
   if(road)tags.push(road.cockpit==='driver'?'Driver’s eye':'Road only')
-  if(road?.journey)tags.push('Continuous drive',road.journey.gaps.map(m=>m+' m').join(' → ')+' between scenes')
+  if(road?.journey?.spacing==='events')tags.push(road.weather,road.light,road.journey.gaps.map(m=>m+' m').join(' → ')+' between event triggers')
+  else if(road?.journey)tags.push('Continuous drive',road.journey.gaps.map(m=>m+' m').join(' → ')+' between scenes')
   else if(road)tags.push(road.route==='alpine'?'Lakeside highway':'City',road.weather,road.light,...(road.works?['Construction · '+road.works.side+' lane']:[]))
   if(road?.event)tags.push(...[road.event.turn&&road.event.turn+' bend',road.event.side&&road.event.side+' side',road.event.distance&&road.event.distance+' m triangle gap'].filter(Boolean))
   if(road?.sequence)tags.push(road.sequence.map(e=>e.kind).join(' → '))

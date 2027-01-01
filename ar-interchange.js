@@ -42,7 +42,7 @@ function batch(shade=false){
 
 // Expand each cross section along the local tangent. The upper connector
 // crosses the lower deck obliquely without a support on either carriageway.
-function viaduct(body,shadow,upper){
+function viaduct(body,shadow,upper,shared){
  const {face,box}=body
  const z=upper?x=>-32-.99*x+.004*x*x:x=>.13*x+.0007*x*x
  const slope=upper?x=>-.99+.008*x:x=>.13+.0014*x
@@ -84,7 +84,10 @@ function viaduct(body,shadow,upper){
   if((x-from)%9===0)box(a,underside,0,-.975,0,.115,1.08,half*2-3.4)
   x+=step
  }
- for(const x of piers){
+ for(const pier of piers){
+  // The lower bridge spans the collector lane. The diagonal upper bridge
+  // also clears a possible transverse street about 50 m after the stack.
+  const x=shared&&pier>0&&pier<20?(upper?30:20.5):pier
   const f=local(x),width=upper?7.4:15.2
   // Elastomer pads, cap beams, flared concrete hammerheads and footings.
   for(const w of girders)box(f,rubber,0,-1.815,w,.85,.2,.79)
@@ -126,11 +129,11 @@ function viaduct(body,shadow,upper){
  }
 }
 
-export function makeInterchange(){
+export function makeInterchange(shared=false){
  const group=new T.Group(),body=batch(),shade=batch(true)
  group.name='Stack interchange'
- viaduct(body,shade,false)
- viaduct(body,shade,true)
+ viaduct(body,shade,false,shared)
+ viaduct(body,shade,true,shared)
  body.mount(group)
  shade.mount(group)
  return group

@@ -79,14 +79,15 @@ export function preparePolicy(sample,time,frame,setup){
   const usable=msg.fusion==='confirmed'||(msg.fusion==='uncertain'&&labs.relayCue==='all')
   // Losing optical contact does not create a local detection. A manual
   // decision to withhold or disable an object always takes precedence.
-  const relay=usable&&labs.relayCue!=='off'&&msg.messageConfidence>=threshold&&switches(o.id,setup).driver
+  const permitted=o.cueAllowed??switches(o.id,setup).driver
+  const relay=usable&&labs.relayCue!=='off'&&msg.messageConfidence>=threshold&&permitted&&report?.eventNumber===o.eventNumber
   const source=local?(relay&&msg.fusion==='confirmed'?'fused':'local'):relay?'external':'none'
   if(source==='fused')msg.fusion='corroborated'
   let candidate=null
   if(local)candidate=o
   else if(relay)candidate={...report,words:(msg.fusion==='uncertain'?'Possible ':'Reported ')+
    (o.id==='person'?'pedestrian':o.id==='cyclist'?'cyclist':'hazard')+' · relay'}
-  const reason=candidate?null:!switches(o.id,setup).driver?'Cue disabled':
+  const reason=candidate?null:!permitted?'Cue disabled':
    o.driver?'Below threshold':o.vanBlocked?'Centre hidden by van':'No detection'
   decisions.set(o.id,{...state,...msg,source,reason,decisionTime:round(time),
    cueConfidence:source==='external'?msg.messageConfidence:local?localConfidence:null})
