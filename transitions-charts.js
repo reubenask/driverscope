@@ -1,3 +1,4 @@
+import {compareTakeovers} from './transitions-compare.js'
 import {icon} from './icons.js'
 import {names,resources} from './wet-dwam-model.js'
 import {modes} from './transitions-engine.js'
@@ -65,13 +66,16 @@ function send(study){
   other.location.replace(new URL('./workbench.html?transitions=review',location.href).href)
  }catch(error){other.close();throw error}
 }
-export function review(host,run,seek,restart){
+export function review(host,run,seek,restart,comparison){
+ const empty=run.elapsed===0&&!run.inputs.length&&!run.beliefs.length
  const {durations,windows,beliefs}=summarize(run)
  const cell=v=>num(v.mean)+' ('+v.n+')'
  host.innerHTML=`<div class="ct-line ct-intro"><h2>Drive review · ${num(run.elapsed)} s</h2>
   <button id="ct-again">${icon('reset')} New attempt</button><button id="ct-csv">${icon('save')} Event CSV</button><button id="ct-json">Study JSON</button>
   <button class="ct-primary" id="ct-bench">Open in Workbench ${icon('right')}</button></div>
   <output role="alert"></output>
+  <section class="ct-card" id="ct-comparison"></section>
+  <div id="ct-attempt">
   <section class="ct-card"><div class="ct-line"><h2>Control and workload</h2><small>Simulated · furthest point reviewed</small></div>
    <div class="ct-plots">${timeline(run)}</div>
    <small>Dots on Reported show individual check-ins. Vertical lines mark requests, takeovers and braking. Each curve has its own scale.</small>
@@ -90,16 +94,27 @@ export function review(host,run,seek,restart){
     '<p>Use “Check understanding” during the drive to record who you think is responsible for each task.</p>'}
     <small>These are voluntary reports in an illustration. A button response cannot establish readiness or vehicle stability.</small>
   </section></div>
-  <section class="ct-card"><h2>Workload around a change</h2>
+  <details class="ct-card"><summary>Rolling workload around individual events</summary>
    <p>Means (sample counts) for five seconds before and after each event. Each window includes its start and excludes its end. Physical windows count once. The values describe simulated signals only.</p>
    ${windows.length?`<div class="ct-scroll"><table><thead><tr><th>Event</th>${resources.map(k=>'<th>'+label(k)+'</th>').join('')}</tr></thead><tbody>${windows.map(w=>`<tr><th>${num(w.t)} s · ${w.type}${w.complete?'':' · partial'}</th>${resources.map(k=>`<td>${cell(w.before[k])} → ${cell(w.after[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<small>No request or takeover yet.</small>'}
-  </section>`
+  </details></div>`
+ compareTakeovers(host.querySelector('#ct-comparison'),run,{...comparison,download})
+ if(empty){
+  host.querySelector('#ct-attempt').hidden=true
+  host.querySelector('.ct-intro h2').textContent='Drive preview'
+  for(const id of ['again','csv','json','bench'])host.querySelector('#ct-'+id).hidden=true
+  const back=document.createElement('button')
+  back.className='ct-primary'
+  back.textContent='Try this drive'
+  back.onclick=()=>seek(0)
+  host.querySelector('.ct-intro').append(back)
+ }
  host.querySelector('#ct-again').onclick=restart
  for(const b of host.querySelectorAll('[data-at]'))b.onclick=()=>seek(+b.dataset.at)
  for(const [id,fn] of Object.entries({
   csv:()=>download('csv','text/csv;charset=utf-8',csv(run)),
-  json:()=>download('json','application/json',JSON.stringify(workbench(run),null,2)),
-  bench:()=>send(workbench(run))
+  json:()=>download('json','application/json',JSON.stringify(workbench(run,comparison.view.width),null,2)),
+  bench:()=>send(workbench(run,comparison.view.width))
  }))host.querySelector('#ct-'+id).onclick=()=>{
   try{fn()}catch(error){host.querySelector('output').textContent=error.message}
  }

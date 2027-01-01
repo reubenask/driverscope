@@ -1,6 +1,7 @@
 // One fictional drive, on the simulator clock. Exact state changes come from
 // the event journal. A sampled workload value is never a control input.
 import {modes} from './transitions-engine.js'
+import {profiles} from './transitions-phases.js'
 import {resources} from './wet-dwam-model.js'
 import {csv as encode} from './wet-report.js'
 
@@ -58,7 +59,7 @@ function tally(rows,keys){
 // PWR samples can repeat on the next second. Count each regional estimate
 // once at its actual window end, even if held across a mode change.
 function fresh(s){return s.motionEnd===s.t}
-export function summarize(run){
+export function summarize(run,phaseWidth=5){
  check(run)
  const durations={},phases={driving:0,request:0,braking:0,stopped:0}
  for(const s of segments(run)){
@@ -73,7 +74,7 @@ export function summarize(run){
  const windows=run.events.filter(e=>e.type==='request'||(e.type==='takeover'&&e.trigger!=='resume'))
   .map(({t,type,trigger,source,latency})=>({t,type,trigger,source,latency:latency??null,
    complete:t>=width&&t+width<=run.elapsed,before:windowAt(t-width,t),after:windowAt(t,t+width)}))
- return {durations,phases,beliefs,windows}
+ return {durations,phases,beliefs,windows,takeovers:profiles(run,phaseWidth)}
 }
 
 // Blank fields have no observation. In particular, a check-in is never
@@ -134,8 +135,8 @@ function moments(items){
  return lanes
 }
 
-export function workbench(run){
- const summary=summarize(run)
+export function workbench(run,phaseWidth=5){
+ const summary=summarize(run,phaseWidth)
  const sources=[],annotations=[],conditions=[]
  const code='TRANSITION-DEMO'
  function add(id,name,category,clockLabel,rateHz,channels,rows){
@@ -195,7 +196,7 @@ export function workbench(run){
  annotations.sort((a,b)=>a.start-b.start)
  return {schema:'driverscope.wet/1',name:'Control transitions · simulated drive',code,sources,conditions,annotations,audit:[],
   transitions:{schema:'driverscope.transitions/1',provenance:'SIMULATED',clock:'Simulation seconds, excluding pauses. Inputs can follow a seek. Elapsed differences are not reaction times.',
-   workload:proxyNote,analysis:'5 s before and 5 s after requests and takeovers. Half-open windows, timestamped visual estimates and unique motion endpoints. Descriptive only.',
+   workload:proxyNote,takeoverWindowSeconds:phaseWidth,analysis:'5 s before and 5 s after requests and takeovers. Half-open windows, timestamped visual estimates and unique motion endpoints. Takeover phases use complete non-overlapping 2 s blocks. During starts at request and ends at confirmation or braking. Automatic stops have no workload estimates. Descriptive only.',
    comparison:'Unassigned in fixed comparisons for conditional, automated, future and system-managed stops.',
    summary,run:JSON.parse(JSON.stringify(run))}}
 }

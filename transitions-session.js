@@ -73,8 +73,9 @@ export function compile(plan,road){
 export function signals(){
  const rows=Object.fromEntries(Object.keys(templates).map(k=>[k,makeLiveDrive(42,'D01',k)]))
  const model=fit(undefined,Object.values(rows)),cache=new Map()
+ const template=state=>state.steering==='System'?(state.pedals==='System'?'NOP':'LKA'):(state.pedals==='System'?'ACC':'Manual')
  function at(state,t){
-  const proxy=state.steering==='System'?(state.pedals==='System'?'NOP':'LKA'):(state.pedals==='System'?'ACC':'Manual')
+  const proxy=template(state)
   const row=rows[proxy],offset=Math.ceil(state.modeSince),dt=t-offset
   const pause=['braking','stopped'].includes(state.phase)
   const cycle=Math.max(0,Math.floor(dt/38)),base=offset+38*cycle
@@ -89,38 +90,65 @@ export function signals(){
   }
   return {row,local,score}
  }
+ // Score the original two-second bins separately from the rolling display.
+ // On the last bin of a cycle, use the end of the current row, before reset.
+ at.block=(state,start)=>{
+  const end=(start-Math.ceil(state.modeSince))%38+2
+  if(end<2||end%2||state.phase==='braking'||state.phase==='stopped')return null
+  const proxy=template(state),key=proxy+':block:'+end
+  if(!cache.has(key))cache.set(key,estimate(rows[proxy],end,model,2))
+  const r=cache.get(key)
+  return {start,end:start+2,proxy,...Object.fromEntries(resources.map(k=>[k,r[k]]))}
+ }
  return at
 }
 
 export function drivingSession(source,signalAt){
  const plan=structuredClone(source),road=routeFor(plan),steps=compile(plan,road)
  const config={...plan.config,speedAt:t=>road.speedAt(Math.min(t,road.duration))}
- const inputs=[],beliefs=[]
- const at=t=>evaluate(config,steps,inputs,t)
- // Simulate the remainder of a controlled stop even if the source clip ends.
- // Ease the road clock down under braking, hold it stationary at rest.
- function frame(t,s){
-  if(s.brakeStart==null)return Math.min(t,road.duration)
-  const span=s.stopTime-s.brakeStart
-  const dt=Math.max(0,Math.min(span,t-s.brakeStart))
-  return Math.min(road.duration,s.brakeStart+(span?dt*(1-dt/(2*span)):0))
+ // Matched previews share the same road, signal source and scenario clock.
+ // Commands and reports are local to each timeline.
+ function timeline(inputs=[],beliefs=[]){
+  const at=t=>evaluate(config,steps,inputs,t)
+  // Simulate the remainder of a controlled stop even if the source clip ends.
+  // Ease the road clock down under braking, hold it stationary at rest.
+  function frame(t,s){
+   if(s.brakeStart==null)return Math.min(t,road.duration)
+   const span=s.stopTime-s.brakeStart
+   const dt=Math.max(0,Math.min(span,t-s.brakeStart))
+   return Math.min(road.duration,s.brakeStart+(span?dt*(1-dt/(2*span)):0))
+  }
+  function limit(){
+   const end=Math.max(road.duration,...inputs.map(r=>r.t))
+   const s=at(end).state
+   if(s.phase==='request')return at(s.deadline).state.stopTime??end
+   return s.stopTime??end
+  }
+  function sample(t){
+   const {state:s}=at(t),time=frame(t,s),r=road.environmentAt(time)
+   const {mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed}=s
+   return {t,mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed,scene:r.id,weather:r.weather,
+    ...signalAt(s,t).score,roadTime:time}
+  }
+  function report(elapsed){
+   const events=at(elapsed).events,blocks=[]
+   if(signalAt.block){
+    let i=0
+    for(let start=0;start+2<=elapsed;start++){
+     while(events[i+1]?.t<=start)i++
+     const state=events[i],block=signalAt.block(state,start)
+     if(!block)continue
+     // Discard any bin that spans a change in task allocation or a stop.
+     let j=i+1
+     while(events[j]?.t<block.end&&events[j].modeSince===state.modeSince&&events[j].phase!=='braking'&&events[j].phase!=='stopped')j++
+     if(!(events[j]?.t<block.end))blocks.push(block)
+    }
+   }
+   return {plan,config:plan.config,steps,roadDuration:road.duration,inputs:inputs.filter(x=>x.t<=elapsed),
+    events,blocks,beliefs:beliefs.filter(b=>b.t<=elapsed),
+    samples:Array.from({length:Math.floor(elapsed)+1},(_,t)=>sample(t)),elapsed}
+  }
+  return {plan,steps,road,at,inputs,beliefs,frame,sample,report,limit}
  }
- function limit(){
-  const end=Math.max(road.duration,...inputs.map(r=>r.t))
-  const s=at(end).state
-  if(s.phase==='request')return at(s.deadline).state.stopTime??end
-  return s.stopTime??end
- }
- function sample(t){
-  const {state:s}=at(t),time=frame(t,s),r=road.environmentAt(time)
-  const {mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed}=s
-  return {t,mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed,scene:r.id,weather:r.weather,
-   ...signalAt(s,t).score,roadTime:time}
- }
- function report(elapsed){
-  return {plan,config:plan.config,steps,roadDuration:road.duration,inputs:inputs.filter(x=>x.t<=elapsed),
-   events:at(elapsed).events,beliefs:beliefs.filter(b=>b.t<=elapsed),
-   samples:Array.from({length:Math.floor(elapsed)+1},(_,t)=>sample(t)),elapsed}
- }
- return {plan,steps,road,at,inputs,beliefs,frame,sample,report,limit,dispose:()=>road.dispose()}
+ return {...timeline(),fork:commands=>timeline(structuredClone(commands)),dispose:()=>road.dispose()}
 }

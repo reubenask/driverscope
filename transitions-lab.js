@@ -23,7 +23,8 @@ const heading={drive:'Drive',setup:'Set up',review:'Review'}
 const cap=v=>v[0].toUpperCase()+v.slice(1)
 const views={orbit:'Whole driver',eyes:'Eyes',hands:'Hands',legs:'Legs',feet:'Pedals'}
 function liveMarkup(){
- return `<div class="ct-card ct-live">
+ return `<div id="ct-replay" hidden><strong></strong><button id="ct-return">Back to comparison</button></div>
+ <div class="ct-card ct-live">
  <div class="ct-livebar ct-line">
    <h2 id="ct-title"></h2><small id="ct-weather"></small>
    <button id="ct-chime" aria-label="Warning chime"></button>
@@ -77,7 +78,8 @@ export function mountTransitions(dialog,{stage,page,leave}){
  let run=drivingSession(saved?.plan??preset(),signalAt)
  if(saved){run.inputs.push(...saved.inputs);run.beliefs.push(...saved.beliefs)}
  let t=saved?.t??0,limit=run.limit(),playing=false,prior=0,lastFrame=-1,changed=true,lastChart=''
- let sound=false,seen=saved?.seen??t
+ let sound=false,seen=saved?.seen??t,replay=null
+ const view={key:'mean',width:5,index:null}
  const driver=mountDriver(q('#dw-driver'),signalAt(run.at(t).state,t).row,stage)
  driver.view('orbit')
  const clock=q('#ct-time'),play=q('#ct-play'),chime=warningChime((enabled,available)=>{
@@ -103,7 +105,7 @@ export function mountTransitions(dialog,{stage,page,leave}){
   update()
  }
  function command(mode){
-  if(!mode||t>=limit)return
+  if(replay||!mode||t>=limit)return
   if([...run.inputs,...run.beliefs].some(r=>r.t>t)){
    pause()
    if(!confirm('Replace the later responses and check-ins from this point?'))return
@@ -117,8 +119,31 @@ export function mountTransitions(dialog,{stage,page,leave}){
   limit=run.limit()
   schedule();update()
  }
+ function restore(){
+  if(!replay)return
+  ;({run,t,seen,limit}=replay)
+  replay=null
+  q('#ct-replay').hidden=true
+  q('#ct-check').disabled=false
+  schedule()
+ }
+ function watch({track,run:report,kind,profile}){
+  replay={run,t,seen,limit}
+  run=track
+  limit=report.elapsed
+  t=Math.max(0,profile.request-3)
+  seen=t
+  q('#ct-replay').hidden=false
+  q('#ct-replay strong').textContent=kind==='attempt'?'Your drive · replay':kind==='answered'?'Example · driver responds':'Example · no response'
+  q('#ct-check').disabled=true
+  schedule()
+  change('drive')
+  play.click()
+  q('#ct-return').focus({preventScroll:true})
+ }
  function change(key){
   page=key;pause()
+  if(key!=='drive')restore()
   for(const b of dialog.querySelectorAll('[data-page]')){
    const id=b.dataset.page
    b.setAttribute('aria-pressed',String(key===id));q('#ct-'+id).hidden=key!==id
@@ -127,14 +152,14 @@ export function mountTransitions(dialog,{stage,page,leave}){
   if(key==='setup')editPlan(q('#ct-setup'),run.plan,p=>{
    if((run.inputs.length||run.beliefs.length)&&!confirm('Start a new drive? This replaces the current responses and check-ins.'))return
    const next=drivingSession(p,signalAt)
-   run.dispose();run=next;t=seen=0;limit=run.limit()
+   run.dispose();run=next;t=seen=0;limit=run.limit();view.index=null
    schedule();change('drive')
   })
   if(key==='review')review(q('#ct-review'),run.report(seen),at=>{change('drive');seek(at)},()=>{
    if((run.inputs.length||run.beliefs.length)&&!confirm('Clear these responses and check-ins for another attempt?'))return
    run.inputs.length=run.beliefs.length=0
-   seen=t=0;limit=run.limit();schedule();change('drive')
-  })
+   seen=t=0;limit=run.limit();view.index=null;schedule();change('drive')
+  },{session:run,view,watch})
   if(key==='drive'){
    changed=true;update()
    if(!dialog.contains(document.activeElement)||document.activeElement===dialog)play.focus({preventScroll:true})
@@ -167,7 +192,7 @@ export function mountTransitions(dialog,{stage,page,leave}){
   set('message',msg)
   const overlay=q('#ct-alert')
   overlay.hidden=!requested&&!braking&&!stop
-  overlay.disabled=stop
+  overlay.disabled=!!replay||stop
   if(!overlay.hidden)set('alert',stop?'Stopped':braking?'Automatic stop · Take control':'Take control · '+Math.max(0,s.deadline-t).toFixed(1)+' s')
   q('#ct-message').classList.toggle('ct-denied',denied)
   const reason=requested?s.requestReason:s.reason
@@ -177,8 +202,8 @@ export function mountTransitions(dialog,{stage,page,leave}){
    const v=s[b.dataset.owner]
    if(b.textContent!==v){b.textContent=v;b.classList.toggle('system',v==='System')}
   }
-  q('#ct-take').disabled=s.mode==='manual'||t>=limit
-  q('#ct-request').disabled=t>=limit||t>=run.road.duration
+  q('#ct-take').disabled=!!replay||s.mode==='manual'||t>=limit
+  q('#ct-request').disabled=!!replay||t>=limit||t>=run.road.duration
   const key=Math.floor(t)+'-'+run.inputs.length
   if(!q('#ct-signals').hidden&&key!==lastChart){
    q('#ct-signals .ct-plots').innerHTML=traces(run.report(t),+clock.max,q('#ct-track').value)
@@ -208,6 +233,7 @@ export function mountTransitions(dialog,{stage,page,leave}){
   modal.showModal()
  }
  for(const b of dialog.querySelectorAll('[data-page]'))b.onclick=()=>{if(b.dataset.page!==page)change(b.dataset.page)}
+ q('#ct-return').onclick=()=>change('review')
  q('#ct-close').onclick=leave
  q('#ct-check').onclick=check
  q('#ct-chime').onclick=chime.toggle
@@ -261,6 +287,7 @@ export function mountTransitions(dialog,{stage,page,leave}){
    driver.render(now)
   },
   dispose(){
+   restore()
    saved={plan:run.plan,inputs:run.inputs,beliefs:run.beliefs,t,seen}
    document.removeEventListener('visibilitychange',hidden)
    dialog.removeEventListener('keydown',shortcut)
