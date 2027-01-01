@@ -92,8 +92,8 @@ export function splitControls(host,s){
   divider.setAttribute('aria-valuetext',Math.round(s.split)+'% driver')
   height.setAttribute('aria-valuemin',min)
   height.setAttribute('aria-valuemax',max)
-  height.setAttribute('aria-valuenow',Math.round(clamp(q('#dw-driver').clientHeight,min,max)))
-  height.setAttribute('aria-valuetext',Math.round(q('#dw-driver').clientHeight)+' pixels')
+  height.setAttribute('aria-valuenow',Math.round(clamp(q('#dw-deck').clientHeight,min,max)))
+  height.setAttribute('aria-valuetext',Math.round(q('#dw-deck').clientHeight)+' pixels')
   graph.setAttribute('aria-expanded',s.graphs)
   graph.setAttribute('aria-pressed',s.graphs)
   graph.querySelector('span').textContent=s.graphs?'Hide graphs':'Show graphs'
@@ -104,7 +104,7 @@ export function splitControls(host,s){
   let start
   const coord=e=>vertical?e.clientY:e.clientX
   const key=()=>vertical?narrow.matches?'phoneHeight':'stageHeight':'split'
-  const current=()=>vertical?q('#dw-driver').clientHeight:s.split
+  const current=()=>vertical?q('#dw-deck').clientHeight:s.split
   const change=value=>{s[key()]=vertical?clamp(value,narrow.matches?210:235,narrow.matches?700:850):clamp(value,30,70);set()}
   el.onpointerdown=e=>{
    if(e.button!==0)return
@@ -139,5 +139,5 @@ export function splitControls(host,s){
  }
  narrow.addEventListener('change',set)
  set()
- return {show(){s.graphs=true;set()},dispose(){narrow.removeEventListener('change',set);host.classList.remove('dw-enlarged')}}
+ return {refresh:set,show(){s.graphs=true;set()},dispose(){narrow.removeEventListener('change',set);host.classList.remove('dw-enlarged')}}
 }

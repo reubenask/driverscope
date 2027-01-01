@@ -1,0 +1,51 @@
+/* The view menu changes presentation only. Areas and their underlying data
+   keep updating independently, even while their table is folded. */
+#gzTools{position:relative}
+#gzTools #gzViews{gap:6px}
+#gzViewMenu{
+ position:absolute;right:0;top:calc(100% + 6px);z-index:6;
+ padding:9px;display:grid;gap:8px;max-width:calc(100vw - 26px);
+ background:white;border:1px solid #d3e0e6;border-radius:12px;
+ box-shadow:0 8px 26px #152d4224
+}
+#gzViewMenu #gzAnalytics{justify-self:start}
+#gzStage[data-pane-count="1"]{grid-template:1fr / minmax(0,1fr)}
+@media(max-width:740px){
+ #gzTools #gzViews span{display:none}
+ #gzTools #gzViews{padding-inline:0;min-width:30px}
+}
+@media(max-width:620px){
+ #exVisibilityBar>.exGroup button svg{display:none}
+}
+@media(max-width:540px){
+ #gzTools #gzMap span{display:none}
+ #gzTools #gzMap svg{display:block}
+ #gzTools #gzMap,#gzTools #gzOptions,#gzTools #gzExpand{min-width:29px;padding:0}
+ #gzViewMenu{width:max-content}
+}
+@media(max-width:540px),(max-height:550px) and (max-width:700px){
+ #gzStage .enPane .gzBadge{left:5px;right:auto;top:6px;padding-inline:4px}
+ #gzStage .enPane .vp-actions{top:4px;right:4px}
+ #gzStage[data-pane-count="2"] .enPane{container-type:inline-size}
+ @container(max-width:165px){
+  #gzStage .enPane .gzBadge{font-size:10px;left:2px;padding-inline:3px}
+  #gzStage .enPane .vp-actions{gap:1px;right:1px}
+  #gzStage .enPane .vp-actions button{min-width:29px;width:29px;min-height:30px;height:30px;padding-inline:0}
+ }
+ @container(max-width:128px){
+  #gzStage .enPane .gzBadge{top:auto;bottom:6px}
+ }
+}
+@media(max-width:385px){
+ #experiments #exVisibilityBar>.exGroup button{padding-inline:4px;font-size:10.5px}
+ #exVisibilityBar #gzTools{gap:2px}
+ #experiments #exVisibilityBar #gzTools>button,#gzTools #gzOptions,#gzTools #gzViews{width:29px;min-width:29px}
+}
+/* Stacking with the data table open needs enough room to see the
+   observer's face and the driver's mirrors in each viewport. */
+@media(max-width:540px) and (min-height:950px){
+ #gzStage[data-pane-count="2"]{grid-template:repeat(2,minmax(0,1fr)) / minmax(0,1fr)}
+}
+@media(max-width:540px) and (orientation:portrait){
+ .gzDataFolded #gzStage[data-pane-count="2"]{grid-template:repeat(2,minmax(0,1fr)) / minmax(0,1fr)}
+}

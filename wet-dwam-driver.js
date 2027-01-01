@@ -63,9 +63,35 @@ export function mountDriver(host,row,stage){
  let time=0,pose,physical,changed=true,current='orbit'
  const layers={gaze:true,body:true,head:true,region:'all',indicator:null,eyeAvailable:true,motionAvailable:true}
  const invalidate=()=>{changed=true}
+ const primary={camera:stage.camera,controls:stage.controls,surface:viewer,graphics,host,direct:true,whole:true}
+ let second,visible=[],width,height
  const resize=()=>{
-  if(!host.clientWidth)return
-  stage.resize({phone:true,scale:Math.min(window.devicePixelRatio,2)})
+  visible=[primary,second].filter(v=>v?.host.clientWidth&&v.host.clientHeight)
+  if(!visible.length)return
+  // Keep the original surface inside the single visible camera. In a pair
+  // it spans the deck, underneath both independently focusable overlays.
+  const both=visible.length===2
+  const root=both?second.deck:visible[0].host
+  if(canvas.parentElement!==root)root.prepend(canvas)
+  if(host.clientWidth&&host.clientHeight){
+   width=host.clientWidth;height=host.clientHeight
+  }
+  stage.resize({phone:true,width:width||root.clientWidth,height:height||root.clientHeight,
+   scale:Math.min(window.devicePixelRatio,2)})
+  if(second&&visible.includes(second))second.resize()
+  const box=canvas.getBoundingClientRect()
+  const sx=canvas.clientWidth/box.width,sy=canvas.clientHeight/box.height
+  for(const v of visible){
+   const r=v.surface.getBoundingClientRect()
+   v.viewport={x:Math.round((r.left-box.left)*sx),y:Math.round((r.top-box.top)*sy)}
+   // Reserve the actual button and selector bounds when a pane resizes.
+   // Reading them here avoids measuring the toolbar on every animation tick.
+   const tools=v.host.parentElement.querySelectorAll('.vp-actions,#vp-detail,.ct-views')
+   v.reserved=Array.from(tools,tool=>{
+    const b=tool.getBoundingClientRect()
+    return {left:(b.left-r.left)*sx,right:(b.right-r.left)*sx,top:(b.top-r.top)*sy,bottom:(b.bottom-r.top)*sy}
+   })
+  }
   invalidate()
  }
  resize()
@@ -80,24 +106,75 @@ export function mountDriver(host,row,stage){
   invalidate()
  }
  function keydown(e){
-  if(e.key==='Home'){view(current);return}
+  const active=e.currentTarget===viewer?primary:second
+  if(e.key==='Home'){
+   e.preventDefault()
+   if(active===primary)view(current)
+   else{second.resize(presets[second.key]);invalidate()}
+   return
+  }
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
   e.preventDefault()
-  const cam=stage.camera,delta=cam.position.clone().sub(stage.controls.target)
+  const {camera:cam,controls}=active,delta=cam.position.clone().sub(controls.target)
   const up=cam.up.clone().normalize(),side=up.clone().cross(delta).normalize()
   const spin=e.key==='ArrowLeft'||e.key==='ArrowRight'
   delta.applyAxisAngle(spin?up:side,(e.key==='ArrowRight'||e.key==='ArrowUp'?.085:-.085))
-  if(Math.abs(delta.clone().normalize().dot(up))<.995)cam.position.copy(stage.controls.target).add(delta)
-  stage.controls.update()
+  if(Math.abs(delta.clone().normalize().dot(up))<.995)cam.position.copy(controls.target).add(delta)
+  controls.update()
  }
  viewer.addEventListener('keydown',keydown)
- function render(now){
-  const moved=stage.update(now)
-  if(pose&&(moved||changed)){
-   stage.render(pose,null)
-   drawGuides(graphics,stage,pose,physical,layers,presets[current])
-   changed=false
+ function detach(){
+  if(!second)return
+  observer.unobserve(second.host)
+  observer.unobserve(second.deck)
+  second.controls.removeEventListener('change',invalidate)
+  second.controls.dispose()
+  second.surface.removeEventListener('keydown',keydown)
+  second.surface.remove()
+  second=null
+ }
+ function pair(target,key='hands'){
+  if(!target){detach();resize();return}
+  if(!Object.hasOwn(presets,key))return
+  if(target!==second?.host){
+   detach()
+   const surface=document.createElement('div'),overlay=document.createElement('canvas')
+   surface.id='dw-second-viewer'
+   surface.setAttribute('role','region')
+   surface.tabIndex=0
+   overlay.id='dw-second-graphics'
+   overlay.setAttribute('aria-hidden','true')
+   surface.append(overlay);target.append(surface)
+   const deck=host.closest('#dw-deck,.ct-stage')
+   second={...stage.rigObserver(surface),host:target,graphics:overlay,deck,direct:true,whole:true}
+   surface.addEventListener('keydown',keydown)
+   second.controls.addEventListener('change',invalidate)
+   observer.observe(target)
+   observer.observe(deck)
   }
+  if(second.key!==key){
+   second.key=key
+   const title={orbit:'Whole driver',face:'Face',eyes:'Eyes',arms:'Arms',hands:'Steering wheel',legs:'Legs',feet:'Pedals'}[key]
+   second.surface.setAttribute('aria-label',title+' · drag or use arrow keys to rotate, pinch or scroll to zoom, Home to reset')
+   second.resize(presets[key])
+  }
+  resize()
+ }
+ function render(now){
+  if(!visible.length)return
+  const moved=visible.includes(primary)&&stage.update(now)
+  const paired=second&&visible.includes(second)
+  const rotated=paired&&second.controls.update()
+  if(!pose||!(moved||rotated||changed))return
+  if(paired){
+   // Direct GPU viewports reuse the existing pose, meshes and shadow pass.
+   // Drawing the overlay with each camera keeps contact lines registered.
+   stage.renderObservers(pose,visible,undefined,0,false)
+  }else stage.render(pose,null)
+  for(const camera of visible){
+   drawGuides(camera.graphics,camera,pose,physical,layers,presets[camera===primary?current:camera.key])
+  }
+  changed=false
  }
  return {
   update(next,t,vehicle){
@@ -108,7 +185,7 @@ export function mountDriver(host,row,stage){
    stage.pedals.setPose(physical)
    invalidate()
   },
-  render,view,
+  render,view,pair,
   guides(options){
    for(const key of Object.keys(layers)){
     if(!Object.hasOwn(options,key)||layers[key]===options[key])continue
@@ -117,6 +194,7 @@ export function mountDriver(host,row,stage){
    }
   },
   dispose(){
+   detach()
    observer.disconnect()
    stage.controls.removeEventListener('change',invalidate)
    viewer.removeEventListener('keydown',keydown)

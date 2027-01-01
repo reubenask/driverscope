@@ -34,7 +34,8 @@ const clip=join(dir,'generated.webm');
 const ff=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=s=96x54:r=10:d=10','-c:v','libvpx','-g','10',clip]);
 if (ff.status!==0) throw new Error('Review clip fixture needs ffmpeg with libvpx. '+(ff.error||ff.stderr));
 const content=readFileSync(clip).toString('base64');
-const css=(existsSync('workbench.css')?readFileSync('workbench.css','utf8'):'body{font-family:Arial,sans-serif;background:#f5f8f9}')+readFileSync('wet-review-lab.css','utf8');
+const css=(existsSync('workbench.css')?readFileSync('workbench.css','utf8'):'body{font-family:Arial,sans-serif;background:#f5f8f9}')+
+  ['wet-review','wet-reconstruction','wet-view-layout','wet-view-panes'].map(name=>readFileSync(name+'-lab.css','utf8')).join('\n');
 const code=await build({stdin:{contents:`
 import {example} from './wet-example.js';
 import {prepareSource} from './wet-time.js';
@@ -74,6 +75,21 @@ try {
   assert.equal(await text('[data-source="2"] .wr-origin'),'Clock unknown');
   await clipAt([2,1.0001]);
   await page.screenshot({path:join(dir,'desktop.png')});
+  const players=await el('video').elementHandles();
+  await el('[data-pane-focus=video0]').click();
+  assert.equal(await el('video:visible').count(),1);
+  await el('[data-pane-toggle=maps]').click();
+  assert.ok(await el('.wrc-maps').isVisible());
+  await at(4);
+  await clipAt([4,3.0003]);
+  await el('[data-pane-toggle=video1]').click();
+  assert.ok(await el('video').first().isHidden());
+  assert.ok(await el('video').last().isVisible());
+  await el('[data-pane-restore]').click();
+  assert.equal(await el('video:visible').count(),2);
+  assert.equal(await page.evaluate(()=>ctx.time),4);
+  for(const [index,player] of players.entries())assert.ok(await player.evaluate((node,i)=>node===document.querySelectorAll('video')[i],index));
+  console.log('PASS hidden video stayed in sync and players were retained across focus, instrument pairing and restore');
   for(const [second,expected] of [[2,['Human','Human']],[6,['Machine','Human']],[12,['Human','Machine']],[18,['Machine','Machine']],[24,['Unknown','Unknown']]]) {
     await at(second);
     assert.deepEqual(await el('.wr-routes output').allTextContents(),expected);

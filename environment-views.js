@@ -2,6 +2,7 @@ import {PerspectiveCamera,Spherical} from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {draw} from './overlay.js';
 import {icon} from './icons.js';
+import {mountPanes} from './view-panes.js';
 
 // The observer cameras are presentation tools. Their controls never move an
 // analysis lens or affect exported visibility, motion or weather.
@@ -10,7 +11,9 @@ const presets=[
  {id:'Upper',title:'Upper body',view:'torso',dir:[-.78,.22,.93],center:[0,.86,.134],span:.98,fit:1.12,fov:28},
  {id:'Lower',title:'Legs & pedals',view:'legs',dir:[-1,.71,-.26],center:[0,.254,.501],span:.91,fit:1.28,fov:25}
 ];
-const modes=['full','split','camera'];
+const layouts={full:['whole'],split:['upper','lower'],upper:['upper'],lower:['lower'],
+ 'full-upper':['whole','upper'],'full-lower':['whole','lower']};
+const modes=[...Object.keys(layouts),'camera'];
 const keySteps={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]};
 
 export function fullBodyObserver(container,invalidate){
@@ -130,7 +133,9 @@ export function bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate
  if(modes.includes(params.get('view')))prefs.view=params.get('view');
  const wrap=document.createElement('div');
  wrap.innerHTML=`<select id="envView" aria-label="Driver view">
-  <option value="full">Full body</option><option value="split">Upper + lower</option><option value="camera">Camera view</option></select>
+  <option value="full">Full body</option><option value="upper">Upper body</option><option value="lower">Legs &amp; pedals</option>
+  <option value="split">Upper + lower</option><option value="full-upper">Full + upper</option><option value="full-lower">Full + pedals</option>
+  <option value="camera">Camera view</option></select>
   <div id="envObserver" class="enCab enObserver"></div>
   <strong class="enViewSpeed" aria-label="Simulated speed"></strong>
   <div class="enViewTools">
@@ -155,6 +160,25 @@ export function bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate
  const resize=new ResizeObserver(invalidate);
  for(const {surface} of cameras)resize.observe(surface);
  let data,visible=[];
+ // The existing view picker already exposes every combination. Keep the
+ // shared focus and fold controls without a second set of picker buttons.
+ function show(ids){
+  visible=cameras.filter((c,i)=>ids.includes(presets[i].id.toLowerCase()));
+  const dual=visible.length>1;
+  pane.classList.toggle('isSplit',dual);
+  split.innerHTML=dual?icon('body')+' Full body':icon('split')+' Upper + lower';
+  split.title=dual?'Show the whole driver':'See the upper body and legs together';
+  invalidate();
+ }
+ const panes=mountPanes({container:pane,bar:document.createDocumentFragment(),max:2,
+  panes:cameras.map((c,i)=>({id:presets[i].id.toLowerCase(),element:c.pane,label:presets[i].title})),
+  initial:layouts[prefs.view]??layouts.full,
+  onChange(ids){
+   show(ids);
+   if(!data)return;
+   prefs.view=Object.keys(layouts).find(key=>layouts[key].length===ids.length&&ids.every(id=>layouts[key].includes(id)));
+   select.value=prefs.view;
+  }});
  // A and B can share an exact transform. Collapse only identical lenses
  // in single view, keeping the selected ID intact for analysis exports.
  const identities=rigs.map(r=>JSON.stringify(r.meta));
@@ -172,7 +196,7 @@ export function bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate
  function update(state){
   data=state;
   const {active,comparing}=data;
-  const mode=comparing?'camera':prefs.view,dual=mode==='split';
+  const mode=comparing?'camera':prefs.view;
   const card=cards[active];
   select.value=prefs.view;select.hidden=comparing;
   const head=card.querySelector('.enHead');
@@ -182,7 +206,6 @@ export function bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate
    card.querySelector('.enCaption').append(speed,tools);
   }
   pane.hidden=tools.hidden=mode==='camera';
-  pane.classList.toggle('isSplit',dual);
   for(const [i,c] of cards.entries()){
    const sensor=comparing||i!==active||mode==='camera';
    const caption=c.querySelector('.enCaption');
@@ -195,17 +218,14 @@ export function bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate
    }else if(lens.parentElement!==caption)caption.prepend(lens);
    lensLabels(i);
   }
-  visible=cameras.filter(c=>{
-   c.pane.hidden=mode==='camera'||c.whole===dual;
-   return !c.pane.hidden;
-  });
+  if(mode==='camera')visible=[];
+  else if(layouts[mode].join()!==panes.ids.join())panes.set(layouts[mode]);
+  else show(panes.ids);
   track.setAttribute('aria-pressed',prefs.tracking);
-  split.innerHTML=dual?icon('body')+' Full body':icon('split')+' Upper + lower';
-  split.title=dual?'Show the whole driver':'See the upper body and legs together';
   invalidate();
  }
  select.onchange=()=>{prefs.view=select.value;update(data)};
- split.onclick=()=>{prefs.view=prefs.view==='split'?'full':'split';update(data)};
+ split.onclick=()=>{prefs.view=visible.length>1?'full':'split';update(data)};
  track.onclick=()=>{prefs.tracking=!prefs.tracking;track.setAttribute('aria-pressed',prefs.tracking);invalidate()};
  reset.onclick=()=>visible.forEach(c=>c.reset());
  return {
@@ -218,6 +238,6 @@ export function bodyViews({lab,stage,memory,params,cards,choices,rigs,invalidate
    stage.renderObservers(pose,visible,sky,distance,screen.active);
    for(const c of visible)c.track(pose,state,prefs.tracking,screen.active);
   },
-  dispose(){screen.dispose();resize.disconnect();for(const c of cameras)c.controls.dispose()}
+  dispose(){screen.dispose();panes.dispose();resize.disconnect();for(const c of cameras)c.controls.dispose()}
  };
 }

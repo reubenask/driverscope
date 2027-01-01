@@ -1,0 +1,83 @@
+/* The observer surfaces remain mounted and keep their orbit when hidden.
+   Place the controls inside the split player so native full screen works. */
+#phoneSplit{
+ --hp-y:calc(clamp(12px,2.4vmin,22px) + 52px + env(safe-area-inset-top,0px));
+ --hp-x:calc(var(--edge) + env(safe-area-inset-right,0px));
+}
+#phoneSplit .hp-chooser,#phoneSplit .hp-actions{
+ position:absolute;inset:var(--hp-y) var(--hp-x) auto auto;display:flex;gap:4px;
+ width:auto;height:auto;z-index:2
+}
+#phoneSplit .hp-chooser{right:calc(var(--hp-x) + 72px)}
+#phoneSplit[data-count="1"] .hp-chooser{right:calc(var(--hp-x) + 36px)}
+#phoneSplit :is(.hp-chooser,.hp-actions,#hp-views) button{
+ height:32px;min-width:32px;padding:0 6px;gap:5px;font-size:12px;font-weight:550;
+ border-radius:9px;background:#fffffff5;color:#16374c;border:1px solid #c8d6dd;
+ box-shadow:0 1px 4px #122c4524;touch-action:manipulation
+}
+#phoneSplit :is(.hp-chooser,.hp-actions) button svg{height:16px;width:16px}
+#phoneSplit :is(.hp-chooser,.hp-actions,#hp-views) button:focus-visible{outline:3px solid #00786e;outline-offset:1px}
+#phoneSplit #hp-views{
+ position:absolute;top:calc(var(--hp-y) + 38px);right:var(--hp-x);z-index:4;
+ width:min(270px,92vw);max-height:calc(100dvh - var(--hp-y) - 104px - env(safe-area-inset-bottom,0px));
+ display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:auto;overscroll-behavior:contain;
+ padding:10px;border:1px solid #c8d6dd;border-radius:14px;color:#26475a;
+ background:#fff;box-shadow:0 6px 26px #142c4226
+}
+#phoneSplit #hp-views p{grid-column:1/-1;font-size:12px;line-height:1.4}
+#phoneSplit #hp-views #hp-pair{grid-column:1/-1;color:#006c64;background:#f3faf9;border-color:#a6d6d1}
+#phoneSplit #hp-views button{box-shadow:none;min-height:36px}
+#phoneSplit #hp-views button[aria-pressed=true],#phoneSplit .hp-chooser [aria-expanded=true]{
+ background:#d9f6f1;color:#00645b;border-color:#84cdc2
+}
+#phoneSplit #hp-views [aria-pressed=true]:before{
+ content:"";width:5px;height:9px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin:-2px 3px 0 0
+}
+#phoneSplit #hp-views [aria-disabled=true][aria-pressed=false]{color:#687b86;background:#eef3f6;border-color:#e1e8ed;cursor:default}
+#phoneSplit #hp-views [data-pane-done]{color:white;background:#006f66;border-color:#006f66}
+.phone-pair main:has(#focusControls[hidden]) #phoneSplit :is(.hp-actions,.hp-chooser,#hp-views){display:none}
+#phoneSplit[data-count="3"] .enPane .hp-actions{top:14px}
+#phoneSplit[data-count="3"] [data-slot="1"] .hp-actions{left:var(--edge);right:auto}
+#phoneSplit[data-count="3"] [data-slot="1"]{grid-area:2/1}
+#phoneSplit[data-count="3"] [data-slot="2"]{grid-area:2/2}
+#phoneSplit[data-count="1"]{grid-template-columns:1fr;grid-template-rows:1fr}
+#phoneSplit[data-count="1"] :is(.enPane,#phoneRoadStrip)[data-slot],
+#phoneSplit[data-count="2"] :is(.enPane,#phoneRoadStrip)[data-slot="0"]{grid-area:1/1}
+#phoneSplit[data-count="1"]:after{display:none}
+#phoneSplit[data-count="2"]{grid-template-rows:1fr}
+#phoneSplit[data-count="2"] [data-slot="1"]{grid-area:1/2}
+#phoneSplit[data-count="2"]:after{top:0}
+#phoneSplit:not([data-count="3"]) #phoneRoadInfo{padding-bottom:82px}
+#phoneSplit[data-count="2"] #phoneResponse{display:none}
+.phone-pair main:has(#splitDivider[hidden]) :is(#orbitWarning,#lanePanel:not([hidden])){
+ top:calc(var(--hp-y,68px) + 38px + env(safe-area-inset-top,0px))
+}
+@media(max-aspect-ratio:4/5){
+ #phoneSplit[data-count="3"] :is(.enPane,#phoneRoadStrip)[data-slot="1"]{grid-area:3/1}
+ #phoneSplit[data-count="3"] :is(.enPane,#phoneRoadStrip)[data-slot="2"]{grid-area:4/1}
+ #phoneSplit[data-count="3"] [data-slot="1"] .hp-actions{left:auto;right:var(--hp-x)}
+ #phoneSplit[data-count="2"]{grid-template-rows:var(--road-height) var(--status-room) 1fr}
+ #phoneSplit[data-count="2"] :is(.enPane,#phoneRoadStrip)[data-slot="1"]{grid-area:3/1}
+ #phoneSplit[data-count="2"]:after{display:none}
+ #phoneSplit[data-count="2"] [data-slot="1"] .hp-actions{top:14px}
+ #phoneSplit[data-count="2"] #phoneRoadInfo{padding-bottom:12px}
+ #phoneSplit[data-count="2"]~#focusControls #feetSpin,
+ #phoneSplit[data-count="2"]:has(#phoneRoadStrip:not([hidden]))~#focusControls #upperSpin{top:calc(var(--road-height) + var(--status-room) + 6px)}
+ #phoneSplit[data-count="1"]~#focusControls #upperSpin,
+ #phoneSplit[data-count="2"]:has(#phoneRoadStrip[hidden])~#focusControls #upperSpin{top:50px}
+}
+@media(max-width:415px){
+ #phoneSplit .hp-chooser button[aria-expanded] svg{display:none}
+ #phoneSplit #phonePerspective{gap:4px;padding-inline:7px;font-size:11px}
+ #phoneSplit #phonePerspective>svg{display:none}
+}
+@media(max-height:345px){
+ #phoneSplit{--hp-y:calc(55px + env(safe-area-inset-top,0px))}
+ #phoneSplit #hp-views{top:calc(var(--hp-y) + 34px);max-height:calc(100dvh - var(--hp-y) - 96px);gap:4px;padding:6px}
+ #phoneSplit #hp-views button{min-height:32px}
+ #phoneSplit #hp-views p{display:none}
+ #phoneSplit[data-count="3"] .enPane .hp-actions{top:8px}
+}
+@media(max-width:365px){
+ body.phone-pair #focusControls #bodyLabel{white-space:normal;line-height:1.15}
+}

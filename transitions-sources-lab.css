@@ -1,0 +1,37 @@
+#dw-layer .ct-source{margin:12px 0 16px;padding:12px 14px;border:1px solid #d6e4ea;background:#f7fafb;border-radius:12px;overflow-wrap:anywhere}
+#dw-layer .ct-source :is(.cts-top,.cts-fields,.cts-operations){display:flex;align-items:end;gap:9px 14px;flex-wrap:wrap}
+#dw-layer .ct-source .cts-top{align-items:center;justify-content:space-between}
+#dw-layer .ct-source label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:#28465c;font-size:13px;font-weight:550;min-width:0;max-width:100%}
+#dw-layer .ct-source #ct-source-kind{padding-right:25px;appearance:auto;max-width:100%}
+#dw-layer .ct-source #ct-source-label{color:#03665f;font-size:11px;font-weight:620;letter-spacing:.03em}
+#dw-layer .ct-source .cts-fields label{display:grid;gap:5px;flex:1 1 124px}
+#dw-layer .ct-source .cts-fields input{width:100%}
+#dw-layer .ct-source input[type=file]{width:225px;font:inherit}
+#dw-layer .ct-source button{font-size:12px;background:white}
+#dw-layer .ct-source button:disabled{opacity:.5}
+#dw-layer .ct-source :is(.cts-fields,.cts-operations,details){margin-top:12px}
+#dw-layer .ct-source :is(p,small){display:block;margin:8px 0 0;font-size:12px;color:#405d72;line-height:1.5}
+#dw-layer .ct-source p:empty{display:none}
+#dw-layer .ct-source details button{margin-top:10px}
+#dw-layer .ct-source :is(.cts-error,#ct-source-invalid){color:#92430e}
+@media(max-width:670px){
+ #dw-layer .ct-source{padding:10px}
+ #dw-layer .ct-source :is(.cts-top,.cts-fields,.cts-operations){gap:8px}
+ #dw-layer .ct-source .cts-fields label{flex-basis:105px}
+}
+#dw-layer .ct-source .cts-gates{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:12px}
+#dw-layer .ct-source .cts-gates input{width:74px}
+#dw-layer .ct-source .cts-gates small{flex:1 1 265px;margin:0}
+#dw-layer .ct-source .cts-chart{margin-top:12px;padding:12px;background:white;border:1px solid var(--outline);border-radius:10px}
+#dw-layer .ct-source #ct-source-metric{appearance:auto;max-width:100%;padding-right:8px}
+#ct-source-current{color:#086b65;font-size:14px;font-weight:620}
+#ct-source-plot{margin-top:8px;color:#047269}
+#ct-source-plot svg{display:block;width:100%;height:56px;overflow:visible}
+#ct-source-plot div{display:flex;justify-content:space-between;gap:8px;color:#415f73;font-size:12px}
+@media(max-width:670px){
+ #dw-layer .ct-source .cts-gates label{flex:1 1 110px;align-self:end}
+ #dw-layer .ct-source .cts-gates input{width:100%}
+ #dw-layer .ct-source .cts-chart{padding:8px}
+ #dw-layer .ct-source .cts-top label{width:100%;justify-content:space-between}
+ #dw-layer .ct-source #ct-source-metric{width:100%}
+}

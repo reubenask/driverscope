@@ -12,7 +12,7 @@ const ink={gaze:'#00756f',head:'#197564',upper:'#6843ad',lower:'#ba580c'}
 const point=(a,b,k=.5)=>a.clone().lerp(b,k)
 
 // End a leader on the inside of the frame when a mirror is beyond the camera.
-function label(ctx,p,text,color,w,h,face){
+function label(ctx,p,text,color,w,h,face,reserved){
  if(!p||!text||w<138||h<86)return
  ctx.save()
  ctx.font='600 '+(w<470?11:12)+'px Roboto, sans-serif'
@@ -27,7 +27,15 @@ function label(ctx,p,text,color,w,h,face){
  let y=Math.min(h-height-5,Math.max(5,p.y+(p.y<42?20:-40)))
  if(insideFrame(face,w,h)&&x<face.x+24&&x+width>face.x-24&&y<face.y+23&&y+height>face.y-15)
   y=face.y+height+28<h?Math.max(p.y+16,face.y+23):Math.min(p.y-40,face.y-height-16)
- y=Math.min(h-height-5,Math.max(5,y))
+ // Keep the full caption clear of the camera controls, including when
+ // the driver occupies only half of a narrow display.
+ let top=5,bottom=h-height-5
+ for(const bar of reserved){
+  if(x+width+5<=bar.left||x-5>=bar.right)continue
+  if(bar.top<h/2)top=Math.max(top,bar.bottom+5)
+  else bottom=Math.min(bottom,bar.top-height-5)
+ }
+ y=Math.min(bottom,Math.max(top,y))
  const end={x:Math.max(x+7,Math.min(x+width-7,p.x)),y:y>p.y?y:y+height}
  ctx.lineWidth=1.2;ctx.strokeStyle=color;ctx.beginPath()
  ctx.moveTo(p.x,p.y);ctx.lineTo(end.x,end.y);ctx.stroke()
@@ -127,7 +135,7 @@ export function drawGuides(graphics,stage,pose,physical,options,view){
   }else dot(axisPoint(0,.074,0),ink.head,Boolean(picked))
  }
  if(picked&&pin){
-  label(ctx,pin,picked,color,width,height,project(pose.center))
+  label(ctx,pin,picked,color,width,height,project(pose.center),stage.reserved)
  }else if(gaze&&headView&&physical.area&&pose.blink<.15){
   // Only a valid fixation names an AOI. The projected ray may continue
   // between fixations, but makes no claim about where attention is directed.
@@ -143,7 +151,7 @@ export function drawGuides(graphics,stage,pose,physical,options,view){
    to=project(point(pose.center,pose.target,a))
   }
   if(inside(from)&&inside(to)&&Math.hypot(from.x-to.x,from.y-to.y)>42)
-   label(ctx,to,physical.area,ink.gaze,width,height,from)
+   label(ctx,to,physical.area,ink.gaze,width,height,from,stage.reserved)
  }
  ctx.restore()
 }

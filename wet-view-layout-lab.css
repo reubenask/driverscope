@@ -1,0 +1,31 @@
+/* Shared presentation controls for existing visual surfaces. */
+.vp-item{position:relative;min-width:0}
+.vp-item.vp-hidden{display:none!important}
+.vp-actions,.vp-bar{display:flex;align-items:center;gap:4px}
+.vp-bar{flex-wrap:wrap;min-width:0}
+.vp-actions:not(.vp-inline){position:absolute;right:8px;top:8px;z-index:8}
+.vp-actions.vp-inline{display:inline-flex}
+:is(#dw-layer,.wr-root,body) :is(.vp-actions,.vp-bar) button{
+ display:inline-flex;align-items:center;justify-content:center;flex:none;gap:5px;
+ height:32px;min-height:32px;min-width:32px;max-width:100%;padding:0 9px;line-height:1.12;
+ font-family:inherit;font-size:12px;font-weight:570;letter-spacing:normal;white-space:nowrap;
+ color:#27495c;background:#fffffff2;border:1px solid #ccdae2;border-radius:8px;cursor:pointer
+}
+:is(#dw-layer,.wr-root,body) .vp-bar button span{overflow:hidden;text-overflow:ellipsis}
+:is(#dw-layer,.wr-root,body) .vp-actions button{width:32px;padding:0;box-shadow:0 1px 4px #082b3d13}
+:is(#dw-layer,.wr-root,body) :is(.vp-bar,.vp-actions) button svg{display:block;width:15px;height:15px;flex:none;pointer-events:none}
+:is(#dw-layer,.wr-root,body) .vp-bar button[aria-pressed=true]{background:#e2f4f1;color:#006c63;border-color:#93c9c0}
+:is(#dw-layer,.wr-root,body) .vp-bar button[aria-pressed=false] svg{display:none}
+:is(#dw-layer,.wr-root,body) .vp-bar button[data-pane-restore]{color:#385768;background:transparent;border-color:transparent}
+:is(#dw-layer,.wr-root,body) .vp-bar button:disabled{color:#607483;opacity:.82;cursor:default}
+:is(#dw-layer,.wr-root,body) .vp-bar button[aria-disabled=true]{cursor:default}
+:is(#dw-layer,.wr-root,body) :is(.vp-actions,.vp-bar) button:hover:enabled{background:#f2f9f9;color:#005a54;border-color:#70a59e}
+:is(#dw-layer,.wr-root,body) :is(.vp-actions,.vp-bar) button:focus-visible{outline:3px solid #007b71;outline-offset:2px}
+:is(#dw-layer,.wr-root,body) .vp-actions button[hidden]{display:none!important}
+@media(pointer:coarse){
+ :is(#dw-layer,.wr-root,body) :is(.vp-actions,.vp-bar) button{min-height:36px;min-width:36px}
+}
+@media(max-width:480px){
+ :is(#dw-layer,.wr-root,body) .vp-bar button{padding-inline:6px;font-size:12px}
+ :is(#dw-layer,.wr-root,body) .vp-bar button[data-pane-restore] svg{display:none}
+}

@@ -1,3 +1,4 @@
+import {design} from './transitions-designer.js'
 import {icon} from './icons.js'
 import {modes,roadLabels} from './transitions-engine.js'
 import {styles} from './ar-styles.js'
@@ -7,7 +8,7 @@ import {mountGallery} from './ar-gallery.js'
 
 export const byId=Object.fromEntries(scenes.map(s=>[s.id,s]))
 export const roads=roadLabels
-const {suburb,...standardRoads}=roads
+const {suburb,tunnel,...standardRoads}=roads
 const sharedRoads={...standardRoads,commute:'Suburb to highway'}
 const weather=Object.fromEntries(weathers.map(s=>[s.id,s.name]))
 const light={day:'Day',dusk:'Dusk',night:'Night'}
@@ -24,7 +25,8 @@ const lastSecond=d=>Math.ceil(d)-1
 export function timeline(cues,duration,edit=false,multi=false){
  return `<div class="ct-track" aria-label="Scheduled changes">${cues.map((c,i)=>{
   const end=cues[i+1]?.t??duration
-  return `<button type="button" data-jump="${i}" style="width:${100*(end-c.t)/duration}%" title="${c.t} s · ${changeName(c,multi)}" aria-label="${c.t} s · ${changeName(c,multi)}"><span>${c.t}s · ${changeName(c,multi)}</span></button>`
+  const shown=Math.round(c.t*100)/100
+  return `<button type="button" data-jump="${i}" style="width:${100*(end-c.t)/duration}%" title="${shown} s · ${changeName(c,multi)}" aria-label="${shown} s · ${changeName(c,multi)}"><span>${shown}s · ${changeName(c,multi)}</span></button>`
  }).join('')}${edit?cues.slice(1).map((c,i)=>`<span class="ct-grab" role="slider" tabindex="0" data-move="${i+1}" aria-label="Start of change ${i+1}, seconds" aria-valuenow="${c.t}" aria-valuemin="${cues[i].t+1}" aria-valuemax="${(cues[i+2]?.t??Math.ceil(duration))-1}" style="left:${c.t/duration*100}%"></span>`).join(''):'<i></i>'}</div>`
 }
 export function editPlan(host,original,apply){
@@ -54,7 +56,9 @@ export function editPlan(host,original,apply){
   box.querySelector('#arGallerySearch').focus()
   host.closest('dialog').scrollTop=0
  }
+ function choose(key){active=key;p=preset(key);index=0;render()}
  function render(){
+  if(p.road==='journey')return design(host,p,active,choose,apply)
   const road=routeFor(p)
   duration=road.duration
   const multi=p.clips.length>1
@@ -66,6 +70,7 @@ export function editPlan(host,original,apply){
   host.innerHTML=`<div class="ct-editor">
    <div class="ct-line ct-intro"><label>Starting point<select id="ct-preset">${options({...presets,custom:'Custom sequence'},active)}</select></label>
    <span>${duration.toFixed(1)} s · ${p.clips.length===1?'Single scene':sharedRoads[p.road]+' · continuous drive'}</span>
+   <button type="button" id="ct-design">Journey designer</button>
    <button type="button" id="ct-apply" class="ct-primary">Load drive ${icon('right')}</button></div>
    <output role="alert" id="ct-problem">${over?'Some changes are past the end. Adjust their times or remove them.':''}</output>
    <div class="ct-columns"><div class="ct-stack">
@@ -119,6 +124,7 @@ export function editPlan(host,original,apply){
   q('[data-jump="'+index+'"]').setAttribute('aria-pressed','true')
   q('#ct-block').onchange=e=>{index=+e.target.value;render();q('#ct-block').focus({preventScroll:true})}
   q('#ct-preset').onchange=e=>{active=e.target.value;if(active!=='custom'){p=preset(active);index=0;render()}}
+  q('#ct-design').onclick=()=>choose('journey')
   q('#ct-apply').onclick=()=>{
    const invalid=q('.ct-editor :invalid')
    if(invalid){invalid.reportValidity();return}

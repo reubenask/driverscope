@@ -3,6 +3,7 @@
 import {eventDefinition,roadPose} from './ar-event-actors.js'
 import {handback,conceptKey} from './ar-concepts.js'
 import {roadShape} from './ar-road-shape.js'
+import {itineraryClock} from './ar-itinerary-clock.js'
 
 const tenth=n=>Math.round(n*10)/10
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
@@ -90,7 +91,7 @@ export function eventRoad(spec,driveOf){
   const event=eventDefinition(id,recipe,station+referenceDistance,Math.min(gaps[index-1]??62,gaps[index]??62),primary)
   return {id,index,recipe,source,station,event}
  })
- const {duration,at,sample}=clock(legs)
+ const {duration,at,sample}=spec.itinerary?itineraryClock(legs,spec.itinerary):clock(legs)
  const speedAt=t=>sample(t).speed,distanceAt=t=>sample(t).distance
  const last={},spans=[],items={}
  for(const leg of legs){

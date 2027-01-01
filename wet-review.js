@@ -1,6 +1,7 @@
 import {snapshot} from './wet-time.js';
 import {qualityLabel,qualityStatus} from './wet-quality.js';
 import {mountReconstruction} from './wet-reconstruction.js';
+import {mountPanes} from './view-panes.js';
 
 const finite = Number.isFinite;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -223,11 +224,17 @@ export function mountReview(host,ctx) {
             <select aria-label="Playback speed" data-speed>${[0.25,0.5,1,2].map(x=>'<option value="'+x+'" '+(x===1?'selected':'')+'>'+x+'×</option>').join('')}</select>
           </div>
         </div>
+        <div class="wr-layout">
+          <div class="wr-view-picker"></div>
+          <button type="button" data-graphs aria-pressed="true" ${channels.every(authority)?'hidden':''}>Signal graphs</button>
+        </div>
+        <div class="wr-room">
         <div class="wr-media" ${media.length?'':'hidden'}>
           ${media.map(p=>`<div class="wr-clip"><div class="wr-head"><b>${sourceName(p)}</b>${originBadge(p)}<output></output></div>
             <div class="wr-screen"><video muted playsinline preload="metadata" aria-label="${sourceName(p)}"></video><div class="wr-cover"></div></div></div>`).join('')}
         </div>
         <div class="wrc"></div>
+        </div>
         <div class="wr-authority" ${controls.length?'':'hidden'}>
           <strong>Logged authority</strong><span>Human</span><span>Machine</span><span>Unknown</span>
         </div>
@@ -447,5 +454,32 @@ export function mountReview(host,ctx) {
   }
   events();
   rebuild();
-  return ()=>{cancelAnimationFrame(raf);resize.disconnect();reconstruction.close();for(const clip of clips)clip.close();};
+  const graphs=$('[data-graphs]'), traces=$('.wr-tracks');
+  graphs.onclick=()=>{
+    traces.hidden=!traces.hidden;
+    $('.wr-bottom').hidden=traces.hidden;
+    graphs.setAttribute('aria-pressed',String(!traces.hidden));
+    if(!traces.hidden)redraw();
+  };
+  // Reuse the synchronized players and orbit canvas. Source capabilities,
+  // not missing samples at a particular instant, determine available views.
+  let panes,available;
+  function syncPanes(){
+    const rows=$$('.wr-clip').map((element,i)=>({
+      id:'video'+i, label:'Video '+(i+1), element, controls:element.querySelector('.wr-head')
+    }));
+    if(!$('.wrc-stage').hidden)rows.push({id:'body',label:'3D pose',element:$('.wrc-stage')});
+    if(!$('.wrc-maps').hidden)rows.push({id:'maps',label:'Instruments',element:$('.wrc-maps')});
+    const key=rows.map(row=>row.id).join(',');
+    if(available===key)return;
+    available=key;
+    panes?.dispose();
+    panes=rows.length>1?mountPanes({bar:$('.wr-view-picker'),container:$('.wr-room'),
+      title:'Replay views',panes:rows,max:2}):null;
+  }
+  const selector=$('.wrc-tools select');
+  selector.addEventListener('change',syncPanes);
+  syncPanes();
+  return ()=>{cancelAnimationFrame(raf);resize.disconnect();selector.removeEventListener('change',syncPanes);
+    panes?.dispose();reconstruction.close();for(const clip of clips)clip.close();};
 }

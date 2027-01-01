@@ -13,6 +13,7 @@ import {sequenceDrive,curvePosition,crossingStations} from './ar-sequence.js'
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {effectiveFog,landscape,precipitation,placeRoad} from './ar-street.js'
+import {tunnelCover,tunnelSpans} from './ar-itinerary-street.js'
 import {roadShape} from './ar-road-shape.js'
 import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {makeCar} from './ar-city-cars.js'
@@ -124,15 +125,15 @@ function makeCockpit(environment){
  const neutral=sample(0)
  const fixedEye=new T.Vector3()
  withRig(room,{...neutral,t:0,yaw:0,pitch:0,steer:0,leftRelease:0,rightRelease:0},pose=>fixedEye.copy(pose.center))
- return (renderer,s,scene,cover=0)=>{
+ return (renderer,s,scene,cover=0,shade=cover)=>{
   // The five-second concepts only approach a turn. Do not borrow a
   // completed manoeuvre (or an unobserved pedal input) from a study.
   const steer=scene.sketch||cover===1?0:cockpitSteer(s,scene)*(1-cover)
-  const night=scene.light==='night',light=T.MathUtils.lerp(night?.2:scene.light==='dusk'?.6:1,.48,cover)
+  const night=scene.light==='night',light=T.MathUtils.lerp(night?.2:scene.light==='dusk'?.6:1,.48,shade)
   sky.intensity=.94*light;key.intensity=2*light;fill.intensity=.62*light
   room.environmentIntensity=.33*light
-  dash.userData.update(s.speed,null,night||cover>.8,false,false,0,'',s)
-  const state={...neutral,t:s.sceneTime,yaw:0,pitch:0,blink:0,leftRelease:0,rightRelease:0,steer,handSteer:handAngle(s,steer)}
+  dash.userData.update(s.speed,null,night||shade>.8,false,false,0,'',s)
+  const state={...neutral,t:s.sceneTime,yaw:0,pitch:0,blink:0,leftRelease:s.leftRelease??0,rightRelease:s.rightRelease??0,steer,handSteer:handAngle(s,steer)}
   withRig(room,state,()=>{
    eyeCam.position.copy(fixedEye)
    eyeCam.lookAt(fixedEye.x,fixedEye.y-(50-driverGlass.horizon)*.0126,fixedEye.z+1)
@@ -297,7 +298,7 @@ function createWorld(){
   const objects=s.list.filter(o=>o.road)
   const driver=scene.cockpit==='driver'
   if(driver&&!withRig)return null
-  const key=JSON.stringify([scene,s.sceneTime,s.distance,s.link,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.eventNumber,o.id,o.x,o.z,o.walked,o.flip,o.progress,o.yaw])])
+  const key=JSON.stringify([scene,s.sceneTime,s.distance,s.link,driver&&[s.speed,s.limit,s.authority,s.leftRelease,s.rightRelease],objects.map(o=>[o.eventNumber,o.id,o.x,o.z,o.walked,o.flip,o.progress,o.yaw])])
   if(key===lastFrame)return frame
   const state=scene.weatherState
   const config={...(state?.values??conditionPatch(scene.weather)),altitude:lightLevels[scene.light]}
@@ -311,10 +312,7 @@ function createWorld(){
   const road=eventRoad(scene.roadEvents,objects,s.distance,s.sceneTime,shape)
   const connector=road?null:s.link&&(linkRoad??=makeLinkRoad(ego))
   const cover=connector?connector.place(s.link,scene.light,scene.caseId==='concept-parking'&&s.link.position<=0):0
-  if(cover){
-   config.rain*=1-cover
-   config.snow*=1-cover
-  }
+  let shade=cover
   const id=scene.caseId,kind=({ '07':'merge','08':'merge','10':'exit','concept-exit':'exit'})[id]??scene.event?.kind
   const curve=scene.approach&&curvePosition(scene,s.distance)
   const turn=id==='15'||id==='concept-bend'?'right':scene.event?.turn??scene.approach,slip=kind==='merge'||kind==='exit'
@@ -329,7 +327,10 @@ function createWorld(){
    config.fog=scene.fog
   }
   if(road||scene.route==='country'){
-   if(road&&Number.isFinite(scene.highwayStart)){
+   if(road&&scene.itinerary){
+    layout.environment='itinerary'
+    layout.itinerary=scene.itinerary
+   }else if(road&&Number.isFinite(scene.highwayStart)){
     layout.environment='commute'
     layout.highwayStart=scene.highwayStart
    }else layout.environment=scene.route
@@ -340,6 +341,11 @@ function createWorld(){
     layout.end=scene.roadEvents.at(-1).station+42
    }
   }else if(scene.route==='alpine')layout.openings=crossingStations(scene,events)
+  if(layout.itinerary)shade=tunnelCover(tunnelSpans(layout.itinerary,layout.openings),s.distance)
+  if(shade){
+   config.rain*=1-shade
+   config.snow*=1-shade
+  }
   lamps.visible=id==='headlights'
   red.visible=id==='05'
   if(red.visible){
@@ -417,7 +423,7 @@ function createWorld(){
   connector?.render(renderer,front)
   if(driver){
    cockpit??=makeCockpit(world.environment)
-   cockpit(renderer,s,scene,cover)
+   cockpit(renderer,s,scene,cover,shade)
   }
   ctx.drawImage(canvas,0,0)
   // Mirror the rear camera horizontally so vehicle left stays on screen left.

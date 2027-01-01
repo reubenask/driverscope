@@ -270,12 +270,17 @@ export function createGazeScene(stage,study,redraw){
   stage.resize({w,h,capture:true,scale:Math.min(devicePixelRatio,3,3840/w)});
   const pose=stage.driver.pose(state);
   stage.pedals.setPose(state);
-  driver.fitView(pose);outside.fitView();
+  // Never fit a camera to a folded zero-sized viewport. Its orbit and
+  // inspection zoom must survive while the other view is in focus.
+  const visible=views.filter(p=>p.surface.clientWidth&&p.surface.clientHeight);
+  if(!visible.length)return;
+  if(visible.includes(driver))driver.fitView(pose);
+  if(visible.includes(outside))outside.fitView();
   const distance=distanceAt(state.t*FPS);
   sky.update(settings,state.t,0);
   road.update(settings,state.t,distance,driver.camera,state.speed,0);
-  stage.renderObservers(pose,views,settings,distance,true);
-  for(const p of views)drawOverlay(p,pose,frame,study,state.t,options,p===driver,selected);
+  stage.renderObservers(pose,visible,settings,distance,true);
+  for(const p of visible)drawOverlay(p,pose,frame,study,state.t,options,p===driver,selected);
   host.classList.toggle('gzClosed',!!frame.closure);
   if(frame.closure)host.style.setProperty('--lid',MathUtils.smoothstep(state.closure,.2,.9));
   host.dataset.time=String(state.t);

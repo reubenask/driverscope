@@ -1,0 +1,14 @@
+.wr-root .wr-layout{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:12px}
+.wr-root .wr-layout [data-graphs]{height:32px;min-height:32px;border:1px solid #ccdae2;border-radius:8px;font-size:12px}
+.wr-root .wr-layout [data-graphs][aria-pressed=true]{background:#e2f4f1;color:#006c63;border-color:#93c9c0}
+.wr-root .wr-room[data-pane-count]{container:reconstruct / inline-size;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;border-block:1px solid #e6edf0;padding:10px 0}
+.wr-root .wr-room[data-pane-count="1"]{grid-template-columns:minmax(0,1fr)}
+.wr-root .wr-room[data-pane-count] :is(.wr-media,.wrc,.wrc-belt){display:contents}
+.wr-root .wr-room[data-pane-count] :is(.wrc-tools,.wrc-status,.wrc-report){grid-column:1/-1;margin:0}
+.wr-root .wr-room[data-pane-count] .wrc-tools{order:-1}
+.wr-root .wrc-stage.vp-item .wrc-tips{left:10px;top:24px;right:auto}
+.wr-root .wrc-maps.vp-item{padding-top:45px}
+.wr-root .wr-clip.vp-item .wr-head{display:flex}
+@container review (max-width:560px){
+  .wr-root .wr-room[data-pane-count]{grid-template-columns:minmax(0,1fr)}
+}

@@ -141,6 +141,8 @@ function gantry(block,road,s,leadIn){
  block.add(panel)
 }
 
+export {verge,home,pavement,barrier,gantry}
+
 export function addSuburban(block,random,{sections,leadIn,openings=[]},until=150){
  // A short gap may put the transition inside a junction. Keep the road
  // boundary exact, but mount the sign just beyond any conflicting structure.

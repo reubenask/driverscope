@@ -195,11 +195,12 @@ function farm(b,x,y,z){
 export function addCountry(block,random,{sections=16,leadIn=300,openings=[],frontage}={}){
  const grass=fields(random),leaves=canopy(random),timber=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
  const clear=(side,s,length)=>!openings.some(o=>(side>0||!o.rightOnly)&&Math.abs(o.station-s)<o.radius+length)
+ const rural=(s,r)=>!frontage||frontage.rural?.(s,r)
  const widths=[11.7,12.1,13.4,14.8,16,17.5,18.75,20,21.25,22.5,24,26,28,31,36,42,49,57,65,73,81,89]
  const shadows=[]
  function height(x,s){
   const d=Math.abs(x)-11.7
-  if(d<5.7||d<19&&!clear(Math.sign(x),s,3))return -.04
+  if(d<5.7||d<19&&!clear(Math.sign(x),s,3)||d<7.5&&frontage?.underRoof?.(s))return -.04
   const a=s*.036+x*.102
   return -.04+(d-5.7)*(.108+.05*Math.cos(a)+.034*Math.sin(.073*x-.057*s))
  }
@@ -211,8 +212,10 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[],fron
   for(const side of [-1,1]){
    for(let s=start;s<=end;s++){
     const z=-s-leadIn
-    for(const [i,w] of widths.entries()){
-     const x=w*side
+    // An indexed loop avoids a WebKit compiler crash when a long journey
+    // builds terrain. Keep the vertex order and random samples identical.
+    for(let i=0;i<widths.length;i++){
+     const w=widths[i],x=w*side
      const field=Math.sin(.038*s+side*.15*w)>0?0xb6a15a:0x849751
      const base=i===0?0x8d8270:w<18?0x788144:field
      const shade=.85+.18*Math.sin(.147*s+x*.12)+.06*Math.cos(x*.22)+.08*random()
@@ -227,8 +230,9 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[],fron
     plant(plants,x,-.46,z,1.82,2.48,3,.17,colour(0xd1e1ad))
     shadows.push({x,z,w:2,offset:.32})
    })
-   else for(let s=start;s+3<=end;s+=3)if(clear(side,s+1.5,2))fence(structures,side*13.6,-s-leadIn)
-   for(let s=start+1;!frontage&&s<end;s+=2){
+   for(let s=start;s+3<=end;s+=3)if(rural(s+1.5,2)&&clear(side,s+1.5,2))fence(structures,side*13.6,-s-leadIn)
+   for(let s=start+1;s<end;s+=2){
+    if(!rural(s,2))continue
     const w=random()*1.3+2.3
     if(Math.cos(.093*s+side)>-.28&&clear(side,s,2))
      plant(plants,side*15.2,-.88,-s-leadIn,w*.77,w,3,0,colour(0xf1f3cf))
@@ -238,7 +242,8 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[],fron
     const tile=random()<.17?2:random()<.45?1:0
     const width=h*(tile===2?.55:.7+random()*.28)
     if(!clear(side,s,7))continue
-    const x=(frontage&&s<frontage.until+7?w+13:w)*side,z=-s-leadIn
+    const setback=frontage?.setback?.(s)??(frontage&&s<frontage.until+7)
+    const x=(setback?w+13:w)*side,z=-s-leadIn
     plant(plants,x,height(x,s)-.65,z,h,width,tile,a,colour(0xf9ffed))
     shadows.push({x,z,w:width*.66,offset:h*.31})
    }
@@ -248,7 +253,7 @@ export function addCountry(block,random,{sections=16,leadIn=300,openings=[],fron
     shadows.push({x,z,w:8,offset:1})
    }
    const centre=start+(side<0?45:136)
-   if(!frontage&&centre+12<end&&clear(side,centre,15)){
+   if(rural(centre,15)&&centre+12<end&&clear(side,centre,15)){
     farm(structures,side*33,height(side*33,centre),-centre-leadIn)
     shadows.push({x:side*33,z:-centre-leadIn,w:17,offset:2})
    }

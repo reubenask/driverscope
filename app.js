@@ -1263,7 +1263,7 @@ async function run(){
  else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'),params);
  else if(params.has('transitions')){
   const open=params.get('transitions')
-  openTransitions(open==='compare'?'review':['setup','commute'].includes(open)?open:'drive')
+  openTransitions(open==='compare'?'review':['setup','commute','journey','designer','conflict','outage'].includes(open)?open:'drive')
  }
  else if(['1','eyes','pwr'].includes(params.get('workload')))openWorkload();
  else if(params.get('warnings')==='open'&&!params.has('replay')&&!coverage)$('alertButton').click();

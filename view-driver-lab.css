@@ -1,0 +1,102 @@
+/* Camera and signal layout changes never unmount the timeline. */
+#dw-layer .vp-no-time,#dw-layer .dw-camera[hidden]{display:none!important}
+#dw-layer .vp-timeline{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;font-size:12px;padding:0 7px;border:1px solid var(--outline);border-radius:8px}
+#dw-layer .vp-timeline svg{width:15px;height:15px}
+#dw-layer .vp-folded .vp-timeline{margin-left:auto}
+#dw-layer .vp-timeline[aria-expanded=false]{background:#e2f4f1;color:var(--t)}
+#dw-layer .vp-cameras{min-width:0}
+#dw-layer .vp-item{position:relative;z-index:1}
+#dw-layer .vp-secondary{min-width:0;min-height:0}
+#dw-layer #dw-second-driver{position:absolute;inset:0;overflow:hidden}
+#dw-layer #vp-detail{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);height:32px;padding:0 10px;background:#fffffff2;font-size:12px;max-width:85%}
+#dw-layer #dw-deck,.ct-stage{position:relative;isolation:isolate}
+#dw-layer #dw-deck{display:grid;width:100%;min-width:0;flex:1;grid-template-columns:minmax(0,1fr);min-height:calc(var(--frame-height) - 138px)}
+#dw-layer #dw-deck[data-pane-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dw-layer #dw-deck #dw-driver{position:absolute;inset:0;min-height:0;height:100%}
+#dw-layer #dw-deck[data-pane-count="2"] .vp-secondary{box-shadow:inset 1px 0 #c6d7e2}
+#dw-layer .dw-model .vp-cameras{max-width:100%;padding:10px 6px 0}
+#dw-layer .dw-model .vp-bar{justify-content:center}
+#dw-layer .dw-model .dw-camera{margin-top:7px}
+#dw-layer #dw-height{z-index:2}
+@container (max-width:490px){
+ #dw-layer #dw-deck[data-pane-count="2"]{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;min-height:460px}
+ #dw-layer #dw-deck[data-pane-count="2"] .vp-secondary{box-shadow:inset 0 1px #c6d7e2}
+}
+@media(max-width:870px){
+ #dw-layer #dw-deck{height:var(--frame-height);min-height:var(--frame-height);flex:none}
+}
+@media(max-width:560px){
+ #dw-layer .vp-timeline span{display:none}
+ #dw-layer .vp-timeline{min-width:33px}
+ #dw-layer .dw-player{gap:6px;padding-inline:8px}
+ #dw-layer #dw-speed{width:52px;padding-inline:5px}
+}
+
+.ct-workspace{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start}
+#dw-layer .ct-workspace #ct-signals{margin:0}
+.ct-workspace .ct-livebar,.ct-workspace .ct-line,.ct-lenses{flex-wrap:wrap}
+.ct-lenses{display:flex;align-items:center;gap:6px 12px;padding:0 16px 9px}
+#dw-layer .ct .ct-lenses #ct-guides{height:32px;min-height:32px;font-size:12px;padding:0 9px}
+#dw-layer .ct .ct-lenses #ct-alert{position:relative;inset:auto;white-space:normal;height:auto;min-height:34px;line-height:1.2;margin-left:auto}
+#dw-layer .ct .ct-stage[data-pane-count="1"]{grid-template-columns:minmax(0,1fr)}
+#dw-layer .ct .ct-stage.vp-no-road[data-pane-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dw-layer .ct .ct-stage.vp-no-road{height:clamp(320px,48dvh,540px)}
+#dw-layer .ct-stage .vp-secondary{border-block:1px solid #dbe5ea}
+#dw-layer .ct-stage.vp-no-road .vp-secondary{box-shadow:inset 1px 0 #c6d7e2}
+#dw-layer .ct .ct-views{z-index:3}
+#dw-layer .ct-stage[data-pane-count="1"] #ct-screen{justify-content:center}
+#dw-layer .ct-stage[data-pane-count="1"] #ct-road{max-height:max(225px,calc(100dvh - 310px));object-fit:contain}
+#dw-layer .ct .ct-clock.vp-folded{justify-content:flex-start}
+#dw-layer .ct .ct-live #ct-views{min-width:0}
+#dw-layer .ct #ct-alert{z-index:5}
+#dw-layer .ct-live .ct-lenses .vp-bar button[data-pane-restore]{border-color:transparent}
+@media(min-width:1030px){
+ #dw-layer .ct:has(#ct-signals:not([hidden])){width:100%}
+ .ct-workspace:has(#ct-signals:not([hidden])){grid-template-columns:minmax(0,1.82fr) minmax(335px,1fr)}
+ #dw-layer .ct-workspace #ct-signals{padding:14px;max-height:max(510px,calc(100dvh - 128px));overflow:auto;overscroll-behavior:contain}
+ #dw-layer .ct-workspace #ct-signals .ct-graph{grid-template-columns:minmax(0,1fr) auto;gap:0;padding:4px 0}
+ #dw-layer .ct-workspace #ct-signals .ct-graph svg{grid-column:1/-1;grid-row:2}
+ #dw-layer .ct-workspace .ct-graph b{grid-column:2;grid-row:1}
+ #dw-layer .ct-workspace .jr-inputs{flex-wrap:wrap}
+ #dw-layer .ct-workspace #ct-source .cts-top{gap:7px}
+ #dw-layer .ct-workspace #ct-source label{flex-wrap:wrap}
+ #dw-layer .ct-workspace #ct-source select{min-width:0;max-width:100%}
+}
+@media(max-width:700px){
+ #dw-layer .ct .ct-stage{display:flex;flex-direction:column}
+ #dw-layer .ct .ct-stage.vp-no-road{height:auto}
+ #dw-layer .ct .ct-stage :is(.vp-primary,.vp-secondary){min-height:clamp(225px,56vw,335px)}
+ #dw-layer .ct .ct-stage[data-pane-count="1"] :is(.vp-primary,.vp-secondary){min-height:clamp(290px,48dvh,460px)}
+ #dw-layer .ct .ct-lenses{gap:5px;padding:0 8px 8px}
+ #dw-layer .ct .ct-clock{gap:4px}
+ #dw-layer .ct-stage.vp-no-road .vp-secondary{box-shadow:inset 0 1px #c6d7e2}
+}
+@media(max-width:480px){
+ #dw-layer .ct .ct-lenses #ct-guides{padding-inline:5px}
+ #dw-layer .ct .ct-lenses .vp-bar button{padding-inline:5px}
+ #dw-layer .ct .ct-lenses .vp-bar button[aria-pressed=true] svg{display:none}
+}
+@media(max-height:520px) and (orientation:landscape) and (min-width:701px){
+ #dw-layer .ct .ct-stage.vp-no-road{height:225px}
+ #dw-layer .ct .ct-lenses{padding-block:3px}
+}
+
+#dw-layer .ct-workspace #ct-signals .ct-plots{margin-bottom:4px}
+.ct-live-axis{display:flex;justify-content:space-between;color:#556e80;gap:6px;font-size:12px;margin-inline:83px 48px}
+.ct-live-axis b{color:#006960}
+.ct-playhead{display:none}
+#ct-signals .ct-playhead{display:block;stroke:#0b6b64;opacity:.65;transform:translateX(var(--ct-cursor));transform-box:view-box}
+#dw-layer :is(#vp-detail,#ct-view){appearance:auto;padding-inline:8px;background:#fffffff2}
+#dw-layer .vp-folded .vp-timeline span{display:inline}
+#dw-layer .dw-model .dw-camera:before,.vp-cameras .vp-bar:before{content:"Views";color:#466076;font-size:12px;font-weight:550;margin-inline:3px 6px}
+#dw-layer .dw-model .dw-camera:before{content:"Angle"}
+@container(max-width:490px){
+ #dw-layer .dw-model .dw-camera:before{display:none}
+}
+@media(min-width:1030px){.ct-live-axis{margin-inline:0}}
+@media(min-width:701px) and (max-width:1029px){.ct-live-axis{margin-inline:155px 65px}}
+@media(max-width:560px){
+ #dw-layer .ct .vp-bar:before{display:none}
+ #dw-layer .ct .ct-live-axis{font-size:11px;margin-inline:79px 43px}
+ #dw-layer .vp-folded .dw-length{display:none}
+}

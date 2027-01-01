@@ -51,3 +51,34 @@ export function episodes(run,width=5){
   return {index,request,deadline,response,braking,stopped,outcome,before,during,after}
  })
 }
+
+// Keep the input and the transfer separate. A driver may already own one
+// axis, or touch a control without ever completing the handover. A button
+// command records simulation time only. It gives no stabilization measure.
+export function transferDetails(run,episode){
+ const {request,index,outcome}=episode
+ const events=run.events
+ const initial=events.filter(e=>e.type==='request')[index]
+ if(initial?.t!==request)throw Error('Check the request journal.')
+ const time=e=>({t:e.t,delay:e.t-request})
+ const axis=k=>({status:initial[k]==='Driver'?'retained':initial[k]!=='System'?'unknown':
+  outcome==='pending'?'pending':'not-returned',t:null,delay:null})
+ const detail={firstInput:null,steering:axis('steering'),pedals:axis('pedals'),complete:null,stabilization:'unmeasured'}
+ for(let i=events.indexOf(initial)+1;i<events.length;i++){
+  const e=events[i]
+  if(e.type==='request'||e.type==='stopped')break
+  if(e.source!=='driver')continue
+  const takeover=e.type==='takeover'&&e.t===episode.response&&['response','late','override'].includes(e.trigger)
+  if(!takeover&&!['steer','brake','accelerate'].includes(e.action))continue
+  detail.firstInput??={...time(e),action:e.action??'manual',playback:e.playback??null,result:e.type}
+  if(!takeover&&e.type!=='intervention')continue
+  for(const k of ['steering','pedals']){
+   if(initial[k]==='System'&&e[k]==='Driver'&&detail[k].t===null)detail[k]={status:'returned',...time(e)}
+  }
+  if(takeover){
+   if(['steering','pedals','monitoring','fallback'].every(k=>e[k]==='Driver'))detail.complete=time(e)
+   break
+  }
+ }
+ return detail
+}

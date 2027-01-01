@@ -14,7 +14,7 @@ else Object.assign(data,{driver:b64('assets/driver.glb'),seat:b64('assets/seat.g
 const {outputFiles:[script]}=await build({entryPoints:['app.js'],bundle:true,write:false,minify:true,target:'es2021',format:'iife',legalComments:'inline'});
 const roboto=b64('node_modules/@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2');
 const css='@font-face{font-family:Roboto;font-weight:100 900;src:url(data:font/woff2;base64,'+roboto+') format("woff2")}'+read('app.css');
-const labStyles=fs.readdirSync('.').filter(p=>p.endsWith('-lab.css')&&!p.startsWith('wet-')).sort().map(read).join('\n');
+const labStyles=fs.readdirSync('.').filter(p=>p.endsWith('-lab.css')&&(!p.startsWith('wet-')||p==='wet-view-layout-lab.css')).sort().map(read).join('\n');
 // Fingerprint the inputs before inserting this metadata to avoid a self-referential hash.
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 data.arBuild={format:pages?'web':'standalone',algorithm:'SHA-256',

@@ -6,6 +6,12 @@ Start with **Study → Explore sample**. **Auto-save & recovery** is off by defa
 
 [Illustration](http://127.0.0.1:5199/) · [New study](http://127.0.0.1:5199/workbench.html) · [Experimental Design Planner](http://127.0.0.1:5199/workbench.html?step=plan&explore=1) · [Replay](http://127.0.0.1:5199/workbench.html?example=1) · [Analyze](http://127.0.0.1:5199/workbench.html?example=1&step=analyze) · [Tool audit](workbench/AUDIT.md) · [Named results](workbench/ASSERTIONS.md)
 
+## Review views
+
+When a study has multiple views, **Review** offers the available local videos, **3D pose** and **Instruments** above the replay. Focus one pane or choose a pair. **Restore** brings back all available views. The **Reconstruction** source determines which spatial data and instruments can be shown. Switching sources can change the available views. A gap in the data leaves missing readings blank.
+
+**Signal graphs** folds the selected tracks independently of the cameras. The playhead, events and logged authority remain available. Hidden videos stay synchronized, and changing the layout leaves annotations, raw measurements and the saved study unchanged. The sample study has separate sources for body landmarks, eye samples and vehicle controls. It has no videos.
+
 ## Numeric quality review
 
 The numeric quality review started at `97b1161e06813681cf10b3df465f5fb5ab17d300`. Open the [synthetic Web preview](http://127.0.0.1:5199/workbench.html?example=quality&step=analyze). See [Quality screening](workbench/QUALITY.md) for the exact rule, fixture, original units, event timings and independent test scope.

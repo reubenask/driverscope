@@ -1,0 +1,12 @@
+/* One shared WebGL drawing surface under the observer controls. */
+#dw-layer :is(#dw-deck,.ct-stage,#dw-second-driver)>#webgl,
+#dw-second-viewer,#dw-second-graphics{
+ position:absolute;inset:0;display:block;width:100%;height:100%
+}
+#dw-layer :is(#dw-deck,.ct-stage,#dw-second-driver)>#webgl{
+ pointer-events:none;background:transparent
+}
+#dw-second-viewer{cursor:grab;touch-action:none;overflow:hidden}
+#dw-second-viewer:active{cursor:grabbing}
+#dw-second-viewer:focus-visible{outline:2px solid #168a7c;outline-offset:-3px}
+#dw-second-graphics{pointer-events:none}

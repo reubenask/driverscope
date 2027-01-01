@@ -2,6 +2,7 @@ import {duration,sample} from './motion.js';
 import {icon} from './icons.js';
 import {createGazeStudy} from './gaze-study.js';
 import {createGazeScene} from './gaze-scene.js';
+import {mountPanes} from './view-panes.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
@@ -79,6 +80,13 @@ function markup(study){
  const metric=(symbol,label,id)=>'<div>'+icon(symbol)+'<div><span>'+label+'</span><strong id="gz'+id+'"></strong>'+
   (id==='Fix'?'<span id="gzElapsed" hidden>so far</span>':'')+'<small id="gz'+id+'Note"></small></div></div>';
  $('gzTools').innerHTML=`
+  <div id="gzLayouts">
+   <button id="gzViews" aria-controls="gzViewMenu" aria-expanded="false" aria-label="Gaze views" title="Choose gaze views">${icon('split')}<span>Views</span></button>
+   <div id="gzViewMenu" hidden>
+    <div id="gzPaneBar"></div>
+    <button id="gzAnalytics" aria-pressed="true" aria-controls="gzMetrics gzBreakdown">${icon('pulse')} Gaze data</button>
+   </div>
+  </div>
   <button id="gzMap" aria-pressed="true" title="Toggle scripted areas of interest" aria-label="Show scripted areas of interest">${icon('focus')}<span>Areas on</span></button>
   <div id="gzLayers">
    <button id="gzOptions" aria-controls="gzMenu" aria-expanded="false" aria-label="Gaze overlays" title="Gaze overlays">${icon('layers')}<span>Overlays</span>${icon('down')}</button>
@@ -89,7 +97,7 @@ function markup(study){
     <p>Drag either view to look around. Double-click to recenter.</p>
    </div>
   </div>
-  ${button('gzExpand','expand','Expand both views')}`;
+  ${button('gzExpand','expand','Expand gaze workspace')}`;
  $('gzLab').innerHTML=`
   <div id="gzWorkspace">
    <div id="gzStage" role="group" aria-label="Synchronized simulated gaze views"></div>
@@ -319,6 +327,18 @@ export function createGazeView(stage){
  $('gzByVisit').onclick=()=>showHistory(true);
  filter.onchange=()=>{log.scrollTop=0;invalidate()};
  const scene=createGazeScene(stage,study,invalidate);
+ const panes=mountPanes({bar:$('gzPaneBar'),container:$('gzStage'),title:'Gaze views',
+  panes:[{id:'driver',label:'Driver’s eye',element:$('gzDriver').parentElement},
+   {id:'observer',label:'Observer',element:$('gzObserver').parentElement}],
+  initial:['driver','observer'],onChange:invalidate});
+ const viewMenu=$('gzViewMenu');
+ function analytics(show){
+  root.classList.toggle('gzDataFolded',!show);
+  $('gzAnalytics').setAttribute('aria-pressed',String(show));
+  invalidate();
+ }
+ $('gzAnalytics').onclick=()=>analytics(root.classList.contains('gzDataFolded'));
+ $('gzViews').onclick=()=>pop(viewMenu,viewMenu.hidden);
  const layout=new ResizeObserver(invalidate);
  function play(on){
   playing=on;previous=performance.now();
@@ -336,13 +356,13 @@ export function createGazeView(stage){
  }
  function expand(on){
   root.classList.toggle('gzExpanded',on);
-  const title=on?'Restore both views':'Expand both views';
+  const title=on?'Restore gaze workspace':'Expand gaze workspace';
   const btn=$('gzExpand');btn.title=title;btn.setAttribute('aria-label',title);
   btn.setAttribute('aria-expanded',on);btn.innerHTML=icon(on?'shrink':'expand');
   invalidate();
  }
  function pop(which,on){
-  for(const [panel,trigger] of [[menu,'gzOptions'],[info,'gzInfo']]){
+  for(const [panel,trigger] of [[menu,'gzOptions'],[info,'gzInfo'],[viewMenu,'gzViews']]){
    panel.hidden=panel!==which||!on;
    $(trigger).setAttribute('aria-expanded',!panel.hidden);
   }
@@ -366,7 +386,7 @@ export function createGazeView(stage){
  $('gzOptions').onclick=()=>pop(menu,menu.hidden);
  $('gzInfo').onclick=()=>pop(info,info.hidden);
  root.addEventListener('pointerdown',e=>{
-  if(!e.target.closest('#gzLayers,#gzInfo,#gzMethod'))pop();
+  if(!e.target.closest('#gzLayers,#gzInfo,#gzMethod,#gzLayouts'))pop();
  });
  $('gzExpand').onclick=()=>expand(!root.classList.contains('gzExpanded'));
  $('gzPlay').onclick=toggle;
@@ -375,7 +395,8 @@ export function createGazeView(stage){
  for(const button of jumps)button.onclick=()=>seek(+button.dataset.gzTime);
  function key(e){
   if(e.key==='Escape'){
-   if(!menu.hidden||!info.hidden){$(menu.hidden?'gzInfo':'gzOptions').focus();pop()}
+   if(!viewMenu.hidden){$('gzViews').focus();pop()}
+   else if(!menu.hidden||!info.hidden){$(menu.hidden?'gzInfo':'gzOptions').focus();pop()}
    else if(root.classList.contains('gzExpanded'))expand(false);
    else if(inspection)closeInspection(true);
    else return false;
@@ -446,7 +467,7 @@ export function createGazeView(stage){
   });
  }
  function reset(){
-  seek(0);setRate(1);scene.reset();
+  seek(0);setRate(1);scene.reset();panes.restore();analytics(true);
   filter.value='';showHistory(false);
   Object.assign(options,defaults);updateOptions();pop();
  }

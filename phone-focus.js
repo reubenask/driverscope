@@ -10,7 +10,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
  let active=false,enteredNative=false;
  const host=get('phoneSplit'),toggle=get('splitToggle');
- let pair,split=false;
+ let pair,split=false,openedSplit=false;
  function toggleControls(target=viewer){
   if(!active)return;
   controls.hidden=!controls.hidden;
@@ -102,6 +102,7 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
    viewer.removeAttribute('title');
    delete viewer.dataset.hit;
   }else{
+   openedSplit=false;
    setSplit(false);
    graphics.hidden=false;
    for(const {node,slot} of moved)slot.replaceWith(node);
@@ -147,10 +148,12 @@ export function phoneFocus({eligible,closeMenus,menuOpen,resize,lineOptions,upda
  get('focusExit').onclick=exit;
  document.addEventListener('fullscreenchange',changed);
  document.addEventListener('webkitfullscreenchange',changed);
- landscape.addEventListener('change',()=>{if(!landscape.matches)exit()});
+ // A dedicated split workspace reflows between landscape and portrait.
+ // Explicit phone full-screen sessions still exit on rotation as before.
+ landscape.addEventListener('change',()=>{if(!landscape.matches&&!openedSplit)exit()});
  return {
   open(){layout(true)},
-  openSplit(){layout(true);setSplit(true)},
+  openSplit(){openedSplit=true;layout(true);setSplit(true)},
   get active(){return active},
   get layers(){return layers},
   get split(){return split},

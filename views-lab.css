@@ -60,6 +60,11 @@
 @container (max-width:425px){
  #envExpand b{display:none}
  #labStudio #envExpand{width:32px;padding:0}
+ #environmentLab:not(.enExpanded) .enObserver.isSplit{
+  grid-template:repeat(2,minmax(0,1fr))/minmax(0,1fr);
+  height:clamp(300px,99cqw,420px)
+ }
+ #environmentLab.enExpanded .enObserver.isSplit:not(.isStacked) .enPane>span{top:auto;bottom:6px}
 }
 @container (max-width:323px){
  #labStudio .enViewTools #envRecenter,#labStudio .enViewTools #envExpand{width:28px}

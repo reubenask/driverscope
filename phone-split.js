@@ -8,10 +8,14 @@ import {icon} from './icons.js';
 // Each observer owns its own camera and OrbitControls. The simulator still
 // advances once per frame, even when both lower panels are moving.
 const cameras=[
- {id:'Upper',surfaceId:'phoneUpper',title:'Upper body',view:'torso',dir:[-.89,.17,.75],
-  center:[0,.838,.15],span:1,fit:1.05,fov:28,spin:'upperSpin'},
- {id:'Feet',surfaceId:'phoneFeet',title:'Feet and pedals',view:'pedals',dir:[-.93,.77,-.32],
-  center:[-.055,.057,.686],span:.70,fit:1.14,fov:27,spin:'feetSpin'}
+ {key:'upper',id:'Upper',surfaceId:'phoneUpper',title:'Upper body',view:'torso',dir:[-.89,.17,.75],
+  center:[0,.838,.15],span:1,fit:1.05,fov:28},
+ {key:'feet',id:'Feet',surfaceId:'phoneFeet',title:'Feet and pedals',view:'pedals',dir:[-.93,.77,-.32],
+  center:[-.055,.057,.686],span:.70,fit:1.14,fov:27},
+ {key:'whole',id:'Whole',surfaceId:'phoneWhole',title:'Whole driver',view:'orbit',dir:[-.955,.13,.55],
+  center:[0,.55,.586],span:1.69,fit:1.28,fov:25},
+ {key:'hands',id:'Hands',surfaceId:'phoneHands',title:'Steering',view:'hands',dir:[0,1,-.292],
+  center:[0,.71,.345],span:.705,fit:1.36,fov:28}
 ];
 
 function roadAhead(host,invalidate,closeMenus){
@@ -53,6 +57,9 @@ function roadAhead(host,invalidate,closeMenus){
    camera.position.copy(pose.center);
    target.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).add(pose.center);
    camera.aspect=surface.clientWidth/Math.max(1,surface.clientHeight);
+   // A portrait focus should still include both grips, not just the hub.
+   camera.fov=host.dataset.count==='3'?56:
+    Math.min(100,2*MathUtils.radToDeg(Math.atan(Math.tan(MathUtils.degToRad(28))*Math.max(1,.9/camera.aspect))));
    camera.updateProjectionMatrix();camera.lookAt(target);camera.updateMatrixWorld();
    eye.world=outdoors(camera,sky);
    return eye;
@@ -66,6 +73,10 @@ function roadAhead(host,invalidate,closeMenus){
   if(lastFrame===key&&road.width===width&&road.height===height)return;
   if(road.width!==width)road.width=width;
   if(road.height!==height)road.height=height;
+  // Use the same CPU-backed raster as the landscape layers. Otherwise
+  // a browser switching backends during playback can draw different
+  // cloud and road-edge pixels after an identical reverse seek.
+  if(lastFrame===undefined)road.getContext('2d',{willReadFrequently:true});
   drawRoad(road,sky,state.t,distance,drift,state.lane);
   lastFrame=key;
  };
@@ -152,80 +163,217 @@ function splitDivider(host,invalidate,closeMenus){
  return {fit,stop(){cancel();height=0;main.style.removeProperty('--road-height')}};
 }
 
-export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus}){
- const road=roadAhead(host,invalidate,closeMenus);
- const divider=splitDivider(host,invalidate,closeMenus);
- const panes=cameras.map(preset=>{
-  const c=observer(preset,host,invalidate);
-  const {controls,surface}=c;
-  const button=document.getElementById(preset.spin);
-  controls.autoRotateSpeed=-2.5;
-  if(preset.view==='pedals'){
-   // Keep the eye above the floor and allow finer adjustment in the
-   // narrow space between the driver's knees and the pedals.
-   controls.maxPolarAngle=Math.PI*.475;
-   controls.rotateSpeed=.4;
+// Keep each lens alive while folded. The two rotate buttons follow the
+// visible observer slots, independently of the simulated driver and road.
+function makePane(preset,host,invalidate,menuOpen,toggleControls){
+ const c=observer(preset,host,invalidate);
+ const {controls,surface}=c;
+ controls.autoRotateSpeed=-2.5;
+ if(preset.view==='pedals'){
+  controls.maxPolarAngle=Math.PI*.475;
+  controls.rotateSpeed=.4;
+ }
+ function spin(on){
+  controls.autoRotate=on;
+  c.spinButton?.setAttribute('aria-pressed',String(on));
+  invalidate();
+ }
+ let start,last;
+ surface.addEventListener('pointerdown',e=>{
+  start=e.isPrimary&&e.button===0&&!menuOpen()?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
+  if(!e.isPrimary){last=null;spin(false)}
+ },true);
+ surface.addEventListener('pointermove',e=>{
+  if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>5){
+   start=last=null;
+   spin(false);
   }
-  function spin(on){
-   controls.autoRotate=on;
-   button.setAttribute('aria-pressed',String(on));
-   invalidate();
-  }
-  button.onclick=()=>{closeMenus();spin(!controls.autoRotate)};
-  // OrbitControls handles the gesture on the touched canvas. Only a
-  // stationary single pointer can toggle the shared playback controls.
-  let start,last;
-  surface.addEventListener('pointerdown',e=>{
-   start=e.isPrimary&&e.button===0&&!menuOpen()?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
-   if(!e.isPrimary){last=null;spin(false)}
-  },true);
-  surface.addEventListener('pointermove',e=>{
-   if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>5){
-    start=last=null;
-    spin(false);
-   }
-  },true);
-  surface.addEventListener('pointercancel',()=>{start=last=null});
-  surface.addEventListener('pointerup',e=>{
-   const tap=start;start=null;
-   if(!tap||tap.id!==e.pointerId||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)return;
-   if(last&&e.timeStamp-last.t<330&&Math.hypot(tap.x-last.x,tap.y-last.y)<28){
-    spin(false);c.reset();last=null;
-   }else last={...tap,t:e.timeStamp};
-   toggleControls(surface);
-  });
-  surface.ondblclick=null;
-  surface.addEventListener('wheel',()=>spin(false),{passive:true});
-  surface.addEventListener('keydown',e=>{if(e.key==='Home'||e.key.startsWith('Arrow'))spin(false)},true);
-  return {...c,stop(){start=last=null;spin(false)}};
+ },true);
+ surface.addEventListener('pointercancel',()=>{start=last=null});
+ surface.addEventListener('pointerup',e=>{
+  const tap=start;start=null;
+  if(!tap||tap.id!==e.pointerId||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>5)return;
+  if(last&&e.timeStamp-last.t<330&&Math.hypot(tap.x-last.x,tap.y-last.y)<28){
+   spin(false);c.reset();last=null;
+  }else last={...tap,t:e.timeStamp};
+  toggleControls(surface);
  });
- let previous=0;
+ surface.ondblclick=null;
+ surface.addEventListener('wheel',()=>spin(false),{passive:true});
+ surface.addEventListener('keydown',e=>{if(e.key==='Home'||e.key.startsWith('Arrow'))spin(false)},true);
+ return Object.assign(c,{spin,stop(){start=last=null;spin(false)}});
+}
+
+export function phoneSplit(host,{invalidate,menuOpen,toggleControls,closeMenus}){
+ const road=roadAhead(host,invalidate,closeMenus),roadPane=host.querySelector('#phoneRoadStrip');
+ const divider=splitDivider(host,invalidate,closeMenus),bar=host.querySelector('#splitDivider');
+ const standard=['road','upper','feet'],stacked=matchMedia('(max-aspect-ratio:4/5)');
+ const spins=['upperSpin','feetSpin'].map(id=>document.getElementById(id));
+ const titles={road:'Road',whole:'Whole driver',upper:'Upper body',hands:'Steering',feet:'Feet and pedals'};
+ const panes=new Map([['road',{pane:roadPane}]]),actions=new Map();
+ let selected=[],previous=0,lastPair,active=[];
+ const chooser=document.createElement('div');
+ chooser.className='hp-chooser';
+ chooser.innerHTML='<button aria-label="Choose split views" aria-expanded="false" aria-controls="hp-views">'+icon('split')+'Views</button>'+
+  '<button data-pane-restore title="Restore original views" aria-label="Restore original views">'+icon('reset')+'</button>';
+ const picker=document.createElement('div');
+ picker.id='hp-views';
+ picker.hidden=true;
+ picker.setAttribute('role','group');
+ picker.setAttribute('aria-label','Visible cameras');
+ picker.innerHTML='<button id="hp-pair">'+icon('split')+'Whole driver + steering</button>'+
+  '<p>Choose up to two driver cameras and the road.</p>'+Object.entries(titles).map(([id,name])=>
+  '<button data-pane-toggle="'+id+'">'+name+'</button>').join('')+'<button data-pane-done>Done</button>';
+ host.append(chooser,picker);
+ const show=chooser.firstElementChild,restore=chooser.lastElementChild;
+ const paneButton=(name,what,key)=>{
+  const button=document.createElement('button');
+  button.setAttribute('data-pane-'+what,key);
+  button.title=name;button.setAttribute('aria-label',name);
+  return button;
+ };
+ function open(on){
+  picker.hidden=!on;
+  show.setAttribute('aria-expanded',String(on));
+  if(on){
+   closeMenus();
+   picker.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  }
+ }
+ show.onclick=()=>open(picker.hidden);
+ const finish=()=>{open(false);show.focus({preventScroll:true})};
+ picker.querySelector('[data-pane-done]').onclick=finish;
+ picker.querySelector('#hp-pair').onclick=()=>{layout(['whole','hands']);finish()};
+ picker.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish()}
+ };
+ document.addEventListener('pointerdown',e=>{
+  if(!picker.hidden&&!chooser.contains(e.target)&&!picker.contains(e.target))open(false);
+ });
+ picker.onfocusout=e=>{if(e.relatedTarget&&!picker.contains(e.relatedTarget)&&e.relatedTarget!==show)open(false)};
+ function mount(key){
+  if(!panes.has(key)){
+   const lens=cameras.find(c=>c.key===key);
+   panes.set(key,makePane(lens,host,invalidate,menuOpen,toggleControls));
+  }
+  if(!actions.has(key)){
+   const row=document.createElement('div'),name=titles[key];
+   row.className='hp-actions';
+   const focus=paneButton('Focus on '+name,'focus',key),hide=paneButton('Hide '+name,'hide',key);
+   hide.innerHTML=icon('minus');
+   hide.onclick=()=>{
+    const next=selected.filter(id=>id!==key);
+    if(next.length)layout(next);
+    show.focus({preventScroll:true});
+   };
+   focus.onclick=()=>{
+    if(selected.length===1)layout(lastPair??standard);
+    else layout([key],selected);
+    (selected.includes(key)?focus:show).focus({preventScroll:true});
+   };
+   row.append(focus,hide);
+   panes.get(key).pane.append(row);
+   actions.set(key,{focus,hide});
+  }
+  return panes.get(key);
+ }
+ function layout(keys,returnTo){
+  closeMenus();
+  lastPair=returnTo??(keys.length===1&&selected.length>1?selected:undefined);
+  selected=keys;
+  const count=keys.length;
+  host.dataset.count=count;
+  host.setAttribute('aria-label','Synchronized views · '+keys.map(k=>titles[k]).join(', '));
+  const visible=keys.map(mount);
+  for(const [key,c] of panes){
+   c.pane.hidden=!keys.includes(key);
+   c.spinButton=null;
+   if(c.pane.hidden)continue;
+   c.pane.dataset.slot=keys.indexOf(key);
+   const {focus,hide}=actions.get(key);
+   hide.hidden=count===1;
+   focus.title=count===1?'Restore previous views':'Focus on '+titles[key];
+   focus.setAttribute('aria-label',focus.title);
+   focus.innerHTML=icon(count===1?'shrink':'expand');
+  }
+  active=visible.filter(c=>c.surface);
+  spins.forEach((button,i)=>{
+   const c=active[i];
+   button.hidden=!c;
+   if(!c)return;
+   c.spinButton=button;
+   const name=titles[keys[visible.indexOf(c)]];
+   button.title='Rotate '+name;
+   button.setAttribute('aria-label',button.title+' automatically');
+   button.setAttribute('aria-pressed',String(c.controls.autoRotate));
+   button.onclick=()=>{closeMenus();c.spin(!c.controls.autoRotate)};
+  });
+  for(const b of picker.querySelectorAll('[data-pane-toggle]')){
+   const id=b.dataset.paneToggle,on=keys.includes(id);
+   b.setAttribute('aria-pressed',String(on));
+   b.setAttribute('aria-disabled',String(on?count===1:id!=='road'&&active.length===2));
+  }
+  picker.querySelector('p').textContent=active.length===2?'Hide one driver camera to select another.':'Choose up to two driver cameras and the road.';
+  restore.hidden=keys.join()===standard.join();
+  bar.setAttribute('aria-controls',keys[0]==='road'?'phoneRoadStrip':visible[0].surface.id);
+  invalidate();
+ }
+ picker.onclick=e=>{
+  const button=e.target.closest('[data-pane-toggle]');
+  if(!button||button.getAttribute('aria-disabled')==='true')return;
+  const id=button.dataset.paneToggle;
+  const wanted=selected.includes(id)?selected.filter(k=>k!==id):[...selected,id];
+  layout(Object.keys(titles).filter(k=>wanted.includes(k)));
+ };
+ restore.onclick=()=>{layout(standard);finish()};
+ // A focused cockpit has no orbit surface for toggling the controls.
+ roadPane.onclick=e=>{
+  if(!e.target.closest('button')&&!menuOpen())toggleControls(roadPane);
+ };
+ roadPane.tabIndex=-1;
+ layout(standard);
  return {
-  stop(){divider.stop();for(const pane of panes)pane.stop();previous=0;delete host.parentElement.dataset.sky},
+  stop(){open(false);divider.stop();for(const c of panes.values())c.stop?.();previous=0;delete host.parentElement.dataset.sky},
   update(now){
    const dt=previous?Math.min(.12,(now-previous)/1000):0;
    previous=now;
    let moved=false;
-   for(const {controls} of panes)if(controls.autoRotate)moved=controls.update(dt)||moved;
+   for(const {controls} of active)if(controls.autoRotate)moved=controls.update(dt)||moved;
    return moved;
   },
   draw(stage,pose,state,frame,layers,tracking){
-   divider.fit();
+   bar.hidden=selected.length===1||selected.length===2&&!stacked.matches;
+   if(!bar.hidden)divider.fit();
    const {settings,distance}=frame;
-   const eye=road(pose,state,frame);
+   const eye=roadPane.hidden?null:road(pose,state,frame);
    const sky=!settings?'Studio':settings.altitude< -8?'Night':settings.altitude>15?'Day':settings.period==='Dusk'?'Dusk':'Dawn';
    if(host.parentElement.dataset.sky!==sky)host.parentElement.dataset.sky=sky;
-   for(const pane of panes)pane.fitView();
-   // Reserve space above the bottom controls in shallow footwell panes.
-   // Keep the user's orbit and pinch distance intact as the divider moves.
-   const {camera,surface}=panes[1],w=surface.clientWidth,h=surface.clientHeight;
-   const inset=MathUtils.clamp((224-h)/76,0,1);
-   if(w&&h&&inset){
-    camera.zoom*=1-.18*inset;
-    camera.setViewOffset(w,h,0,h*.095*inset,w,h);
-   }else if(camera.view?.enabled)camera.clearViewOffset();
-   stage.renderObservers(pose,eye?[...panes,eye]:panes,settings,distance,true,state.hazardsOn);
-   for(const pane of panes)pane.track(pose,state,tracking,true,layers);
+   for(const c of active){
+    if(c.camera.view?.enabled)c.camera.clearViewOffset();
+    c.fitView();
+    // Leave the top controls clear when the upper camera replaces the road.
+    if(stacked.matches&&selected.length===2&&c.pane.dataset.slot==='0'){
+     const h=c.surface.clientHeight,w=c.surface.clientWidth;
+     c.camera.zoom*=Math.max(.6,1-96/h);
+     c.camera.setViewOffset(w,h,0,-44,w,h);
+    }else if(!stacked.matches&&selected.length===2&&c===panes.get('hands')&&c.surface.clientHeight<440){
+     const h=c.surface.clientHeight,w=c.surface.clientWidth;
+     c.camera.zoom*=.77;
+     c.camera.setViewOffset(w,h,0,-16,w,h);
+    }
+   }
+   // Fit shallow footwell views above the transport controls.
+   const feet=panes.get('feet');
+   if(feet&&!feet.pane.hidden){
+    const {camera,surface}=feet,w=surface.clientWidth,h=surface.clientHeight;
+    const inset=MathUtils.clamp((224-h)/76,0,1);
+    if(w&&h&&inset){
+     camera.zoom*=1-.18*inset;
+     camera.setViewOffset(w,h,0,h*.095*inset,w,h);
+    }else if(camera.view?.enabled)camera.clearViewOffset();
+   }
+   stage.renderObservers(pose,eye?[...active,eye]:active,settings,distance,true,state.hazardsOn);
+   for(const pane of active)pane.track(pose,state,tracking,true,layers);
   }
  };
 }

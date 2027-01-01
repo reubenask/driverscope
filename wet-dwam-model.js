@@ -60,9 +60,18 @@ function recent(series,end,horizon,valid){
   }
   return series.slice(i,end)
 }
-const validEye=s=>s.coverage>0&&s.coverage<=1&&finite(s.fixation)&&s.fixation>=0&&s.fixation<=1&&
+// Structural checks only. A second of the native demo has 100 scheduled
+// eye samples. Imports pass their own grid and apply study cutoffs upstream.
+export function eyeConsistency(s,hz=100){
+  if(!Number.isSafeInteger(hz)||hz<5)return 'Invalid eye sampling rate'
+  if(s.pupilBins>s.coverage*hz+1e-9)return 'More pupil bins than valid eye samples'
+  if(s.pupilBins===0&&s.pupil!=null)return 'Pupil value without valid bins'
+  if(s.fixation!=null&&s.fixation>s.coverage+1e-9)return 'Fixation exceeds valid coverage'
+  return null
+}
+const validEye=(s,hz)=>s.coverage>0&&s.coverage<=1&&finite(s.fixation)&&s.fixation>=0&&s.fixation<=1&&
   Number.isInteger(s.visits)&&s.visits>=0&&Number.isInteger(s.blinkEnds)&&s.blinkEnds>=0&&
-  Number.isInteger(s.pupilBins)&&s.pupilBins>=0&&s.pupilBins<=5&&(!s.pupilBins||finite(s.pupil))
+  Number.isInteger(s.pupilBins)&&s.pupilBins>=0&&s.pupilBins<=5&&(!s.pupilBins||finite(s.pupil))&&!eyeConsistency(s,hz)
 const validRegion=(s,k)=>checkArray(s.motion?.[k],groups[k].length)&&s.motion[k].every(v=>v>=0)
 export function missingAt(time,gap,key){
   return (gap==='all'||gap===key)&&time>=14&&time<18
@@ -73,7 +82,7 @@ function observe(row, elapsed, horizon,gap){
   check(finite(elapsed),'Elapsed time must be finite.')
   const t=Math.max(0,Math.min(row.series.length,Math.floor(elapsed)))
   check([2,6,10,38].includes(horizon),'Invalid window.')
-  const eye=recent(row.series,t,horizon,s=>!missingAt(s.t,gap,'eye')&&validEye(s))
+  const eye=recent(row.series,t,horizon,s=>!missingAt(s.t,gap,'eye')&&validEye(s,row.eyeHz))
   const through=t-t%2
   const n=eye.length
   const bins=eye.reduce((s,e)=>s+e.pupilBins,0)

@@ -371,6 +371,10 @@ export function mountReconstruction(host,{prepared,escape:esc},videoHosts) {
   setup();
   select.onchange=()=>{index=+select.value;setup();if(last)paint(...last);};
   const observer=new ResizeObserver(()=>{if(last)paint(...last);});
-  observer.observe(host);
+  // Repaint when a pane is restored or fills the grid, even when paused
+  // and the outer review card has not changed dimensions.
+  observer.observe(stage);
+  observer.observe(maps);
+  for(const wrapper of videoHosts.values())observer.observe(wrapper);
   return {paint,close(){observer.disconnect();clip?.removeEventListener('loadeddata',mediaReady);overlay?.remove();}};
 }

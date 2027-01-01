@@ -1,3 +1,4 @@
+import {driverViews,extraDriver,timelineToggle} from './driver-views.js'
 import {icon} from './icons.js'
 import {mountDriver} from './wet-dwam-driver.js'
 import {makeLiveDrive} from './wet-dwam-signals.js'
@@ -75,8 +76,8 @@ function liveMarkup(s,model){
     '<label>Window<select id="dw-window">'+select({2:'2 s',6:'6 s',10:'10 s',38:'Drive so far'},s.horizon)+'</select></label>'+
     '<button type="button" id="dw-graphs" aria-controls="dw-graphs-pane"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v17h18M6 15l5-6 4 3 6-7"/></svg><span></span></button><button type="button" id="dw-expand"></button></div></div>'+
     '<section class="dw-card dw-stage"><div class="dw-pair">'+
-    '<div class="dw-model"><div class="dw-camera" aria-label="Camera angle" role="group">'+bar(phases,s.view,'view')+'</div>'+
-    '<div id="dw-driver"></div>'+
+    '<div class="dw-model"><div class="vp-cameras"></div><div class="dw-camera" aria-label="Camera angle" role="group">'+bar(phases,s.view,'view')+'</div>'+
+    '<div id="dw-deck"><div class="vp-primary"><div id="dw-driver"></div></div>'+extraDriver+'</div>'+
     '<div id="dw-height" role="separator" aria-label="Resize driver height" title="Drag to resize height · Double-click to reset" tabindex="0" aria-orientation="horizontal"></div>'+
     '<div class="dw-guides" role="group" aria-label="Driver guides">'+Object.entries({gaze:'Gaze',head:'Head',body:'Limbs'}).map(([id,n])=>'<button data-guide="'+id+'" aria-pressed="'+s[id]+'">'+n+'</button>').join('')+'<b id="dw-target"></b></div>'+
     '<div class="dw-actor"><span id="dw-steer"></span><span id="dw-pedals"></span></div></div>'+
@@ -88,7 +89,7 @@ function liveMarkup(s,model){
     '<div class="dw-timeaxis"></div><small id="dw-range"></small></div></div>'+
     '<div class="dw-player"><button id="dw-play" class="primary"></button><button id="dw-restart" title="Start over" aria-label="Start over">'+icon('repeat')+'</button>'+
     '<time id="dw-clock"></time><input type="range" min="0" max="38" step=".1" aria-label="Drive time in seconds" id="dw-scrub">'+
-    '<span class="dw-length">00:38</span><select id="dw-speed" aria-label="Playback speed">'+select({0.5:'0.5×',1:'1×',2:'2×',4:'4×'},s.speed)+'</select></div></section>'+
+    '<span id="dw-total" class="dw-length">00:38</span><select id="dw-speed" aria-label="Playback speed">'+select({0.5:'0.5×',1:'1×',2:'2×',4:'4×'},s.speed)+'</select></div></section>'+
     '<section class="dw-card dw-eyes"><div class="dw-between"><div class="dw-switch">'+bar({screen:'Whole screen',areas:'By area'},s.areas?'areas':'screen','scope')+'</div><span id="dw-look"></span></div><div id="dw-screen"><small id="dw-eye-window"></small><div id="dw-eye-stats" class="dw-values"></div><button id="dw-compare-eye" type="button">Compare pupil diameter →</button></div><div id="dw-areas"></div></section>'+
     '<section id="dw-corr" class="dw-card"></section>'+
     '<details class="dw-card dw-note"><summary>How this simulation works</summary><p>'+zero+' Each score uses completed seconds from the window you choose. The first estimate appears at two seconds. The four conditions replay the same fictional driver. Switching conditions keeps the playhead in place.</p>'+
@@ -106,6 +107,8 @@ function live(host,s,model,ctx,getRow){
   let row=getRow(), driver=mountDriver(q('#dw-driver'),row,ctx.stage)
   driver.view(s.view)
   const layout=splitControls(host,s)
+  const cameras=driverViews({host,driver,primary:s.view,onLayout:()=>layout.refresh()})
+  timelineToggle(q('.dw-player'),[q('#dw-scrub'),q('#dw-total')])
   const focus=q('#dw-focus')
   const showFocus=id=>{
     s.focus=id
@@ -115,7 +118,7 @@ function live(host,s,model,ctx,getRow){
       else if(k==='V')s.gaze=true
       else s.body=true
       const related={head:['eyes','face'],upper:['arms','hands'],lower:['legs','feet'],V:['eyes','face']}
-      if(s.view!=='orbit'&&!related[k].includes(s.view))q('[data-view="orbit"]').click()
+      if(!q('.dw-camera').hidden&&s.view!=='orbit'&&!related[k].includes(s.view))q('[data-view="orbit"]').click()
     }
     paint(true)
   }
@@ -278,7 +281,7 @@ function live(host,s,model,ctx,getRow){
   choose('mode',value=>{s.mode=value;redraw()})
   choose('plot',value=>{s.plot=value;s.focus='all';layout.show();paint(true)})
   choose('scope',value=>{s.areas=value==='areas';paint(true)})
-  choose('view',value=>{s.view=value;driver.view(value)})
+  choose('view',value=>{s.view=value;cameras.select(value)})
   q('#dw-speed').onchange=e=>{s.speed=+e.target.value;last=undefined}
   q('#dw-window').onchange=e=>{s.horizon=+e.target.value;redraw()}
   q('#dw-gap').onchange=e=>{s.gap=e.target.value;if(s.gap!=='none')s.t=16;redraw()}
@@ -292,7 +295,7 @@ function live(host,s,model,ctx,getRow){
   document.addEventListener('visibilitychange',visibility)
   redraw()
   setPlaying(playing)
-  return {tick,dispose(){s.playing=playing;document.removeEventListener('visibilitychange',visibility);layout.dispose();driver.dispose()}}
+  return {tick,dispose(){s.playing=playing;document.removeEventListener('visibilitychange',visibility);layout.dispose();cameras.dispose();driver.dispose()}}
 }
 
 function renderOverlay(host,trace,s){

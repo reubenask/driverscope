@@ -89,7 +89,7 @@ test('AR changes are time-local and preserve the same control events, actor geom
  }
  d.inputs.push(display(2.5,'none'),display(24.1,'quiet'),display(37.2,'line'),display(42.9,'all'))
  const after=d.report(d.limit(),'request')
- const strip=rows=>rows.map(({arStyle,...r})=>r)
+ const strip=rows=>rows.map(({arStyle,arSince,...r})=>r)
  assert.deepEqual(strip(after.events.filter(e=>e.type!=='display')),strip(base.events))
  assert.deepEqual(strip(after.samples),strip(base.samples))
  assert.deepEqual(after.blocks,base.blocks)

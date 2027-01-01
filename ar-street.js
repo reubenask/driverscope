@@ -8,6 +8,7 @@ import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {installations} from './ar-roadside.js'
 import {addAlpine} from './ar-alpine.js'
 import {addCountry} from './ar-country.js'
+import {addItinerary,shadeTunnelRoad} from './ar-itinerary-street.js'
 import {addSuburban} from './ar-suburban.js'
 // The road, traffic and signs are a simulated illustration. The home player
 // owns speed, elapsed time, driver pose and lateral motion, including rewinds.
@@ -298,12 +299,15 @@ export function createStreet(environment){
 const bendSections=16,bendLeadIn=300
 // Bind vertices to their stations. Reuse the path buffer across shared
 // routes, retaining the original UVs and coordinates for paint and snow.
-function shapeBend(block,turn,shape){
+function shapeBend(block,turn,shape,fixed=false){
  const pos=new T.Vector3(),patched=new Set()
  for(const mesh of block.children){
   mesh.updateMatrix()
   const inverse=mesh.matrix.clone().invert(),g=mesh.geometry,raw=g.attributes.position
-  const previous=g.getAttribute('pathPosition'),path=previous??raw.clone()
+  // A long fixed itinerary can bake the bend directly into roadside
+  // positions. Keep both coordinates for weather shaders on the roadway.
+  const bake=fixed&&!mesh.userData.keepStation
+  const previous=g.getAttribute('pathPosition'),path=bake?raw:previous??raw.clone()
   for(let i=0;i<raw.count;i++){
    pos.fromBufferAttribute(raw,i).applyMatrix4(mesh.matrix)
    const x=Math.min(96,pos.x-lane)
@@ -311,9 +315,10 @@ function shapeBend(block,turn,shape){
    pos.set(q.x,pos.y,-q.z).applyMatrix4(inverse)
    path.setXYZ(i,pos.x,pos.y,pos.z)
   }
+  g.boundingSphere=new T.Box3().setFromBufferAttribute(path).getBoundingSphere(new T.Sphere())
+  if(bake)continue
   if(previous)path.needsUpdate=true
   else g.setAttribute('pathPosition',path)
-  g.boundingSphere=new T.Box3().setFromBufferAttribute(path).getBoundingSphere(new T.Sphere())
   const mat=mesh.material
   if(previous||patched.has(mat))continue
   patched.add(mat)
@@ -382,13 +387,15 @@ export function landscape(city,home=false){
  }
  function showRoad(alpine,distance,layout={}){
   const {turn,pose,unsignalled,twoLane,shape,environment}=layout
-  const commute=environment==='commute'
-  const custom=environment==='city'||environment==='country'||commute
+  const commute=environment==='commute',itinerary=environment==='itinerary'
+  const custom=environment==='city'||environment==='country'||commute||itinerary
   const key=custom?'shared-'+environment:shape?'shared-bends':layout.faded&&'faded'||twoLane&&'twoLane'||turn||layout.slip&&'slip'||unsignalled&&'unsignalled'||alpine
   // One mesh set per environment, shared across scrubbing, weather,
   // camera changes and replay. Release it when the road layout changes.
   const sections=custom?2*Math.ceil(((layout.end??1114)+bendLeadIn+320)/220):undefined
-  const signature=custom&&JSON.stringify([sections,layout.openings,!!shape,commute&&layout.highwayStart])
+  const longRoute=itinerary&&sections>32
+  const signature=custom&&JSON.stringify([sections,layout.openings,longRoute?shape?.key:!!shape,
+   commute&&layout.highwayStart,itinerary&&layout.itinerary.map(({road,start,end})=>[road,start,end])])
   if(custom&&routes.has(key)&&routes.get(key).signature!==signature){
    disposeRoad(routes.get(key))
    routes.delete(key)
@@ -399,14 +406,22 @@ export function landscape(city,home=false){
    if(custom){
     const spec={sections,leadIn:bendLeadIn,openings:layout.openings}
     const avenue=environment==='city'?avenueLayout(spec):null
-    if(avenue){
+    if(itinerary){
+     horizon=addItinerary(block,seeded(609),spec,layout.itinerary,avenueLayout(spec),longRoute)
+     route.add(horizon)
+    }else if(avenue){
      addCity(block,seeded(527),.15,false,avenue)
      addTrees(block,seeded(327),.15,false,avenue)
     }else{
      horizon=commute?addSuburban(block,seeded(609),spec,layout.highwayStart):addCountry(block,seeded(609),spec)
      route.add(horizon)
     }
-    addRoad(block,seeded(173),true,!!shape,false,false,false,sections,{...avenue,environment})
+    addRoad(block,seeded(173),true,!!shape||itinerary,false,false,false,sections,{...avenue,environment})
+    if(itinerary){
+     const surface=block.children.at(-1)
+     surface.userData.keepStation=true
+     shadeTunnelRoad(surface,spec,layout.itinerary)
+    }
    }else if(alpine){
     horizon=addAlpine(block,seeded(407),shape?{sections:bendSections,leadIn:bendLeadIn}:{turn,slip:layout.slip?join:0})
     route.add(horizon)
@@ -426,7 +441,7 @@ export function landscape(city,home=false){
   const graded=horizon?.userData.setOpenings?.(layout.openings,circuit)
   if(shape){
    if(model.shapeKey!==shape.key||graded){
-    shapeBend(block,null,shape)
+    shapeBend(block,null,shape,longRoute)
     model.shapeKey=shape.key
    }
    const q=shape.point(distance)

@@ -147,10 +147,14 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    shadowPose=null
   }
  }
- const controls=new OrbitControls(camera,viewer);
- controls.minDistance=.17;controls.maxDistance=13.8;controls.minPolarAngle=.007;controls.maxPolarAngle=Math.PI-.02;
- controls.enableDamping=true;controls.dampingFactor=.13;controls.zoomSpeed=.9;controls.rotateSpeed=.7;
- controls.autoRotateSpeed=-2.5;
+ function orbitControls(eye,surface){
+  const controls=new OrbitControls(eye,surface);
+  controls.minDistance=.17;controls.maxDistance=13.8;controls.minPolarAngle=.007;controls.maxPolarAngle=Math.PI-.02;
+  controls.enableDamping=true;controls.dampingFactor=.13;controls.zoomSpeed=.9;controls.rotateSpeed=.7;
+  controls.autoRotateSpeed=-2.5;
+  return controls;
+ }
+ const controls=orbitControls(camera,viewer);
  const eyeView=eyeCamera(camera,controls);
  const windscreen={scene:'city',display:'route'};
  const eyeMode=()=>view==='cockpit'||view==='ar';
@@ -187,6 +191,43 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   if(phone&&id==='orbit')return views.orbit[2]/1.52*Math.min(1,w/h/.96);
   return Math.min(1,w/h/(aspect[id]||1.02));
  }
+ function framing(id,w,height){
+  const [dir,pivot,h]=views[id];
+  const t=phone&&id==='orbit'?seated:pivot;
+  const ratio=fit(id,w,height);
+  const fov=id==='sensor'?55:id==='front'?22:id==='orbit'||id==='corner'?23:id==='legs'?10:28;
+  const d=h/(2*Math.tan(fov*Math.PI/360)*ratio);
+  const p=id==='sensor'?V(...dir):V(...dir).setLength(d).add(t);
+  if(id==='orbit'&&document.body.classList.contains('outdoor')){
+   p.set(dir[0],.065,dir[2]).setLength(d).add(t);
+  }
+  return {p,t,fov,ratio};
+ }
+ // A second camera uses the same presets without changing the live camera,
+ // its orbit target or the driver. Only the viewport fit changes on resize.
+ function rigObserver(surface){
+  const eye=camera.clone(),orbit=orbitControls(eye,surface);
+  let preset,ratio;
+  function resize(id){
+   if(id){preset=id;ratio=0}
+   const w=surface.clientWidth,h=surface.clientHeight;
+   if(!w||!h)return;
+   eye.aspect=w/h;
+   if(!ratio){
+    const frame=framing(preset,w,h);
+    ratio=frame.ratio;
+    orbit.enableDamping=false;orbit.update();orbit.enableDamping=true;
+    eye.fov=frame.fov;eye.zoom=preset==='orbit'?1.02:1;
+    orbit.target.copy(frame.t);eye.position.copy(frame.p);
+   }else{
+    const next=fit(preset,w,h);
+    eye.position.sub(orbit.target).multiplyScalar(ratio/next).add(orbit.target);
+    ratio=next;
+   }
+   eye.updateProjectionMatrix();orbit.update();
+  }
+  return {camera:eye,controls:orbit,surface,resize};
+ }
  function setup(id,instant=false){
   transition=null;
   if(eyeMode()){
@@ -201,15 +242,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
    eyeView.enter(id==='ar');
    return;
   }
-  const [dir,pivot,h]=views[id];
-  const t=phone&&id==='orbit'?seated:pivot;
-  const ratio=fit(id,width,height);
-  const fov=id==='sensor'?55:id==='front'?22:id==='orbit'||id==='corner'?23:id==='legs'?10:28;
-  const d=h/(2*Math.tan(fov*Math.PI/360)*ratio);
-  const p=id==='sensor'?V(...dir):V(...dir).setLength(d).add(t);
-  if(id==='orbit'&&document.body.classList.contains('outdoor')){
-   p.set(dir[0],.065,dir[2]).setLength(d).add(t);
-  }
+  const {p,t,fov}=framing(id,width,height);
   // Clear residual orbit inertia before starting a preset move.
   const from=camera.position.clone(),a=controls.target.clone();
   controls.enableDamping=false;controls.update();controls.enableDamping=true;
@@ -296,7 +329,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   renderer.setScissorTest(false);renderer.clear();
   renderer.setScissorTest(true);
   try{
-   for(const {camera:eye,controls:{target},surface,pane,whole,world} of views){
+   for(const {camera:eye,controls:{target},surface,pane,viewport,whole,world} of views){
     const d=eye.position.distanceTo(target);
     backrest(T.MathUtils.smoothstep((target.z-eye.position.z)/d,.40,.94));
     cabin.group.visible=visible&&(whole||!!world);
@@ -312,7 +345,7 @@ export async function buildStage(canvas,viewer,report=()=>{}){
     // Keep the split views on the GPU. Copying and immediately
     // clearing a shared WebGL buffer can leave a blank second frame in WebKit.
     if(direct){
-     const x=pane.offsetLeft,y=surfaceHeight-pane.offsetTop-h;
+     const x=viewport?.x??pane.offsetLeft,y=surfaceHeight-(viewport?.y??pane.offsetTop)-h;
      renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);
      if(world){
       scene.add(world);
@@ -433,5 +466,5 @@ export async function buildStage(canvas,viewer,report=()=>{}){
   exterior.visible=false;renderer.render(scene,eyeCam);exterior.visible=true;
   renderer.setScissorTest(false);
  }
- return {withStudyRig,windscreen,get ar(){return view==='ar'},scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
+ return {withStudyRig,windscreen,get ar(){return view==='ar'},scene,lights:{hemi,key,soft,rim,fill,bounce},camera,eyeCam,exterior,cabin,seat,camModel,belt,wheel,pedals,driver,controls,render,renderObservers,rigObserver,updateSeat,update,resize,setup,zoom,views,get aerial(){return view==='aerial'}};
 }
