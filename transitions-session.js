@@ -1,0 +1,126 @@
+// A schedule layers operating assumptions over the existing road clock.
+// No gallery recipe, fixed drive, or Workbench source is modified here.
+import {defaults,evaluate} from './transitions-engine.js'
+import {createRoad,createEventRoad} from './transitions-road.js'
+import {makeLiveDrive} from './wet-dwam-signals.js'
+import {modes as templates,fit,estimate,resources} from './wet-dwam-model.js'
+
+export const visibility={clear:800,cloudy:600,windy:500,rain:220,snow:120,fog:55}
+export const presets={planned:'Fog ahead',switch:'Driver chooses',fault:'Sudden sensor fault',
+ managed:'System handles the stop',future:'Future concept',mixed:'Three scenes on one road'}
+export const checkpoint=(t,mode=null,extra={})=>({t,mode,planned:false,weather:'',visibility:null,
+ markings:'',mapped:true,workZone:'',sensor:'ok',emergency:false,...extra})
+export function preset(key='planned'){
+ const p={config:{...defaults(),lead:6,timeout:6},light:'day',road:'highway',
+  clips:[{id:'doors',weather:'clear'}],gaps:[],cues:[checkpoint(0,'manual')]}
+ if(key==='mixed'){
+  p.clips=[{id:'passback',weather:'clear'},{id:'bicycle',weather:'rain'},{id:'mist',weather:'fog'}]
+  p.gaps=[140,180]
+  p.cues.push(checkpoint(4,'pedal'),checkpoint(10,'combined'),checkpoint(16,'conditional'))
+ }else if(key==='planned'){
+  p.cues.push(checkpoint(5,'combined'),checkpoint(10,'conditional'),
+   checkpoint(21,null,{weather:'fog',planned:true}),checkpoint(27,null,{planned:true,weather:'clear'}))
+ }else if(key==='fault'){
+  p.cues.push(checkpoint(4,'conditional'),checkpoint(13,null,{sensor:'fault'}),checkpoint(25))
+ }else if(key==='managed'){
+  p.cues.push(checkpoint(4,'automated'),checkpoint(18,null,{weather:'fog',planned:true}))
+ }else if(key==='future'){
+  p.cues.push(checkpoint(4,'future'),checkpoint(11,null,{weather:'fog'}),checkpoint(21,null,{weather:'fog',sensor:'fault'}))
+ }
+ return p
+}
+export const cueAt=(cues,t)=>cues.findLast(c=>c.t<=t)
+export function routeFor(plan){
+ if(plan.clips.length>1)return createEventRoad(plan.clips,plan.gaps,plan.road,plan.light)
+ const {id,weather}=plan.clips[0],roads=new Map()
+ const road=t=>{
+  const key=cueAt(plan.cues,t)?.weather||weather
+  if(!roads.has(key))roads.set(key,createRoad(id,key,plan.light))
+  return roads.get(key)
+ }
+ return {duration:30,speedAt:t=>road(t).speedAt(t),environmentAt:t=>road(t).environmentAt(t),
+  poseAt:(t,a)=>road(t).poseAt(t,a),draw:(canvas,t,a)=>road(t).draw(canvas,t,a),
+  dispose:()=>roads.forEach(r=>r.dispose())}
+}
+const flag=(str,fallback)=>str===''?fallback:str==='yes'
+export function compile(plan,road){
+ const steps=[],{config,cues}=plan
+ if(!cues.length||cues[0].t!==0||cues.some((c,i)=>!Number.isInteger(c.t)||c.t>=road.duration||(i&&c.t<=cues[i-1].t)))
+  throw Error('Start at 0 s. Give each change a later time within this drive.')
+ // Detect categorical changes and speed-limit crossings on the shared
+ // 100 ms scenario grid. Rendering and user commands retain their own times.
+ let signature
+ for(let i=0;i<Math.ceil(road.duration*10);i++){
+  const t=i/10,c=cueAt(cues,t),r=road.environmentAt(t),speed=road.speedAt(t)
+  const env={road:r.road,weather:r.weather,visibility:c.visibility??visibility[r.weather],speed,
+   markings:flag(c.markings,r.markings==='clear'),workZone:flag(c.workZone,r.workZone),
+   mapped:c.mapped,night:r.light==='night',sensor:c.sensor,emergency:c.emergency}
+  const key=JSON.stringify({...env,speed:speed>config.maxSpeed+1e-7,id:r.id})
+  if(c.t===t||key!==signature){
+   // Forecast authored changes only. Speed surprises are observed at crossing.
+   const previous=steps.at(-1)
+   const forecast=previous&&(previous.env.weather!==env.weather||previous.env.workZone!==env.workZone)
+   steps.push({t,mode:c.t===t?c.mode:null,planned:c.t===t?c.planned:Boolean(forecast),env,scene:r.id})
+   signature=key
+  }
+ }
+ return steps
+}
+
+// A repeatable fictional signal stream. The proxy is selected ONLY by the two
+// actuators. Higher modes are outside the original four-condition design.
+// Re-anchor at the first whole second after a switch and never bridge it.
+export function signals(){
+ const rows=Object.fromEntries(Object.keys(templates).map(k=>[k,makeLiveDrive(42,'D01',k)]))
+ const model=fit(undefined,Object.values(rows)),cache=new Map()
+ function at(state,t){
+  const proxy=state.steering==='System'?(state.pedals==='System'?'NOP':'LKA'):(state.pedals==='System'?'ACC':'Manual')
+  const row=rows[proxy],offset=Math.ceil(state.modeSince),dt=t-offset
+  const pause=['braking','stopped'].includes(state.phase)
+  const cycle=Math.max(0,Math.floor(dt/38)),base=offset+38*cycle
+  const local=Math.max(0,t-base),end=Math.floor(local)
+  const score={proxy:pause?null:proxy,V:null,head:null,upper:null,lower:null,motionEnd:null}
+  if(!pause&&end>=2){
+   const key=proxy+':'+end
+   if(!cache.has(key))cache.set(key,estimate(row,end,model,6))
+   const values=cache.get(key)
+   for(const k of resources)score[k]=values[k]
+   if(values.motionEnd!==null)score.motionEnd=base+values.motionEnd
+  }
+  return {row,local,score}
+ }
+ return at
+}
+
+export function drivingSession(source,signalAt){
+ const plan=structuredClone(source),road=routeFor(plan),steps=compile(plan,road)
+ const config={...plan.config,speedAt:t=>road.speedAt(Math.min(t,road.duration))}
+ const inputs=[],beliefs=[]
+ const at=t=>evaluate(config,steps,inputs,t)
+ // Simulate the remainder of a controlled stop even if the source clip ends.
+ // Ease the road clock down under braking, hold it stationary at rest.
+ function frame(t,s){
+  if(s.brakeStart==null)return Math.min(t,road.duration)
+  const span=s.stopTime-s.brakeStart
+  const dt=Math.max(0,Math.min(span,t-s.brakeStart))
+  return Math.min(road.duration,s.brakeStart+(span?dt*(1-dt/(2*span)):0))
+ }
+ function limit(){
+  const end=Math.max(road.duration,...inputs.map(r=>r.t))
+  const s=at(end).state
+  if(s.phase==='request')return at(s.deadline).state.stopTime??end
+  return s.stopTime??end
+ }
+ function sample(t){
+  const {state:s}=at(t),time=frame(t,s),r=road.environmentAt(time)
+  const {mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed}=s
+  return {t,mode,steering,pedals,monitoring,fallback,phase,odd,reason,speed,scene:r.id,weather:r.weather,
+   ...signalAt(s,t).score,roadTime:time}
+ }
+ function report(elapsed){
+  return {plan,config:plan.config,steps,roadDuration:road.duration,inputs:inputs.filter(x=>x.t<=elapsed),
+   events:at(elapsed).events,beliefs:beliefs.filter(b=>b.t<=elapsed),
+   samples:Array.from({length:Math.floor(elapsed)+1},(_,t)=>sample(t)),elapsed}
+ }
+ return {plan,steps,road,at,inputs,beliefs,frame,sample,report,limit,dispose:()=>road.dispose()}
+}

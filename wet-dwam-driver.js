@@ -100,9 +100,10 @@ export function mountDriver(host,row,stage){
   }
  }
  return {
-  update(next,t){
+  update(next,t,vehicle){
    time=t;row=next
    physical=illustratedPose(row,time)
+   if(vehicle)Object.assign(physical,vehicle)
    pose=stage.driver.pose(physical)
    stage.pedals.setPose(physical)
    invalidate()

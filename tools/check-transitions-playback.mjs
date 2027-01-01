@@ -1,0 +1,55 @@
+import {studioBrowser} from './studio.mjs'
+import {mkdirSync,readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const root=process.env.PREVIEW_URL||'http://127.0.0.1:5286/'
+const url=new URL('index.html?transitions=drive',root)
+const dir='tools/.checks/transitions/'
+mkdirSync(dir,{recursive:true})
+const browser=await studioBrowser()
+try{
+ const page=await browser.newPage({viewport:{width:1366,height:860}})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ const q=s=>page.locator(s)
+ await page.goto(url.href,{timeout:60000})
+ await q('#ct-road[data-road-view="3d"]').waitFor({timeout:60000})
+ await q('#ct-play').click()
+ await q('#ct-alert').waitFor({timeout:35000})
+ assert.match(await q('#ct-alert').textContent(),/Take control/)
+ await page.waitForFunction(()=>document.querySelector('#ct-mode').textContent==='Stopped',null,{timeout:24000})
+ await page.screenshot({path:dir+'complete-stop.png'})
+ assert.equal(await q('#ct-speed').textContent(),'0 km/h')
+ const end=await q('#ct-time').inputValue()
+ await page.waitForTimeout(500)
+ assert.equal(await q('#ct-time').inputValue(),end)
+ await q('[data-page="review"]').click()
+ const [download]=await Promise.all([page.waitForEvent('download'),q('#ct-json').click()])
+ const r=JSON.parse(readFileSync(await download.path())).transitions.run
+ assert.equal(r.events.find(e=>e.type==='request').t,15)
+ assert.equal(r.events.find(e=>e.type==='braking').t,21)
+ assert.equal(r.events.at(-1).type,'stopped')
+ assert.ok(!r.events.some(e=>e.type==='takeover'))
+ assert.equal(r.beliefs.length,0)
+ console.log('PASS direct link and continuous playback through to standstill at',r.elapsed,'seconds')
+ await q('#ct-again').click()
+ await q('#ct-play').click()
+ await q('#ct-alert').waitFor({timeout:35000})
+ await page.keyboard.press('t')
+ assert.equal(await q('#ct-mode').textContent(),'Manual')
+ await page.waitForFunction(()=>document.querySelector('#ct-play').getAttribute('aria-label')==='Play',null,{timeout:29000})
+ assert.equal(await q('#ct-time').inputValue(),'30')
+ assert.equal(await q('#ct-mode').textContent(),'Manual')
+ assert.equal(await q('#ct-status').textContent(),'Within limits')
+ await q('[data-page="review"]').click()
+ const [again]=await Promise.all([page.waitForEvent('download'),q('#ct-json').click()])
+ const response=JSON.parse(readFileSync(await again.path())).transitions.run
+ const action=response.events.find(e=>e.type==='takeover')
+ assert.equal(action.playback,'playing')
+ assert.ok(action.latency>=0&&action.latency<=6)
+ assert.ok(!response.events.some(e=>e.type==='braking'))
+ await q('#ct-close').click()
+ assert.equal(await q('main > canvas#webgl').count(),1)
+ assert.ok(!page.url().includes('transitions'))
+ assert.deepEqual(errors,[])
+ console.log('PASS uninterrupted keyboard takeover, recovery without reactivation and original canvas restoration')
+}finally{await browser.close()}

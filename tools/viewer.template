@@ -116,11 +116,12 @@
     <i data-icon="tune"></i><span id="supportLabel">Manual</span><i data-icon="down"></i>
    </button>
    <section class="menu" id="supportMenu" aria-label="Driver mode" hidden>
-    <h2>Driver mode</h2>
+    <h2>Fixed mode</h2>
     <button data-support="Manual" aria-pressed="true"><span>Manual</span><small>Driver steers and uses the pedals</small></button>
     <button data-support="Steering Support" aria-pressed="false"><span>Steering Support</span><small>System steers. Driver uses the pedals and monitors the road.</small></button>
     <button data-support="Pedal Support" aria-pressed="false"><span>Pedal Support</span><small>Driver steers. System controls speed and helps correct drift.</small></button>
     <button data-support="Combined Support" aria-pressed="false"><span>Combined Support</span><small>System steers and controls speed. Driver monitors the road.</small></button>
+    <button id="dynamic-open" aria-haspopup="dialog"><span>Dynamic driving</span><small>Switch modes during a drive</small></button>
    </section>
   </div>
   <div class="tool-box" id="alertBox" data-color="idle">

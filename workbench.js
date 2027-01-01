@@ -320,6 +320,20 @@ window.addEventListener('pagehide',()=>{cleanup?.();cleanup=null})
 window.addEventListener('pageshow',ev=>{if(ev.persisted)render()})
 refresh()
 const params=new URLSearchParams(location.search)
+if(params.get('transitions')==='review'){
+ try{
+  const key='driverscope:transitions'
+  const data=sessionStorage.getItem(key)
+  if(!data)throw Error('Open the drive again from Control transitions or use its saved study JSON.')
+  const study=JSON.parse(data)
+  if(!study.transitions||!study.sources.every(s=>s.provenance==='SIMULATED'))throw Error('Invalid simulation study.')
+  if(replace(study)){
+   sessionStorage.removeItem(key)
+   history.replaceState(null,'',location.pathname)
+   step='review'
+  }
+ }catch(e){notice(e.message,true)}
+}
 const initial=params.get('example')
 if(initial!=null){replace(initial==='body'?bodyOnly():initial==='vehicle'?vehicleOnly():initial==='evidence'?evidenceStudy():initial==='quality'?qualityExample():fullExample());step='review'}
 if(['hunter','duel','protocols','plan','sources','carla','analyze','episodes','review','compare','sync','evidence','scenarios'].includes(params.get('step')))step=params.get('step')

@@ -1,3 +1,4 @@
+import {mountTransitions} from './transitions-lab.js'
 import {mountWorkload} from './wet-dwam.js';
 import {scenes,moments} from './ar-scenes.js';
 import {observerReplay} from './belief-observer.js';
@@ -351,6 +352,7 @@ const openFocusMenu=()=>focusMenus.find(id=>!$(id+'Menu').hidden);
 const menuIds=['tools','view','layer','weather',...focusMenus];
 installHomeTools({closeMenus,openTool(params){
  if(twin||!suite||!experiments)return;
+ if(params.has('transitions')){openTransitions('setup');return}
  if(params.get('lab')==='ar'){openWindscreen();return}
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else experiments.open(params.get('experiment'),null,params.get('study'),params);
@@ -970,12 +972,17 @@ function paintAerial(output){
 // Workload borrows the original renderer and clock. Journals, replay imports,
 // continuous routes and warning trials are never sampled for simulated scores.
 let workload=null
-function openWorkload(){
+function openWorkload(){openLayer(false)}
+function openTransitions(page){
+ if(focusPlayer.active)focusPlayer.exit()
+ openLayer(true,page)
+}
+function openLayer(dynamic,page){
  if(!stage||workload||suite?.active||experiments?.active||focusPlayer.active||showing)return
  closeMenus()
  const dialog=$('dw-layer')
  const original={time,playing,position:stage.camera.position.clone(),target:stage.controls.target.clone(),spin:stage.controls.autoRotate,zoom:stage.camera.zoom}
- const shared=!twin&&!coverage&&!weather.session.active&&!journal.plan&&span()===duration&&!alerts.label
+ const shared=!dynamic&&!twin&&!coverage&&!weather.session.active&&!journal.plan&&span()===duration&&!alerts.label
  const initial=shared&&time<duration?time:0
  playing=false;syncPlay();alerts.silence()
  dialog.showModal()
@@ -996,14 +1003,16 @@ function openWorkload(){
   playing=original.playing&&time<span()
   lastState=null;dirty=true;doResize=true;syncPlay()
   const href=new URL(location.href)
-  if(href.searchParams.has('workload')&&href.protocol!=='file:'){
-    href.searchParams.delete('workload');history.replaceState(null,'',href)
+  const query=dynamic?'transitions':'workload'
+  if(href.searchParams.has(query)&&href.protocol!=='file:'){
+    href.searchParams.delete(query);history.replaceState(null,'',href)
   }
-  const b=$('dw-open');(b.offsetWidth?b:$('toolsButton')).focus({preventScroll:true})
+  const b=dynamic?page==='setup'?$('toolsButton'):$('supportButton'):$('dw-open');(b.offsetWidth?b:$('toolsButton')).focus({preventScroll:true})
  }
- workload=mountWorkload(dialog,{stage,initial,mode,leave,seek:t=>{if(shared)time=t}})
+ workload=dynamic?mountTransitions(dialog,{stage,page,leave}):mountWorkload(dialog,{stage,initial,mode,leave,seek:t=>{if(shared)time=t}})
  dialog.onclose=leave
 }
+$('dynamic-open').onclick=()=>openTransitions('drive')
 $('dw-open').onclick=openWorkload
 const workloadNarrow=matchMedia('(max-width:1020px)')
 function positionWorkload(){
@@ -1252,6 +1261,7 @@ async function run(){
  $('dw-open').disabled=false;
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'),params);
+ else if(params.has('transitions'))openTransitions(params.get('transitions')==='setup'?'setup':'drive')
  else if(['1','eyes','pwr'].includes(params.get('workload')))openWorkload();
  else if(params.get('warnings')==='open'&&!params.has('replay')&&!coverage)$('alertButton').click();
 }

@@ -232,7 +232,13 @@ function quietLine(c,w,s,style,Y){
  const placed=[];for(const b of [...swell].sort((a,b)=>b.main-a.main)){let x=b.x;while(placed.some(q=>Math.abs(q-x)<6.5))x+=x<w/2?-3.2:3.2;placed.push(x);icon(c,b.o.icon,x,Y+4,b.color,b.main?1.15:.9)}
 }
 export function drawDrive(canvas,t,setup,steps){
- const s=presentation(t,setup,steps),c=canvas.getContext('2d'),w=width,clock=s.sceneTime
+ return drawDriveFrame(canvas,setup,presentation(t,setup,steps))
+}
+
+// A transition run supplies its own authority and fallback speed, while
+// keeping the same road, dashboard, driver rig and hazard graphics.
+export function drawDriveFrame(canvas,setup,s){
+ const c=canvas.getContext('2d'),w=width,clock=s.sceneTime
  const world=setup.scene&&(s.section?studyWorld({...s,t:s.roadTime,distance:s.roadDistance},s.section.scene):studyWorld(s,setup.scene))
  const driver=s.driverView,Y=driver?driverGlass.line:lineY
  canvas.dataset.cockpit=driver&&world?'driver':'road'

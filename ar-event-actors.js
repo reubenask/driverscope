@@ -9,6 +9,7 @@ const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
 const ease=x=>{const u=clamp(x);return u*u*(3-2*u)}
 const radians=Math.PI
 const works=['construction','carla-12','carla-12a','backlog','concept-takeover']
+export const isWorkZone=id=>works.includes(id)
 const ramps=['merge','carla-07','carla-08','exit','carla-10','concept-exit']
 const doorways=['doors','carla-13']
 const transverse=['carla-03','carla-04','carla-05','concept-sudden','concept-siren']
@@ -36,7 +37,7 @@ export function eventDefinition(id,recipe,station,gap,target){
  const side=original?.side??recipe.scene.works?.side??(onLeft.includes(id)?'left':'right')
  const walks=!!recipe.items.person&&target==='person'&&id!=='shoulder'
  const crosses=walks||bikeCrossings.includes(id)||!!encounters[id]?.rate
- const kind=works.includes(id)?'works':ramps.includes(id)?(ramps.indexOf(id)<3?'merge':'exit'):
+ const kind=isWorkZone(id)?'works':ramps.includes(id)?(ramps.indexOf(id)<3?'merge':'exit'):
   id==='stack'?'stack':crosses||transverse.includes(id)||['carla-02','concept-left','concept-crossing','concept-redlight'].includes(id)?'crossing':'other'
  const rate=encounters[id]?.rate??(bikeCrossings.includes(id)?4.4:1.32)
  const dir=side==='left'?-1:1

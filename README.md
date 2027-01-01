@@ -6,6 +6,8 @@
 
 **[Driver workload](https://reubenask.github.io/driverscope/?workload=pwr&time=26.8&hold=1)** opens a simulated mirror check. Press Play to continue or select a workload component to inspect its indicators on the 3D driver. **By area** tracks mirror and instrument visits separately from the whole-screen visual index. **Drive summary** compares the three physical regions across support conditions. The example uses fictional signals and illustrative scales.
 
+**[Control transitions](docs/control-transitions.md)** lets you switch modes during a drive. Choose **Manual → Dynamic driving** or **Tools → Interaction & HMI → Control transitions**. Try a planned limit or an unexpected fault, then review responsibilities, responses and illustrative workload together.
+
 **Analytical Workbench** aligns authorized data for review, comparison and export. Choose **Explore sample** to try a fictional study. Under [Protocols](workbench/PROTOCOLS.md), set up coded assessments, find potential mismatches with **Confusion Hunter** and compare simulated explanations with **Theory Duel**.
 
 On a private device, **Study → Auto-save & recovery** can keep one local draft. Saving starts off. Drafts may include raw data, filenames and notes. [Review storage and privacy](workbench/IO.md) before enabling it. Export a file for a portable backup and reattach videos separately.
@@ -18,7 +20,7 @@ Open **Tools** in Illustration and expand one topic at a time.
 | --- | --- |
 | Cameras & visibility | Move cameras, compare placements, inspect driver sightlines and explore gaze visits and fixations. |
 | Seating & posture | Compare postures, adjust seat fit, inspect the 3D driver and examine changes over time. |
-| Interaction & HMI | See who is in control, try warning trials, compare AR windscreen displays and test comprehension. |
+| Interaction & HMI | Simulate changes in control, try warning trials, compare AR windscreen displays and test comprehension. |
 | Signals & replay | Compare signal timing or replay synchronized controls from a drive CSV. |
 | Scenarios | Change weather and lighting or generate a reproducible synthetic drive. |
 

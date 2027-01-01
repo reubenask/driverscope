@@ -15,6 +15,7 @@ export const toolGroups=[
  ]},
  {id:'interaction',name:'Interaction & HMI',icon:'wheel',items:[
   ['interaction','Who is in control','lab=interaction'],
+  ['transitions','Control transitions','transitions=setup'],
   ['warnings','Warnings','lab=warnings'],
   ['ar','AR windscreen','lab=ar'],
   ['comprehension','Comprehension','lab=comprehension']

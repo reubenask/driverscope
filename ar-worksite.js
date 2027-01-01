@@ -291,14 +291,18 @@ function tipper({body:b,trim,shadow,flash},x,z){
  }
 }
 
+// Station zero of a compact site marks the flash board.
+export function compactSiteExtents(length){
+ const total=T.MathUtils.clamp(length,18,50),front=Math.min(15,.4*total)
+ return {front,rear:total-front}
+}
 export function makeWorksite({length=45,equipment='excavator',barrier='concrete',compact=false}={}){
  const group=new T.Group()
  group.name='Temporary lane closure'
  const kit={body:new Finish(),trim:new Finish(),shadow:new Finish(),flash:new Finish()}
  // In multi-event drives station zero is the flash board. The total
  // envelope includes the taper and must clear the adjoining events.
- const total=T.MathUtils.clamp(length,18,50),front=Math.min(15,.4*total)
- const rear=total-front
+ const {front,rear}=compactSiteExtents(length)
  taper(kit,compact?front:undefined)
  channel(kit,compact?rear:(Number.isFinite(length)?T.MathUtils.clamp(length,25,90):45),barrier,compact?0:15)
  if(equipment==='excavator')excavator(kit,3.88,compact?-Math.min(13,rear*.5+1.5):-28)

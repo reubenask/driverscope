@@ -33,6 +33,8 @@ import {sketchActors} from './ar-sketch-props.js'
 import {makeLinkRoad} from './ar-link-road.js'
 
 const ego=5.75
+export const backlogSite=Object.freeze({start:392,side:'right',length:40,equipment:'excavator',barrier:'concrete'})
+export const fadedMarkings=(id,sceneTime)=>id==='concept-lost'&&sceneTime>=26
 // Shared junction meshes are built once per recipe. Bend the physical
 // vertices (also used by shadows) so crossing stripes, rails and temporary
 // lane closures stay fixed to the same stations as actors and prompts.
@@ -319,7 +321,7 @@ function createWorld(){
   const events=scene.sequence?sequenceDrive(scene.sequence).events:[]
   const works=events.find(e=>e.kind==='works'),stack=events.find(e=>e.kind==='stack')
   const layout={turn,slip,shape,...studyRoadLayout(id,s.ego)}
-  if(id==='concept-lost')layout.faded=s.sceneTime>=26
+  if(id==='concept-lost')layout.faded=fadedMarkings(id,s.sceneTime)
   if(scene.sketch){
    layout.pose={x:scene.cameraX,h:0}
    layout.unsignalled=scene.sketch==='redlight'||scene.sketch==='siren'||scene.sketch==='sudden'
@@ -362,7 +364,7 @@ function createWorld(){
   // At the work-zone queue, the same closure continues into the right lane.
   // Pose the full site relative to the moving camera throughout the lane change.
   const queueSite=id==='backlog'&&objects.some(o=>o.id==='roadworks')
-  const siteConfig=queueSite?{start:392,side:'right',length:40,equipment:'excavator',barrier:'concrete'}:
+  const siteConfig=queueSite?backlogSite:
    (scene.seconds&&scene.works||works)&&!objects.some(o=>o.site)?null:works?{...works,length:35,equipment:'excavator',barrier:'concrete'}:scene.works
   construction(siteConfig,s.distance,s.sceneTime)
   if(site?.visible){
