@@ -28,6 +28,12 @@ function seeded(seed){
  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 }
 
+// Rain and snow also limit visibility. For changing weather, blend these
+// endpoint values so the scene never clears briefly between two misty presets.
+export function effectiveFog({fog=0,rain=0,snow=0}={}){
+ return Math.max(fog,rain*.4,snow*.62)
+}
+
 function atmosphere(scene){
  const color=v=>new T.Color(v)
  const haze=color('#cfdeeb'),zenith=color('#5385b9')
@@ -59,9 +65,9 @@ function atmosphere(scene){
  scene.fog=new T.Fog(0xcfddeb,68,310)
  scene.add(sky,skyLight,sun)
  return (weather,uncorrected)=>{
-  const {altitude=42,fog=0,rain=0,cloud=0,snow=0}=weather||{}
+  const {altitude=42,rain=0,cloud=0,snow=0}=weather||{}
   const day=smoothstep(altitude,-13,15),cover=Math.max(cloud,rain,snow)*.01
-  const mist=Math.max(fog,rain*.4,snow*.62)*.01
+  const mist=effectiveFog(weather||{})*.01
   sky.material.uniforms.cover.value=cover
   haze.set('#d6e5f1').lerp(color('#a9bac5'),cover).lerp(color('#ffbd91'),(1-day)*day*2.7).lerp(color('#18263b'),1-day)
   zenith.set('#5086b9').lerp(color('#8995a0'),cover).lerp(color('#06112a'),1-day)
@@ -166,8 +172,8 @@ export function traffic(scene){
  }
 }
 
-export function precipitation(scene,random=seeded(911)){
- const count=1400,positions=new Float32Array(count*6)
+export function precipitation(scene,random=seeded(911),mixed=true){
+ const count=1400,positions=new Float32Array(count*6*(mixed?2:1))
  const seeds=Array.from({length:count},()=>[random()*28-14,random()*14,-1-random()*40])
  const g=new T.BufferGeometry(),p=new T.BufferAttribute(positions,3)
  g.setAttribute('position',p)
@@ -177,10 +183,15 @@ export function precipitation(scene,random=seeded(911)){
   const {rain=0,snow=0,wind=0}=settings||{}
   lines.visible=!!(rain||snow)
   if(!lines.visible)return
-  const icy=snow>rain,n=Math.floor(count*Math.max(snow,rain)*.01)
+  // Each type retains its own prefix of the seeded field as the mix changes.
+  // Keep the home weather controls' original dominant-type rendering.
+  const drops=mixed||rain>=snow?Math.floor(count*rain*.01):0
+  const flakes=mixed||snow>rain?Math.floor(count*snow*.01):0
+  const n=drops+flakes
   g.setDrawRange(0,2*n)
   for(let i=0;i<n;i++){
-   const [u,v,z]=seeds[i],y=14-(v+s.t*(icy?2.3:12))%14
+   const icy=i>=drops
+   const [u,v,z]=seeds[icy?i-drops:i],y=14-(v+s.t*(icy?2.3:12))%14
    const x=u+(wind*.01+.2)*(icy?Math.sin(s.t*2+u):1-y*.26)
    p.setXYZ(i*2,x,y,z)
    p.setXYZ(i*2+1,x+(icy?.029:wind*.00055),y-(icy?.064:.23),z+s.speed*(icy?.0004:.003))
@@ -193,7 +204,7 @@ export function createStreet(environment){
  const viewport=new T.Vector4(),city=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,480)
  city.environment=environment
  const {lighting,showRoad}=landscape(city,true)
- const flow=traffic(city),glass=createGlass(city),weatherFX=precipitation(city,seeded(911))
+ const flow=traffic(city),glass=createGlass(city),weatherFX=precipitation(city,seeded(911),false)
  const dashboard=createDashboard(),roadside=installations(city)
  const reflect=addMirrors(dashboard),rainGlass=windscreenRain(city)
  // Keep foot traffic between the planting strip and building frontage.

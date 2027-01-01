@@ -6,6 +6,7 @@ import {studioBrowser} from './studio.mjs'
 import {catalogue} from '../ar-catalogue.js'
 const root=process.env.PREVIEW_URL||new URL('../DriverScope.html',import.meta.url).href
 const environment=process.env.AR_ENVIRONMENT??'highway'
+const weather=process.env.AR_EVENT_WEATHER?['Clear','Rain','Fog']:null
 const routes={city:'city',country:'country',highway:'alpine'}
 assert.ok(Object.hasOwn(routes,environment))
 const dir='tools/.checks/ar-event-gallery/'+(environment==='highway'?'':environment+'/')
@@ -26,6 +27,10 @@ try{
   }
   const group=catalogue.slice(i,i+3)
   for(const card of group)await q('#arGalleryGrid [data-scene-id="'+card.id+'"]').click()
+  if(weather){
+   await q('#arSeriesWeather').selectOption('events')
+   for(const [j,preset] of weather.entries())await q('#arSeriesOrder select[data-event-weather]').nth(j).selectOption(preset)
+  }
   await q('#arSeriesSetUp').click()
   await q('#arJourneyEdit').waitFor()
   assert.equal(await q('#arJourneyEnvironment').inputValue(),routes[environment])
@@ -33,6 +38,7 @@ try{
    await q('#arJourneySteps .ajScene').nth(j).click()
    const metres=60+j*30
    assert.ok((await q('#arJourneyNow').innerText()).startsWith(metres+' m travelled'),card.id)
+   if(weather)assert.ok((await q('#arJourneyNow').innerText()).endsWith(weather[j]),card.id)
    const road=q('#arRoad')
    assert.equal(await road.getAttribute('data-road-view'),'3d',card.id)
    assert.equal(await road.getAttribute('data-cockpit'),'driver',card.id)
@@ -43,5 +49,6 @@ try{
   }
  }
  assert.equal(captures.size,78)
+ if(weather)console.log('PASS event weather · '+weather.join(' → '))
  console.log('PASS '+environment+' rendered all 78 gallery events in 26 three-event drives at 60, 90 and 120 m.')
 }finally{await browser.close()}

@@ -5,7 +5,7 @@ import {readRecipe,recipeID,setupFrom} from './ar-recipe.js'
 import {presentation} from './ar-presentation.js'
 import {probes,placeOf,runRows,sectionFields} from './ar-study.js'
 import {exposureRule} from './ar-exposure.js'
-import {journeyTimeline,responseStats} from './ar-response.js'
+import {journeyTimeline,responseStats,weatherLevels,weatherPlan} from './ar-response.js'
 import {policyLog} from './ar-policy-log.js'
 
 const hz=10
@@ -23,7 +23,8 @@ const journeySignals=[
  label('target'),label('authority_case'),label('route'),label('lighting'),label('weather')
 ]
 const eventSignals=[['event_station_m','m'],['event_trigger_s','s'],['event_reference_m','m']]
-const signals=(objectIds,concepts,journey,sameRoad)=>[
+const weatherSignals=[label('event_weather'),label('weather_from'),label('weather_to'),['weather_blend','normalized'],...weatherLevels.map(k=>[k+'_pct','%'])]
+const signals=(objectIds,concepts,journey,drive)=>[
  ['speed','km/h'],label('lateral_authority'),label('longitudinal_authority'),label('mode'),
  ['road_count','count'],['detection_count','count'],['cue_count','count'],label('confirmation'),
  ['scene_s','s'],['limit_display','km/h'],label('setup_id'),label('condition'),label('display'),
@@ -31,13 +32,14 @@ const signals=(objectIds,concepts,journey,sameRoad)=>[
  ...(objectIds.includes('door')?[['door_open_fraction','normalized']]:[]),
  ...(concepts?[label('concept_graphic'),['concept_phase_s','s']]:[]),
  ...(journey?journeySignals:[]),
- ...(sameRoad?[...eventSignals,...objectIds.flatMap(id=>[[channel(id)+'_event_number','count'],[channel(id)+'_cue_window','state']])]:[])
+ ...(drive.sameRoad?[...eventSignals,...objectIds.flatMap(id=>[[channel(id)+'_event_number','count'],[channel(id)+'_cue_window','state']])]:[]),
+ ...(drive.weatherByEvent?weatherSignals:[])
 ]
 function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
  const s=presentation(t,setup,steps),{steering,pedals,message}=s.authority
  const mode=steering==='System'?(pedals==='System'?'combined':'steering'):(pedals==='System'?'pedal':'manual')
  const objects=new Map(s.list.map(o=>[o.id,o]))
- const section=s.section&&sectionFields(s)
+ const section=s.section&&sectionFields(s,setup)
  return [t,s.speed,axis(steering),axis(pedals),mode,s.list.filter(o=>o.road).length,s.list.filter(o=>o.car).length,
   s.told.length,message||null,s.sceneTime,s.limit,setupID,condition,setup.style,
   ...objectIds.flatMap(id=>{
@@ -52,7 +54,8 @@ function worldRow(t,setup,steps,setupID,condition,objectIds,concepts){
   ...(s.section?.sameRoad?[...eventSignals.map(([key])=>section[key]),...objectIds.flatMap(id=>{
    const o=objects.get(id)
    return [o?.eventNumber??null,o?.scheduled==null?null:Number(o.scheduled)]
-  })]:[])
+  })]:[]),
+  ...(setup.scene?.journey?.weatherByEvent?weatherSignals.map(([key])=>section[key]):[])
  ]
 }
 
@@ -97,9 +100,10 @@ export function arWorkbench(run){
  const drive=driveOf(setup),journey=drive.journey?journeyTimeline(drive):null
  const concepts=recipe.scene?.caseId?.startsWith('concept-')||recipe.scene?.sequence?.some(e=>e.kind.startsWith('concept-'))||
   journey?.some(e=>e.scenario?.startsWith('concept-'))
- const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts,journey,drive.sameRoad)
+ const objectIds=Object.keys(setup.items),stimulus=signals(objectIds,concepts,journey,drive)
  const frame=t=>worldRow(t,setup,steps,setupID,condition,objectIds,concepts)
- const seconds=drive.sameRoad?'One simulated road. Continuous seconds exclude pauses. Event station is driver distance at the scripted trigger. Reference is the road location ahead. Actors can appear in adjacent sections. Their event numbers identify their source.':
+ const seconds=drive.sameRoad?'One simulated road. Continuous seconds exclude pauses. Event station is driver distance at the scripted trigger. Reference is the road location ahead. Actors can appear in adjacent sections. Their event numbers identify their source.'+
+  (drive.weatherByEvent?' Event weather is the target at the trigger. Weather levels are simulated visual settings (0–100%). Blend is the fraction of the next preset.':''):
   journey?'Continuous drive seconds excluding pauses. Section time starts at zero on each road or connector. Scene time follows the local source. Cue times use the continuous clock. All road states are scripted.':
   'Scripted clip seconds, excluding probe pauses. Authored states, no measured controls or frame rate.'
  // Workbench holds a sampled value for one period. Emit only complete
@@ -146,7 +150,7 @@ export function arWorkbench(run){
    notes:'Simulated road. Planned distance '+section.length_m.toFixed(1)+' m.'+(end<section.end_s?' Section incomplete.':'')})
   if(drive.sameRoad&&section.event_trigger_s<=end)annotations.push({
    id:'event_trigger_'+number,type:'point',start:section.event_trigger_s,end:null,rater:'DriverScope',
-   label:'Trigger '+number+' · '+scenario,
+   label:'Trigger '+number+' · '+scenario+(section.event_weather?' · '+section.event_weather:''),
    notes:'Simulated trigger at '+section.event_station_m+' m. Road reference at '+section.event_reference_m+' m. Visibility and cue timing may differ.'})
  }
  for(const [i,t] of recipe.stops.entries()){
@@ -156,6 +160,7 @@ export function arWorkbench(run){
    label:'Freeze '+(i+1)+(p?' · submitted':' · no submission'),
    notes:p?'Programmed steering / pedals: '+p.steering+' / '+p.pedals+'. Browser answer: '+(p.believed_steering||'—')+' / '+(p.believed_pedals||'—')+'. Response row '+(i+1)+' uses stimulus time.':'No submitted answer. Exclude from response scoring.'}
   const count=evidence.find(r=>r.stop===p?.stop)
+  if(p?.weather_blend!=null)event.notes+=' Simulated weather at pause: '+p.weather+'.'
   if(count)event.notes+=' World recall '+count.world_recalled+'/'+count.world_n+'. Forward recall '+count.exposed_recalled+'/'+count.exposed_n+'. '+evidence.filter(r=>r.stop===p.stop&&r.exposure_reason).map(r=>r.item+' · '+r.exposure_reason).join('. ')
   annotations.push(event)
  }
@@ -175,6 +180,7 @@ export function arWorkbench(run){
  const ar={id,participant,session,condition,started,finished,reason,phase,practice:run.practice??null,assignment:run.assignment??null,
   recipe,setupID,...(journey?{journey}:{}),shownTime:run.shownTime,elapsed:run.elapsed??null,exportedThrough:end,
   ...(drive.sameRoad?{spacing:'events',event_gaps_m:recipe.scene.journey.gaps}:{}),
+  ...(drive.weatherByEvent?{weather_plan:weatherPlan(drive)}:{}),
   stimulusClock:seconds,responseClock:'Browser durations from question onset. Frame time identifies the stimulus only.',
   coordinates:'Road x right, z forward in metres. Cue x/y are screen fractions from top left. Report x is a position on the response line.',
   manualInput:'UNKNOWN',hardwareAlignment:'UNKNOWN',browserTiming:{origin:'Begin · monotonic milliseconds including pauses',elapsedMs:run.elapsedMs??null,submittedFrames:run.draws??null,maxIntervalMs:run.maxFrameMs??null,clampedMs:run.clippedMs??null}}

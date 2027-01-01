@@ -156,6 +156,11 @@ try{
  assert.deepEqual(await order(),['walker','doors'])
  await q('#arSeriesEnvironment').selectOption('country')
  await proceed.click()
+ const weather=process.env.AR_EVENT_WEATHER?['Clear','Rain']:null
+ if(weather){
+  await q('#arJourneyWeather').selectOption('events')
+  for(const [j,preset] of weather.entries())await q('#arJourney select[data-event-weather]').nth(j).selectOption(preset)
+ }
  const two=await setup()
  assert.equal(two.recipe.scene.route,'country')
  assert.deepEqual(two.recipe.scene.journey.gaps,[30])
@@ -202,6 +207,13 @@ try{
  for(const id of [r.id,'walker','doors','country','event_station_m','event_trigger_s'])assert.ok(csv.includes(id),id)
  const study=JSON.parse(await save(named('Workbench study')))
  assert.equal(study.ar.recipe.scene.route,'country')
+ if(weather){
+  assert.deepEqual(script.journey.map(l=>l.event_weather),weather)
+  assert.deepEqual(study.ar.weather_plan,script.weather_plan)
+  assert.match(await q('.arSetup:visible').innerText(),/Clear → Rain/)
+  for(const field of ['event_weather','weather_blend','rain_pct'])assert.ok(csv.includes(field))
+  console.log('PASS changing weather in study results, CSV and Workbench')
+ }
  assert.deepEqual(errors,[])
  console.log('PASS single shared road, one begin, two simulated responses, one finish, saved manifest and CSV')
 }finally{await browser.close()}

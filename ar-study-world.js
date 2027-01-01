@@ -12,7 +12,7 @@ import {sequenceDrive,curvePosition,crossingStations} from './ar-sequence.js'
 // Only scripted road users are present. Extra background traffic would bias recall.
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {landscape,precipitation,placeRoad} from './ar-street.js'
+import {effectiveFog,landscape,precipitation,placeRoad} from './ar-street.js'
 import {roadShape} from './ar-road-shape.js'
 import {makePedestrian,makeCyclist} from './ar-city-people.js'
 import {makeCar} from './ar-city-cars.js'
@@ -297,7 +297,14 @@ function createWorld(){
   if(driver&&!withRig)return null
   const key=JSON.stringify([scene,s.sceneTime,s.distance,s.link,driver&&[s.speed,s.limit,s.authority],objects.map(o=>[o.eventNumber,o.id,o.x,o.z,o.walked,o.flip,o.progress,o.yaw])])
   if(key===lastFrame)return frame
-  const config={...conditionPatch(scene.weather),altitude:lightLevels[scene.light]}
+  const state=scene.weatherState
+  const config={...(state?.values??conditionPatch(scene.weather)),altitude:lightLevels[scene.light]}
+  if(state?.blend){
+   // Interpolate visibility as well as the weather channels. Otherwise
+   // fading rain can briefly clear the road before the fog takes over.
+   const a=effectiveFog(conditionPatch(state.from)),b=effectiveFog(conditionPatch(state.to))
+   config.fog=a+(b-a)*state.blend
+  }
   const shape=roadShape(scene.roadEvents)
   const road=eventRoad(scene.roadEvents,objects,s.distance,s.sceneTime,shape)
   const connector=road?null:s.link&&(linkRoad??=makeLinkRoad(ego))

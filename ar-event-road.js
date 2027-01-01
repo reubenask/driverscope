@@ -175,6 +175,6 @@ export function eventRoad(spec,driveOf){
   return {id,station,kind,side,length,...(turn?{turn}:{})}
  })
  const shape=roadShape(roadEvents)
- return {journey:true,sameRoad:true,name:'One road · '+legs.length+' events',duration,legs,gaps:[],intervals,items,roadEvents,
+ return {journey:true,sameRoad:true,...(spec.weatherByEvent?{weatherByEvent:true}:{}),name:'One road · '+legs.length+' events',duration,legs,gaps:[],intervals,items,roadEvents,
   preview:legs[0].drive.preview,locate,actors,authority,speedAt,distanceAt}
 }

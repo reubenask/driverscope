@@ -5,6 +5,8 @@ import {items,driveOf,switches} from './ar-drive.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
 import {policyLog} from './ar-policy-log.js'
 import {clockStudy} from './ar-clock-study.js'
+import {eventWeatherAt,weatherLabel,weatherPolicy} from './ar-event-weather.js'
+import {conditionPatch} from './environment-weather.js'
 
 const limitMs=2000
 const round=v=>Math.round(v*1000)/1000
@@ -13,7 +15,34 @@ function immutable(x){
  return x
 }
 function eventFields(drive,leg){
- return {event_station_m:leg.station,event_trigger_s:leg.trigger,event_reference_m:drive.roadEvents[leg.index].station}
+ return {event_station_m:leg.station,event_trigger_s:leg.trigger,event_reference_m:drive.roadEvents[leg.index].station,
+  ...(drive.weatherByEvent?{event_weather:leg.recipe.scene.weather}:{})}
+}
+// Targets describe the plan. Frame values below describe the simulated mix
+// at the driver's position, including while crossing a section boundary.
+export function weatherPlan(drive){
+ if(!drive.weatherByEvent)return null
+ return {...weatherPolicy,units:'Relative visual preset levels (0–100), simulated only.',
+  targets:drive.legs.map(({station,recipe})=>({event_station_m:station,weather:recipe.scene.weather,values:conditionPatch(recipe.scene.weather)}))}
+}
+export const weatherLevels=['cloud','rain','fog','snow','wind']
+export function weatherFields(state){
+ return {weather:weatherLabel(state),weather_from:state.from,weather_to:state.to,weather_blend:state.blend,
+  ...Object.fromEntries(weatherLevels.map(k=>[k+'_pct',state.values[k]]))}
+}
+// Reconstruct only submitted instants. Keep stored frame logs compact and
+// unchanged, and don't mistake browser submissions for measured visibility.
+export function frameRows(run){
+ const {capture:c,recipe}=run
+ const drive=recipe.scene?.journey?.weatherByEvent?driveOf(recipe):null
+ return c.frames.map(row=>{
+  const record=Object.fromEntries(c.columns.map((key,i)=>[key,row[i]]))
+  if(drive){
+   record.distance_m=drive.distanceAt(record.scene_s)
+   Object.assign(record,weatherFields(eventWeatherAt(drive,record.distance_m)))
+  }
+  return record
+ })
 }
 // Preserve the intended order and exact distances independently of how far
 // the participant reached. Times here all share the continuous drive clock.
@@ -39,6 +68,7 @@ export function freezeExperiment(run,task,display,build){
   pilot:true,practice,allocation:assignment??null,plannedSeries:run.series??null,recipe,setupId:recipeID(recipe),display,build:build??null,
   script:{name:drive.name,offset_s:drive.offset??0,intervals,...(drive.journey?{journey:journeyTimeline(drive),duration_s:drive.duration}:{}),
    ...(events?{spacing:'events',event_gaps_m:recipe.scene.journey.gaps}:{}),
+   ...(drive.weatherByEvent?{weather_plan:weatherPlan(drive)}:{}),
    meaning:events?'One simulated road. Gaps separate driver positions at scripted triggers. Objects may appear before or after their cue window, even in an adjacent section. Worksite visibility and possible worksite obstructions are unknown.':
     'Authored object intervals and switches. Visibility, motion onset and messages may differ.'},
   provenance:{world:'SIMULATED',detection:'SIMULATED',control:'SCRIPTED',answers:'Browser entries if submitted',
@@ -177,12 +207,13 @@ export function measurementPanel(run,download,toCSV){
   a.unmatched+' outside the response window · '+a.repeats+' repeats.'+(a.false_inputs!=null?' Absent-target reports · '+a.false_inputs+'.':'')+' A press reports the event, without controlling the vehicle.')
  if(m.task.workload)add('p','Reported mental effort · '+(a.workload===null?'Not answered':a.workload+' / 10'))
  add('p',m.display.use+' · '+c.frames.length+' submitted frames · '+c.lateIntervals+' intervals over 25 ms · approximately '+c.estimatedSkipped+' skipped at an assumed 60 Hz.')
+ if(m.script?.weather_plan)add('p','Frame timing includes the simulated weather at each submitted position. Levels are visual settings from 0 to 100%, not measurements.')
  if(a.flags.length)add('p','Check before analysis · '+a.flags.join(', ')).className='arFlag'
  add('p','Report time starts at canvas submission. A pause before the 2 s deadline can leave a trial incomplete. Screen timing was not measured. Question times are separate.')
  const buttons=add('div','')
  const btn=(name,suffix,body)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>download('ar-'+run.id+suffix,body());buttons.append(b)}
  btn('Run manifest','-manifest.json',()=>JSON.stringify(m,null,2))
- btn('Frame timing','-frames.csv',()=>toCSV(c.frames.map(row=>Object.fromEntries(c.columns.map((key,i)=>[key,row[i]])))))
+ btn('Frame timing','-frames.csv',()=>toCSV(frameRows(run)))
  buttons.lastChild.disabled=!c.frames.length
  btn('Input log','-inputs.json',()=>JSON.stringify({id:run.id,task:m.task,stats:a,...c,frames:undefined},null,2))
  if(c.frames.length){

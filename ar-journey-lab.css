@@ -4,7 +4,12 @@
 #arJourney .ajIntro button,#arJourney .ajFoot button{margin-left:auto;font-size:13px;color:#00685f}
 #arJourney .ajEnvironment{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:550;color:#173244}
 #arJourney .ajEnvironment:not([hidden])+button{margin-left:0}
-#labStudio #arJourneyEnvironment{font-size:13px;border-color:#a8bfc8}
+#arJourney .ajEnvironment+.ajEnvironment{margin-left:0}
+#labStudio #arJourney :is(#arJourneyEnvironment,#arJourneyWeather){font-size:13px;border-color:#a8bfc8;min-width:0}
+#arJourneySteps .ajEvent{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+#arLab .ajEventWeather{display:flex;align-items:center;gap:8px;color:#415e70;font-size:13px;font-weight:500;min-width:0}
+#labStudio .ajEventWeather select{min-width:0;height:34px;font-size:13px;border-color:#a8bfc8}
+#labStudio #arJourneySteps .ajEventWeather select{flex:1}
 #arJourney .ajFoot button{border-color:transparent;min-height:28px;padding-block:3px}
 #arJourneySteps{display:flex;align-items:stretch;margin:9px 0 5px;gap:6px}
 #labStudio #arJourneySteps button{display:block;line-height:1.3;font-size:14px;white-space:normal;padding:7px 10px;height:auto;min-height:50px}
@@ -26,11 +31,15 @@
  #labStudio #arJourneySteps small{flex:none;font-size:11px}
  #labStudio #arJourneySteps .ajGap{min-height:24px;justify-content:center;padding:2px}
  #arJourney .ajIntro span{order:3;width:100%}
- #arJourney .ajIntro .ajEnvironment{order:4;width:100%;margin-top:3px}
+ #arJourney .ajIntro .ajEnvironment{order:4;width:100%;margin-top:3px;display:grid;grid-template-columns:82px minmax(0,1fr)}
  #arJourney .ajIntro .ajEnvironment+button{margin-left:auto}
- #labStudio #arJourneyEnvironment{flex:1;min-height:38px}
+ #labStudio #arJourney :is(#arJourneyEnvironment,#arJourneyWeather){width:100%;min-height:38px}
+ #arJourneySteps .ajEvent{display:grid;grid-template-columns:minmax(0,1fr) 96px}
+ #labStudio #arJourneySteps .ajEvent button{display:block;overflow-wrap:anywhere}
+ #arJourneySteps .ajEventWeather{font-size:0;gap:0}
+ #labStudio #arJourneySteps .ajEventWeather select{height:100%;width:100%;padding-left:7px}
  #arJourney .ajFoot span{font-size:12px}
 }
 @media(pointer:coarse){
- #labStudio #arJourneyEnvironment{min-height:40px}
+ #labStudio #arJourney :is(#arJourneyEnvironment,#arJourneyWeather),#labStudio .ajEventWeather select{min-height:40px}
 }

@@ -1,7 +1,7 @@
 // One gallery selection can become separate trials, a drive with events on
 // one road, or a sequence of full 30-second clips with travel in between.
 import {cardById} from './ar-catalogue.js'
-import {environmentField} from './ar-journey-panel.js'
+import {environmentField,weatherField,eventWeatherField} from './ar-journey-panel.js'
 import {driveOf,styles} from './ar-drive.js'
 import {makeRecipe,readRecipe,recipeID} from './ar-recipe.js'
 
@@ -34,6 +34,10 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
  const sharedRoad=()=>continuous&&spacing==='events'
  const draft=()=>state.seriesDraft??=[]
  const gaps=()=>state.seriesGaps??=[]
+ // Store overrides separately so editing a drive cannot change a study series.
+ let weather
+ const targets=new WeakMap()
+ const weatherFor=clip=>targets.get(clip)??clip.recipe.scene.weather
  const add=button('+ Add this setup to a series',()=>{
   const clip={scene:sceneId(state.setup.scene),recipe:recipe()}
   const list=draft(),at=list.findIndex(c=>c.scene===clip.scene)
@@ -65,8 +69,9 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   edit()
  }
 
- function editDrive(clips,metres,mode='events'){
+ function editDrive(clips,metres,mode='events',weatherChoice){
   spacing=mode
+  weather=weatherChoice
   state.seriesDraft=structuredClone(clips)
   state.seriesGaps=[...metres]
   state.seriesDraftTasks=taskSettings()
@@ -111,6 +116,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
  }
  function redraw(note=''){
   const list=draft(),n=list.length
+  $('SeriesWeather').value=weather??list[0]?.recipe.scene.weather??'Clear'
   // Intervals belong to positions in the route. Reordering scenes leaves
   // the distances between those positions unchanged.
   if(gaps().length>=n)gaps().length=Math.max(0,n-1)
@@ -140,7 +146,12 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
    },'Remove '+name)
    up.disabled=i===0;down.disabled=i===n-1
    if(continuous&&i)row.append(connection(i-1))
-   row.append(label,up,down,remove)
+   row.append(label)
+   if(sharedRoad()&&weather==='events'){
+    const clip=list[i]
+    row.append(eventWeatherField(i,name,weatherFor(clip),value=>targets.set(clip,value)))
+   }
+   row.append(up,down,remove)
    return row
   }))
   for(const b of $('GalleryGrid').children){
@@ -161,10 +172,10 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('SeriesTitle').textContent=continuous?'Continuous drive':'Study series'
   $('SeriesFormat').hidden=!continuous
   $('SeriesSpacing').value=spacing
-  $('SeriesEnvironment').parentElement.hidden=!sharedRoad()
+  $('SeriesEnvironment').parentElement.hidden=$('SeriesWeather').parentElement.hidden=!sharedRoad()
   $('SeriesEnvironment').value=state.seriesEnvironment??'alpine'
   $('SeriesHelp').textContent=sharedRoad()?
-   'Choose two or three events. The same environment applies to all of them. Set each gap from 30 to 500 m. Junctions show the approach only.':continuous?
+   'Choose two or three events, 30–500 m apart. Choose By event to change weather along the road. Junctions show the approach only.':continuous?
    'Keep each original 30-second scene. A tunnel connects each pair of clips. Set the length of each tunnel (30–500 m).':
    'Choose two or three cards. Each 30-second drive runs separately with its own questions and results.'
   $('SeriesSetUp').textContent=continuous?'Set up drive':'Set up series'
@@ -195,7 +206,7 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   box.innerHTML=`<div class="seriesTitle"><h2 id="arSeriesTitle"></h2><span id="arSeriesTotal" aria-live="polite"></span></div>
    <div id="arSeriesFormat"><label>Drive format<select id="arSeriesSpacing" aria-describedby="arSeriesHelp">
     <option value="events">Events on one road</option><option value="clips">Full clips</option></select></label>
-    ${environmentField('Series')}</div>
+    ${environmentField('Series')}${weatherField('Series')}</div>
    <p id="arSeriesHelp"></p>
    <ol id="arSeriesOrder"></ol>
    <span id="arSeriesError" role="alert"></span>
@@ -207,6 +218,11 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('GalleryBuild').parentElement.after(box)
   $('SeriesSpacing').onchange=e=>{spacing=e.target.value;draw(true,'',true)}
   $('SeriesEnvironment').onchange=e=>{state.seriesEnvironment=e.target.value}
+  $('SeriesWeather').onchange=e=>{
+   if(e.target.value==='events'&&weather)for(const clip of draft())targets.set(clip,weather)
+   weather=e.target.value
+   redraw()
+  }
   const review=button('',()=>{
    $('SeriesBox').scrollIntoView({block:'start'})
    const first=$('SeriesOrder').querySelector('input')??$('SeriesOrder').querySelector('button:not(:disabled)')??(continuous?drive:$('SeriesOpen'))
@@ -233,7 +249,8 @@ export function mountSeries({$,state,example,recipe,load,turn,download,change,li
   $('SeriesSetUp').onclick=()=>{
    if(continuous){
     try{
-     linkDrive(structuredClone(draft()),gaps().map(Number),spacing,state.seriesEnvironment)
+     const presets=weather==='events'?draft().map(weatherFor):weather
+     linkDrive(structuredClone(draft()),gaps().map(Number),spacing,state.seriesEnvironment,sharedRoad()?presets:undefined)
      draw(false)
     }catch(e){$('SeriesError').textContent=e.message}
     return

@@ -22,6 +22,8 @@
 #arSeriesOrder:empty{display:none}
 #arSeriesOrder li{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);align-items:center;gap:6px;font-size:14px;font-weight:550;color:#173244;border-top:1px solid #dbe5ea;padding:5px 0 0}
 #arSeriesOrder li>span{overflow-wrap:anywhere}
+#arSeriesOrder li:has(.ajEventWeather){grid-template-columns:minmax(0,1fr) auto repeat(3,auto)}
+#arSeriesOrder .ajEventWeather{margin-right:8px}
 #arSeriesOrder small{font-size:12px;color:#526a79;font-weight:400;display:block;margin-top:3px}
 #arLab #arSeriesOrder .arLinkGap{display:flex;align-items:center;gap:8px;grid-column:1/-1;color:#005f58;font-size:13px;padding:3px 10px;background:#edf7f5;border-radius:8px}
 #labStudio #arSeriesOrder .arLinkGap input{height:34px;width:82px;padding:0 6px;text-align:center;background:white;border:1px solid #86aaa8;color:#173244;font:550 16px Roboto,sans-serif;font-variant-numeric:tabular-nums}
@@ -46,6 +48,9 @@
  #labStudio #arSeriesBox{padding:12px}
  #arLab #arSeriesFormat{display:grid}
  #arLab #arSeriesFormat label{display:grid;grid-template-columns:84px minmax(0,1fr)}
+ #arSeriesOrder li:has(.ajEventWeather){grid-template-columns:minmax(0,1fr) repeat(3,auto)}
+ #arSeriesOrder .ajEventWeather{grid-column:1/-1;order:1;margin-right:0}
+ #arSeriesOrder .ajEventWeather select{flex:1}
  #labStudio #arGallery .seriesActions button{padding-inline:8px}
  #labStudio #arGalleryCompatible{padding-inline:6px}
 }

@@ -1,7 +1,8 @@
 // Compares three things at each stop: what was in the road, what the car noticed, and what the person said.
 import {driveOf,durationOf,items,plan,switches,journeySetup} from './ar-drive.js'
 import {exposureRule,probeExposure} from './ar-exposure.js'
-import {captureFields,journeyTimeline} from './ar-response.js'
+import {captureFields,journeyTimeline,weatherFields,weatherPlan} from './ar-response.js'
+import {eventWeatherAt} from './ar-event-weather.js'
 import {lineX,presentation,width} from './ar-presentation.js'
 import {recipeID,setupFrom} from './ar-recipe.js'
 export const kinds={person:'Person',bike:'Cyclist',moto:'Motorbike',car:'Car',door:'Open car door',siren:'Ambulance',limit:'Speed sign',dog:'Dog',deer:'Deer',queue:'Queue',van:'Van',debris:'Debris',barrier:'Barricade',signal:'Traffic light',other:'Something else'}
@@ -42,12 +43,14 @@ const yn=b=>b?'yes':'no'
 const grade=(actual,answer)=>!answer?'missing':answer==='Unsure'?'unsure':answer===actual?'correct':'incorrect'
 // Section time is relative to the start of the section, not the trigger.
 // Cue times and the single-road simulation use the continuous frame clock.
-export function sectionFields({section:q,distance}){
+export function sectionFields({section:q,distance},setup){
  if(!q)return {}
  return {section_kind:q.kind,section_number:q.number,section_start_s:q.start,section_time_s:q.localTime,
   journey_leg:q.kind==='scenario'?q.number:null,journey_scenario:q.id,gap_m:q.gap,distance_m:distance,
   ...(q.sameRoad?{event_station_m:q.station,event_trigger_s:q.trigger,event_reference_m:q.scene.roadEvents[q.number-1].station}:{}),
-  target:q.target,authority_case:q.authority,route:q.scene.route,lighting:q.scene.light,weather:q.scene.weather}
+  target:q.target,authority_case:q.authority,route:q.scene.route,lighting:q.scene.light,
+  ...(q.scene.weatherState?{...weatherFields(q.scene.weatherState),
+   event_weather:setup?.scene.journey.clips[q.number-1].recipe.scene.weather}:{weather:q.scene.weather})}
 }
 export function probes(run,withExposure=false){
  const setup=setupFrom(run.recipe),steps=plan(setup)
@@ -60,7 +63,7 @@ export function probes(run,withExposure=false){
   const missed=real.some(o=>o.road&&!o.car)?'Yes':'No',error=grade(missed,stop.missed)
   const sure=stop.missedSure,score=Number.isFinite(sure)&&['correct','incorrect'].includes(error)?
    Number(((sure/100-Number(error==='correct'))**2).toFixed(6)):null
-  return {stop:i+1,stop_time_s:stop.t,frame_s:t,scene_s:s.sceneTime,...sectionFields(s),situation:situation(real),actual_miss:missed,miss_grade:error,
+  return {stop:i+1,stop_time_s:stop.t,frame_s:t,scene_s:s.sceneTime,...sectionFields(s,setup),situation:situation(real),actual_miss:missed,miss_grade:error,
    steering:s.authority.steering,pedals:s.authority.pedals,confirmation:s.authority.message,
    believed_steering:stop.steering??'',believed_pedals:stop.pedals??'',
    steering_grade:grade(s.authority.steering,stop.steering),pedals_grade:grade(s.authority.pedals,stop.pedals),
@@ -96,6 +99,18 @@ export function runRows(run){
   ...(drive.sameRoad?{spacing:'events',event_gaps_m:JSON.stringify(scene.journey.gaps)}:{route:null,lighting:null,weather:null}),
   ordered_events:JSON.stringify(journeyTimeline(drive))})
  const stops=probes(run,true)
+ if(drive.weatherByEvent){
+  meta.weather_plan=JSON.stringify(weatherPlan(drive))
+  // A run without answers still has a plan. Report the last shown frame
+  // only if the road appeared, without inventing a response or a pause.
+  if(!stops.length){
+   meta.weather=null
+   if(run.phase!=='intro'&&Number.isFinite(run.shownTime)&&run.shownTime>=0&&run.shownTime<=drive.duration){
+    const distance=drive.distanceAt(run.shownTime)
+    Object.assign(meta,{frame_s:run.shownTime,distance_m:distance},weatherFields(eventWeatherAt(drive,distance)))
+   }
+  }
+ }
  // Keep every attempt, including interruptions before an answer and empty probes.
  // Counts repeat on each item row. Group by run and pause before adding.
  return (stops.length?stops:[{pairs:[]}]).flatMap(({pairs,...p})=>{
@@ -127,6 +142,7 @@ export function runRows(run){
   return {...meta,...p,item:r?.id??'',item_name:r?items[r.id].name:'',in_road:r?yn(road):'',car_noticed:r?yn(r.car):'',cue_planned:r?yn(r.driver):'',
    ...(source?{item_event_number:r.eventNumber,item_scenario:source.id,item_cue_window:yn(r.scheduled),item_event_trigger_s:source.trigger,
     item_event_station_m:source.station,item_event_reference_m:drive.roadEvents[source.index].station}:{}),
+   ...(source&&drive.weatherByEvent?{item_event_weather:source.recipe.scene.weather}:{}),
    ...(r?.illustration?{concept_graphic:r.illustration.key,concept_phase_s:r.illustration.phase}:{}),
    shown_as:r?.shown??'',true_place:road?placeOf(r.x):'',role:r?isTarget?'target':r.id==='limit'?'sign':'other':'',
    scene_kind:r?.kind??'',door_open_fraction:road&&r.id==='door'?r.progress:'',view_channel:r?.viewChannel??'',x_m:road?r.worldX:'',z_m:road?r.z:'',detection_confidence:r?.confidence??'',

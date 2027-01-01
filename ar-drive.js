@@ -1,5 +1,6 @@
 import {clipped,workZone} from './ar-window.js'
 import {journeyDrive,journeySetup} from './ar-journey.js'
+import {eventWeatherAt,weatherLabel} from './ar-event-weather.js'
 export {journeySetup}
 import {handback,conceptKey} from './ar-concepts.js'
 import {trafficItems,trafficDrive} from './ar-traffic.js'
@@ -154,6 +155,10 @@ export function moment(t,setup,steps=plan(setup)){
   const limit=drive.intervals.some(o=>o.id==='limit'&&o.road&&o.driver&&distance>=drive.roadEvents[o.leg-1].station)?30:50
   const {route,light,weather,cockpit}=setup.scene
   const scene={route,light,weather,cockpit,roadEvents:drive.roadEvents}
+  if(drive.weatherByEvent){
+   scene.weatherState=eventWeatherAt(drive,distance)
+   scene.weather=weatherLabel(scene.weatherState)
+  }
   const section={kind:'scenario',sameRoad:true,number:leg.index+1,id:leg.id,localTime,start:leg.start,
    gap:setup.scene.journey.gaps[leg.index-1]??0,station:leg.station,trigger:leg.trigger,
    target:leg.recipe.opt.target,scene,authority:leg.recipe.opt.authority}

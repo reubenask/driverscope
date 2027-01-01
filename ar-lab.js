@@ -3,6 +3,7 @@ import {conceptKey,crossingConcepts,handback} from './ar-concepts.js'
 import {mountGallery} from './ar-gallery.js'
 import {mountSeries} from './ar-series.js'
 import {mountJourney} from './ar-journey-panel.js'
+import {conditions} from './environment-weather.js'
 import {gallerySetup} from './ar-gallery-setup.js'
 import {scenes as homeScenes} from './ar-scenes.js'
 import {encounters} from './ar-encounters.js'
@@ -241,7 +242,7 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
  const matched=attachPilot($,state,r=>{pause();load(r)},download,change)
  const journey=mountJourney({$,state,load,turn,change,pause,paint,edit:(...args)=>series.editDrive(...args)})
  const series=mountSeries({$,state,example,recipe,load:r=>{pause();load(r);atPreview=true},turn,download,change,
-  linkDrive:(clips,gaps,spacing,route)=>journey.start(clips,gaps,false,spacing,route),
+  linkDrive:(clips,gaps,spacing,route,weather)=>journey.start(clips,gaps,false,spacing,route,weather),
   linkDuration:(clips,gaps,spacing)=>durationOf({scene:{journey:{clips,gaps,spacing}}})})
  for(const id of ['Active','Effort']){
   $(id).checked=!!state[id]
@@ -728,12 +729,14 @@ export function mountAR(host,{stage,params,memory,download,openWindscreen}){
    const ids=(params.get('scenes')??'walker,construction,doors').split(',')
    if(ids.length<2||ids.length>3)throw Error()
    const gaps=(params.get('gaps')??ids.slice(1).map(()=>30).join(',')).split(',').map(Number)
+   const presets=params.get('weather')?.split(',').map(name=>conditions.find(v=>v.toLowerCase()===name.trim().toLowerCase()))
+   if(presets?.includes(undefined))throw Error()
    journey.start(ids.map(scene=>{
     const setup=gallerySetup(scene)
     return {scene,recipe:makeRecipe(setup,[driveOf(setup).preview])}
-   }),gaps,true,params.get('spacing')==='clips'?'clips':'events',route)
+   }),gaps,true,params.get('spacing')==='clips'?'clips':'events',route,presets?.length===1?presets[0]:presets)
   }catch{
-   say('This drive link is invalid. Choose an environment and two or three different scenarios.')
+   say('This drive link is invalid. Check the road, scenarios, distances and weather.')
    turn('library');$('GalleryContinuous').click()
   }
  }

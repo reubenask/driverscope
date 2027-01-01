@@ -71,6 +71,8 @@ function matrix(rows,p,onReplay){
  const card=el('section','labCard arStop'),heading=el('h2'),title=el('span','arStopTitle')
  title.append(el('span','arStopTime','Pause '+p.stop+' · '+p.frame_s+' s'),stopLabel(rows,p))
  if(p.event_trigger_s!=null)title.append(el('small','','Event '+p.journey_leg+' · '+cardById[p.journey_scenario].name+' · trigger at '+p.event_station_m+' m ('+p.event_trigger_s+' s)'))
+ if(p.weather_blend!=null)title.append(el('small','','Weather at pause · '+p.weather+
+  (p.weather_from===p.weather_to?'':' · '+Math.round(p.weather_blend*100)+'% of next preset')))
  heading.append(title)
  const times=[]
  if(p.first_response_ms!=='')times.push('First response '+p.first_response_ms+' ms')
@@ -224,7 +226,10 @@ export function showResults(box,runs,download,say,load,exported,example=false,se
   if(run.assignment)tags.push('Period '+run.assignment.period)
   const road=run.recipe.scene
   if(road)tags.push(road.cockpit==='driver'?'Driver’s eye':'Road only')
-  if(road?.journey?.spacing==='events')tags.push(journeyRoutes[road.route],road.weather,road.light,road.journey.gaps.map(m=>m+' m').join(' → ')+' between event triggers')
+  if(road?.journey?.spacing==='events'){
+   const weather=road.journey.weatherByEvent?'Planned weather · '+road.journey.clips.map(c=>c.recipe.scene.weather).join(' → '):road.weather
+   tags.push(journeyRoutes[road.route],weather,road.light,road.journey.gaps.map(m=>m+' m').join(' → ')+' between event triggers')
+  }
   else if(road?.journey)tags.push('Continuous drive',road.journey.gaps.map(m=>m+' m').join(' → ')+' between scenes')
   else if(road)tags.push(road.route==='alpine'?'Lakeside highway':'City',road.weather,road.light,...(road.works?['Construction · '+road.works.side+' lane']:[]))
   if(road?.event)tags.push(...[road.event.turn&&road.event.turn+' bend',road.event.side&&road.event.side+' side',road.event.distance&&road.event.distance+' m triangle gap'].filter(Boolean))

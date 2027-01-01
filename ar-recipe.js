@@ -3,6 +3,7 @@ import {cardById} from './ar-catalogue.js'
 import {handback,conceptKey} from './ar-concepts.js'
 import {encounters,extraItems} from './ar-encounters.js'
 import {readScene,journeyRoutes} from './ar-scene-config.js'
+import {conditions} from './environment-weather.js'
 export {journeyRoutes}
 import {settings} from './ar-schedule.js'
 // A recipe is everything needed to show the same drive again. No drawing and no page code here.
@@ -18,7 +19,8 @@ function readJourney(scene){
  const {journey,...base}=scene
  const clean=readScene(base,journey?.spacing==='events'?journeyRoutes:undefined)
  if(clean.works||clean.seconds||clean.caseId||clean.event||clean.sequence||!journey)fail('Invalid route.')
- const {clips,gaps,spacing}=journey
+ const {clips,gaps,spacing,weatherByEvent}=journey
+ if(Object.hasOwn(journey,'weatherByEvent')&&(weatherByEvent!==true||spacing!=='events'))fail('Weather by event requires one shared road.')
  if(Object.hasOwn(journey,'spacing')&&spacing!=='events')fail('Unknown drive spacing.')
  if(!Array.isArray(clips)||![2,3].includes(clips.length)||!Array.isArray(gaps)||gaps.length!==clips.length-1||
   gaps.some(g=>!Number.isInteger(g)||g<30||g>500))fail('Choose two or three scenarios with 30–500 metres between them.')
@@ -32,15 +34,24 @@ function readJourney(scene){
   return {scene:id,recipe}
  })
  if(spacing==='events'){
-  for(const {recipe} of checked)Object.assign(recipe.scene,{weather:clean.weather,light:clean.light})
+  if(weatherByEvent&&clean.weather!==checked[0].recipe.scene.weather)fail('The starting weather must match the first event.')
+  for(const {recipe} of checked){
+   recipe.scene.light=clean.light
+   if(!weatherByEvent)recipe.scene.weather=clean.weather
+  }
  }
- return {...clean,journey:{clips:checked,gaps:[...gaps],...(spacing?{spacing}:{})}}
+ return {...clean,journey:{clips:checked,gaps:[...gaps],...(spacing?{spacing}:{}),...(weatherByEvent?{weatherByEvent:true}:{})}}
 }
-export function linkRecipe(clips,gaps,answer='list',spacing='clips',environment='alpine'){
+export function linkRecipe(clips,gaps,answer='list',spacing='clips',environment='alpine',eventWeather){
  if(!['events','clips'].includes(spacing))fail('Unknown drive spacing.')
+ const shared=spacing==='events',byEvent=Array.isArray(eventWeather)
+ if(eventWeather!==undefined){
+  const presets=byEvent?eventWeather:clips.map(()=>eventWeather)
+  if(!shared||presets.length!==clips.length||clips.some((_,i)=>!conditions.includes(presets[i])))fail('Choose one valid weather setting per event.')
+  clips=clips.map(({scene,recipe},i)=>({scene,recipe:{...recipe,scene:{...recipe.scene,weather:presets[i]}}}))
+ }
  const first=clips[0].recipe,{route,weather,light,cockpit}=first.scene
- const shared=spacing==='events'
- const scene=readJourney({route:shared?environment:route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps,...(shared?{spacing}:{})}})
+ const scene=readJourney({route:shared?environment:route,weather,light,works:null,...(cockpit?{cockpit}:{}),journey:{clips,gaps,...(shared?{spacing}:{}),...(byEvent?{weatherByEvent:true}:{})}})
  const setup={...fresh(),scene,style:first.style,opt:first.opt}
  const drive=driveOf(setup)
  for(const id of Object.keys(drive.items))setup.items[id]={road:true,car:true,driver:true}
