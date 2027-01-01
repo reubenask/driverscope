@@ -19,7 +19,7 @@
   <strong><!--wordmark--></strong>
   </a>
   <span class="subtitle">E-Class sedan study</span>
-  <div class="sim"><i></i>Simulation</div>
+  <button class="sim" id="dw-open" aria-haspopup="dialog" disabled><i></i>Workload</button>
   <div class="ds-tabs" role="navigation" aria-label="Workspace"><a aria-current="page" href="./index.html">Illustration</a><a href="./workbench.html" aria-label="Analytical Workbench"><span>Analytical </span>Workbench</a></div>
  </div>
  <div class="header-right"><button id="experimental" hidden aria-label="Posture" aria-haspopup="dialog" aria-controls="experiments" title="Posture (E)" disabled><i data-icon="torso"></i><span>Posture</span></button><button id="coverageToggle" aria-label="Camera coverage" title="Camera coverage (C)" aria-controls="coverage" aria-pressed="false"><i data-icon="video"></i><span>Coverage</span></button><button id="present" title="4K presentation (P)" aria-label="4K presentation"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3M9.8 8v6l5-3z"/></svg>4K<span> presentation</span></button><div id="projectionTools" hidden>
@@ -28,6 +28,7 @@
    <button id="leaveShow" title="Exit 4K presentation (P)" aria-label="Exit 4K presentation"><i data-icon="close"></i>Exit 4K</button>
   </div><button id="vehicle" aria-haspopup="dialog" aria-label="Vehicle concept" title="View the full sedan"><svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 15H2v-4l2-1 3-4h8.5l5.25 4 4.2 1.2L26 15h-2.5m-6 0H10M5 10h15m-8-4v4"/><circle cx="7" cy="15" r="2.7"/><circle cx="20.5" cy="15" r="2.7"/></svg><span>Vehicle</span></button><button id="help" aria-label="How to use the simulator" title="How to use" data-icon="help"></button><button id="full" title="Full screen" aria-label="Toggle full screen" data-icon="full"></button></div>
 </header>
+<dialog id="dw-layer" aria-labelledby="dw-heading"></dialog>
 <main>
  <canvas id="projector" aria-label="4K presentation of simulated driver signals" hidden></canvas>
  <canvas id="aerial" hidden role="img" aria-label="Aerial view of the simulated sedan and lane markings"></canvas>

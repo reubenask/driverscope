@@ -4,6 +4,8 @@
 
 **Illustration** replays a simulated drive. Press Play, drag to orbit and choose a body part under Inspect. Open Driver signals for live readouts. The examples cannot establish real driver behaviour or regulatory compliance.
 
+**[Driver workload](https://reubenask.github.io/driverscope/?workload=pwr&time=26.8&hold=1)** opens a simulated mirror check. Press Play to continue or select a workload component to inspect its indicators on the 3D driver. **By area** tracks mirror and instrument visits separately from the whole-screen visual index. **Drive summary** compares the three physical regions across support conditions. The example uses fictional signals and illustrative scales.
+
 **Analytical Workbench** aligns authorized data for review, comparison and export. Choose **Explore sample** to try a fictional study. Under [Protocols](workbench/PROTOCOLS.md), set up coded assessments, find potential mismatches with **Confusion Hunter** and compare simulated explanations with **Theory Duel**.
 
 On a private device, **Study → Auto-save & recovery** can keep one local draft. Saving starts off. Drafts may include raw data, filenames and notes. [Review storage and privacy](workbench/IO.md) before enabling it. Export a file for a portable backup and reattach videos separately.

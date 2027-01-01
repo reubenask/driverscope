@@ -1,3 +1,4 @@
+import {mountWorkload} from './wet-dwam.js';
 import {scenes,moments} from './ar-scenes.js';
 import {observerReplay} from './belief-observer.js';
 import {presenter,frame,eyes,follow} from './presentation.js';
@@ -782,6 +783,7 @@ function zoom(amount){
 $('zoomIn').onclick=()=>zoom(.83);
 $('zoomOut').onclick=()=>zoom(1.2);
 window.addEventListener('keydown',e=>{
+ if(workload)return;
  if(document.body.classList.contains('belief-observer'))return;
  if(suite?.active||document.body.dataset.ready==='fallback')return;
  if(replayUI.open||review.open||guide.open||concept.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -965,9 +967,55 @@ function paintAerial(output){
  drawAerial(output?.graphics||$('aerial'),lastState,weather.appearance(),output,liveScale);
  draw(stage,lastPose,lastState,layers,'aerial',output,liveScale);
 }
+// Workload borrows the original renderer and clock. Journals, replay imports,
+// continuous routes and warning trials are never sampled for simulated scores.
+let workload=null
+function openWorkload(){
+ if(!stage||workload||suite?.active||experiments?.active||focusPlayer.active||showing)return
+ closeMenus()
+ const dialog=$('dw-layer')
+ const original={time,playing,position:stage.camera.position.clone(),target:stage.controls.target.clone(),spin:stage.controls.autoRotate,zoom:stage.camera.zoom}
+ const shared=!twin&&!coverage&&!weather.session.active&&!journal.plan&&span()===duration&&!alerts.label
+ const initial=shared&&time<duration?time:0
+ playing=false;syncPlay();alerts.silence()
+ dialog.showModal()
+ const mode={'Manual':'Manual','Pedal Support':'ACC','Steering Support':'LKA','Combined Support':'NOP'}[support.mode]||'Manual'
+ const leave=()=>{
+  if(!workload)return
+  workload.dispose();workload=null
+  dialog.onclose=null;dialog.replaceChildren()
+  if(dialog.open)dialog.close()
+  stage.camera.zoom=original.zoom
+  resize()
+  stage.setup(currentView,true)
+  stage.camera.position.copy(original.position)
+  stage.controls.target.copy(original.target)
+  stage.controls.autoRotate=original.spin
+  stage.controls.update()
+  if(!shared)time=original.time
+  playing=original.playing&&time<span()
+  lastState=null;dirty=true;doResize=true;syncPlay()
+  const href=new URL(location.href)
+  if(href.searchParams.has('workload')&&href.protocol!=='file:'){
+    href.searchParams.delete('workload');history.replaceState(null,'',href)
+  }
+  const b=$('dw-open');(b.offsetWidth?b:$('toolsButton')).focus({preventScroll:true})
+ }
+ workload=mountWorkload(dialog,{stage,initial,mode,leave,seek:t=>{if(shared)time=t}})
+ dialog.onclose=leave
+}
+$('dw-open').onclick=openWorkload
+const workloadNarrow=matchMedia('(max-width:1020px)')
+function positionWorkload(){
+ if(workloadNarrow.matches)$('toolsUtilities').prepend($('dw-open'))
+ else document.querySelector('header .ds-tabs').before($('dw-open'))
+}
+workloadNarrow.addEventListener('change',positionWorkload)
+positionWorkload()
 let showingTurn=false;
 function tick(now){
  if(document.body.dataset.ready==='fallback')return;
+ if(workload){workload.tick(now);last=now;requestAnimationFrame(tick);return}
  if(suite?.active||experiments?.active)alerts.silence();
  if(suite?.active){
   if(doResize){resize();suite.invalidate()}
@@ -1062,7 +1110,7 @@ async function run(){
  if(observerReplay(stage))return;
  resize();opacity();$('signals').addEventListener('scroll',measureEye);
  stage.controls.addEventListener('start',()=>{
-  if(experiments?.active)return;
+  if(workload||experiments?.active)return;
   direct(false);manualAngle=true;
   // A tap on the clean scene only toggles the controls. Wait for a drag
   // before handing the camera over from automatic rotation.
@@ -1201,8 +1249,10 @@ async function run(){
  if(focus==='ar'&&params.get('expand')==='1'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.open();
  if(focus==='split'&&!coverage&&!params.has('lab')&&!params.has('experiment'))focusPlayer.openSplit();
  tick(performance.now());$('loading').hidden=true;document.body.dataset.ready='yes';
+ $('dw-open').disabled=false;
  if(params.has('lab'))suite.open(params.get('lab'),params);
  else if(params.has('experiment'))experiments.open(params.get('experiment'),params.get('time'),params.get('study'),params);
+ else if(['1','eyes','pwr'].includes(params.get('workload')))openWorkload();
  else if(params.get('warnings')==='open'&&!params.has('replay')&&!coverage)$('alertButton').click();
 }
 run().catch(err=>{
@@ -1215,7 +1265,7 @@ run().catch(err=>{
 function installPicking(viewer){
  let tap,hover,nextCheck=0;
  const hit=(x,y)=>{
-  if(currentView==='aerial'||currentView==='ar')return null;
+  if(workload||currentView==='aerial'||currentView==='ar')return null;
   const r=viewer.getBoundingClientRect(),u=(x-r.left)/r.width,v=(y-r.top)/r.height;
   if(u<0||u>1||v<0||v>1)return null;
   return pickPart(stage,u,v);
@@ -1227,7 +1277,7 @@ function installPicking(viewer){
  }
  viewer.addEventListener('pointerdown',e=>{
   clearHover();
-  if(experiments?.active||(focusPlayer.active&&openFocusMenu())){tap=null;return}
+  if(workload||experiments?.active||(focusPlayer.active&&openFocusMenu())){tap=null;return}
   tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
  },true);
  viewer.addEventListener('pointermove',e=>{
